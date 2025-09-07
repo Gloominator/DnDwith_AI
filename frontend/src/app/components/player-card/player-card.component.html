@@ -1,0 +1,290 @@
+<p-toast></p-toast>
+<p-card class="player-card">
+  <ng-container>
+    <div class="basic-info-row">
+      <div class="info-main">
+
+        <div class="header-button-wrapper">
+          <h3 class="char-name">
+            {{ name() || 'Nameless Wanderer' }}
+          </h3>
+
+          <button
+            pButton
+            type="button"
+            class="p-button-outlined p-button-sm manage-btn"
+            [disabled]="!playerCardForm.get('level')?.getRawValue()"
+            [label]="editMode() ? 'Cancel' : 'Edit'"
+            (click)="toggleEdit()">
+          </button>
+
+          @if (editMode()) {
+            <button
+              pButton
+              type="submit"
+              class="p-button-sm p-button-success save-btn"
+              label="Save"
+              [disabled]="!playerCardForm.get('level')?.getRawValue()"
+              (click)="saveChanges()">
+            </button>
+          }
+
+          <app-dice-roller
+            [disabled]="!playerCardForm.get('level')?.getRawValue()"
+            styleClass="p-button-sm p-button-outlined manage-btn"
+            (emitRollResults)="setDiceRollResult($event)"
+          />
+        </div>
+
+        <p class="char-specialization">
+          @if(playerCardForm.get('race')?.getRawValue() && playerCardForm.get('class')?.getRawValue()) {
+            {{ playerCardForm.get('race')?.getRawValue() }}
+            /
+            {{ playerCardForm.get('class')?.getRawValue() }}
+          }
+        </p>
+
+
+
+        <p class="char-level-exp">
+          <span class="level">Level {{ playerCardForm.get('level')?.getRawValue() }}</span>
+          <span class="exp"> /  {{ playerCardForm.get('exp')?.getRawValue() }} XP</span>
+
+          @if (pending()?.exp) {
+            <span class="pending-chip inline glow-loop">
+              {{ getExpDeltaText() }} OK?
+              <button type="button" class="chip-btn accept" (click)="acceptPending('exp')"><i class="pi pi-check"></i></button>
+              <button type="button" class="chip-btn reject" (click)="rejectPending('exp')"><i class="pi pi-times"></i></button>
+            </span>
+          }
+        </p>
+      </div>
+
+
+      <div class="hp-armor-wrapper">
+        <div class="hp-box" [appValueChangeRipple]="playerCardForm.get('hp.current')?.getRawValue()">
+          <span class="hp-label">HIT POINTS</span>
+          <span class="hp-value">
+            {{ playerCardForm.get('hp.current')?.getRawValue() }}
+            <span class="hp-divider">/</span>
+            {{ playerCardForm.get('hp.maximum')?.getRawValue() }}
+          </span>
+
+          @if (pending()?.hp) {
+            <div class="pending-chip glow-loop">
+              {{ getHpChipText() }}
+              <button type="button" class="chip-btn accept" (click)="acceptPending('hp')"><i class="pi pi-check"></i></button>
+              <button type="button" class="chip-btn reject" (click)="rejectPending('hp')"><i class="pi pi-times"></i></button>
+            </div>
+          }
+        </div>
+        <div>
+          <div class="hp-box" [appValueChangeRipple]="playerCardForm.get('hp.current')?.getRawValue()">
+            <span class="hp-label">ARMOR</span>
+            <span class="hp-value">{{ armorClass() }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rest-buttons-wrapper">
+      <div class="hp-box gold-box" [appValueChangeRipple]="playerCard()?.currency">
+        <span class="hp-label">GOLD</span>
+        <span class="hp-value gold-value">{{ (playerCard()?.currency || 0) }}🥮</span>
+
+        @if (pending()?.currency) {
+          <div class="pending-chip glow-loop">
+            {{ getCurrencyDeltaText() }} OK?
+            <button type="button" class="chip-btn accept" (click)="acceptPending('currency')"><i class="pi pi-check"></i></button>
+            <button type="button" class="chip-btn reject" (click)="rejectPending('currency')"><i class="pi pi-times"></i></button>
+          </div>
+        }
+      </div>
+      <button
+        pButton
+        type="button"
+        class="p-button-outlined p-button-sm manage-btn"
+        [disabled]="!playerCardForm.get('level')?.getRawValue()"
+        label="Short Rest"
+        (click)="handleShortRest()">
+      </button>
+
+      <button
+        pButton
+        type="button"
+        class="p-button-outlined p-button-sm manage-btn"
+        [disabled]="!playerCardForm.get('level')?.getRawValue()"
+        label="Long Rest"
+        (click)="handleLongRest()">
+      </button>
+    </div>
+
+    <ng-container *ngIf="!editMode(); else editView">
+      <p-divider />
+
+      <div class="attributes-grid">
+        <ng-container *ngFor="let ability of (abilities() | keyvalue); trackBy: trackByAbilityKey">
+          <div class="attribute-card">
+            <span class="attribute-name">{{ ability.key | attrName | uppercase }}</span>
+
+            <button
+              class="stat-button"
+              type="button"
+              [disabled]="!ability.value"
+              (click)="rollAbilityCheck(ability.key)"
+              (contextmenu)="callModeDialog(ability.key, $event)"
+              [appValueChangeRipple]="ability.value">
+              {{ ability.value }}
+            </button>
+
+            <span
+              class="bonus-oval"
+              [ngClass]="{'bonus-oval-disabled': !ability.value}"
+            >{{ (equipmentBonuses()?.statsBonuses?.[ability.key] | statBonus)}}</span>
+          </div>
+        </ng-container>
+      </div>
+
+      <p-divider />
+
+      <div class="inventory-wrapper">
+        <p-accordion>
+          <p-accordion-tab>
+            <ng-template pTemplate="header">Inventory</ng-template>
+            <ng-template pTemplate="content">
+              <app-inventory-display
+                (emitRollResults)="setFromInventoryDiceRollResult($event)"
+                [inventoryItems]="playerCard()?.loot"
+                (itemAdded)="handleItemAdded($event)"
+              />
+            </ng-template>
+          </p-accordion-tab>
+
+          <p-accordion-tab [disabled]="skillsDisabled()">
+            <ng-template pTemplate="header">Skills</ng-template>
+            <ng-template pTemplate="content">
+              <app-skills-display
+                [skillsData]="playerCard()?.skills"
+                [proficiencyBonus]="proficiencyBonus()"
+                [abilityModifiers]="(equipmentBonuses()?.statsBonuses) || {}"
+                (skillCheck)="handleSkillCheck($event)"/>
+            </ng-template>
+          </p-accordion-tab>
+
+          <p-accordion-tab [disabled]="!(spellsForDisplay()?.length)">
+            <ng-template pTemplate="header">Spellbook</ng-template>
+            <ng-template pTemplate="content">
+              <app-spellbook-display
+                [spells]="spellsForDisplay()"
+                [abilityModifiers]="(equipmentBonuses()?.statsBonuses) || {}"
+                (spellCasted)="handleSpellCast($event)"
+                (spellAdded)="handleSpellAdded($event)"
+              ></app-spellbook-display>
+            </ng-template>
+          </p-accordion-tab>
+
+          <p-accordion-tab [disabled]="!campaignSummary()">
+            <ng-template pTemplate="header">Adventure summary</ng-template>
+            <ng-template pTemplate="content">
+              <app-adventure-summary/>
+            </ng-template>
+          </p-accordion-tab>
+
+          <p-accordion-tab>
+            <ng-template pTemplate="header">Player preferences</ng-template>
+            <ng-template pTemplate="content">
+              <div class="preferences-wrapper">
+                <textarea
+                  pInputTextarea
+                  [rows]="8"
+                  [ngModel]="playerPreferences()"
+                  (ngModelChange)="onPreferencesChange($event)"
+                  [attr.maxlength]="4000"
+                  placeholder="Write your preferences for the DM here (max 4000 characters)"
+                ></textarea>
+                <div class="char-counter" [ngClass]="{ 'near-limit': (preferencesLength() > 3800) }">
+                  {{ preferencesLength() }}/4000
+                </div>
+              </div>
+            </ng-template>
+          </p-accordion-tab>
+
+          <p-accordion-tab>
+            <ng-template pTemplate="header">My notes</ng-template>
+            <ng-template pTemplate="content">
+              <div class="preferences-wrapper">
+                <textarea
+                  pInputTextarea
+                  [rows]="8"
+                  [ngModel]="playerNotes()"
+                  (ngModelChange)="onNotesChange($event)"
+                  [attr.maxlength]="10000"
+                  placeholder="Personal notes - DM doesn't see this"
+                ></textarea>
+                <div class="char-counter" [ngClass]="{ 'near-limit': (notesLength() > 9800) }">
+                  {{ notesLength() }}/10000
+                </div>
+                <div style="text-align: right; margin-top: 4px;">
+                  <button pButton type="button" class="p-button-text p-button-sm" (click)="clearNotes()">Clear</button>
+                </div>
+              </div>
+            </ng-template>
+          </p-accordion-tab>
+        </p-accordion>
+      </div>
+
+    </ng-container>
+  </ng-container>
+
+  <ng-template #editView>
+    <form [formGroup]="playerCardForm">
+      <p-panel header="Basic Information">
+        <div class="info-grid">
+          <div class="ability-item-wrapper">
+            <label>Name</label>
+            <input pInputText name="name" formControlName="name" />
+          </div>
+          <div class="ability-item-wrapper">
+            <label>Race</label>
+            <input pInputText name="race" formControlName="race" />
+          </div>
+          <div class="ability-item-wrapper">
+            <label>Class</label>
+            <input pInputText name="class" formControlName="class" />
+          </div>
+          <div class="ability-item-wrapper">
+            <label>Level</label>
+            <p-inputNumber name="level" formControlName="level" [min]="1"></p-inputNumber>
+          </div>
+          <div class="ability-item-wrapper">
+            <label>Exp</label>
+            <p-inputNumber name="exp" formControlName="exp" [min]="0"></p-inputNumber>
+          </div>
+        </div>
+      </p-panel>
+
+      <p-divider />
+
+      <p-panel header="Attributes">
+        <div class="ability-grid" formGroupName="abilities">
+          @for(key of (abilities() | keyvalue); track key.key) {
+            <div class="ability edit">
+              <label>{{ abilitiesMap[key.key] | uppercase }}</label>
+              <p-inputNumber
+                [formControlName]="key.key"
+              ></p-inputNumber>
+            </div>
+          }
+        </div>
+      </p-panel>
+
+      <p-divider />
+    </form>
+  </ng-template>
+</p-card>
+
+<p-confirmpopup>
+  <ng-template #content let-message>
+    <app-roll-options-panel [toggles]="abilityExtraToggles()" [initialToggleState]="abilityToggleStateForPanel()" (rollEmit)="onAbilityRollPanelEmit($event)" (toggleChanged)="onAbilityToggleChanged($event)"/>
+  </ng-template>
+</p-confirmpopup>

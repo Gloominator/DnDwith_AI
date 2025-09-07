@@ -1,0 +1,161 @@
+.layout {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.card-container {
+  flex: 1 1 35%;
+  min-width: 300px;
+}
+
+.chat-container {
+  flex: 1 1 65%;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 40px);
+  max-height: 800px;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  overflow: hidden;
+  font-family: sans-serif;
+  margin: 20px 0;
+}
+
+.messages-area {
+  flex-grow: 1;
+  overflow-y: auto;
+  padding: 1rem;
+  background-color: #f8f9fa;
+  display: flex;
+  flex-direction: column;
+}
+
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: 90%;
+  width: 90%;
+  margin-bottom: 1rem;
+
+  &.user {
+    align-self: flex-end;
+    flex-direction: row-reverse;
+  }
+
+  &.assistant {
+    align-self: flex-start;
+  }
+
+  .message-content {
+    padding: 0.75rem 1rem;
+    border-radius: 18px;
+    word-wrap: break-word;
+    flex-grow: 1;
+
+    p {
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    .role-label {
+      font-size: 0.8em;
+      margin-bottom: 4px;
+      display: block;
+      opacity: 0.8;
+    }
+    &-loader {
+
+    }
+  }
+
+
+  &.user .message-content {
+    background-color: var(--primary-color, #007bff);
+    color: var(--primary-color-text, white);
+    border-bottom-right-radius: 4px;
+    .role-label {
+      color: inherit;
+      opacity: 0.7;
+    }
+  }
+
+  &.assistant .message-content {
+    background-color: #e9ecef;
+    color: #495057;
+    border-bottom-left-radius: 4px;
+  }
+}
+
+.edit-btn {
+  flex-shrink: 0;
+  margin-top: 0.5rem;
+}
+
+.edit-area {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  .edit-textarea {
+    width: 100%;
+    border-radius: 6px;
+    border: 1px solid var(--surface-d);
+    padding: 0.5rem;
+    background: var(--surface-a);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: inherit;
+    resize: vertical;
+
+    &:focus {
+      outline: 1px solid var(--primary-color);
+      box-shadow: 0 0 0 1px var(--primary-color);
+    }
+  }
+
+  .edit-controls {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+}
+
+.input-area {
+  display: flex;
+  padding: 0.75rem;
+  border-top: 1px solid #dee2e6;
+  background-color: #ffffff;
+  gap: 0.75rem;
+  margin: 5px;
+
+
+  textarea {
+    flex-grow: 1;
+    border-radius: 20px;
+    resize: none;
+    padding: 10px;
+  }
+
+  button {
+    border-radius: 20px;
+  }
+}
+
+.roll-token {
+	display: inline-block;
+	padding: 0.1rem 0.4rem;
+	margin: 0 0.1rem;
+	border-radius: 12px;
+	background: #e9ecef;
+	color: #495057;
+	cursor: pointer;
+	transition: box-shadow 0.15s ease, background-color 0.15s ease;
+	user-select: none;
+}
+.roll-token:hover {
+	background: var(--primary-color, #007bff);
+	color: var(--primary-color-text, #ffffff);
+	box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
+}

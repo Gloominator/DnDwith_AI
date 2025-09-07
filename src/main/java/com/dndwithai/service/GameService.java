@@ -1,0 +1,407 @@
+package com.dndwithai.service;
+
+import com.dndwithai.model.ChatMessage;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class GameService {
+    
+    private final AIService aiService;
+    private final ObjectMapper objectMapper;
+    
+    public String processGameChat(List<ChatMessage> messages, String sessionId) {
+        try {
+            log.info("Processing game chat for session: {}", sessionId);
+            
+            // Call AI service to get game response
+            String aiResponse = aiService.callChatAI(messages, sessionId);
+            
+            // Log response for debugging truncated JSON issues
+            log.debug("AI response length: {}", aiResponse.length());
+            if (aiResponse.length() > 2000) {
+                log.debug("AI response preview (first 500 chars): {}", aiResponse.substring(0, 500));
+                log.debug("AI response end (last 500 chars): {}", aiResponse.substring(aiResponse.length() - 500));
+            } else {
+                log.debug("AI response: {}", aiResponse);
+            }
+            
+            // Attempt to fix common JSON truncation issues
+            String fixedResponse = attemptJsonFix(aiResponse);
+            
+            log.debug("Fixed response length: {}", fixedResponse.length());
+            log.debug("Fixed response starts with: {}", fixedResponse.substring(0, Math.min(50, fixedResponse.length())));
+            log.debug("Fixed response ends with: {}", fixedResponse.substring(Math.max(0, fixedResponse.length() - 50)));
+            
+            log.debug("Attempting to validate JSON...");
+            try {
+                // The AI should return a JSON string directly
+                // We validate it's valid JSON and return it
+                objectMapper.readTree(fixedResponse); // Validate JSON
+                log.debug("JSON validation successful");
+                
+                return fixedResponse;
+            } catch (JsonProcessingException jsonEx) {
+                log.error("JSON validation failed even after attempted fix", jsonEx);
+                log.error("Fixed response that failed validation: {}", fixedResponse);
+                throw jsonEx;
+            }
+            
+        } catch (JsonProcessingException e) {
+            log.error("Invalid JSON response from AI", e);
+            // Return a fallback error response in the expected format
+            return createErrorResponse("Unfortunately, an error occurred. Please try again.");
+        } catch (Exception e) {
+            log.error("Error processing game chat", e);
+            return createErrorResponse("An unexpected error occurred. Please try again.");
+        }
+    }
+    
+    public String generateSummary(List<ChatMessage> messages) {
+        try {
+            log.info("Generating summary for {} messages", messages.size());
+            
+            // Call AI service to generate summary
+            String aiResponse = aiService.callSummarizeAI(messages);
+            
+            // Validate JSON and return
+            objectMapper.readTree(aiResponse); // Validate JSON
+            
+            return aiResponse;
+            
+        } catch (JsonProcessingException e) {
+            log.error("Invalid JSON response from summarize AI", e);
+            return createSummaryErrorResponse();
+        } catch (Exception e) {
+            log.error("Error generating summary", e);
+            return createSummaryErrorResponse();
+        }
+    }
+    
+    private String createErrorResponse(String errorMessage) {
+        // Create a minimal valid game response for errors that doesn't override player data
+        String errorJson = """
+            {
+                "message": "%s",
+                "playerCard": null
+            }
+            """;
+        return String.format(errorJson, errorMessage);
+    }
+    
+    private String createSummaryErrorResponse() {
+        return """
+            {
+                "summery": {
+                    "adventureHistory": "Unable to generate summary at this time.",
+                    "keyRelationships": "",
+                    "importantDecisions": ""
+                }
+            }
+            """;
+    }
+    
+    private String attemptJsonFix(String jsonResponse) {
+        if (jsonResponse == null || jsonResponse.trim().isEmpty()) {
+            log.warn("Empty or null JSON response received");
+            return jsonResponse;
+        }
+        
+        String trimmed = jsonResponse.trim();
+        
+        // Remove markdown code blocks if present (e.g., ```json ... ```)
+        if (trimmed.startsWith("```json") || trimmed.startsWith("```")) {
+            log.info("Detected markdown code block, removing...");
+            
+            // Find the first newline after the opening ```
+            int startIndex = trimmed.indexOf('\n');
+            if (startIndex == -1) startIndex = trimmed.indexOf("```json") + 7; // Skip ```json
+            else startIndex++; // Skip the newline
+            
+            // Find the last ``` before the end
+            int endIndex = trimmed.lastIndexOf("```");
+            
+            if (startIndex > 0 && endIndex > startIndex) {
+                trimmed = trimmed.substring(startIndex, endIndex).trim();
+                log.info("Removed markdown code blocks, new length: {}", trimmed.length());
+            } else {
+                log.warn("Could not properly parse markdown code block structure");
+            }
+        }
+        
+        // Fix common issue where Gemini adds extra quotes and braces at the end
+        // We should only fix VERY specific patterns and leave most JSON untouched
+        String fixed = trimmed;
+        
+        // Pattern 1: ...}}"} -> ...}} (extra quote and brace after double closing braces)
+        if (fixed.length() > 4 && 
+            fixed.endsWith("\"}") && 
+            fixed.charAt(fixed.length() - 3) == '}' && 
+            fixed.charAt(fixed.length() - 4) == '}') {
+            
+            fixed = fixed.substring(0, fixed.length() - 2);
+            log.info("Fixed JSON ending: removed extra quote and brace after double closing");
+        }
+        // Pattern 2: ...}"}}  -> ...}} (quote between closing braces)
+        else if (fixed.length() > 4 && 
+            fixed.endsWith("}") && 
+            fixed.charAt(fixed.length() - 2) == '}' &&
+            fixed.charAt(fixed.length() - 3) == '"' &&
+            fixed.charAt(fixed.length() - 4) == '}') {
+            
+            fixed = fixed.substring(0, fixed.length() - 3) + "}}";
+            log.info("Fixed JSON ending: removed quote between closing braces");
+        }
+        // Pattern 3: ...}}"} -> ...}} (single quote after proper closing, but no double brace before)
+        else if (fixed.length() > 3 && fixed.endsWith("\"}") && fixed.charAt(fixed.length() - 3) == '}') {
+            fixed = fixed.substring(0, fixed.length() - 2) + "}";
+            log.info("Fixed JSON ending: removed extra quote after closing brace");
+        }
+        
+        // All other patterns including ...world?"} are VALID and should not be touched!
+        
+        if (!fixed.equals(trimmed)) {
+            log.info("JSON ending fixed: '{}' -> '{}'", 
+                trimmed.substring(Math.max(0, trimmed.length() - 10)),
+                fixed.substring(Math.max(0, fixed.length() - 10)));
+            trimmed = fixed;
+        }
+        
+        // Check for bracket/brace imbalances even in seemingly complete JSON
+        try {
+            // Try a quick parse to see if there are structure issues
+            objectMapper.readTree(trimmed);
+            return trimmed; // JSON is valid, return as-is
+        } catch (JsonProcessingException e) {
+            log.warn("JSON has structural issues, attempting repair: {}", e.getMessage());
+            
+            // Try to fix structural issues
+            String structurallyFixed = fixJsonStructuralIssues(trimmed);
+            
+            try {
+                // Validate the fix
+                objectMapper.readTree(structurallyFixed);
+                log.info("Successfully repaired JSON structural issues");
+                return structurallyFixed;
+            } catch (JsonProcessingException e2) {
+                log.error("Could not repair JSON structural issues, falling back to truncation repair");
+                
+                // Fallback to original truncation logic
+                if (!trimmed.endsWith("}")) {
+                    log.warn("JSON appears to be truncated, attempting to fix");
+                    
+                    // Find the last valid JSON structure we can work with
+                    int lastValidPosition = findLastValidJsonPosition(trimmed);
+                    if (lastValidPosition > 0) {
+                        String truncatedJson = trimmed.substring(0, lastValidPosition);
+                        log.info("Truncated JSON to last valid position: {} characters", lastValidPosition);
+                        
+                        // Now properly close the JSON structure
+                        String fixedStructure = closeJsonStructure(truncatedJson);
+                        log.info("Attempted JSON fix by truncating and closing structure");
+                        return fixedStructure;
+                    }
+                }
+                
+                // Final fallback: create minimal valid response
+                log.warn("Could not repair JSON, using fallback response");
+                return createErrorResponse("Response was truncated and could not be repaired");
+            }
+        }
+    }
+    
+    private int findLastValidJsonPosition(String json) {
+        // Work backwards to find the last complete field or value
+        int braceCount = 0;
+        int lastComma = -1;
+        int lastCompleteField = -1;
+        
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            
+            if (c == '{') {
+                braceCount++;
+            } else if (c == '}') {
+                braceCount--;
+            } else if (c == ',' && braceCount == 1) {
+                lastComma = i;
+            }
+        }
+        
+        // If we found a comma at the top level, truncate after it
+        if (lastComma > 0) {
+            return lastComma;
+        }
+        
+        // Otherwise, find the last complete string value
+        int lastQuote = json.lastIndexOf("\"");
+        if (lastQuote > 0) {
+            // Find the matching opening quote
+            boolean inString = false;
+            for (int i = lastQuote - 1; i >= 0; i--) {
+                if (json.charAt(i) == '"' && (i == 0 || json.charAt(i-1) != '\\')) {
+                    // Check if this looks like a complete field: value pair
+                    String segment = json.substring(i, lastQuote + 1);
+                    if (segment.contains(":")) {
+                        return lastQuote + 1;
+                    }
+                    lastQuote = i;
+                    break;
+                }
+            }
+        }
+        
+        return -1;
+    }
+    
+    private String closeJsonStructure(String partialJson) {
+        // Count open braces and brackets to close them properly
+        int braceCount = 0;
+        int bracketCount = 0;
+        boolean inString = false;
+        char prev = 0;
+        
+        // Track the position for detailed error analysis
+        int position = 0;
+        for (char c : partialJson.toCharArray()) {
+            position++;
+            if (c == '"' && prev != '\\') {
+                inString = !inString;
+            } else if (!inString) {
+                if (c == '{') braceCount++;
+                else if (c == '}') {
+                    braceCount--;
+                    // Check for unbalanced braces
+                    if (braceCount < 0) {
+                        log.warn("Unbalanced closing brace at position {}", position);
+                        braceCount = 0; // Reset to prevent negative count
+                    }
+                }
+                else if (c == '[') bracketCount++;
+                else if (c == ']') {
+                    bracketCount--;
+                    // Check for unbalanced brackets  
+                    if (bracketCount < 0) {
+                        log.warn("Unbalanced closing bracket at position {}", position);
+                        bracketCount = 0; // Reset to prevent negative count
+                    }
+                }
+            }
+            prev = c;
+        }
+        
+        StringBuilder result = new StringBuilder(partialJson);
+        
+        // If we're in the middle of a string, close it
+        if (inString) {
+            result.append("\"");
+            log.info("Closed unclosed string");
+        }
+        
+        // Handle specific array/object structure issues
+        // Look for common patterns that might cause bracket mismatches
+        String jsonStr = result.toString();
+        
+        // Find incomplete array structures and try to fix them
+        if (bracketCount > 0) {
+            // Look for the last incomplete array
+            int lastOpenBracket = jsonStr.lastIndexOf('[');
+            if (lastOpenBracket > 0) {
+                // Check if there's content after the bracket that needs closing
+                String afterBracket = jsonStr.substring(lastOpenBracket + 1);
+                if (afterBracket.contains("{") && !afterBracket.trim().endsWith("}")) {
+                    // Incomplete object in array - close object first
+                    if (!result.toString().endsWith("}")) {
+                        result.append("}");
+                        log.info("Closed incomplete object in array");
+                    }
+                }
+            }
+        }
+        
+        // Add missing playerCard field if we're inside the main object
+        if (braceCount > 0 && !partialJson.contains("\"playerCard\"")) {
+            if (!partialJson.endsWith(",") && !partialJson.endsWith("{")) {
+                result.append(",");
+            }
+            result.append(" \"playerCard\": null");
+        }
+        
+        // Close any open brackets
+        for (int i = 0; i < bracketCount; i++) {
+            result.append("]");
+            log.info("Added missing closing bracket #{}", i + 1);
+        }
+        
+        // Close any open braces
+        for (int i = 0; i < braceCount; i++) {
+            result.append("}");
+            log.info("Added missing closing brace #{}", i + 1);
+        }
+        
+        log.info("JSON structure repair completed: {} brackets, {} braces added", bracketCount, braceCount);
+        
+        return result.toString();
+    }
+    
+    private String fixJsonStructuralIssues(String json) {
+        StringBuilder fixed = new StringBuilder();
+        boolean inString = false;
+        char prev = 0;
+        int braceCount = 0;
+        int bracketCount = 0;
+        
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            
+            if (c == '"' && prev != '\\') {
+                inString = !inString;
+            } else if (!inString) {
+                if (c == '{') {
+                    braceCount++;
+                } else if (c == '}') {
+                    braceCount--;
+                    // If we have negative brace count, we have extra closing braces
+                    if (braceCount < 0) {
+                        log.warn("Skipping extra closing brace at position {}", i);
+                        prev = c;
+                        continue; // Skip this extra closing brace
+                    }
+                } else if (c == '[') {
+                    bracketCount++;
+                } else if (c == ']') {
+                    bracketCount--;
+                    // If we have negative bracket count, we have extra closing brackets
+                    if (bracketCount < 0) {
+                        log.warn("Skipping extra closing bracket at position {}", i);
+                        prev = c;
+                        continue; // Skip this extra closing bracket
+                    }
+                }
+            }
+            
+            fixed.append(c);
+            prev = c;
+        }
+        
+        // Add missing closing brackets and braces
+        for (int i = 0; i < bracketCount; i++) {
+            fixed.append(']');
+            log.info("Added missing closing bracket");
+        }
+        
+        for (int i = 0; i < braceCount; i++) {
+            fixed.append('}');
+            log.info("Added missing closing brace");
+        }
+        
+        return fixed.toString();
+    }
+}

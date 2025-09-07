@@ -1,0 +1,243 @@
+<div class="effect-editor-container">
+  <p-card header="Item Details" class="item-details-card">
+    <form [formGroup]="itemForm" class="item-form">
+      <div class="form-row">
+        <div class="field">
+          <label for="name">Name *</label>
+          <input pInputText id="name" formControlName="name" placeholder="Enter item name" />
+        </div>
+        <div class="field" *ngIf="!isSpell">
+          <label for="type">Type</label>
+          <input pInputText id="type" formControlName="type" placeholder="WEAPON, ARMOR, etc." />
+        </div>
+        <div class="field" *ngIf="!isSpell">
+          <label for="quantity">Quantity</label>
+          <p-inputNumber inputId="quantity" formControlName="quantity" [min]="1" [showButtons]="true"></p-inputNumber>
+        </div>
+        <div class="field" *ngIf="isSpell">
+          <label for="level">Level</label>
+          <p-inputNumber inputId="level" formControlName="level" [min]="-1" [showButtons]="true"></p-inputNumber>
+        </div>
+        <div class="field" *ngIf="isSpell">
+          <label id="castTypeLabel">Cast Type</label>
+          <p-dropdown [ariaLabelledBy]="'castTypeLabel'" inputId="castType" formControlName="castType" [options]="[
+            {label:'Utility', value:'utility'},
+            {label:'Attack Roll', value:'attack_roll'},
+            {label:'Save Throw', value:'save_throw'}
+          ]"></p-dropdown>
+        </div>
+        <div class="field flex align-items-center" *ngIf="isSpell">
+          <p-checkbox formControlName="isPassive" [binary]="true" inputId="isPassive"></p-checkbox>
+          <label for="isPassive" class="ml-2" pTooltip="If passive, no cast UI is shown and effects are always-on">Passive</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="description">Description</label>
+        <textarea pInputTextarea id="description" formControlName="description" rows="3"
+                  placeholder="Describe the item or spell..."></textarea>
+      </div>
+    </form>
+  </p-card>
+
+  <p-card header="Live Preview & Template" class="preview-card">
+    <div class="preview-section">
+      <div
+           class="preview-content"
+           contenteditable="true"
+           (input)="onPreviewInput($event)"
+           (blur)="onPreviewBlur($event)"
+           (mouseover)="onPreviewHover($event)"
+           (mouseout)="onPreviewHoverEnd($event)"
+           (click)="onPreviewClick($event)"
+           (dragstart)="onPreviewDragStart($event)"
+           (dragover)="onPreviewDragOver($event)"
+           (drop)="onPreviewDrop($event)"
+           [innerHTML]="previewHtml"
+           pTooltip="Click to edit the template. Effect chips can be moved or deleted.">
+      </div>
+    </div>
+  </p-card>
+
+
+  <div class="effects-section">
+    <div class="effects-column">
+      <p-card header="Effects" class="effects-card">
+        <ng-container *ngIf="!showEffectPicker; else pickerTpl">
+          <p-orderList
+            *ngIf="effects && effects.length > 0"
+            [value]="effects"
+            [(selection)]="selectedEffects"
+            [responsive]="true"
+            [dragdrop]="false"
+            [listStyle]="{'height': '300px'}">
+
+            <ng-template pTemplate="item" let-effect>
+              <div class="effect-item"
+                   [class.system-effect]="effect.isSystemEffect"
+                   [class.is-highlighted]="effect.id === highlightedCardId">
+                <div class="effect-info">
+                  <div class="effect-name">
+                    {{ effect.name }}
+                    <i *ngIf="effect.isSystemEffect" class="pi pi-cog" pTooltip="System Effect"></i>
+                  </div>
+                  <div class="effect-type">{{ getEffectDefinition(effect.type).name }}</div>
+                  <div class="effect-output" *ngIf="!effect.isSystemEffect && getEffectDefinition(effect.type).outputTemplate(effect.properties)">
+                    Output: {{ getEffectDefinition(effect.type).outputTemplate(effect.properties) }}
+                  </div>
+                </div>
+                <div class="effect-actions">
+                  <button pButton icon="pi pi-pencil" class="p-button-sm p-button-text"
+                          (click)="editEffect(effect)" pTooltip="Edit Effect"></button>
+                  <button pButton icon="pi pi-trash" class="p-button-sm p-button-text p-button-danger"
+                          (click)="confirmRemoveEffect($event, effect)" pTooltip="Remove Effect"></button>
+                </div>
+              </div>
+            </ng-template>
+          </p-orderList>
+
+          <div class="add-effect-section">
+            <button pButton label="Add Effect" icon="pi pi-plus"
+                    (click)="openEffectPicker($event)" class="p-button-success"></button>
+          </div>
+        </ng-container>
+
+        <ng-template #pickerTpl>
+          <div #pickerContainer class="picker-container" (input)="onPickerInput($event)">
+            <p-listbox
+              #effectListbox
+              [options]="effectPickerOptions"
+              optionLabel="label"
+              [filter]="true"
+              [style]="{'height':'300px', 'width':'100%'}"
+              [listStyle]="{'height':'240px'}"
+              (onChange)="onPickEffect($event.value)"
+            >
+              <ng-template pTemplate="item" let-opt>
+                <div class="picker-item">
+                  <div class="picker-item-title">{{ opt.label }}</div>
+                  <div class="picker-item-desc">{{ opt.description }}</div>
+                </div>
+              </ng-template>
+            </p-listbox>
+            <div class="picker-actions">
+              <button pButton type="button" label="Back" icon="pi pi-arrow-left" class="p-button-text" (click)="closeEffectPicker()"></button>
+            </div>
+          </div>
+        </ng-template>
+      </p-card>
+    </div>
+  </div>
+
+  <div class="action-buttons">
+    <button pButton label="Delete" icon="pi pi-trash" class="p-button-danger"
+            #deleteButton
+            (click)="onConfirmDeleteClick($event)"></button>
+    <button pButton label="Cancel" icon="pi pi-times" class="p-button-secondary"
+            (click)="onCancel()"></button>
+    <button pButton label="Save" icon="pi pi-check" class="p-button-success"
+            (click)="onSave()" [disabled]="itemForm.invalid"></button>
+  </div>
+</div>
+
+<p-confirmPopup key="effect-delete"></p-confirmPopup>
+<p-confirmPopup key="editor-delete"></p-confirmPopup>
+
+<p-dialog
+  header="Edit Effect"
+  [(visible)]="showAddEffectDialog"
+  [modal]="true"
+  [appendTo]="'body'"
+  [style]="{width: '500px'}"
+  (onHide)="closeEffectDialog()">
+
+  <div *ngIf="editingEffect && selectedEffectType" class="effect-edit-form">
+    <form [formGroup]="effectForm">
+      <div class="field">
+        <label for="effectName">Effect Name *</label>
+        <input pInputText id="effectName" formControlName="name" />
+      </div>
+
+      <div *ngFor="let field of getEffectDefinition(selectedEffectType).fields" class="field">
+        <label
+          [attr.for]="(field.type === 'text' || field.type === 'number' || field.type === 'checkbox') ? field.key : null"
+          [id]="'label-' + field.key"
+          [pTooltip]="field.tooltip || ''"
+        >
+          {{ field.label }} <span *ngIf="field.required">*</span>
+        </label>
+
+        <input
+          *ngIf="field.type === 'text'"
+          pInputText
+          [id]="field.key"
+          [formControlName]="field.key"
+          [placeholder]="field.placeholder || ''" />
+        <small *ngIf="selectedEffectType==='DAMAGE' && field.key==='dice'" class="hint-text">Comma-separated allowed, e.g. 1d4+1, 1d4+1, 1d4+1</small>
+
+        <p-inputNumber
+          *ngIf="field.type === 'number'"
+          [inputId]="field.key"
+          [formControlName]="field.key"
+          [showButtons]="true" />
+
+        <p-dropdown
+          *ngIf="field.type === 'select'"
+          [inputId]="field.key"
+                    [attr.aria-labelledby]="'label-' + field.key"
+          [formControlName]="field.key"
+          [options]="getDropdownOptions(field)"
+          placeholder="Select {{ field.label }}" />
+
+        <!-- Multi-select for CHECK_BONUS.appliesTo -->
+        <p-multiSelect *ngIf="field.type === 'select' && (selectedEffectType === 'CHECK_BONUS' && field.key === 'appliesTo')"
+                       [display]="'chip'"
+                       [inputId]="field.key"
+                       [attr.aria-labelledby]="'label-' + field.key"
+                       [formControlName]="field.key"
+                       [options]="getDropdownOptions(field)"
+                       optionLabel="label"
+                       optionValue="value"
+                       defaultLabel="Select one or more" />
+
+        <div *ngIf="field.type === 'checkbox'" class="flex align-items-center">
+          <p-checkbox [inputId]="field.key" [formControlName]="field.key" [binary]="true"></p-checkbox>
+          <label class="ml-2" [for]="field.key" [pTooltip]="field.tooltip || ''">{{ field.label }}</label>
+        </div>
+      </div>
+
+      <div class="field" *ngIf="selectedEffectType === 'DAMAGE' || selectedEffectType === 'HEALING'">
+        <label pTooltip="Add dice when upcast above base level">Slot Scaling</label>
+        <div class="p-fluid p-formgrid p-grid">
+          <div class="p-field p-col-12">
+            <label for="perSlotDice">Add Dice per Upcast Slot</label>
+            <input pInputText id="perSlotDice" formControlName="perSlotDice" placeholder="e.g. 1d8" />
+            <div class="mt-2">
+              <p-checkbox inputId="separateRoll" formControlName="separateRoll" [binary]="true"></p-checkbox>
+              <label for="separateRoll" class="ml-2" pTooltip="If checked, each added die rolls separately">Separate roll</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field" *ngIf="selectedEffectType === 'DAMAGE' || selectedEffectType === 'HEALING'">
+        <label for="levelScalingSteps" pTooltip="JSON of level thresholds that add dice or ability bonuses">Level Scaling Steps (JSON)</label>
+        <textarea pInputTextarea id="levelScalingSteps" formControlName="levelScalingSteps" rows="4" placeholder='e.g. [{"level":5,"addDice":"1d8"},{"level":11,"addDice":"1d8"}]'></textarea>
+      </div>
+
+      <div class="field">
+        <label>Effect Description</label>
+        <div class="effect-description">{{ getEffectDefinition(selectedEffectType).description }}</div>
+      </div>
+    </form>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <button pButton label="Cancel" icon="pi pi-times" class="p-button-text"
+            (click)="closeEffectDialog()"></button>
+    <button pButton label="Add to chat" icon="pi pi-plus" class="p-button-secondary"
+            (click)="addEditingEffectToChat()" pTooltip="Insert this effect placeholder into the template"></button>
+    <button pButton label="Save Effect" icon="pi pi-check"
+            (click)="saveEffect()" [disabled]="effectForm.invalid"></button>
+  </ng-template>
+</p-dialog>

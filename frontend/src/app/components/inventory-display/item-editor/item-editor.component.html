@@ -1,0 +1,108 @@
+<p-confirmDialog></p-confirmDialog>
+<form [formGroup]="itemForm" (ngSubmit)="save()">
+  <div class="form-content p-fluid">
+
+    <div class="field">
+      <label for="name">Name</label>
+      <input id="name" type="text" pInputText formControlName="name" />
+      @if(itemForm.get('name').invalid && itemForm.get('name').touched) {
+        <small class="p-error">Name is required.</small>
+      }
+    </div>
+
+    <div class="field">
+      <label for="description">Description</label>
+      <textarea id="description" pInputTextarea formControlName="description" rows="4" [autoResize]="true"></textarea>
+    </div>
+
+    <div formGroupName="properties">
+
+      <div *ngIf="item.type === 'WEAPON'">
+        <h4 class="properties-header">Weapon Properties</h4>
+        <div class="p-grid p-fluid">
+          <div class="p-col-12 p-md-6 field">
+            <label for="damage_dice">Damage Dice</label>
+            <input id="damage_dice" type="text" pInputText formControlName="damage_dice" placeholder="e.g., 2d6" />
+          </div>
+          <div class="p-col-12 p-md-6 field">
+            <label for="damage_type">Damage Type</label>
+            <p-dropdown
+              id="damage_type"
+              [options]="damageTypes"
+              formControlName="damage_type"
+              placeholder="Select a type">
+            </p-dropdown>
+          </div>
+          <div class="p-col-12 p-md-6 field">
+            <label for="attack_stat">Attack Stat</label>
+            <p-dropdown
+              id="attack_stat"
+              [options]="attackStatTypes"
+              formControlName="attack_stat"
+              placeholder="Select a stat">
+            </p-dropdown>
+          </div>
+          <div class="p-col-12 p-md-6 field flex align-items-center">
+            <p-checkbox
+              formControlName="proficient"
+              [binary]="true"
+              inputId="proficient_checkbox">
+            </p-checkbox>
+            <label for="proficient_checkbox" class="ml-2">Proficient</label>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h5 class="properties-header sub-header">Effects</h5>
+
+        <div formArrayName="effect_details">
+          @for(effectControl of effectDetails.controls; track i; let i = $index) {
+            <div [formGroupName]="i" class="effect-group">
+              <div class="p-grid p-fluid">
+                <div class="p-col-12 p-md-3 field">
+                  <label [for]="'effect-type-' + i">Effect Type</label>
+                  <p-dropdown
+                    [id]="'effect-type-' + i"
+                    [options]="effectTypes"
+                    formControlName="type"
+                    placeholder="Select a type">
+                  </p-dropdown>
+                </div>
+                <div class="p-col-12 p-md-3 field">
+                  <label [for]="'stat-buffed-' + i">Stat Buffed</label>
+                  <p-dropdown
+                    [id]="'stat-buffed-' + i"
+                    [options]="statsToBuff"
+                    formControlName="stat_buffed"
+                    placeholder="Select a stat">
+                  </p-dropdown>
+                </div>
+                <div class="p-col-12 p-md-2 field">
+                  <label [for]="'buff-value-' + i">Buff Value</label>
+                  <p-inputNumber [id]="'buff-value-' + i" formControlName="buff_value"></p-inputNumber>
+                </div>
+                <div class="p-col-12 p-md-3 field">
+                  <label [for]="'effect-desc-' + i">Description</label>
+                  <input [id]="'effect-desc-' + i" pInputText formControlName="description" />
+                </div>
+                <div class="p-col-12 p-md-1 field remove-button-container">
+                  <button pButton type="button" icon="pi pi-trash" class="p-button-danger p-button-text" (click)="removeEffectDetail(i)" pTooltip="Remove Effect"></button>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <button pButton type="button" label="Add Effect" icon="pi pi-plus" class="p-button-sm p-button-secondary mt-2" (click)="addEffectDetail()"></button>
+      </div>
+
+    </div>
+  </div>
+</form>
+
+<div class="p-dialog-footer">
+  <button pButton type="button" label="Delete" class="p-button-danger" (click)="delete()"></button>
+  <button pButton type="button" label="Cancel" class="p-button-text" (click)="close()"></button>
+  <button pButton type="button" label="Save" class="p-button-success" (click)="save()" [disabled]="itemForm.invalid"></button>
+</div>

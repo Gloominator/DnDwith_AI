@@ -1,0 +1,41 @@
+package com.dndwithai.config;
+
+import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import okhttp3.OkHttpClient;
+
+import jakarta.annotation.PostConstruct;
+import java.time.Duration;
+
+@Configuration
+@ConfigurationProperties(prefix = "gemini.api")
+@Data
+@Slf4j
+public class GeminiConfig {
+
+    private String key;
+
+    private String url;
+    
+    @PostConstruct
+    public void init() {
+        log.info("=== GEMINI CONFIGURATION DEBUG ===");
+        log.info("Environment GEMINI_API_KEY: {}", System.getenv("GEMINI_API_KEY") != null ? "EXISTS (length: " + System.getenv("GEMINI_API_KEY").length() + ")" : "NOT_SET");
+        log.info("Property gemini.api.key: {}", System.getProperty("gemini.api.key"));
+        log.info("Config key field: {}", key != null && !key.isEmpty() && !key.equals("NOT_SET") ? "EXISTS (length: " + key.length() + ")" : "EMPTY (value: '" + key + "')");
+        log.info("Gemini API URL: {}", url);
+        log.info("=== END DEBUG ===");
+    }
+    
+    @Bean
+    public OkHttpClient okHttpClient() {
+        return new OkHttpClient.Builder()
+                .connectTimeout(Duration.ofSeconds(30))
+                .readTimeout(Duration.ofSeconds(60))
+                .writeTimeout(Duration.ofSeconds(30))
+                .build();
+    }
+}

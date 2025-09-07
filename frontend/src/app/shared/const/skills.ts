@@ -1,0 +1,20 @@
+export const skillsDictionary: Record<string, string> = {
+  'acrobatics': 'acrobatics',
+  'animal handling': 'animal_handling',
+  'arcana': 'arcana',
+  'athletics': 'athletics',
+  'deception': 'deception',
+  'history': 'history',
+  'insight': 'insight',
+  'intimidation': 'intimidation',
+  'investigation': 'investigation',
+  'medicine': 'medicine',
+  'nature': 'nature',
+  'perception': 'perception',
+  'performance': 'performance',
+  'persuasion': 'persuasion',
+  'religion': 'religion',
+  'sleight of hand': 'sleight_of_hand',
+  'stealth': 'stealth',
+  'survival': 'survival'
+}

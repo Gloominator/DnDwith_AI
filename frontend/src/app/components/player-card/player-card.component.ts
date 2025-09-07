@@ -1,0 +1,994 @@
+import {
+  Component,
+  signal,
+  Signal,
+  effect,
+  input,
+  OnInit,
+  inject,
+  Output, EventEmitter, WritableSignal, computed, DestroyRef
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { CardModule } from 'primeng/card';
+import { PanelModule } from 'primeng/panel';
+import { DividerModule } from 'primeng/divider';
+import { AccordionModule } from 'primeng/accordion';
+import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { PlayerCard } from '../../shared/interfaces/player-card.interface';
+import { SessionStorageService } from '../../services/session-storage.service';
+import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
+import {
+  ValueChangeRippleDirective
+} from '../../shared/directives/field-update-ui/value-change-ripple-directive.directive';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { DiceRollerComponent } from '../dice-roller/dice-roller.component';
+import { DiceRollerService } from '../dice-roller/dice-roller.service';
+import { InventoryDisplayComponent } from '../inventory-display/inventory-display.component';
+import { AttributeNamePipe } from './attribute-name.pipe';
+import { CalculatedBonuses, InventoryItem } from '../../shared/interfaces/inventory.interface';
+import { Spell } from '../../shared/interfaces/spell.interface';
+import { SpellbookDisplayComponent } from '../spellbook-display/spellbook-display.component';
+import { RollEvent } from '../../shared/interfaces/dice-roll';
+import { ConfirmPopup } from 'primeng/confirmpopup';
+import {
+  RollOptionsPanelComponent,
+  RollState, RollStateEnum
+} from '../../shared/components/roll-options-panel/roll-options-panel.component';
+import { RollExtraToggle } from '../../shared/components/roll-options-panel/roll-options-panel.component';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { SkillsDisplayComponent } from '../skills-display/skills-display.component';
+import { PlayerCardStateService } from '../../services/player-card-state.service';
+import { ToastModule } from 'primeng/toast';
+import { StatBonusPipe } from '../../shared/stat-bonus.pipe';
+import { AdventureSummaryComponent } from '../campaign-sammary/adventure-summary.component';
+import { PendingStatsService } from '../../services/pending-stats.service';
+import { PlayerPreferencesService } from '../../services/player-preferences.service';
+import { PlayerNotesService } from '../../services/player-notes.service';
+import { RollRequestBusService } from '../../services/roll-request-bus.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+interface AbilityMap { [k: string]: FormControl<number | null> }
+interface Item { name: string; qty: number }
+interface CharacterBase {
+  name: FormControl<string | null>;
+  race: FormControl<string | null>;
+  class: FormControl<string | null>;
+  level: FormControl<number | null>;
+  exp: FormControl<number | null>;
+  abilities: FormGroup<AbilityMap>;
+  inventory: FormControl<Item[] | null>;
+  notes: FormControl<string | null>;
+}
+
+@Component({
+  selector: 'app-player-card',
+  standalone: true,
+  templateUrl: './player-card.component.html',
+  styleUrls: ['./player-card.component.scss'],
+  imports: [
+    CommonModule,
+    FormsModule,
+    CardModule,
+    PanelModule,
+    DividerModule,
+    AccordionModule,
+    ButtonModule,
+    InputTextModule,
+    InputNumberModule,
+    ReactiveFormsModule,
+    ValueChangeRippleDirective,
+    DiceRollerComponent,
+    InventoryDisplayComponent,
+    AttributeNamePipe,
+    SpellbookDisplayComponent,
+    ConfirmPopup,
+    RollOptionsPanelComponent,
+    SkillsDisplayComponent,
+    ToastModule,
+    StatBonusPipe,
+    AdventureSummaryComponent
+  ],
+  providers: [
+    ConfirmationService,
+    MessageService
+  ]
+})
+export class PlayerCardComponent implements OnInit {
+  @Output() emitRollResults: EventEmitter<{ [key: string]: string }> = new EventEmitter();
+  private confirmationService: ConfirmationService = inject(ConfirmationService);
+  private messageService: MessageService = inject(MessageService);
+  playerCard = input(null);
+  readonly proficiencyBonus = computed(() => {
+    const level = this.playerCardForm.get('level').value ?? 1;
+    return Math.ceil(level / 4) + 1;
+  });
+  private playerCardStateService = inject(PlayerCardStateService);
+  public stateCard = this.playerCardStateService.playerCard$;
+  selectedItem: WritableSignal<string> = signal(null);
+  readonly skillsDisabled = computed(() => {
+    const skills = this.playerCard()?.skills;
+    if (!skills) return true;
+    return !Object.values(skills).some(s => !!(s as {proficient: boolean})?.proficient);
+  });
+  readonly equipmentBonuses: Signal<CalculatedBonuses> = computed(() => {
+    if(!this.playerCard()) return;
+
+    const allItems = this.playerCard()?.loot ?? [];
+    const spellsRaw: any = this.playerCardStateService.playerCard$()?.spells;
+    const allSpells = Array.isArray(spellsRaw) ? (spellsRaw as Spell[]) : (Array.isArray(this.playerCard()?.spells) ? (this.playerCard()?.spells as any) : []);
+    const bonuses: CalculatedBonuses = {
+      armorClass: 0,
+      statsBonuses: {}
+    };
+
+    bonuses.statsBonuses = this.calculateStatsBonuses(allItems, this.playerCard()?.abilities);
+    bonuses.armorClass = this.calculateArmorClass(allItems, bonuses?.statsBonuses, Array.isArray(allSpells) ? allSpells : []);
+
+    if(!bonuses?.statsBonuses || !bonuses?.armorClass) return;
+    return bonuses;
+  });
+  // Expose a spells array for UI that always reflects centralized state (fallback to input when absent)
+  readonly spellsForDisplay = computed<Spell[]>(() => {
+    const stateSpells: any = this.playerCardStateService.playerCard$()?.spells;
+    if (Array.isArray(stateSpells)) return stateSpells as Spell[];
+    const inputSpells: any = this.playerCard()?.spells;
+    return Array.isArray(inputSpells) ? (inputSpells as Spell[]) : [];
+  });
+  campaignSummary = input(null);
+  private readonly diceRollerService: DiceRollerService = inject(DiceRollerService)
+  playerCardForm: FormGroup = new FormGroup<CharacterBase>({
+    hp: new FormGroup({
+      current: new FormControl(null),
+      maximum: new FormControl(null),
+    }),
+    name: new FormControl('Mysterious traveler'),
+    race: new FormControl('-'),
+    class: new FormControl('-'),
+    level: new FormControl(1),
+    exp: new FormControl(0),
+    // @ts-ignore
+    abilities: new FormGroup(
+      {
+        str: new FormControl(null),
+        dex: new FormControl(null),
+        con: new FormControl(null),
+        int: new FormControl(null),
+        wis: new FormControl(null),
+        cha: new FormControl(null)
+      }
+    ),
+    skills: new FormControl(null),
+    inventory: new FormControl([]),
+  });
+  private sessionStorageService = inject(SessionStorageService);
+  readonly editMode = signal(false);
+  readonly abilitiesMap = {
+    str: 'Strength',
+    dex: 'Dexterity',
+    con: 'Constitution',
+    int: 'Intelligence',
+    wis: 'Wisdom',
+    cha: 'Charisma'
+  }
+  abilities: Signal<{[ key: string ]: number | null}> = toSignal(
+    this.playerCardForm.get('abilities').valueChanges,
+    { initialValue: [] }
+  );
+  inventory = toSignal(
+    this.playerCardForm.get('inventory').valueChanges,
+  );
+  name = toSignal(
+    this.playerCardForm.get('name').valueChanges,
+  );
+  toggleEdit = () => this.editMode.set(!this.editMode());
+  loading: WritableSignal<boolean> = signal(true);
+  armorClass = computed(() => {
+    return this.equipmentBonuses()?.armorClass > 0 ? this.equipmentBonuses()?.armorClass : 0;
+  });
+  private selectedMode: WritableSignal<string> = signal(RollStateEnum.NORMAL);
+  private pendingStats = inject(PendingStatsService);
+  private readonly preferencesService = inject(PlayerPreferencesService);
+  private readonly notesService = inject(PlayerNotesService);
+  private rollBus = inject(RollRequestBusService);
+  private destroyRef = inject(DestroyRef);
+
+  // Preferences bindings
+  readonly playerPreferences = this.preferencesService.preferences$();
+  preferencesLength = () => (this.playerPreferences()?.length || 0);
+  onPreferencesChange = (value: string) => {
+    // Hard truncate on paste or overflow
+    const next = (value || '').slice(0, 4000);
+    this.preferencesService.setPreferences(next);
+  }
+
+  // Notes bindings
+  readonly playerNotes = this.notesService.notes$();
+  notesLength = () => (this.playerNotes()?.length || 0);
+  onNotesChange = (value: string) => {
+    const next = (value || '').slice(0, 10000);
+    this.notesService.setNotes(next);
+  }
+  clearNotes = () => this.notesService.clear();
+
+  // Expose pending to template
+  pending = this.pendingStats.pending$;
+
+  acceptPending(key: 'hp' | 'exp' | 'currency'): void { this.pendingStats.accept(key); }
+  rejectPending(key: 'hp' | 'exp' | 'currency'): void { this.pendingStats.reject(key); }
+
+  getCurrencyDeltaText(): string {
+    const p = this.pending();
+    const entry = (p as any)?.currency as { old: number; next: number } | undefined;
+    if (!entry) return '';
+    const delta = entry.next - entry.old;
+    const sign = delta > 0 ? '+' : '';
+    return `${sign}${delta}g`;
+  }
+
+  getExpDeltaText(): string {
+    const p = this.pending();
+    const entry = (p as any)?.exp as { old: number; next: number } | undefined;
+    if (!entry) return '';
+    const delta = entry.next - entry.old;
+    const sign = delta > 0 ? '+' : '';
+    return `${sign}${delta} XP`;
+  }
+
+  getHpChipText(): string {
+    const p = this.pending();
+    const entry = (p as any)?.hp as { old: { current: number; maximum: number }; next: { current: number; maximum: number } } | undefined;
+    if (!entry) return '';
+    const currentChanged = entry.next.current !== entry.old.current;
+    const maxChanged = entry.next.maximum !== entry.old.maximum;
+    if (currentChanged && maxChanged) {
+      return `${entry.old.current}/${entry.old.maximum} → ${entry.next.current}/${entry.next.maximum} OK?`;
+    }
+    if (currentChanged) {
+      const delta = entry.next.current - entry.old.current;
+      const sign = delta > 0 ? '+' : '';
+      return `${sign}${delta} HP OK?`;
+    }
+    if (maxChanged) {
+      const delta = entry.next.maximum - entry.old.maximum;
+      const sign = delta > 0 ? '+' : '';
+      return `Max ${sign}${delta} OK?`;
+    }
+    return '';
+  }
+
+  constructor() {
+    effect(() => {
+      const pc = this.playerCard();
+
+      if (!pc) { return; }
+      this.updateHeroForm(pc);
+    });
+  }
+
+  private resetChargesForRest(card: PlayerCard, kind: 'short_rest' | 'long_rest'): PlayerCard {
+    const shouldReset = (cond: string | undefined | null) => {
+      if (kind === 'short_rest') return cond === 'short_rest';
+      return cond === 'short_rest' || cond === 'long_rest';
+    };
+
+    const resetEffects = (effects: any[]): any[] => {
+      if (!Array.isArray(effects)) return effects;
+      return effects.map(e => {
+        if (e?.type !== 'CHARGES') return e;
+        const cond = (e?.properties?.resetCondition as string) || null;
+        if (!shouldReset(cond)) return e;
+        const nextProps = { ...(e.properties || {}), chargesUsed: 0 };
+        return { ...e, properties: nextProps };
+      });
+    };
+
+    const resetItem = (it: any) => {
+      const props = it?.properties || {};
+      const nextEffects = resetEffects(props?.effects || it?.effects || []);
+      // prefer properties.effects when present in our app
+      const nextProps = { ...props, effects: nextEffects };
+      return { ...it, properties: nextProps };
+    };
+
+    const resetSpell = (s: any) => {
+      const nextEffects = resetEffects(Array.isArray(s?.effects) ? s.effects : (s?.properties?.effects || []));
+      return { ...s, effects: nextEffects };
+    };
+
+    const nextLoot = card.loot === 'SAME' ? 'SAME' : (card.loot || []).map(resetItem);
+    const nextSpells = card.spells === 'SAME' ? 'SAME' : (card.spells || []).map(resetSpell);
+
+    return {
+      ...card,
+      hp: { current: card?.hp?.maximum ?? 0, maximum: card?.hp?.maximum ?? 0 },
+      loot: nextLoot as any,
+      spells: nextSpells as any
+    };
+  }
+
+  handleShortRest(): void {
+    const current = this.playerCardStateService.playerCard$();
+    if (!current) return;
+    const updated = this.resetChargesForRest(current, 'short_rest');
+    this.playerCardStateService.updatePlayerCard(updated);
+    this.messageService.add({ severity: 'success', summary: 'Short Rest', detail: 'HP restored and short-rest resources reset.' });
+  }
+
+  handleLongRest(): void {
+    const current = this.playerCardStateService.playerCard$();
+    if (!current) return;
+    const updated = this.resetChargesForRest(current, 'long_rest');
+    this.playerCardStateService.updatePlayerCard(updated);
+    this.messageService.add({ severity: 'success', summary: 'Long Rest', detail: 'HP restored and long-rest resources reset.' });
+  }
+
+  ngOnInit(): void {
+    this.setInitPlayerCard();
+    this.rollBus.onAbilityRequested
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ key, mode }) => {
+        try {
+          this.rollAbilityCheck(key, mode);
+        } catch {}
+      });
+  }
+
+  callModeDialog(item: string, $event: MouseEvent): void {
+    $event.preventDefault();
+    this.selectedItem.set(item);
+    this.confirmationService.confirm({
+      target: $event.target as EventTarget,
+      acceptVisible: false,
+      rejectVisible: false,
+      closable: true
+    });
+  }
+
+  private isItemEquipped(item: InventoryItem): boolean {
+    return (item as any)?.equipped !== false; // default to true when missing
+  }
+
+  private calculateStatsBonuses(
+    allItems: InventoryItem[],
+    baseAbilities: { [key: string]: number | null }
+  ): { [key: string]: number } {
+
+    if (!baseAbilities) return {};
+    const finalModifiers: { [key: string]: number } = {};
+    const itemBonuses: { [key: string]: number } = {};
+
+    const equippedItems = (allItems || []).filter(i => this.isItemEquipped(i));
+
+    equippedItems.forEach(item => {
+      const props = item?.properties;
+
+      // Legacy: effect_details
+      if (props?.effect_details && Array.isArray(props.effect_details)) {
+        props.effect_details.forEach(effect => {
+          if (effect.type === 'BUFF_STAT' && effect.stat_buffed && typeof effect.buff_value === 'number') {
+            const statKey = String(effect.stat_buffed).toLowerCase();
+            const bonusValue = effect.buff_value;
+            itemBonuses[statKey] = (itemBonuses[statKey] || 0) + bonusValue;
+          }
+        });
+      }
+
+      // New model: properties.effects with BUFF_STAT
+      const newEffects = (props as any)?.effects;
+      if (Array.isArray(newEffects)) {
+        newEffects.forEach((eff: any) => {
+          if (eff?.type === 'BUFF_STAT') {
+            const statKey = String(eff?.properties?.stat || '').toLowerCase();
+            const bonusValue = Number(eff?.properties?.buffValue ?? 0);
+            if (statKey && !Number.isNaN(bonusValue)) {
+              itemBonuses[statKey] = (itemBonuses[statKey] || 0) + bonusValue;
+            }
+          }
+        });
+      }
+    });
+
+    Object.keys(baseAbilities).forEach(key => {
+      const baseValue = baseAbilities[key] ?? 0;
+      const itemBonus = itemBonuses[key] ?? 0;
+      const totalValue = baseValue + itemBonus;
+
+      finalModifiers[key] = this.getAbilityModifier(totalValue);
+    });
+
+    return finalModifiers;
+  }
+
+  trackByAbilityKey(index: number, item: { key: string, value: any }): string {
+    return item.key;
+  }
+
+  getAbilityModifier(value: number): number {
+    if (value === null || value === undefined) return 0;
+    return Math.floor((value - 10) / 2);
+  }
+
+  saveChanges(): void {
+    this.playerCardForm.updateValueAndValidity();
+
+    const concatPlayerCard = {
+      ...this.playerCard(),
+      ...this.playerCardForm.getRawValue()
+    };
+
+    this.playerCardStateService.updatePlayerCard(concatPlayerCard);
+    this.editMode.set(false);
+  }
+
+  private setInitPlayerCard(): void {
+    const playerStats = JSON.parse(this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO));
+    this.updateHeroForm(playerStats);
+  }
+
+  private updateHeroForm(playerStats: PlayerCard): void {
+    const patch = {
+      hp: playerStats?.hp ?? null,
+      name: playerStats?.name ?? null,
+      race: playerStats?.race ?? null,
+      class: playerStats?.class ?? null,
+      level: playerStats?.level,
+      exp: playerStats?.exp,
+      skills: playerStats?.skills ?? null,
+      abilities: {
+        str: playerStats?.abilities?.str,
+        dex: playerStats?.abilities?.dex,
+        con: playerStats?.abilities?.con,
+        int: playerStats?.abilities?.int,
+        wis: playerStats?.abilities?.wis,
+        cha: playerStats?.abilities?.cha,
+      },
+      notes: playerStats?.notes ?? ''
+    };
+
+    this.playerCardForm.patchValue(patch);
+    this.loading.set(false);
+  }
+
+  cancel() {
+    this.editMode.set(false);
+  }
+
+  setDiceRollResult($event: number): void {
+    this.emitRollResults.emit({
+      type: `FREE_DICE_ROLL`,
+      description: String($event)
+    });
+  }
+
+  setFromInventoryDiceRollResult($event:  { [key: string]: string }): void {
+    this.emitRollResults.emit($event);
+  }
+
+  private _abilityToggleState: Map<string, boolean> = new Map();
+  readonly abilityExtraToggles = computed(() => {
+    const card = this.playerCardStateService.playerCard$();
+    const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
+    const spells = Array.isArray(card?.spells) ? card!.spells : [];
+
+    type Toggle = { id: string; label: string; checked: boolean };
+    const toggles: Toggle[] = [];
+    const seen = new Set<string>();
+
+    const addIfApplicable = (sourceId: string, effect: any) => {
+      const raw = effect?.properties?.appliesTo;
+      const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+      if (!list.includes('ability')) return;
+      const compoundId = `${sourceId}:${effect.id}`;
+      if (seen.has(compoundId)) return;
+      seen.add(compoundId);
+      const saved = this._abilityToggleState.has(compoundId) ? !!this._abilityToggleState.get(compoundId) : true;
+      toggles.push({ id: compoundId, label: String(effect?.name || 'Bonus'), checked: saved });
+    };
+
+    for (const it of (items || [])) {
+      const effs = Array.isArray(it?.properties?.effects) ? it.properties.effects : [];
+      for (const e of effs) { if (e?.type === 'CHECK_BONUS') addIfApplicable((it as any).item_id_suggestion || (it as any).id_suggestion, e); }
+    }
+    for (const sp of (spells || [])) {
+      const effs = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
+      for (const e of effs) { if (e?.type === 'CHECK_BONUS') addIfApplicable((sp as any).id_suggestion, e); }
+    }
+
+    return toggles.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+  });
+
+  onAbilityToggleChanged(evt: { id: string; checked: boolean }): void {
+    if (!evt || !evt.id) return;
+    this._abilityToggleState.set(evt.id, !!evt.checked);
+  }
+
+  abilityToggleStateForPanel(): { [id: string]: boolean } {
+    const obj: { [id: string]: boolean } = {};
+    this._abilityToggleState.forEach((v, k) => { obj[k] = v; });
+    return obj;
+  }
+
+  onAbilityRollPanelEmit(payload: { rollState: RollState; enabledToggleIds: string[] }): void {
+    this._lastEnabledToggleIdsForAbilities = Array.isArray(payload?.enabledToggleIds) ? payload.enabledToggleIds : [];
+    this.rollAbilityCheck(this.selectedItem(), payload?.rollState || RollStateEnum.NORMAL);
+  }
+
+  rollAbilityCheck(abilityKey: string, rollMode: string = RollStateEnum.NORMAL): void {
+    const abilityData = this.equipmentBonuses()?.statsBonuses;
+    const modifier = abilityData[abilityKey];
+
+    // Count passive HALFLING_LUCKY stacks from spells
+    const card = this.playerCardStateService.playerCard$();
+    const passiveSpells = Array.isArray(card?.spells) ? card!.spells.filter(s => s?.isPassive) : [];
+    const halflingLuckyStacks = passiveSpells.reduce((sum, s) => sum + ((Array.isArray(s.effects) ? s.effects.filter(e => e?.type === 'HALFLING_LUCKY').length : 0)), 0);
+
+    let d20Roll: number;
+    let rollsString: string;
+
+    if (rollMode === RollStateEnum.ADVANTAGE) {
+      const roll1 = Math.floor(Math.random() * 20) + 1;
+      const roll2 = Math.floor(Math.random() * 20) + 1;
+      const adj1 = this.applyHalflingLuckyToDieForChecks(roll1, halflingLuckyStacks);
+      const adj2 = this.applyHalflingLuckyToDieForChecks(roll2, halflingLuckyStacks);
+      const used = Math.max(adj1.value, adj2.value);
+      const triggers = (adj1.triggers || 0) + (adj2.triggers || 0);
+      d20Roll = used;
+      const annotation = triggers > 0 ? ` (Halfling Lucky x${triggers})` : '';
+      rollsString = `Rolls: [${this.formatLuckyDieDisplayForChecks(roll1, adj1)}, ${this.formatLuckyDieDisplayForChecks(roll2, adj2)}] -> Used ${used}${annotation}`;
+    } else if (rollMode === RollStateEnum.DISADVANTAGE) {
+      const roll1 = Math.floor(Math.random() * 20) + 1;
+      const roll2 = Math.floor(Math.random() * 20) + 1;
+      const adj1 = this.applyHalflingLuckyToDieForChecks(roll1, halflingLuckyStacks);
+      const adj2 = this.applyHalflingLuckyToDieForChecks(roll2, halflingLuckyStacks);
+      const used = Math.min(adj1.value, adj2.value);
+      const triggers = (adj1.triggers || 0) + (adj2.triggers || 0);
+      d20Roll = used;
+      const annotation = triggers > 0 ? ` (Halfling Lucky x${triggers})` : '';
+      rollsString = `Rolls: [${this.formatLuckyDieDisplayForChecks(roll1, adj1)}, ${this.formatLuckyDieDisplayForChecks(roll2, adj2)}] -> Used ${used}${annotation}`;
+    } else {
+      const initial = Math.floor(Math.random() * 20) + 1;
+      const adjusted = this.applyHalflingLuckyToDieForChecks(initial, halflingLuckyStacks);
+      d20Roll = adjusted.value;
+      const annotation = adjusted.triggers > 0 ? ` (Halfling Lucky x${adjusted.triggers})` : '';
+      rollsString = `Roll: ${this.formatLuckyDieDisplayForChecks(initial, adjusted)}${annotation}`;
+    }
+
+    if (d20Roll === 20) {
+      rollsString += ' (natural 20!)';
+    }
+
+    // Apply CHECK_BONUS from anywhere for ability checks
+    const { totalBonus, parts } = this.computeGlobalCheckBonus('ability');
+
+    const finalResult = d20Roll + modifier + totalBonus;
+
+    const abilityName = this.abilitiesMap[abilityKey] || 'Unknown';
+    const modifierString = modifier === 0 ? '' : (modifier > 0 ? ` + ${modifier}` : ` - ${Math.abs(modifier)}`);
+    const partsString = parts.length ? ' ' + parts.join(' ') : '';
+    const resultString = `Check for ${abilityName}: ${finalResult} (${rollsString}${modifierString}${partsString})`;
+
+    this.emitRollResults.emit({
+      type: `ABILITY_CHECK_${abilityKey.toUpperCase()}`,
+      description: resultString
+    });
+    this.confirmationService.close();
+  }
+
+  private _lastEnabledToggleIdsForAbilities: string[] = [];
+  private computeGlobalCheckBonus(kind: 'skill' | 'ability'): { totalBonus: number; parts: string[] } {
+    const card = this.playerCardStateService.playerCard$();
+    const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
+    const spells = Array.isArray(card?.spells) ? card!.spells : [];
+    const abilityMods = this.equipmentBonuses()?.statsBonuses || {};
+    let total = 0;
+    const parts: string[] = [];
+
+    const consider = (sourceId: string, effect: any) => {
+      const raw = effect?.properties?.appliesTo;
+      const appliesList: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+      const applies = appliesList.includes(kind);
+      if (!applies) return;
+      const compoundId = `${sourceId}:${effect.id}`;
+      const isEnabled = this._lastEnabledToggleIdsForAbilities.length === 0 || this._lastEnabledToggleIdsForAbilities.includes(compoundId) || this._lastEnabledToggleIdsForAbilities.includes(effect.id);
+      if (!isEnabled) return;
+      const val = this.computeCheckBonusAmount(effect, abilityMods);
+      if (val > 0) {
+        total += val;
+        parts.push(`+${val} (${String(effect?.name || 'Bonus')})`);
+      }
+    };
+
+    for (const it of (items || [])) {
+      const effs = Array.isArray(it?.properties?.effects) ? it.properties.effects : [];
+      for (const e of effs) { if (e?.type === 'CHECK_BONUS') consider((it as any).item_id_suggestion || (it as any).id_suggestion, e); }
+    }
+    for (const sp of (spells || [])) {
+      const effs = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
+      for (const e of effs) { if (e?.type === 'CHECK_BONUS') consider((sp as any).id_suggestion, e); }
+    }
+
+    return { totalBonus: total, parts };
+  }
+
+  private computeCheckBonusAmount(effect: any, abilityMods: { [k: string]: number }): number {
+    let total = 0;
+    const dice = typeof effect?.properties?.dice === 'string' ? effect.properties.dice : '';
+    const flat = typeof effect?.properties?.flat === 'number' ? effect.properties.flat : undefined;
+    const abil = typeof effect?.properties?.abilityMod === 'string' ? String(effect.properties.abilityMod).toLowerCase() : '';
+    if (dice) {
+      const parts = dice.trim().match(/^(\d+)[dD](\d+)(?:([+-])(\d+))?$/);
+      if (!parts) {
+        console.warn('[CHECK_BONUS][Ability] Invalid dice', dice, 'on', effect?.id);
+      } else {
+        const numDice = parseInt(parts[1], 10);
+        const diceType = parseInt(parts[2], 10);
+        let modifier = 0;
+        if (parts[3] && parts[4]) {
+          modifier = parseInt(parts[4], 10);
+          if (parts[3] === '-') { modifier = -modifier; }
+        }
+        let sum = 0;
+        for (let i = 0; i < numDice; i++) sum += Math.floor(Math.random() * diceType) + 1;
+        total += sum + modifier;
+      }
+    }
+    if (typeof flat === 'number' && flat >= 0) total += flat;
+    if (abil && typeof abilityMods?.[abil] === 'number') total += (abilityMods as any)[abil] || 0;
+    return total;
+  }
+
+  private applyHalflingLuckyToDieForChecks(initial: number, stacks: number): { value: number, triggers: number } {
+    if (stacks <= 0) return { value: initial, triggers: 0 };
+    let current = initial;
+    let triggers = 0;
+    let remaining = stacks;
+    while (remaining > 0 && current === 1) {
+      const reroll = Math.floor(Math.random() * 20) + 1;
+      current = reroll;
+      triggers += 1;
+      remaining -= 1;
+    }
+    return { value: current, triggers };
+  }
+
+  private formatLuckyDieDisplayForChecks(original: number, adjusted: { value: number, triggers: number }): string {
+    if (!adjusted || adjusted.triggers <= 0) return String(original);
+    if (original === adjusted.value) return String(original);
+    return `${original}\u2192${adjusted.value}`;
+  }
+
+  private calculateArmorClass(
+    allItems: InventoryItem[],
+    statsBonuses: { [key: string]: number },
+    allSpells: Spell[] = []
+  ): number {
+    const getEffects = (item: InventoryItem): any[] => {
+      const propsEffects = (item as any)?.properties?.effects;
+      const directEffects = (item as any)?.effects;
+      if (Array.isArray(propsEffects)) return propsEffects;
+      if (Array.isArray(directEffects)) return directEffects;
+      return [];
+    };
+
+    const items = (allItems || []).filter(i => this.isItemEquipped(i));
+    const hasArmorEquipped = items.some(i => i?.type === 'ARMOR');
+    const hasShieldEquipped = items.some(i => i?.type === 'SHIELD');
+    const latestShieldAt: number | undefined = (() => {
+      const times = items
+        .filter(i => i?.type === 'SHIELD')
+        .map(s => (s as any)?.equippedAt)
+        .filter(t => typeof t === 'number') as number[];
+      return times.length ? Math.max(...times) : undefined;
+    })();
+    // AC recalculation trace removed
+    
+    // Determine equipped-at timestamps for precedence
+    const getShieldEquippedAt = (shieldItem: any): number | undefined => {
+      const t = (shieldItem as any)?.equippedAt;
+      return typeof t === 'number' ? t : undefined;
+    };
+
+    const getBaseEquippedAt = (candidateSource: 'ITEM' | 'ARMOR_ITEM' | 'SPELL' | 'OTHER_ITEM', container: any): number | undefined => {
+      if (candidateSource === 'SPELL') {
+        const t = (container as any)?.armorAsMainEquippedAt;
+        return typeof t === 'number' ? t : undefined;
+      }
+      const t = (container as any)?.equippedAt;
+      return typeof t === 'number' ? t : undefined;
+    };
+
+    const getAbilityMod = (abilityKey: string): number => {
+    let maxDexCap = Infinity;
+      const baseScore = this.playerCardForm.get(`abilities.${abilityKey}`)?.value ?? 0;
+      const fallback = this.getAbilityModifier(baseScore);
+      const precomputed = (typeof statsBonuses?.[abilityKey] === 'number') ? statsBonuses[abilityKey] : null;
+      return (precomputed ?? fallback) as number;
+    };
+
+    // Ability add rule: cap == 0 → ignore; cap > 0 → positives are clamped to cap; negatives are fully applied
+    const addWithCap = (mod: number, cap: number | undefined | null, allowNegative: boolean): number => {
+      if (!cap || cap <= 0) return 0;
+      if (mod < 0) return allowNegative ? mod : 0;
+      return Math.min(mod, cap);
+    };
+
+    // Collect all ARMOR_CLASS effects from equipped items and passive spells
+    type ArmorCandidate = {
+      base: number;
+      dexCap: number | undefined;
+      conCap: number | undefined;
+      wisCap: number | undefined;
+      isMainArmor: boolean;
+      noArmorOnly: boolean;
+      shieldAllowed: boolean;
+      sourceKind: 'ITEM' | 'ARMOR_ITEM' | 'SPELL';
+      sourceRef?: any;
+    };
+
+    const mainArmorCandidates: ArmorCandidate[] = [];
+    
+    
+    // From items
+    items.forEach(item => {
+      const effects = getEffects(item);
+      if (!Array.isArray(effects) || effects.length === 0) return;
+
+      effects.filter(e => e?.type === 'ARMOR_CLASS').forEach(eff => {
+        const props = eff?.properties || {};
+        const isMainArmor = props?.isMainArmor === true || (item.type === 'ARMOR' && props?.isMainArmor !== false);
+        const noArmorOnly = !!props?.noArmorOnly;
+        const shieldAllowed = props?.shieldAllowed !== false;
+
+        // Legacy mapping for maxDexBonus
+        const legacyMaxDex = typeof props?.maxDexBonus === 'number' ? Number(props.maxDexBonus) : undefined;
+        const dexCap = (typeof props?.dexBonusCap === 'number') ? Number(props.dexBonusCap) : legacyMaxDex;
+        const conCap = (typeof props?.conBonusCap === 'number') ? Number(props.conBonusCap) : undefined;
+        const wisCap = (typeof props?.wisBonusCap === 'number') ? Number(props.wisBonusCap) : undefined;
+
+        const acValue = Number(props?.acValue ?? 10);
+
+        if (isMainArmor) {
+          // AC candidate:ITEM trace removed
+          mainArmorCandidates.push({
+            base: acValue,
+            dexCap,
+            conCap,
+            wisCap,
+            isMainArmor: true,
+            noArmorOnly,
+            shieldAllowed,
+            sourceKind: item.type === 'ARMOR' ? 'ARMOR_ITEM' : 'ITEM',
+            sourceRef: item
+          });
+        } else {
+          // Flat adder handled in additive pass
+        }
+      });
+    });
+
+    // From passive spells
+    const allSpellList = Array.isArray(allSpells) ? allSpells : [];
+    allSpellList.forEach(spell => {
+      const effects = Array.isArray((spell as any)?.effects) ? (spell as any).effects : [];
+      effects.filter((e: any) => e?.type === 'ARMOR_CLASS').forEach((eff: any) => {
+        const props = eff?.properties || {};
+        const isMainArmor = props?.isMainArmor === true; // default for spells is explicit
+        const noArmorOnly = !!props?.noArmorOnly;
+        const shieldAllowed = props?.shieldAllowed !== false;
+        const legacyMaxDex = typeof props?.maxDexBonus === 'number' ? Number(props.maxDexBonus) : undefined;
+        const dexCap = (typeof props?.dexBonusCap === 'number') ? Number(props.dexBonusCap) : legacyMaxDex;
+        const conCap = (typeof props?.conBonusCap === 'number') ? Number(props.conBonusCap) : undefined;
+        const wisCap = (typeof props?.wisBonusCap === 'number') ? Number(props.wisBonusCap) : undefined;
+        const acValue = Number(props?.acValue ?? 10);
+
+        // Skip main-armor AC from spells that are not currently marked as equipped
+        const considerMain = (spell as any)?.armorAsMainEquipped !== false;
+
+        if (isMainArmor && considerMain) {
+          // AC candidate:SPELL trace removed
+          mainArmorCandidates.push({
+            base: acValue,
+            dexCap,
+            conCap,
+            wisCap,
+            isMainArmor: true,
+            noArmorOnly,
+            shieldAllowed,
+            sourceKind: 'SPELL',
+            sourceRef: spell
+          });
+        } else {
+          // Flat adder handled in additive pass
+        }
+      });
+    });
+
+    // Validate candidates by conditions and compute their totals
+    const dexMod = getAbilityMod('dex');
+    const conMod = getAbilityMod('con');
+    const wisMod = getAbilityMod('wis');
+
+    const evaluated: Array<{ total: number; candidate: ArmorCandidate }> = [];
+    mainArmorCandidates.forEach(c => {
+      // Condition checks
+      if (c.noArmorOnly && hasArmorEquipped) {
+        return;
+      }
+
+      // Shield precedence: if a shield is already equipped AND this candidate forbids shields,
+      // and the candidate was equipped AFTER the shield, ignore this candidate entirely.
+      if (hasShieldEquipped && c.shieldAllowed === false) {
+        const baseAt = getBaseEquippedAt(c.sourceKind, c.sourceRef);
+        if (typeof latestShieldAt === 'number' && typeof baseAt === 'number' && baseAt > latestShieldAt) {
+          return;
+        }
+      }
+
+      let total = c.base;
+
+      // Ability adds: negatives allowed when cap > 0
+      total += addWithCap(dexMod, c.dexCap, true);
+      total += addWithCap(conMod, c.conCap, true);
+      total += addWithCap(wisMod, c.wisCap, true);
+
+      evaluated.push({ total, candidate: c });
+    });
+
+    // Default base if no candidates
+    let baseAc: number;
+    let chosenBase: { total: number; candidate: ArmorCandidate } | null = null;
+    if (evaluated.length > 0) {
+      chosenBase = evaluated.reduce((best, cur) => (best == null || cur.total > best.total ? cur : best), null as any);
+      baseAc = chosenBase.total;
+      // AC evaluated/chosenBase traces removed
+    } else {
+      // Fallback behavior: if any equipped ARMOR has legacy ARMOR_CLASS, compute using that with legacy/derived caps
+      // Otherwise default to 10 + Dex (negatives allowed)
+      const armorEffects: any[] = [];
+      items.filter(i => i?.type === 'ARMOR').forEach(armorItem => {
+        const eff = getEffects(armorItem).find(e => e?.type === 'ARMOR_CLASS');
+        if (eff) armorEffects.push(eff);
+      });
+
+      if (armorEffects.length > 0) {
+        // Choose highest acValue armor, apply dex using cap rule if provided; negatives allowed when cap > 0
+        let best = 10;
+        let bestDexCap: number | undefined = undefined;
+        armorEffects.forEach(eff => {
+          const props = eff?.properties || {};
+          const acVal = Number(props?.acValue ?? 10);
+          const legacyMaxDex = typeof props?.maxDexBonus === 'number' ? Number(props.maxDexBonus) : undefined;
+          const dexCap = (typeof props?.dexBonusCap === 'number') ? Number(props.dexBonusCap) : legacyMaxDex;
+          if (acVal > best) { best = acVal; bestDexCap = dexCap; }
+        });
+        baseAc = best + addWithCap(dexMod, bestDexCap, true);
+        // AC fallback armor base trace removed
+      } else {
+        baseAc = 10 + dexMod; // unarmored default, negatives allowed
+        // AC fallback unarmored base trace removed
+      }
+    }
+
+    let totalAc = baseAc;
+
+    // Additive AC effects from equipped items and passive spells
+    const addBuffStatAndFlatFromContainer = (effects: any[], containerType: string | null, containerRef?: any) => {
+      if (!Array.isArray(effects) || effects.length === 0) return;
+
+      // ARMOR_CLASS as flat adder
+      effects
+        .filter(e => e?.type === 'ARMOR_CLASS')
+        .forEach(eff => {
+          const props = eff?.properties || {};
+          const isMainArmor = !!props?.isMainArmor;
+          // Flat adders stack regardless of container type
+          if (!isMainArmor) {
+            const add = Number(props?.acValue ?? 0);
+            if (!Number.isNaN(add)) {
+              // If this is a shield contribution and chosen base forbids shields, apply precedence
+              const isShieldContainer = containerType === 'SHIELD';
+              if (isShieldContainer && chosenBase && chosenBase.candidate && chosenBase.candidate.shieldAllowed === false) {
+                const shieldAt = getShieldEquippedAt(containerRef);
+                const baseAt = getBaseEquippedAt(chosenBase.candidate.sourceKind, chosenBase.candidate.sourceRef);
+                const blocked = (typeof shieldAt === 'number' && typeof baseAt === 'number' && shieldAt > baseAt);
+                if (!blocked) {
+                  totalAc += add;
+                }
+              } else {
+                totalAc += add;
+              }
+            }
+          }
+        });
+
+      // BUFF_STAT new model: properties.stat and properties.buffValue
+      effects
+        .filter(e => e?.type === 'BUFF_STAT')
+        .forEach(eff => {
+          const stat = String(eff?.properties?.stat || '').toLowerCase();
+          const add = Number(eff?.properties?.buffValue ?? 0);
+          if (stat === 'ac' && !Number.isNaN(add)) {
+            const isShieldContainer = containerType === 'SHIELD';
+            if (isShieldContainer && chosenBase && chosenBase.candidate && chosenBase.candidate.shieldAllowed === false) {
+              const shieldAt = getShieldEquippedAt(containerRef);
+              const baseAt = getBaseEquippedAt(chosenBase.candidate.sourceKind, chosenBase.candidate.sourceRef);
+              const blocked = (typeof shieldAt === 'number' && typeof baseAt === 'number' && shieldAt > baseAt);
+              if (!blocked) {
+                totalAc += add;
+              }
+            } else {
+              totalAc += add;
+            }
+          }
+        });
+
+      // MAGIC_BONUS adds to AC only for armor, shield, or accessory (items only)
+      if (containerType === 'ARMOR' || containerType === 'SHIELD' || containerType === 'ACCESSORY') {
+        effects
+          .filter(e => e?.type === 'MAGIC_BONUS')
+          .forEach(eff => {
+            const add = Number(eff?.properties?.bonus ?? 0);
+            if (!Number.isNaN(add)) {
+              const isShieldContainer = containerType === 'SHIELD';
+              if (isShieldContainer && chosenBase && chosenBase.candidate && chosenBase.candidate.shieldAllowed === false) {
+                const shieldAt = getShieldEquippedAt(containerRef);
+                const baseAt = getBaseEquippedAt(chosenBase.candidate.sourceKind, chosenBase.candidate.sourceRef);
+                const blocked = (typeof shieldAt === 'number' && typeof baseAt === 'number' && shieldAt > baseAt);
+                if (!blocked) {
+                  totalAc += add;
+                }
+              } else {
+                totalAc += add;
+              }
+            }
+          });
+      }
+    };
+
+    // Items
+    items.forEach(item => addBuffStatAndFlatFromContainer(getEffects(item), item.type, item));
+
+    // Spells (treat containerType as null; MAGIC_BONUS not applicable)
+    const passiveSpells = Array.isArray(allSpells) ? allSpells.filter(s => !!s?.isPassive) : [];
+    passiveSpells.forEach(spell => {
+      const effects = Array.isArray((spell as any)?.effects) ? (spell as any).effects : [];
+      addBuffStatAndFlatFromContainer(effects, null, spell);
+    });
+
+    // AC total trace removed
+    return totalAc;
+  }
+
+  handleSpellCast($event: RollEvent): void {
+    this.emitRollResults.emit({
+      type: $event.type,
+      description: $event.description
+    });
+  }
+
+  handleSkillCheck($event: RollEvent): void {
+    this.emitRollResults.emit({
+      type: $event.type,
+      description: $event.description
+    });
+  }
+
+  handleItemAdded(newItem: InventoryItem): void {
+    this.playerCardStateService.addItemToInventory(newItem);
+  }
+
+  handleSpellAdded(newSpell: any): void {
+    const currentCard = this.playerCardStateService.playerCard$();
+    if (!currentCard) return;
+    const currentSpells = Array.isArray(currentCard.spells) ? currentCard.spells : [];
+    const exists = currentSpells.some(s => s.id_suggestion === newSpell.id_suggestion);
+    if (exists) {
+      return;
+    }
+    const updatedSpells = [...currentSpells, newSpell];
+    this.playerCardStateService.updatePlayerCard({ ...currentCard, spells: updatedSpells });
+  }
+}

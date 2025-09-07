@@ -1,0 +1,60 @@
+@import "primeicons/primeicons.css";
+
+.sticky-sentinel {
+  height: 1px;
+}
+
+.effect-chip {
+  background-color: var(--primary-color);
+  color: var(--primary-color-text);
+  border-radius: 4px;
+  padding: 3px 8px;
+  display: inline-block;
+  margin: 0 2px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  user-select: none;
+}
+
+.effect-chip:hover {
+  background-color: #75dd9d;
+}
+
+.effect-chip .dice-text {
+  font-weight: bold;
+  background-color: rgba(12, 22, 160, 0.15);
+  padding: 2px 5px;
+  border-radius: 3px;
+  color: #d85656;
+}
+
+.dice-text {
+  color: #000000;
+  font-weight: 600;
+  font-family: 'Courier New', monospace;
+  background: rgba(33, 150, 243, 0.1);
+  padding: 0.15rem 0.3rem;
+  border-radius: 3px;
+  border: 1px solid rgba(33, 150, 243, 0.3);
+}
+
+/* Global chip styles for inline roll tokens injected via innerHTML */
+.roll-token {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  margin: 0 0.1rem;
+  border-radius: 12px;
+  background: #ffffff; /* make it distinct from assistant bubble */
+  color: #212529;
+  border: 1px solid #ced4da;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  user-select: none;
+}
+
+.roll-token:hover {
+  background: var(--primary-color, #007bff);
+  color: var(--primary-color-text, #ffffff);
+  border-color: transparent;
+  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
+}

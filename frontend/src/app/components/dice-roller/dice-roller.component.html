@@ -1,0 +1,7 @@
+<p-splitbutton
+  [label]="selectedDie()"
+  icon="pi pi-dice"
+  [styleClass]="styleClass()"
+  (onClick)="roll()"
+  [disabled]="disabled()"
+  [model]="menuItems"/>

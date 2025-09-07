@@ -1,0 +1,111 @@
+.spellbook-container {
+  position: relative;
+  padding-bottom: 3rem;
+}
+
+.item-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.item-top-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  min-width: 0;
+}
+
+.item-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.add-item-fab {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+
+  ::ng-deep .p-speeddial-button {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+.effect-chip {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  margin-right: 0.25rem;
+  border-radius: 12px;
+  background-color: var(--primary-50, #eef5ff);
+  color: var(--primary-700, #1f3b8f);
+}
+
+.dice-text {
+  color: var(--primary-color, #3f51b5);
+  font-weight: 600;
+}
+
+.charges-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.charges-label {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.charges-control {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+/* Equip pill styles (reused from inventory) */
+.equipped-badge.toggle-equip {
+  margin-left: 8px;
+  padding: 0.1rem 0.5rem;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: filter 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.equipped-badge.toggle-equip.equipped {
+  background: var(--green-100, #d1fae5);
+  color: var(--green-700, #047857);
+}
+
+.equipped-badge.toggle-equip.unequipped {
+  background: var(--gray-100, #f3f4f6);
+  color: var(--gray-700, #374151);
+}
+
+.equipped-badge.toggle-equip:hover,
+.equipped-badge.toggle-equip:focus {
+  filter: brightness(0.95);
+  outline: none;
+}

@@ -1,0 +1,60 @@
+import { Injectable, signal, WritableSignal } from '@angular/core';
+
+@Injectable({ providedIn: 'root' })
+export class PlayerPreferencesService {
+	private readonly STORAGE_KEY = 'PLAYER_PREFERENCES';
+	private readonly MAX_LEN = 4000;
+
+	private readonly defaultTemplate = [
+		'Make sure to make NPC names unique by giving them a name that fits their personality and the race of the NPC. Avoid names for new NPCs that are already listed in my notes. ',
+		'',
+		'FORBIDDEN NPC NAMES:',
+		'- Lyra',
+		'- Lira',
+		'- Elara',
+		'- Kael',
+		'- Kaelen',
+		'',
+		'Create a timestamp header with this format [HH:MM AM/PM (12H format)] | [Day of the Week], [Month] [Day], [Year] | [Current Location], using the Gregorian Calendar',
+		'Timestamp Interactions',
+		'- Dialogue: NPCs can reference the time of day, upcoming events, etc.',
+		'- Travel: Account for travel time',
+		'- Sleep: Account for sleep time. Elves trance for 4 hours a day'
+	].join('\n');
+
+	private readonly preferencesState: WritableSignal<string> = signal<string>('');
+
+	constructor() {
+		const stored = (typeof localStorage !== 'undefined') ? (localStorage.getItem(this.STORAGE_KEY) || '') : '';
+		const initial = (stored && stored.length > 0) ? stored : this.defaultTemplate;
+		this.preferencesState.set(this.clamp(initial));
+		this.persist();
+	}
+
+	preferences$() {
+		return this.preferencesState;
+	}
+
+	getPreferences(): string {
+		return this.preferencesState();
+	}
+
+	setPreferences(next: string): void {
+		const clamped = this.clamp(next || '');
+		this.preferencesState.set(clamped);
+		this.persist();
+	}
+
+	private clamp(text: string): string {
+		if (!text) return '';
+		return text.length > this.MAX_LEN ? text.slice(0, this.MAX_LEN) : text;
+	}
+
+	private persist(): void {
+		try {
+			if (typeof localStorage !== 'undefined') {
+				localStorage.setItem(this.STORAGE_KEY, this.preferencesState());
+			}
+		} catch {}
+	}
+} 

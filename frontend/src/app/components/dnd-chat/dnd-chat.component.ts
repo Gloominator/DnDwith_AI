@@ -1,0 +1,782 @@
+import {
+  AfterViewInit,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  NgZone,
+  OnInit, Signal,
+  signal,
+  ViewChild,
+  WritableSignal
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { delay, finalize, map, switchMap, take, tap } from 'rxjs/operators';
+import { ChatMessage, ChatService } from '../../api/chat.service';
+import { SessionStorageService } from '../../services/session-storage.service';
+import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
+import { PlayerCardComponent } from '../player-card/player-card.component';
+import { ButtonDirective, ButtonIcon, ButtonLabel } from 'primeng/button';
+import {
+  CORE_DM_BEHAVIOR,
+  FORMAT_JSON_RESPONSE,
+  RULES_DICE_AND_CHECKS,
+  TASK_CONTINUE_GAMEPLAY,
+  TASK_NEW_CAMPAIGN,
+  TASK_SUMMARIZE_HISTORY
+} from '../../shared/prompts/prompts';
+import { Observable, of } from 'rxjs';
+import { PlayerCard } from '../../shared/interfaces/player-card.interface';
+import { Tooltip } from 'primeng/tooltip';
+import { LoadingIndicatorComponent } from '../../shared/components/loading-indicator.component';
+import { PlayerCardStateService } from '../../services/player-card-state.service';
+import { AdventureSummary } from '../../shared/interfaces/sammery';
+import { PendingStatsService, PendingChangesState } from '../../services/pending-stats.service';
+import { PlayerPreferencesService } from '../../services/player-preferences.service';
+import { ConfirmPopup, ConfirmPopupModule } from 'primeng/confirmpopup';
+import { ConfirmationService } from 'primeng/api';
+import { RollOptionsPanelComponent, RollState } from '../../shared/components/roll-options-panel/roll-options-panel.component';
+import { RollRequestBusService, RollMode } from '../../services/roll-request-bus.service';
+import { skillsDictionary } from '../../shared/const/skills';
+
+@Component({
+  selector: 'app-dnd-chat',
+  imports: [
+    CommonModule,
+    FormsModule,
+    PlayerCardComponent,
+    ButtonDirective,
+    Tooltip,
+    ButtonLabel,
+    ButtonIcon,
+    LoadingIndicatorComponent,
+    ConfirmPopup,
+    ConfirmPopupModule,
+    RollOptionsPanelComponent
+  ],
+  templateUrl: './dnd-chat.component.html',
+  styleUrls: ['./dnd-chat.component.scss'],
+  standalone: true,
+  providers: [ConfirmationService]
+})
+export class DndChatComponent implements OnInit, AfterViewInit {
+  private chatService = inject(ChatService);
+  private destroyRef = inject(DestroyRef);
+  private zone: NgZone = inject(NgZone);
+  private sessionStorageService = inject(SessionStorageService);
+  private pendingStats = inject(PendingStatsService);
+  messages: ChatMessage[] = [];
+  userInput: string = '';
+  isLoading: WritableSignal<boolean> = signal(false);
+  isNewCampaign: WritableSignal<boolean> = signal(true)
+  instructions: string = '';
+  playerCardStateService: PlayerCardStateService = inject(PlayerCardStateService);
+  playerCard: Signal<PlayerCard | null> = this.playerCardStateService.playerCard$;
+  campaignSummary: Signal<AdventureSummary | null> = this.playerCardStateService.campaignSummary$;
+  private preferencesService = inject(PlayerPreferencesService);
+  private confirmationService = inject(ConfirmationService);
+  private rollBus = inject(RollRequestBusService);
+  // Debug switch to control console logging during investigation
+  private debug: boolean = true;
+
+  @ViewChild('messagesArea') private messagesArea!: ElementRef<HTMLDivElement>;
+
+  private pendingInlineRoll: { kind: 'skill'|'ability'; key: string } | null = null;
+
+  ngOnInit(): void {
+    this.checkCampaignHistory();
+  }
+
+  ngAfterViewInit(): void {
+    this.scrollToBottom();
+    this.setupInlineRollHandlers();
+  }
+
+  private setupInlineRollHandlers(): void {
+    const root = this.messagesArea?.nativeElement;
+    if (!root) return;
+    root.addEventListener('click', (ev: Event) => {
+      const el = (ev.target as HTMLElement)?.closest('.roll-token') as HTMLElement | null;
+      if (!el) return;
+      const cl = el.classList;
+      const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : '');
+      const key = Array.from(cl).find(c => c.startsWith('key-'))?.replace('key-', '') || '';
+      const modeCls = Array.from(cl).find(c => c.startsWith('mode-'))?.replace('mode-', '') || 'normal';
+      const mode = (modeCls.toUpperCase() as RollMode) || 'NORMAL';
+      if (!kind || !key) return;
+      if (kind === 'skill') this.rollBus.requestSkill(key, mode);
+      else this.rollBus.requestAbility(key, mode);
+    });
+
+    root.addEventListener('contextmenu', (ev: Event) => {
+      const el = (ev.target as HTMLElement)?.closest('.roll-token') as HTMLElement | null;
+      if (!el) return;
+      ev.preventDefault();
+      const cl = el.classList;
+      const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : '');
+      const key = Array.from(cl).find(c => c.startsWith('key-'))?.replace('key-', '') || '';
+      if (!kind || !key) return;
+      this.pendingInlineRoll = { kind: kind as 'skill'|'ability', key };
+      this.confirmationService.confirm({
+        target: el,
+        acceptVisible: false,
+        rejectVisible: false,
+        closable: true
+      });
+    });
+  }
+
+  onInlineRollMode(mode: RollState): void {
+    const req = this.pendingInlineRoll;
+    this.pendingInlineRoll = null;
+    if (!req) return;
+    const castMode = (mode || 'NORMAL') as RollMode;
+    if (req.kind === 'skill') this.rollBus.requestSkill(req.key, castMode);
+    else this.rollBus.requestAbility(req.key, castMode);
+    this.confirmationService.close();
+  }
+
+  onInlineRollPanelEmit(payload: { rollState: RollState; enabledToggleIds: string[] }): void {
+    // Future: extend roll bus to include enabledToggleIds; for now, just forward mode
+    this.onInlineRollMode(payload?.rollState || 'NORMAL');
+  }
+
+  private generateId(): string {
+    return Math.random().toString(36).substring(2, 9)
+  };
+
+  private pushMessage(message: ChatMessage): void {
+    const newMessage: ChatMessage = {
+      ...message,
+      id: this.generateId(),
+    };
+    this.messages.push(newMessage);
+    this.scrollToBottom();
+  }
+
+  private scrollToBottom(): void {
+    this.zone.runOutsideAngular(() => {
+      queueMicrotask(() => {
+        const el = this.messagesArea?.nativeElement;
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+    });
+  }
+
+  private wipeMessagesIds(): ChatMessage[] {
+    return this.messages.map(({content, role}) => ({content, role}))
+  }
+
+  private buildOutgoingHistory(): ChatMessage[] {
+    if (!this.campaignSummary()) {
+      return this.wipeMessagesIds()
+    }
+    const stringifySummery = JSON.stringify(this.campaignSummary());
+
+    const preparedMessages = this.wipeMessagesIds();
+    const unsummarised = preparedMessages.length % 10 || 10;
+    const tail = preparedMessages.slice(-unsummarised);
+
+    return [
+      { role: 'system', content: stringifySummery },
+      ...tail
+    ];
+  }
+
+  private checkCampaignHistory(): void {
+    this.isLoading.set(true);
+    const messagesHistory = this.getCampaignMessages();
+    this.isNewCampaign.set(!messagesHistory?.length);
+    if(messagesHistory?.length) {
+      this.messages = JSON.parse(messagesHistory) ?? [];
+    }
+    this.isLoading.set(false);
+  }
+
+  stripMarkdownJson(raw: string): string {
+    if (!raw) {
+      return '';
+    }
+    const match = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    return match ? match[1] : raw;
+  };
+
+  private getGameStartPrompts(): string {
+    return `
+      ${CORE_DM_BEHAVIOR}
+      ---
+      ${TASK_NEW_CAMPAIGN}
+      ---
+      ${FORMAT_JSON_RESPONSE}
+    `
+  }
+
+  private sendInstructionsAndStart(): void {
+    const initialSystem = `
+    ${CORE_DM_BEHAVIOR}
+    ---
+    ${TASK_NEW_CAMPAIGN}
+    ---
+    ${FORMAT_JSON_RESPONSE}
+
+    IMPORTANT: The JSON schema and output format rules are absolute and must never be violated.
+    Narrative style and content choices should follow Player Preferences where they conflict with other guidance.
+  `;
+
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 4000).trim();
+
+    const userPrompt = `
+    **Game Context:**
+    The player has provided these initial instructions: "${this.instructions}"
+  `;
+
+    const messages: ChatMessage[] = [
+      { role: 'system', content: initialSystem }
+    ];
+    if (preferences) {
+      messages.push({ role: 'system', content: `PLAYER PREFERENCES (override narrative guidance;
+      do not override JSON schema):\n${preferences}` });
+    }
+    messages.push({ role: 'user', content: userPrompt });
+
+    this.chatService.sendMessage(messages)
+      .pipe(
+        tap(result => this.parseMessage(result)),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isLoading.set(false))
+      )
+      .subscribe();
+  }
+
+  /**
+   * Save messages to session storage
+   */
+  private saveMessageToHistory(messages: string): void {
+    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.MESSAGES_HISTORY, messages);
+  }
+
+  private getCampaignMessages(): string | null {
+    return this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.MESSAGES_HISTORY);
+  }
+
+  private escapeHtml(text: string): string {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  private toHtmlBreaks(text: string): string {
+    return text.replace(/\\n|\n/g, '<br>').replace(/\t/g, '    ');
+  }
+
+  private normalizeEscapes(text: string): string {
+    if (!text) return '';
+    let s = text;
+    // Common escaped sequences to real characters
+    s = s.replace(/\\r\\n/g, '\n');
+    s = s.replace(/\\n/g, '\n');
+    s = s.replace(/\\t/g, '\t');
+    // Unescape quotes
+    s = s.replace(/\\"/g, '"').replace(/\\'/g, "'");
+    // Remove stray backslashes not part of known escapes (keep \\ and recognized ones)
+    s = s.replace(/\\(?![\\nrtbfv"'])/g, '');
+    return s;
+  }
+
+  private buildSkillRegex(): { regex: RegExp; map: Record<string,string> } {
+    const skills: Record<string, string> = {
+      'acrobatics': 'Acrobatics',
+      'animal_handling': 'Animal Handling',
+      'arcana': 'Arcana',
+      'athletics': 'Athletics',
+      'deception': 'Deception',
+      'history': 'History',
+      'insight': 'Insight',
+      'intimidation': 'Intimidation',
+      'investigation': 'Investigation',
+      'medicine': 'Medicine',
+      'nature': 'Nature',
+      'perception': 'Perception',
+      'performance': 'Performance',
+      'persuasion': 'Persuasion',
+      'religion': 'Religion',
+      'sleight_of_hand': 'Sleight of Hand',
+      'stealth': 'Stealth',
+      'survival': 'Survival'
+    };
+    const alternates: string[] = Object.values(skills)
+      .map(n => n.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'));
+    // Capture the skill name in group 1 and require a trailing check/test/roll word
+    const pattern = `(${alternates.join('|')})\\b\\s+(?:check|test|roll)\\b`;
+    return { regex: new RegExp(`\\b${pattern}`, 'gi'), map: skills };
+  }
+
+  private buildAbilityRegex() {
+    const abilities: Record<string, string[]> = {
+      'str': ['Strength', 'STR'],
+      'dex': ['Dexterity', 'DEX'],
+      'con': ['Constitution', 'CON'],
+      'int': ['Intelligence', 'INT'],
+      'wis': ['Wisdom', 'WIS'],
+      'cha': ['Charisma', 'CHA']
+    };
+    const flat = Object.values(abilities).flat().map(n => n.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'));
+    const pattern = `(?:${flat.join('|')})`;
+    // Require explicit check/test/roll after the ability word/abbr
+    return { abilities, regex: new RegExp(`\\b${pattern}\\s+(?:check|test|roll)\\b`, 'gi') };
+  }
+
+  private buildAbilitySkillPairRegex(): RegExp {
+    const abilityNames = ['Strength','Dexterity','Constitution','Intelligence','Wisdom','Charisma'];
+    const skillNames = ['Acrobatics','Animal Handling','Arcana','Athletics','Deception','History','Insight','Intimidation','Investigation','Medicine','Nature','Perception','Performance','Persuasion','Religion','Sleight of Hand','Stealth','Survival'];
+    const ab = abilityNames.map(n => n.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')).join('|');
+    const sk = skillNames.map(n => n.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')).join('|');
+    return new RegExp(`\\b(?:${ab})\\s*\\(\\s*(?:${sk})\\s*\\)`, 'gi');
+  }
+
+  private inferMode(around: string): RollMode {
+    const s = (around || '').toLowerCase();
+    if (/(with|at)\s+disadvantage|disadvantage\b/.test(s)) return 'DISADVANTAGE';
+    if (/(with|at)\s+advantage|advantage\b/.test(s)) return 'ADVANTAGE';
+    return 'NORMAL';
+  }
+
+  private renderToken(kind: 'skill'|'ability', key: string, label: string, mode: RollMode): string {
+    // Button-like inline element. Encode metadata in classes to avoid sanitizer stripping attributes.
+    const safe = this.escapeHtml(label);
+    const kindCls = kind === 'skill' ? 'kind-skill' : 'kind-ability';
+    const keyCls = `key-${key}`; // keys are lowercase with underscores
+    const modeCls = `mode-${mode.toLowerCase()}`;
+    return `<span class="roll-token ${kindCls} ${keyCls} ${modeCls}">${safe}</span>`;
+  }
+
+  formatMessageContent(content: string, role?: string): string {
+    if (!content) return '';
+    const normalizedRole = (role || '').trim().toLowerCase();
+    const isAssistant = normalizedRole === 'assistant';
+    let src = content;
+
+    // Normalize quotes trimming like original implementation
+    if (src.startsWith('"') && src.endsWith('"')) {
+      src = src.substring(1, src.length - 1);
+    }
+
+    // Normalize stray escape sequences before further processing
+    src = this.normalizeEscapes(src);
+
+    if (!isAssistant) {
+      return this.toHtmlBreaks(this.escapeHtml(src));
+    }
+
+    // Build regex helpers
+    const pairRegex = this.buildAbilitySkillPairRegex();
+    const { regex: skillRegex } = this.buildSkillRegex();
+    const { regex: abilityRegex, abilities } = this.buildAbilityRegex();
+
+    type InlineMatch = { start: number; end: number; html: string };
+    const matches: InlineMatch[] = [];
+    const addMatch = (start: number, end: number, html: string) => {
+      if (start < 0 || end <= start) return;
+      // Skip overlaps
+      const overlaps = matches.some(m => !(end <= m.start || start >= m.end));
+      if (!overlaps) matches.push({ start, end, html });
+    };
+
+    // 1) Ability(Skill) pairs — highest priority
+    {
+      let m: RegExpExecArray | null;
+      pairRegex.lastIndex = 0;
+      while ((m = pairRegex.exec(src)) !== null) {
+        const start = m.index;
+        const end = start + m[0].length;
+        const around = src.substring(Math.max(0, start - 40), Math.min(src.length, end + 40));
+        const mode = this.inferMode(around);
+        const rawSkillName = (m[0].match(/\(([^)]+)\)/)?.[1] || '').trim();
+        const skillNameNorm = rawSkillName.replace(/\s+/g, ' ').toLowerCase();
+        const keyMap: Record<string, string> = {
+          'Acrobatics': 'acrobatics',
+          'Animal Handling': 'animal_handling',
+          'Arcana': 'arcana',
+          'Athletics': 'athletics',
+          'Deception': 'deception',
+          'History': 'history',
+          'Insight': 'insight',
+          'Intimidation': 'intimidation',
+          'Investigation': 'investigation',
+          'Medicine': 'medicine',
+          'Nature': 'nature',
+          'Perception': 'perception',
+          'Performance': 'performance',
+          'Persuasion': 'persuasion',
+          'Religion': 'religion',
+          'Sleight of Hand': 'sleight_of_hand',
+          'Stealth': 'stealth',
+          'Survival': 'survival'
+        };
+        const keyMapLower: Record<string, string> = Object.fromEntries(
+          Object.entries(keyMap).map(([k, v]) => [k.toLowerCase(), v])
+        );
+        const key = keyMapLower[skillNameNorm];
+        if (!key) {
+          continue;
+        }
+        addMatch(start, end, this.renderToken('skill', key, m[0], mode));
+      }
+    }
+
+
+    {
+      let m: RegExpExecArray | null;
+      skillRegex.lastIndex = 0;
+      while ((m = skillRegex.exec(src)) !== null) {
+        const start = m.index;
+        const end = start + m[0].length;
+        const overlaps = matches.some(x => !(end <= x.start || start >= x.end));
+        if (overlaps) continue;
+        const around = src.substring(Math.max(0, start - 40), Math.min(src.length, end + 40));
+        const mode = this.inferMode(around);
+        const matchedSkill = (m[1] || '').toLowerCase();
+        const key = skillsDictionary[matchedSkill] || '';
+        if (!key) continue;
+        addMatch(start, end, this.renderToken('skill', key, m[0], mode));
+      }
+    }
+
+    {
+      let m: RegExpExecArray | null;
+      abilityRegex.lastIndex = 0;
+      while ((m = abilityRegex.exec(src)) !== null) {
+        const start = m.index;
+        const end = start + m[0].length;
+        const overlaps = matches.some(x => !(end <= x.start || start >= x.end));
+        if (overlaps) continue;
+        const around = src.substring(Math.max(0, start - 40), Math.min(src.length, end + 40));
+        const mode = this.inferMode(around);
+        const raw = m[0].replace(/\s+(check|test|roll)$/i, '').toUpperCase();
+        const key = Object.entries(abilities).find(([k, arr]) => arr.some(n => n.toUpperCase() === raw))?.[0] || '';
+        if (!key) continue;
+        addMatch(start, end, this.renderToken('ability', key, m[0], mode));
+      }
+    }
+
+    // Build final HTML: concatenate escaped gaps + raw tokens
+    matches.sort((a, b) => a.start - b.start);
+    let cursor = 0;
+    let out = '';
+    for (const m of matches) {
+      if (cursor < m.start) {
+        out += this.escapeHtml(src.slice(cursor, m.start));
+      }
+      out += m.html;
+      cursor = m.end;
+    }
+    if (cursor < src.length) {
+      out += this.escapeHtml(src.slice(cursor));
+    }
+
+    out = out.replace(/\n|\\n/g, '<br>').replace(/\t/g, '    ');
+    return out;
+  }
+
+  private getBasePrompt(): string {
+    return `
+      ${CORE_DM_BEHAVIOR}
+      ---
+      ${RULES_DICE_AND_CHECKS}
+      ---
+      ${TASK_CONTINUE_GAMEPLAY}
+      ---
+      ${FORMAT_JSON_RESPONSE}
+    `
+  }
+
+  sendMessage(): void {
+    if (!this.userInput.trim()) return;
+
+    // Ensure no ambiguity: commit any pending stat changes before serializing state
+    this.pendingStats.acceptAll();
+
+    this.pushMessage({
+      content: this.userInput,
+      role: 'user'
+    });
+
+    this.userInput = '';
+    this.isLoading.set(true);
+
+    const systemPrompt = `
+      ${this.getBasePrompt()}
+      \nIMPORTANT: The JSON schema and output format rules are absolute and must never be violated.
+      Narrative style and content choices should follow Player Preferences where they conflict with other guidance.
+    `;
+
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 4000).trim();
+
+    const userPrompt = `
+      Player current playerCard state -> ${JSON.stringify(this.playerCard())}
+      ---
+      **Game Context (History):**
+      ${JSON.stringify(this.buildOutgoingHistory())}
+      ---
+      Previous summery: ${this.campaignSummary()}
+    `;
+
+    const messages: ChatMessage[] = [
+      { role: 'system', content: systemPrompt }
+    ];
+
+    if (preferences) {
+      messages.push({ role: 'system', content: `PLAYER PREFERENCES (override narrative guidance; do not override JSON schema):\n${preferences}` });
+    }
+
+    messages.push({ role: 'user', content: userPrompt });
+
+    if(this.messages?.length < 20) {
+      messages.push({ role: 'system', content: TASK_NEW_CAMPAIGN });
+    }
+
+    this.chatService.sendMessage(messages)
+      .pipe(
+        tap(result => this.parseMessage(result)),
+        switchMap(result => {
+          const count = this.messages?.length ?? 0;
+          return this.resolveGenerateSummeryObservble(count, result);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isLoading.set(false))
+      )
+      .subscribe();
+  }
+
+  private resolveGenerateSummeryObservble(count: number, result: ChatMessage): Observable<ChatMessage> {
+    return count !== 0 && (count - 1) % 10 === 0
+      ? this.generateSummery(result)
+      : of(result);
+  }
+
+  private parseMessage(result: {content: string, role: string}): void {
+    this.pendingStats.acceptAll();
+
+    const rawContent = this.stripMarkdownJson(result?.content);
+    console.log('Raw content length:', rawContent.length);
+    console.log('Raw content preview:', rawContent.substring(0, 200));
+    console.log('Raw content end:', rawContent.substring(rawContent.length - 200));
+    
+    try {
+      const parsedAnswer = JSON.parse(rawContent);
+
+      this.pushMessage({
+        content: parsedAnswer.message,
+        role: result.role
+      });
+
+      const newCardFromAI = parsedAnswer.playerCard;
+      const currentCard = this.playerCard();
+      const finalUpdatedCard = { ...currentCard } as PlayerCard;
+
+      // Only update player card if newCardFromAI is not null
+      if (newCardFromAI) {
+        Object.assign(finalUpdatedCard, {
+          name: newCardFromAI.name,
+          race: newCardFromAI.race,
+          class: newCardFromAI.class,
+          level: newCardFromAI.level,
+          skills: newCardFromAI.skills,
+          abilities: newCardFromAI.abilities,
+          notes: newCardFromAI.notes,
+          isUpdated: newCardFromAI.isUpdated,
+        });
+        if (typeof newCardFromAI?.chargesLog === 'string') {
+          (finalUpdatedCard as any).chargesLog = newCardFromAI.chargesLog;
+        }
+
+        if (newCardFromAI.loot !== 'SAME') {
+          finalUpdatedCard.loot = newCardFromAI.loot;
+        }
+        if (newCardFromAI.spells !== 'SAME') {
+          const normalizedSpells = Array.isArray(newCardFromAI.spells)
+            ? newCardFromAI.spells.map((s: any) => {
+                if (!s || typeof s !== 'object') return s;
+                const n: any = { ...s };
+                if (typeof n.level !== 'number') n.level = 0;
+                if (typeof n.isPassive !== 'boolean') n.isPassive = true;
+                if (n.isPassive) delete n.castType;
+                if (!Array.isArray(n.effects)) {
+                  const propsEffects = n?.properties?.effects;
+                  n.effects = Array.isArray(propsEffects) ? propsEffects : [];
+                }
+                return n;
+              })
+            : [];
+          finalUpdatedCard.spells = normalizedSpells;
+        }
+      }
+
+      if (!currentCard) {
+        if (newCardFromAI?.hp) {
+          finalUpdatedCard.hp = { current: newCardFromAI.hp.current, maximum: newCardFromAI.hp.maximum };
+        }
+        if (typeof newCardFromAI?.exp === 'number') {
+          finalUpdatedCard.exp = newCardFromAI.exp;
+        }
+        if (typeof newCardFromAI?.currency === 'number') {
+          finalUpdatedCard.currency = newCardFromAI.currency;
+        }
+        if (typeof newCardFromAI?.hpLog === 'string') {
+          finalUpdatedCard.hpLog = newCardFromAI.hpLog;
+        }
+        if (typeof newCardFromAI?.expLog === 'string') {
+          finalUpdatedCard.expLog = newCardFromAI.expLog;
+        }
+        if (typeof newCardFromAI?.currencyLog === 'string') {
+          finalUpdatedCard.currencyLog = newCardFromAI.currencyLog;
+        }
+        if (typeof newCardFromAI?.chargesLog === 'string') {
+          (finalUpdatedCard as any).chargesLog = newCardFromAI.chargesLog;
+        }
+      } else {
+        if (!currentCard.hp && newCardFromAI?.hp) {
+          finalUpdatedCard.hp = { current: newCardFromAI.hp.current, maximum: newCardFromAI.hp.maximum };
+          if (typeof newCardFromAI?.hpLog === 'string') {
+            finalUpdatedCard.hpLog = newCardFromAI.hpLog;
+          }
+        }
+        if (typeof currentCard.exp !== 'number' && typeof newCardFromAI?.exp === 'number') {
+          finalUpdatedCard.exp = newCardFromAI.exp;
+          if (typeof newCardFromAI?.expLog === 'string') {
+            finalUpdatedCard.expLog = newCardFromAI.expLog;
+          }
+        }
+        if (typeof currentCard.currency !== 'number' && typeof newCardFromAI?.currency === 'number') {
+          finalUpdatedCard.currency = newCardFromAI.currency;
+          if (typeof newCardFromAI?.currencyLog === 'string') {
+            finalUpdatedCard.currencyLog = newCardFromAI.currencyLog;
+          }
+        }
+        if (typeof (currentCard as any).chargesLog !== 'string' && typeof newCardFromAI?.chargesLog === 'string') {
+          (finalUpdatedCard as any).chargesLog = newCardFromAI.chargesLog;
+        }
+      }
+
+      const pending: PendingChangesState = {};
+
+      const getTop = (log: string | undefined | null) => (log || '').split('\n').filter(Boolean)[0]?.trim();
+
+      if (newCardFromAI?.hp && currentCard?.hp) {
+        const nextHp = newCardFromAI.hp;
+        const oldHp = currentCard.hp;
+        if (nextHp.current !== oldHp.current || nextHp.maximum !== oldHp.maximum) {
+          const currentTop = getTop(currentCard?.hpLog);
+          const aiTop = getTop(newCardFromAI?.hpLog);
+          pending.hp = { old: { current: oldHp.current, maximum: oldHp.maximum }, next: { current: nextHp.current, maximum: nextHp.maximum } };
+          if (aiTop && aiTop !== currentTop) {
+            pending.hp.logLine = aiTop;
+          }
+        }
+      }
+      if (typeof newCardFromAI?.exp === 'number' && typeof currentCard?.exp === 'number') {
+        if (newCardFromAI.exp !== currentCard.exp) {
+          const currentTop = getTop(currentCard?.expLog);
+          const aiTop = getTop(newCardFromAI?.expLog);
+          pending.exp = { old: currentCard.exp, next: newCardFromAI.exp };
+          if (aiTop && aiTop !== currentTop) {
+            pending.exp.logLine = aiTop;
+          }
+        }
+      }
+      if (typeof newCardFromAI?.currency === 'number' && typeof currentCard?.currency === 'number') {
+        if (newCardFromAI.currency !== currentCard.currency) {
+          const currentTop = getTop(currentCard?.currencyLog);
+          const aiTop = getTop(newCardFromAI?.currencyLog);
+          pending.currency = { old: currentCard.currency, next: newCardFromAI.currency };
+          if (aiTop && aiTop !== currentTop) {
+            pending.currency.logLine = aiTop;
+          }
+        }
+      }
+
+      this.playerCardStateService.updatePlayerCard(finalUpdatedCard as PlayerCard);
+
+      if (pending.hp || pending.exp || pending.currency) {
+        this.pendingStats.propose(pending);
+      }
+
+      this.saveMessageToHistory(JSON.stringify(this.messages));
+    } catch (error) {
+      console.error('Error parsing AI response:', error);
+      console.error('Raw content that failed to parse:', rawContent);
+      console.error('Result object:', result);
+      this.messages.push({
+        content: "Unfortunately, an error occurred. Please, repeat your answer.",
+        role: result.role
+      });
+    }
+  }
+
+  startEditing(messageId: string): void {
+    const message = this.messages.find(m => m.id === messageId);
+    if (message) {
+      this.messages.forEach(m => m.isEditing = false);
+      message.isEditing = true;
+    }
+  }
+
+  cancelEdit(messageToUpdate: ChatMessage): void {
+    messageToUpdate.isEditing = false;
+  }
+
+  saveEdit(messageToUpdate: ChatMessage, newContent: string): void {
+    messageToUpdate.content = newContent;
+    messageToUpdate.isEditing = false;
+    this.saveMessageToHistory(JSON.stringify(this.messages));
+  }
+
+  private generateSummery(message: ChatMessage): Observable<ChatMessage> {
+    const existingSummary = this.campaignSummary() ?? '';
+    this.isLoading.set(false);
+
+    const summarizationPrompt = `
+    ${TASK_SUMMARIZE_HISTORY}
+    ---
+    ${JSON.stringify(this.messages)}
+    ---
+    **Data for Summarization:**
+
+    Previous Summary
+    ${existingSummary || 'No previous summary.'}
+  `;
+
+    return this.chatService.getSummarize([{ role: 'user', content: summarizationPrompt }])
+      .pipe(
+        delay(1000),
+        take(1),
+        tap(result => {
+          this.playerCardStateService.parseAndSaveSummery(result.content);
+        }),
+        map(() => message),
+      )
+  }
+
+  prepareInstructions(): void {
+    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, this.makeCompactId());
+    this.isNewCampaign.set(false);
+    this.sendInstructionsAndStart();
+  }
+
+  makeCompactId(date = new Date()): string {
+    return date.getTime().toString(36);
+  }
+
+  setDiceRollResult(rollEvent: {[key: string]: string}): void {
+    const newRollMarker = `${rollEvent.description}.`;
+
+    this.userInput = this.userInput.trim()
+      ? `${this.userInput.trim()} ${newRollMarker}`
+      : newRollMarker;
+  }
+}

@@ -1,0 +1,223 @@
+:host ::ng-deep {
+  .inventory-container {
+    font-family: Arial, sans-serif;
+    border: 1px solid #ccc;
+    padding: 15px;
+    border-radius: 8px;
+    background-color: #f9f9f9;
+    position: relative;
+  }
+
+  .inventory-container h2 {
+    text-align: center;
+    color: #333;
+    margin-top: 0;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 10px;
+  }
+
+  .item-info {
+    display: flex;
+    gap: 10px;
+  }
+
+  .empty-inventory {
+    text-align: center;
+    color: #777;
+    padding: 20px;
+  }
+
+  .inventory-section {
+    margin-bottom: 20px;
+  }
+
+  .inventory-section h3 {
+    color: #555;
+    font-size: 1.1em;
+    margin-bottom: 10px;
+    border-bottom: 1px dashed #ddd;
+    padding-bottom: 5px;
+  }
+
+  .item-list {
+    list-style-type: none;
+    padding-left: 0;
+  }
+
+  .item-entry {
+    display: flex;
+    flex-direction: column; /* charges below */
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px 5px;
+    border-bottom: 1px solid #eee;
+    transition: background-color 0.2s ease-in-out;
+  }
+
+  .item-entry:last-child {
+    border-bottom: none;
+  }
+
+  .item-entry:hover {
+    background-color: #f0f0f0;
+  }
+
+  .item-top-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between; /* keep on one line */
+    width: 100%;
+    gap: 12px;
+    min-width: 0; /* allow inner flexes to shrink */
+  }
+
+  .item-info {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .item-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+
+  .item-name {
+    color: #444;
+    font-weight: bold;
+  }
+
+  /* Turn badge into a button-like pill while keeping look */
+  .equipped-badge.toggle-equip {
+    margin-left: 8px;
+    padding: 0.1rem 0.5rem;
+    border-radius: 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: filter 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .equipped-badge.toggle-equip.equipped {
+    background: var(--green-100, #d1fae5);
+    color: var(--green-700, #047857);
+  }
+
+  .equipped-badge.toggle-equip.unequipped {
+    background: var(--gray-100, #f3f4f6);
+    color: var(--gray-700, #374151);
+  }
+
+  .equipped-badge.toggle-equip:hover,
+  .equipped-badge.toggle-equip:focus {
+    filter: brightness(0.95);
+    outline: none;
+  }
+
+  .item-quantity {
+    font-size: 0.9em;
+    color: #777;
+    margin-left: 5px;
+  }
+
+  .tooltip-container {
+    position: relative;
+    display: inline-block;
+    margin-left: 8px;
+  }
+
+  .info-icon {
+    cursor: help;
+    color: #007bff;
+    font-weight: bold;
+    border: 1px solid #007bff;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 0.8em;
+    user-select: none;
+  }
+
+  .tooltip-text {
+    visibility: hidden;
+    width: 220px;
+    background-color: #333;
+    color: #fff;
+    text-align: left;
+    border-radius: 6px;
+    padding: 8px;
+    position: absolute;
+    z-index: 1;
+    bottom: 125%;
+    left: 50%;
+    margin-left: -110px;
+    opacity: 0;
+    transition: opacity 0.3s;
+    font-size: 0.9em;
+    font-weight: normal;
+    line-height: 1.4;
+    box-shadow: 0 0 5px rgba(0,0,0,0.2);
+  }
+
+  .section-wrapper {
+    position: relative;
+  }
+
+  .tooltip-text::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    margin-left: -5px;
+    border-width: 5px;
+    border-style: solid;
+    border-color: #333 transparent transparent transparent;
+  }
+
+  .tooltip-container:hover .tooltip-text {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  /* Charges row */
+  .charges-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .charges-label {
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .charges-control {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+
+  .p-speeddial-action {
+    border: 2px solid var(--primary-color);
+    box-shadow: 0 0 5px rgba(0, 123, 255, 0.5);
+  }
+}
+
+.add-item-fab {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 22px);
+}

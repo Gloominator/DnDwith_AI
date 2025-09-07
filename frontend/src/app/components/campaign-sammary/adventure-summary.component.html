@@ -1,0 +1,35 @@
+<div class="summary-container">
+  <div class="summary-header">
+    <h4>Adventure Summary</h4>
+    <div class="header-actions">
+      <button
+        [disabled]="!summaryData()"
+        pButton
+        label="Edit"
+        class="p-button-sm p-button-outlined"
+        (click)="openEditModal()">
+      </button>
+    </div>
+  </div>
+
+  <form [formGroup]="summaryForm">
+    <p-tabs [(value)]="selectedTab">
+      <p-tablist>
+        <p-tab value="general">General</p-tab>
+        <p-tab value="characters">Characters</p-tab>
+        <p-tab value="notes">Notes</p-tab>
+      </p-tablist>
+      <p-tabpanels>
+        <p-tabpanel value="general">
+          <p class="summary-text">{{ summaryData()?.adventureHistory || 'No summary yet.' }}</p>
+        </p-tabpanel>
+        <p-tabpanel value="characters">
+          <p class="summary-text">{{ summaryData()?.keyRelationships || 'No character interactions recorded.' }}</p>
+        </p-tabpanel>
+        <p-tabpanel value="notes">
+          <p class="summary-text">{{ summaryData()?.importantDecisions || 'No additional notes.' }}</p>
+        </p-tabpanel>
+      </p-tabpanels>
+    </p-tabs>
+  </form>
+</div>

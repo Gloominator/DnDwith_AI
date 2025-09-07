@@ -1,0 +1,91 @@
+# ---- General ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Temp files
+*.tmp
+*.bak
+*.swp
+*.swo
+
+# Environment files
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Caches
+.cache/
+.parcel-cache/
+.turbo/
+.pnpm-store/
+.eslintcache
+*.tsbuildinfo
+
+# ---- IDEs & Editors ----
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+out/
+.sts4-cache/
+
+# VS Code Local History
+.history/
+
+# ---- Java / Maven ----
+# Build output
+/target/
+# Also match nested Maven modules
+target/
+# Compiled classes
+*.class
+hs_err_pid*
+replay_pid*
+
+# Spring static resources (frontend build output)
+src/main/resources/static/
+
+# ---- Node / Angular ----
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# npm config
+.npmrc
+
+# Build artifacts
+/dist/
+/coverage/
+dist/
+coverage/
+frontend/dist/
+frontend/coverage/
+.angular/
+frontend/.angular/
+frontend/.eslintcache
+
+# ---- Cloudflare Wrangler ----
+.wrangler/
+
+# ---- OS-specific ----
+# Windows
+$RECYCLE.BIN/
+# macOS
+.AppleDouble
+.LSOverride
+
+# SASS cache
+.sass-cache/

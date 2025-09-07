@@ -1,0 +1,110 @@
+@if(isNewCampaign()) {
+  <h3>Instructions</h3>
+  <div class="input-area">
+      <textarea
+        [(ngModel)]="instructions"
+        (keyup.enter)="sendMessage()"
+        placeholder="Here you can provide instruction for your master"
+        rows="3"
+      ></textarea>
+    <button
+      (click)="prepareInstructions()"
+      [disabled]="isLoading() || !instructions.trim()">
+      Send instructions and start
+    </button>
+  </div>
+} @else {
+  <div class="layout">
+    <div class="card-container">
+      <app-player-card
+        [playerCard]="playerCard()"
+        [campaignSummary]="campaignSummary()"
+        (emitRollResults)="setDiceRollResult($event)"
+      />
+    </div>
+    <div class="chat-container">
+      <div class="messages-area" #messagesArea>
+        @for(message of messages; track message) {
+          <div class="message" [ngClass]="message.role">
+
+            @if (!message.isEditing) {
+              <div class="message-content">
+                <strong class="role-label">{{ message.role === 'user' ? 'You' : 'Master' }}:</strong>
+                <p [innerHTML]="formatMessageContent(message.content, message.role)"></p>
+              </div>
+
+              @if ($index === messages.length - 1 || $index === messages.length - 2) {
+                <button
+                  [disabled]="isLoading()"
+                  pButton
+                  type="button"
+                  pButtonIcon="pi pi-pencil"
+                  class="p-button-text p-button-rounded edit-btn"
+                  (click)="startEditing(message.id)"
+                  pTooltip="Edit"
+                  tooltipPosition="left"
+                ><i class="pi pi-pencil"></i></button>
+              }
+            }
+
+            @if (message.isEditing) {
+              <div class="edit-area">
+                <textarea
+                  #editTextarea
+                  [value]="message.content"
+                  class="edit-textarea"
+                  rows="10"
+                ></textarea>
+                <div class="edit-controls">
+                  <button
+                    pButton
+                    type="button"
+                    pButtonLabel="Save"
+                    pButtonIcon="pi pi-check"
+                    class="p-button-success p-button-sm"
+                    (click)="saveEdit(message, editTextarea.value)"
+                  ><i class="pi pi-check"></i></button>
+                  <button
+                    pButton
+                    type="button"
+                    pButtonLabel="Cancel"
+                    pButtonIcon="pi pi-times"
+                    class="p-button-secondary p-button-sm"
+                    (click)="cancelEdit(message)"
+                  ><i class="pi pi-times"></i></button>
+                </div>
+              </div>
+            }
+
+          </div>
+        }
+        @if(isLoading()) {
+          <div class="message assistant">
+            <div class="message-content-loader">
+              <app-loading-indicator [label]="'Master:'" />
+            </div>
+          </div>
+        }
+      </div>
+      <p-confirmpopup>
+        <ng-template #content let-message>
+          <app-roll-options-panel (rollEmit)="onInlineRollPanelEmit($event)"/>
+        </ng-template>
+      </p-confirmpopup>
+      <div class="input-area">
+        <textarea
+          [(ngModel)]="userInput"
+          (keyup.enter)="sendMessage()"
+          placeholder="What is your next move?"
+          rows="3"
+        ></textarea>
+        <button
+          pButton
+          (click)="sendMessage()"
+          [disabled]="isLoading() || !userInput.trim()">
+          Send
+        </button>
+      </div>
+    </div>
+  </div>
+}
