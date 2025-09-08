@@ -57,7 +57,7 @@ public class AIService {
             
             // Fallback to implicit caching with systemInstruction
             String systemPrompt = buildChatSystemPrompt(cachedPreferences);
-            String geminiResponse = callGeminiAPI(systemPrompt, userPrompt);
+            String geminiResponse = callGeminiAPIForChat(systemPrompt, userPrompt);
             
             // The response should already be a valid JSON string from Gemini
             return geminiResponse;
@@ -79,7 +79,7 @@ public class AIService {
         try {
             String systemPrompt = buildSummarySystemPrompt();
             String userPrompt = buildSummaryUserPrompt(messages);
-            String geminiResponse = callGeminiAPI(systemPrompt, userPrompt);
+            String geminiResponse = callGeminiAPIForSummary(systemPrompt, userPrompt);
             
             return geminiResponse;
             
@@ -127,6 +127,70 @@ public class AIService {
                 throw new RuntimeException("Gemini response was truncated or empty");
             }
             
+            return extractedContent;
+        }
+    }
+
+    private String callGeminiAPIForChat(String systemPrompt, String userPrompt) throws IOException {
+        String requestBody = buildGeminiRequestBodyWithChatSchema(systemPrompt, userPrompt, 0.8);
+        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+
+        log.info("=== GEMINI API CALL DEBUG ===");
+        log.info("API URL: {}", geminiConfig.getUrl());
+        log.info("Request body length: {}", requestBody.length());
+        log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
+        log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+        log.info("Estimated system prompt tokens: ~{}", estimateTokens(systemPrompt));
+        log.info("Estimated user prompt tokens: ~{}", estimateTokens(userPrompt));
+
+        Request request = new Request.Builder()
+                .url(fullUrl)
+                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
+                .addHeader("Content-Type", "application/json")
+                .build();
+
+        try (Response response = okHttpClient.newCall(request).execute()) {
+            if (!response.isSuccessful()) {
+                throw new IOException("Unexpected response code: " + response);
+            }
+
+            String responseBody = response.body().string();
+            String extractedContent = extractContentFromGeminiResponse(responseBody);
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini response was truncated or empty");
+            }
+            return extractedContent;
+        }
+    }
+
+    private String callGeminiAPIForSummary(String systemPrompt, String userPrompt) throws IOException {
+        String requestBody = buildGeminiRequestBodyWithSummarySchema(systemPrompt, userPrompt);
+        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+
+        log.info("=== GEMINI API CALL DEBUG ===");
+        log.info("API URL: {}", geminiConfig.getUrl());
+        log.info("Request body length: {}", requestBody.length());
+        log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
+        log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+        log.info("Estimated system prompt tokens: ~{}", estimateTokens(systemPrompt));
+        log.info("Estimated user prompt tokens: ~{}", estimateTokens(userPrompt));
+
+        Request request = new Request.Builder()
+                .url(fullUrl)
+                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
+                .addHeader("Content-Type", "application/json")
+                .build();
+
+        try (Response response = okHttpClient.newCall(request).execute()) {
+            if (!response.isSuccessful()) {
+                throw new IOException("Unexpected response code: " + response);
+            }
+
+            String responseBody = response.body().string();
+            String extractedContent = extractContentFromGeminiResponse(responseBody);
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini response was truncated or empty");
+            }
             return extractedContent;
         }
     }
@@ -212,7 +276,7 @@ public class AIService {
         
         requestBody.set("contents", contents);
         
-        // Add generation config for better D&D responses
+        // Add generation config (no schema here; used by generic calls like JSON repair)
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", 0.8);
         generationConfig.put("maxOutputTokens", 16000); // Increased for rich D&D storytelling (+4000 from 12000)
@@ -252,6 +316,39 @@ public class AIService {
 
         return objectMapper.writeValueAsString(requestBody);
     }
+
+    private String buildGeminiRequestBodyWithChatSchema(String systemPrompt, String userPrompt, double temperature) throws JsonProcessingException {
+        var requestBody = objectMapper.createObjectNode();
+        var contents = objectMapper.createArrayNode();
+
+        var systemInstruction = objectMapper.createObjectNode();
+        var systemParts = objectMapper.createArrayNode();
+        var systemPart = objectMapper.createObjectNode();
+        systemPart.put("text", systemPrompt);
+        systemParts.add(systemPart);
+        systemInstruction.set("parts", systemParts);
+        requestBody.set("systemInstruction", systemInstruction);
+
+        var userContent = objectMapper.createObjectNode();
+        var userParts = objectMapper.createArrayNode();
+        var userPart = objectMapper.createObjectNode();
+        userPart.put("text", userPrompt);
+        userParts.add(userPart);
+        userContent.set("parts", userParts);
+        userContent.put("role", "user");
+        contents.add(userContent);
+
+        requestBody.set("contents", contents);
+
+        var generationConfig = objectMapper.createObjectNode();
+        generationConfig.put("temperature", temperature);
+        generationConfig.put("maxOutputTokens", 16000);
+        generationConfig.put("response_mime_type", "application/json");
+        generationConfig.set("response_schema", buildChatResponseSchema());
+        requestBody.set("generationConfig", generationConfig);
+
+        return objectMapper.writeValueAsString(requestBody);
+    }
     
     private String buildGeminiRequestBodyWithCache(String cachedContentName, String userPrompt) throws JsonProcessingException {
         var requestBody = objectMapper.createObjectNode();
@@ -275,9 +372,194 @@ public class AIService {
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", 0.8);
         generationConfig.put("maxOutputTokens", 16000);
+        generationConfig.put("response_mime_type", "application/json");
+        generationConfig.set("response_schema", buildChatResponseSchema());
         requestBody.set("generationConfig", generationConfig);
         
         return objectMapper.writeValueAsString(requestBody);
+    }
+
+    private String buildGeminiRequestBodyWithSummarySchema(String systemPrompt, String userPrompt) throws JsonProcessingException {
+        var requestBody = objectMapper.createObjectNode();
+        var contents = objectMapper.createArrayNode();
+
+        var systemInstruction = objectMapper.createObjectNode();
+        var systemParts = objectMapper.createArrayNode();
+        var systemPart = objectMapper.createObjectNode();
+        systemPart.put("text", systemPrompt);
+        systemParts.add(systemPart);
+        systemInstruction.set("parts", systemParts);
+        requestBody.set("systemInstruction", systemInstruction);
+
+        var userContent = objectMapper.createObjectNode();
+        var userParts = objectMapper.createArrayNode();
+        var userPart = objectMapper.createObjectNode();
+        userPart.put("text", userPrompt);
+        userParts.add(userPart);
+        userContent.set("parts", userParts);
+        userContent.put("role", "user");
+        contents.add(userContent);
+
+        requestBody.set("contents", contents);
+
+        var generationConfig = objectMapper.createObjectNode();
+        generationConfig.put("temperature", 0.3);
+        generationConfig.put("maxOutputTokens", 4000);
+        generationConfig.put("response_mime_type", "application/json");
+        generationConfig.set("response_schema", buildSummaryResponseSchema());
+        requestBody.set("generationConfig", generationConfig);
+
+        return objectMapper.writeValueAsString(requestBody);
+    }
+
+    private JsonNode buildChatResponseSchema() {
+        var schema = objectMapper.createObjectNode();
+        schema.put("type", "OBJECT");
+        schema.put("additionalProperties", false);
+
+        var required = objectMapper.createArrayNode();
+        required.add("message");
+        schema.set("required", required);
+
+        var properties = objectMapper.createObjectNode();
+
+        var message = objectMapper.createObjectNode();
+        message.put("type", "STRING");
+        properties.set("message", message);
+
+        var playerCard = objectMapper.createObjectNode();
+        playerCard.put("type", "OBJECT");
+        playerCard.put("additionalProperties", false);
+
+        var pcProps = objectMapper.createObjectNode();
+
+        var hp = objectMapper.createObjectNode();
+        hp.put("type", "OBJECT");
+        hp.put("additionalProperties", false);
+        var hpReq = objectMapper.createArrayNode();
+        hpReq.add("current");
+        hpReq.add("maximum");
+        hp.set("required", hpReq);
+        var hpProps = objectMapper.createObjectNode();
+        var hpCurrent = objectMapper.createObjectNode();
+        hpCurrent.put("type", "NUMBER");
+        var hpMaximum = objectMapper.createObjectNode();
+        hpMaximum.put("type", "NUMBER");
+        hpProps.set("current", hpCurrent);
+        hpProps.set("maximum", hpMaximum);
+        hp.set("properties", hpProps);
+        pcProps.set("hp", hp);
+
+        var simpleString = (java.util.function.Supplier<JsonNode>) () -> {
+            var n = objectMapper.createObjectNode();
+            n.put("type", "STRING");
+            return n;
+        };
+        var simpleNumber = (java.util.function.Supplier<JsonNode>) () -> {
+            var n = objectMapper.createObjectNode();
+            n.put("type", "NUMBER");
+            return n;
+        };
+        var simpleBoolean = (java.util.function.Supplier<JsonNode>) () -> {
+            var n = objectMapper.createObjectNode();
+            n.put("type", "BOOLEAN");
+            return n;
+        };
+
+        pcProps.set("hpLog", simpleString.get());
+        pcProps.set("currency", simpleNumber.get());
+        pcProps.set("currencyLog", simpleString.get());
+        pcProps.set("chargesLog", simpleString.get());
+        pcProps.set("name", simpleString.get());
+        pcProps.set("race", simpleString.get());
+        pcProps.set("class", simpleString.get());
+        pcProps.set("level", simpleNumber.get());
+        pcProps.set("exp", simpleNumber.get());
+        pcProps.set("expLog", simpleString.get());
+
+        var skills = objectMapper.createObjectNode();
+        skills.put("type", "OBJECT");
+        var skillsAp = objectMapper.createObjectNode();
+        skillsAp.put("type", "NUMBER");
+        skills.set("additionalProperties", skillsAp);
+        pcProps.set("skills", skills);
+
+        var abilities = objectMapper.createObjectNode();
+        abilities.put("type", "OBJECT");
+        abilities.put("additionalProperties", false);
+        var abReq = objectMapper.createArrayNode();
+        abReq.add("str");
+        abReq.add("dex");
+        abReq.add("con");
+        abReq.add("int");
+        abReq.add("wis");
+        abReq.add("cha");
+        abilities.set("required", abReq);
+        var abProps = objectMapper.createObjectNode();
+        abProps.set("str", simpleNumber.get());
+        abProps.set("dex", simpleNumber.get());
+        abProps.set("con", simpleNumber.get());
+        abProps.set("int", simpleNumber.get());
+        abProps.set("wis", simpleNumber.get());
+        abProps.set("cha", simpleNumber.get());
+        abilities.set("properties", abProps);
+        pcProps.set("abilities", abilities);
+
+        pcProps.set("notes", simpleString.get());
+        pcProps.set("isUpdated", simpleBoolean.get());
+
+        var loot = objectMapper.createObjectNode();
+        loot.put("type", "ARRAY");
+        var lootItems = objectMapper.createObjectNode();
+        lootItems.put("type", "OBJECT");
+        loot.set("items", lootItems);
+        pcProps.set("loot", loot);
+
+        var spells = objectMapper.createObjectNode();
+        spells.put("type", "ARRAY");
+        var spellItems = objectMapper.createObjectNode();
+        spellItems.put("type", "OBJECT");
+        spells.set("items", spellItems);
+        pcProps.set("spells", spells);
+
+        playerCard.set("properties", pcProps);
+        properties.set("playerCard", playerCard);
+
+        schema.set("properties", properties);
+        return schema;
+    }
+
+    private JsonNode buildSummaryResponseSchema() {
+        var schema = objectMapper.createObjectNode();
+        schema.put("type", "OBJECT");
+        schema.put("additionalProperties", false);
+
+        var properties = objectMapper.createObjectNode();
+        var summery = objectMapper.createObjectNode();
+        summery.put("type", "OBJECT");
+        summery.put("additionalProperties", false);
+
+        var req = objectMapper.createArrayNode();
+        req.add("adventureHistory");
+        req.add("keyRelationships");
+        req.add("importantDecisions");
+        summery.set("required", req);
+
+        var sProps = objectMapper.createObjectNode();
+        var strType = objectMapper.createObjectNode();
+        strType.put("type", "STRING");
+        sProps.set("adventureHistory", strType);
+        sProps.set("keyRelationships", strType);
+        sProps.set("importantDecisions", strType);
+        summery.set("properties", sProps);
+
+        properties.set("summery", summery);
+        schema.set("properties", properties);
+
+        var required = objectMapper.createArrayNode();
+        required.add("summery");
+        schema.set("required", required);
+        return schema;
     }
     
     private String extractContentFromGeminiResponse(String responseBody) throws JsonProcessingException {
@@ -428,9 +710,8 @@ To determine if the inventory (playerCard.loot) or spellbook (playerCard.spells)
 the very last "user message" and your own "assistant" message that immediately precedes it.
 IGNORE ALL OLDER MESSAGES for inventory (playerCard.loot) or spellbook (playerCard.spells) changes. Any requests or events from before the last two messages are considered
 COMPLETED for modifying inventory (playerCard.loot) or spellbook (playerCard.spells). Use them for narrative context only.
-- If the player's inventory (playerCard.loot) or spellbook (playerCard.spells) has NOT changed in any way during this turn,
-you MUST return the string "SAME" for that field. Example: "loot":"SAME".
-- If the inventory or spellbook HAS changed, you MUST return the complete, new, updated array for that field.
+- If a field did not change this turn, omit it from playerCard.
+- If a field changed, include it with the updated value. For collections like loot/spells, include the complete updated array for that field when it changes.
 - Before changing currency,hp,exp you MUST check the corresponding log fields and reconsider if they make sense narratively or hallucinations?
 - When changing currency, hp, or exp, you MUST update the corresponding log fields. 5 entries in one log field only, newest-first, line separated.
 

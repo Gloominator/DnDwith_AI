@@ -114,7 +114,7 @@ export class PlayerCardStateService {
     const currentCard = this.playerCardState();
     if (!currentCard) return;
     const now = Date.now();
-    const currentLoot = currentCard.loot === 'SAME' ? [] : (currentCard.loot || []);
+    const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
     const updatedLoot = currentLoot.map(it => this.isItemIdMatch(it, itemId) ? { ...it, equipped: true, equippedAt: now } : it);
     this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
   }
@@ -122,7 +122,7 @@ export class PlayerCardStateService {
   unequipItem(itemId: string): void {
     const currentCard = this.playerCardState();
     if (!currentCard) return;
-    const currentLoot = currentCard.loot === 'SAME' ? [] : (currentCard.loot || []);
+    const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
     const updatedLoot = currentLoot.map(it => this.isItemIdMatch(it, itemId) ? { ...it, equipped: false, equippedAt: undefined } : it);
     this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
   }
@@ -131,7 +131,7 @@ export class PlayerCardStateService {
     const currentCard = this.playerCardState();
     if (!currentCard) return;
     const now = Date.now();
-    const currentLoot = currentCard.loot === 'SAME' ? [] : (currentCard.loot || []);
+    const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
     const updatedLoot = currentLoot.map(it => {
       if (!this.isItemIdMatch(it, itemId)) return it;
       const equippedNow = (it as any)?.equipped !== false; // default true
@@ -158,7 +158,7 @@ export class PlayerCardStateService {
     const currentCard = this.playerCardState();
     if (!currentCard) return;
     const now = Date.now();
-    const currentSpells = currentCard.spells === 'SAME' ? [] : (currentCard.spells || []);
+    const currentSpells = Array.isArray(currentCard.spells) ? currentCard.spells : [];
     const updatedSpells = currentSpells.map(spell => {
       const currentId = (spell as any).id_suggestion;
       if (currentId !== spellId) return spell;
@@ -181,7 +181,7 @@ export class PlayerCardStateService {
   addItemToInventory(newItem: InventoryItem): void {
     const currentCard = this.playerCardState();
     if (currentCard) {
-      const currentLoot = currentCard.loot === 'SAME' ? [] : (currentCard.loot || []);
+      const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
       const updatedLoot = [...currentLoot, newItem];
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
     }
@@ -190,7 +190,7 @@ export class PlayerCardStateService {
   updateItemInInventory(updatedItem: InventoryItem): void {
     const currentCard = this.playerCardState();
     if (currentCard) {
-      const currentLoot = currentCard.loot === 'SAME' ? [] : (currentCard.loot || []);
+      const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
       // Handle both property names for compatibility
       const updatedItemId = (updatedItem as any).item_id_suggestion || (updatedItem as any).id_suggestion;
 
@@ -206,7 +206,7 @@ export class PlayerCardStateService {
   removeItemFromInventory(itemId: string): void {
     const currentCard = this.playerCardState();
     if (currentCard) {
-      const currentLoot = currentCard.loot === 'SAME' ? [] : (currentCard.loot || []);
+      const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
       const updatedLoot = currentLoot.filter(item => item.item_id_suggestion !== itemId);
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
     }

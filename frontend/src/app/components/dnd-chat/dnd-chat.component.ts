@@ -641,55 +641,52 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
       // Only update player card if newCardFromAI is not null
       if (newCardFromAI) {
-        const isSame = (v: any) => typeof v === 'string' && v.trim().toUpperCase() === 'SAME';
-
-        // Strings: ignore 'SAME' and empty; Numbers: require typeof number
-        if (typeof newCardFromAI.name === 'string' && !isSame(newCardFromAI.name)) {
+        // Strings: ignore empty; Numbers: require typeof number
+        if (typeof newCardFromAI.name === 'string' && newCardFromAI.name.trim()) {
           finalUpdatedCard.name = newCardFromAI.name;
         }
-        if (typeof newCardFromAI.race === 'string' && !isSame(newCardFromAI.race)) {
+        if (typeof newCardFromAI.race === 'string' && newCardFromAI.race.trim()) {
           finalUpdatedCard.race = newCardFromAI.race;
         }
-        if (typeof newCardFromAI.class === 'string' && !isSame(newCardFromAI.class)) {
+        if (typeof newCardFromAI.class === 'string' && newCardFromAI.class.trim()) {
           (finalUpdatedCard as any).class = newCardFromAI.class;
         }
         if (typeof newCardFromAI.level === 'number') {
           finalUpdatedCard.level = newCardFromAI.level;
         }
-        if (newCardFromAI && typeof newCardFromAI.skills === 'object' && newCardFromAI.skills !== null && newCardFromAI.skills !== 'SAME') {
+        if (newCardFromAI && typeof newCardFromAI.skills === 'object' && newCardFromAI.skills !== null) {
           finalUpdatedCard.skills = newCardFromAI.skills;
         }
         if (newCardFromAI && typeof newCardFromAI.abilities === 'object' && newCardFromAI.abilities !== null && !Array.isArray(newCardFromAI.abilities)) {
           finalUpdatedCard.abilities = newCardFromAI.abilities;
         }
-        if (typeof newCardFromAI.notes === 'string' && !isSame(newCardFromAI.notes)) {
+        if (typeof newCardFromAI.notes === 'string') {
           finalUpdatedCard.notes = newCardFromAI.notes;
         }
         if (typeof newCardFromAI.isUpdated === 'boolean') {
           finalUpdatedCard.isUpdated = newCardFromAI.isUpdated;
         }
-        if (typeof newCardFromAI?.chargesLog === 'string' && !isSame(newCardFromAI.chargesLog)) {
+        if (typeof newCardFromAI?.chargesLog === 'string') {
           (finalUpdatedCard as any).chargesLog = newCardFromAI.chargesLog;
         }
 
-        if (newCardFromAI.loot !== 'SAME') {
+        if (Array.isArray(newCardFromAI.loot)) {
           finalUpdatedCard.loot = newCardFromAI.loot;
         }
-        if (newCardFromAI.spells !== 'SAME') {
-          const normalizedSpells = Array.isArray(newCardFromAI.spells)
-            ? newCardFromAI.spells.map((s: any) => {
-                if (!s || typeof s !== 'object') return s;
-                const n: any = { ...s };
-                if (typeof n.level !== 'number') n.level = 0;
-                if (typeof n.isPassive !== 'boolean') n.isPassive = true;
-                if (n.isPassive) delete n.castType;
-                if (!Array.isArray(n.effects)) {
-                  const propsEffects = n?.properties?.effects;
-                  n.effects = Array.isArray(propsEffects) ? propsEffects : [];
-                }
-                return n;
-              })
-            : [];
+        if (Array.isArray(newCardFromAI.spells)) {
+          const normalizedSpells = newCardFromAI.spells
+            .map((s: any) => {
+              if (!s || typeof s !== 'object') return s;
+              const n: any = { ...s };
+              if (typeof n.level !== 'number') n.level = 0;
+              if (typeof n.isPassive !== 'boolean') n.isPassive = true;
+              if (n.isPassive) delete n.castType;
+              if (!Array.isArray(n.effects)) {
+                const propsEffects = n?.properties?.effects;
+                n.effects = Array.isArray(propsEffects) ? propsEffects : [];
+              }
+              return n;
+            });
           finalUpdatedCard.spells = normalizedSpells;
         }
       }

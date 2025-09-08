@@ -68,13 +68,9 @@ ${JSON_GENERATION}
 You MUST adhere strictly to the schema below. Pay close attention to the new 'effects' system for both loot and spells. 
 
 
-To determine if the inventory (playerCard.loot) or spellbook (playerCard.spells) state needs modification, you will analyze **ONLY TWO MESSAGES**:
-the **very last "user message" and your own "assistant" message that immediately precedes it.
-IGNORE ALL OLDER MESSAGES for inventory (playerCard.loot) or spellbook (playerCard.spells) changes. Any requests or events from before the last two messages are considered
-COMPLETED for modifying inventory (playerCard.loot) or spellbook (playerCard.spells). Use them for narrative context only.
-- If the player's inventory (playerCard.loot) or spellbook (playerCard.spells) has NOT changed in any way during this turn,
-you **MUST** return the string "SAME" for that field. Example: "loot":"SAME".
-- If the inventory or spellbook HAS changed, you **MUST** return the **complete, new, updated array** for that field.
+To determine if the inventory (playerCard.loot) or spellbook (playerCard.spells) state needs modification, analyze the latest exchange (the player's last message and your previous reply). IGNORE older messages for actual state mutation; use them only for context.
+- If a field did not change this turn, omit it from playerCard.
+- If a field changed, include it with the updated value (typed correctly). For collections like loot/spells, include the complete updated array for that field when it changes.
 - Before changing currency,hp,exp you **MUST** check the corresponding log fields and reconsider if they make sense narratively or hallucinations?
 - When changing currency, hp, or exp, you **MUST** update the corresponding log fields. 5 entries in one log field only, newest-first, line separated.
 

@@ -52,10 +52,10 @@ export interface PlayerCard {
   level: number;
   exp: number;
   expLog?: string;
-  loot: InventoryItem[] | 'SAME';
-  spells: Spell[] | 'SAME';
+  loot: InventoryItem[];
+  spells: Spell[];
   abilities: PlayCardAbilities;
-  skills: PlayerCardSkills | 'SAME';
+  skills: PlayerCardSkills;
   notes: string; 
   isUpdated: boolean
 }

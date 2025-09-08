@@ -881,7 +881,7 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
         effects: (item.properties?.effects || []).map((e: any) => e.id === evt.id ? ({ ...e, properties: { ...e.properties, menuToggleChecked: evt.checked } }) : e)
       }
     } as any;
-    const updatedLoot = ((current.loot && current.loot !== 'SAME') ? current.loot : []) as any[];
+    const updatedLoot = (Array.isArray(current.loot) ? current.loot : []) as any[];
     const nextLoot = updatedLoot.map((it: any) => {
       const curId = (it as any).item_id_suggestion || (it as any).id_suggestion;
       return curId === itemId ? updatedItem : it;
@@ -929,7 +929,7 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
         effects: (item.properties?.effects || []).map((e: any) => e.id === effectId ? ({ ...e, properties: { ...e.properties, chargesUsed: nextUsed } }) : e)
       }
     } as any;
-    const updatedLoot = ((current.loot && current.loot !== 'SAME') ? current.loot : []) as any[];
+    const updatedLoot = (Array.isArray(current.loot) ? current.loot : []) as any[];
     const nextLoot = updatedLoot.map((it: any) => {
       const curId = (it as any).item_id_suggestion || (it as any).id_suggestion;
       return curId === itemId ? updatedItem : it;
