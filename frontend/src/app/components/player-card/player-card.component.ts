@@ -216,7 +216,7 @@ export class PlayerCardComponent implements OnInit {
   preferencesLength = () => (this.playerPreferences()?.length || 0);
   onPreferencesChange = (value: string) => {
     // Hard truncate on paste or overflow
-    const next = (value || '').slice(0, 4000);
+    const next = (value || '').slice(0, 10000);
     this.preferencesService.setPreferences(next);
   }
 

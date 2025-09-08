@@ -267,7 +267,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     Narrative style and content choices should follow Player Preferences where they conflict with other guidance.
   `;
 
-    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 4000).trim();
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 10000).trim();
 
     const userPrompt = `
     **Game Context:**
@@ -551,13 +551,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.userInput = '';
     this.isLoading.set(true);
 
-    const systemPrompt = `
-      ${this.getBasePrompt()}
-      \nIMPORTANT: The JSON schema and output format rules are absolute and must never be violated.
-      Narrative style and content choices should follow Player Preferences where they conflict with other guidance.
-    `;
-
-    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 4000).trim();
+    // System JSON rules and player preferences are injected by backend now
 
     const userPrompt = `
       Player current playerCard state -> ${JSON.stringify(this.playerCard())}
@@ -568,21 +562,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       Previous summery: ${this.campaignSummary()}
     `;
 
-    const messages: ChatMessage[] = [
-      { role: 'system', content: systemPrompt }
-    ];
-
-    if (preferences) {
-      messages.push({ role: 'system', content: `PLAYER PREFERENCES (override narrative guidance; do not override JSON schema):\n${preferences}` });
-    }
-
+    const messages: ChatMessage[] = [];
     messages.push({ role: 'user', content: userPrompt });
 
     if(this.messages?.length < 20) {
       messages.push({ role: 'system', content: TASK_NEW_CAMPAIGN });
     }
 
-    this.chatService.sendMessage(messages)
+    const prefsPayload = this.preferencesService.consumeDirtyPayload();
+    this.chatService.sendMessage(messages, prefsPayload || undefined)
       .pipe(
         tap(result => this.parseMessage(result)),
         switchMap(result => {

@@ -9,4 +9,7 @@ import java.util.List;
 public class ChatRequest {
     private List<ChatMessage> messages;
     private String sessionId;
+    // New optional fields for player preferences caching flow
+    private Boolean preferencesUpdated;
+    private String preferences;
 }

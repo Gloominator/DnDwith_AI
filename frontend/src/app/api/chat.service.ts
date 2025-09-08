@@ -22,8 +22,16 @@ export class ChatService {
   private apiUrl = environment.apiUrl;
   private sessionService = inject(SessionStorageService);
 
-  sendMessage(messages: ChatMessage[]): Observable<ChatMessage> {
-    return this.http.post<ChatMessage>(`${this.apiUrl}/chat`, { messages, sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) }).pipe(
+  sendMessage(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string }): Observable<ChatMessage> {
+    const body: any = {
+      messages,
+      sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
+    };
+    if (options?.preferencesUpdated === true) {
+      body.preferencesUpdated = true;
+      body.preferences = options.preferences ?? '';
+    }
+    return this.http.post<ChatMessage>(`${this.apiUrl}/chat`, body).pipe(
       map(response => {
         if (!response.role) {
           return { ...response, role: 'assistant' };

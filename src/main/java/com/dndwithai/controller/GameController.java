@@ -19,8 +19,7 @@ public class GameController {
     @PostMapping("/chat")
     public ResponseEntity<ChatMessage> chat(@RequestBody ChatRequest request) {
         log.info("Received chat request for session: {}", request.getSessionId());
-        
-        String jsonResponse = gameService.processGameChat(request.getMessages(), request.getSessionId());
+        String jsonResponse = gameService.processGameChat(request);
         
         log.debug("GameService returned response length: {}", jsonResponse.length());
         log.debug("Response starts with error message: {}", jsonResponse.contains("Unfortunately, an error occurred"));

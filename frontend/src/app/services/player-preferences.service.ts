@@ -3,7 +3,7 @@ import { Injectable, signal, WritableSignal } from '@angular/core';
 @Injectable({ providedIn: 'root' })
 export class PlayerPreferencesService {
 	private readonly STORAGE_KEY = 'PLAYER_PREFERENCES';
-	private readonly MAX_LEN = 4000;
+	private readonly MAX_LEN = 10000;
 
 	private readonly defaultTemplate = [
 		'Make sure to make NPC names unique by giving them a name that fits their personality and the race of the NPC. Avoid names for new NPCs that are already listed in my notes. ',
@@ -23,12 +23,15 @@ export class PlayerPreferencesService {
 	].join('\n');
 
 	private readonly preferencesState: WritableSignal<string> = signal<string>('');
+	private isDirty: boolean = false;
 
 	constructor() {
 		const stored = (typeof localStorage !== 'undefined') ? (localStorage.getItem(this.STORAGE_KEY) || '') : '';
 		const initial = (stored && stored.length > 0) ? stored : this.defaultTemplate;
-		this.preferencesState.set(this.clamp(initial));
+		const clamped = this.clamp(initial);
+		this.preferencesState.set(clamped);
 		this.persist();
+		this.isDirty = clamped.length > 0; // initial sync if anything exists
 	}
 
 	preferences$() {
@@ -43,6 +46,13 @@ export class PlayerPreferencesService {
 		const clamped = this.clamp(next || '');
 		this.preferencesState.set(clamped);
 		this.persist();
+		this.isDirty = true; // mark dirty on any change, including clearing
+	}
+
+	consumeDirtyPayload(): { preferencesUpdated: boolean; preferences: string } | null {
+		if (!this.isDirty) return null;
+		this.isDirty = false;
+		return { preferencesUpdated: true, preferences: this.preferencesState() };
 	}
 
 	private clamp(text: string): string {

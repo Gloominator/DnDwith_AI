@@ -22,7 +22,7 @@ public class AIService {
     private final OkHttpClient okHttpClient;
     private final ObjectMapper objectMapper;
     
-    public String callChatAI(List<ChatMessage> messages, String sessionId) {
+    public String callChatAI(List<ChatMessage> messages, String sessionId, String cachedPreferences) {
         log.info("Calling Gemini AI for chat with {} messages, sessionId: {}", messages.size(), sessionId);
         
         if (!isApiKeyConfigured()) {
@@ -31,7 +31,7 @@ public class AIService {
         }
         
         try {
-            String systemPrompt = buildChatSystemPrompt();
+            String systemPrompt = buildChatSystemPrompt(cachedPreferences);
             String userPrompt = buildChatUserPrompt(messages);
             String geminiResponse = callGeminiAPI(systemPrompt, userPrompt);
             
@@ -294,15 +294,19 @@ public class AIService {
         return null; // Return null instead of throwing exception
     }
     
-    // Cached system prompt for D&D chat (static content)
-    private String buildChatSystemPrompt() {
+    // Cached system prompt for D&D chat (static content) with optional cached player preferences
+    private String buildChatSystemPrompt(String cachedPreferences) {
         StringBuilder prompt = new StringBuilder();
         
         prompt.append("You are a Dungeon Master (DM) for a text-based fantasy role-playing game. ");
         prompt.append("Your primary goal is to create an immersive and engaging experience. ");
-        prompt.append("Describe the world, environments, and NPCs with rich detail. ");
-        prompt.append("Never break character. Do not refer to yourself as an AI. ");
-        prompt.append("Drive the story forward. Your tone is mysterious and epic.\n\n");
+        prompt.append("Don't break character unless requested. ");
+        prompt.append("Drive the story forward. \n\n");
+
+        if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
+            prompt.append("PLAYER PREFERENCES (override narrative guidance; do not override JSON schema):\n");
+            prompt.append(cachedPreferences).append("\n\n");
+        }
         
         // Add D&D game rules for dice checks (previously sent from frontend)
         prompt.append("**Game Rules: Skill Checks & Dice Rolls**\n");

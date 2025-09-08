@@ -1,6 +1,7 @@
 package com.dndwithai.service;
 
 import com.dndwithai.model.ChatMessage;
+import com.dndwithai.model.request.ChatRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -8,6 +9,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @Slf4j
@@ -16,13 +19,32 @@ public class GameService {
     
     private final AIService aiService;
     private final ObjectMapper objectMapper;
+    private static final int MAX_PREFERENCES_LEN = 10_000;
+    private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
     
-    public String processGameChat(List<ChatMessage> messages, String sessionId) {
+    public String processGameChat(ChatRequest request) {
         try {
+            String sessionId = request.getSessionId();
+            List<ChatMessage> messages = request.getMessages();
             log.info("Processing game chat for session: {}", sessionId);
+
+            // Handle preferences update/clear
+            if (Boolean.TRUE.equals(request.getPreferencesUpdated())) {
+                String incoming = request.getPreferences() == null ? "" : request.getPreferences();
+                String normalized = normalizePreferences(incoming);
+                if (normalized.isEmpty()) {
+                    preferencesCache.remove(sessionId);
+                    log.info("[Prefs] Cleared cached preferences for session {}", sessionId);
+                } else {
+                    preferencesCache.put(sessionId, normalized);
+                    log.info("[Prefs] Updated cached preferences for session {}:\n{}", sessionId, normalized);
+                }
+            }
+
+            String cachedPreferences = preferencesCache.get(sessionId);
             
             // Call AI service to get game response
-            String aiResponse = aiService.callChatAI(messages, sessionId);
+            String aiResponse = aiService.callChatAI(messages, sessionId, cachedPreferences);
             
             // Log response for debugging truncated JSON issues
             log.debug("AI response length: {}", aiResponse.length());
@@ -115,6 +137,15 @@ public class GameService {
                 }
             }
             """;
+    }
+    
+    private String normalizePreferences(String text) {
+        if (text == null) return "";
+        String trimmed = text.trim();
+        if (trimmed.length() > MAX_PREFERENCES_LEN) {
+            return trimmed.substring(0, MAX_PREFERENCES_LEN);
+        }
+        return trimmed;
     }
     
     private String attemptJsonFix(String jsonResponse) {
