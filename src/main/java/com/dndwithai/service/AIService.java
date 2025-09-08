@@ -18,6 +18,9 @@ import java.util.List;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
+import java.time.Duration;
+import java.time.Instant;
 
 @Service
 @Slf4j
@@ -32,6 +35,24 @@ public class AIService {
     private final Map<String, String> sessionCacheNameById = new ConcurrentHashMap<>();
     private final Map<String, String> sessionCacheFingerprintById = new ConcurrentHashMap<>();
     
+    // Global explicit cache keyed by hash of composite text (constants + preferences)
+    private static final class CachedEntry {
+        final String cachedName;
+        final long expiresAtMillis;
+        final Long cooldownUntilMillis; // nullable
+        CachedEntry(String cachedName, long expiresAtMillis, Long cooldownUntilMillis) {
+            this.cachedName = cachedName;
+            this.expiresAtMillis = expiresAtMillis;
+            this.cooldownUntilMillis = cooldownUntilMillis;
+        }
+        CachedEntry withCooldown(long cooldownUntilMillis) {
+            return new CachedEntry(this.cachedName, this.expiresAtMillis, cooldownUntilMillis);
+        }
+    }
+    private final Map<String, CachedEntry> globalCacheByHash = new ConcurrentHashMap<>();
+    private static final long CACHE_TTL_SECONDS = 24 * 60 * 60; // 24h
+    private static final long SAFETY_MARGIN_MILLIS = 10 * 60 * 1000; // 10m
+    
     public String callChatAI(List<ChatMessage> messages, String sessionId, String cachedPreferences) {
         log.info("Calling Gemini AI for chat with {} messages, sessionId: {}", messages.size(), sessionId);
         
@@ -43,9 +64,10 @@ public class AIService {
         try {
             String userPrompt = buildChatUserPrompt(messages);
             
-            // Try explicit caching first (composite cache: DM rules + JSON rules + preferences)
+            // Try explicit caching first (composite cache: constants + preferences)
             try {
-                String cacheName = ensureSessionCompositeCache(sessionId, cachedPreferences);
+                String compositeText = buildChatSystemPrompt(cachedPreferences);
+                String cacheName = ensureGlobalCompositeCache(compositeText);
                 if (cacheName != null && !cacheName.isEmpty()) {
                     String geminiResponse = callGeminiAPIWithCache(cacheName, userPrompt);
                     return geminiResponse;
@@ -56,8 +78,9 @@ public class AIService {
             }
             
             // Fallback to implicit caching with systemInstruction
-            String systemPrompt = buildChatSystemPrompt(cachedPreferences);
-            String geminiResponse = callGeminiAPIForChat(systemPrompt, userPrompt);
+            String systemPrompt = buildChatSystemPrompt(null); // constants only
+            String fallbackUserPrompt = appendPreferencesToUser(userPrompt, cachedPreferences);
+            String geminiResponse = callGeminiAPIForChat(systemPrompt, fallbackUserPrompt);
             
             // The response should already be a valid JSON string from Gemini
             return geminiResponse;
@@ -105,30 +128,16 @@ public class AIService {
         log.info("Request body length: {}", requestBody.length());
         log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
         log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
-        log.info("Estimated system prompt tokens: ~{}", estimateTokens(systemPrompt));
-        log.info("Estimated user prompt tokens: ~{}", estimateTokens(userPrompt));
+
+        String responseBody = postJsonWithRetries(fullUrl, requestBody);
+        String extractedContent = extractContentFromGeminiResponse(responseBody);
         
-        Request request = new Request.Builder()
-                .url(fullUrl)
-                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
-                .addHeader("Content-Type", "application/json")
-                .build();
-        
-        try (Response response = okHttpClient.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new IOException("Unexpected response code: " + response);
-            }
-            
-            String responseBody = response.body().string();
-            String extractedContent = extractContentFromGeminiResponse(responseBody);
-            
-            // If extraction returns null (e.g., due to MAX_TOKENS), throw exception to trigger fallback
-            if (extractedContent == null) {
-                throw new RuntimeException("Gemini response was truncated or empty");
-            }
-            
-            return extractedContent;
+        // If extraction returns null (e.g., due to MAX_TOKENS), throw exception to trigger fallback
+        if (extractedContent == null) {
+            throw new RuntimeException("Gemini response was truncated or empty");
         }
+        
+        return extractedContent;
     }
 
     private String callGeminiAPIForChat(String systemPrompt, String userPrompt) throws IOException {
@@ -140,27 +149,13 @@ public class AIService {
         log.info("Request body length: {}", requestBody.length());
         log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
         log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
-        log.info("Estimated system prompt tokens: ~{}", estimateTokens(systemPrompt));
-        log.info("Estimated user prompt tokens: ~{}", estimateTokens(userPrompt));
 
-        Request request = new Request.Builder()
-                .url(fullUrl)
-                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
-                .addHeader("Content-Type", "application/json")
-                .build();
-
-        try (Response response = okHttpClient.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new IOException("Unexpected response code: " + response);
-            }
-
-            String responseBody = response.body().string();
-            String extractedContent = extractContentFromGeminiResponse(responseBody);
-            if (extractedContent == null) {
-                throw new RuntimeException("Gemini response was truncated or empty");
-            }
-            return extractedContent;
+        String responseBody = postJsonWithRetries(fullUrl, requestBody);
+        String extractedContent = extractContentFromGeminiResponse(responseBody);
+        if (extractedContent == null) {
+            throw new RuntimeException("Gemini response was truncated or empty");
         }
+        return extractedContent;
     }
 
     private String callGeminiAPIForSummary(String systemPrompt, String userPrompt) throws IOException {
@@ -172,27 +167,46 @@ public class AIService {
         log.info("Request body length: {}", requestBody.length());
         log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
         log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
-        log.info("Estimated system prompt tokens: ~{}", estimateTokens(systemPrompt));
-        log.info("Estimated user prompt tokens: ~{}", estimateTokens(userPrompt));
 
-        Request request = new Request.Builder()
-                .url(fullUrl)
-                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
-                .addHeader("Content-Type", "application/json")
-                .build();
-
-        try (Response response = okHttpClient.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new IOException("Unexpected response code: " + response);
-            }
-
-            String responseBody = response.body().string();
-            String extractedContent = extractContentFromGeminiResponse(responseBody);
-            if (extractedContent == null) {
-                throw new RuntimeException("Gemini response was truncated or empty");
-            }
-            return extractedContent;
+        String responseBody = postJsonWithRetries(fullUrl, requestBody);
+        String extractedContent = extractContentFromGeminiResponse(responseBody);
+        if (extractedContent == null) {
+            throw new RuntimeException("Gemini response was truncated or empty");
         }
+        return extractedContent;
+    }
+
+    // POST helper with retries for 429/503/timeouts
+    private String postJsonWithRetries(String url, String jsonBody) throws IOException {
+        int maxAttempts = 3;
+        long baseMs = 1500;
+        long maxMs = 12000;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            Request request = new Request.Builder()
+                    .url(url)
+                    .post(RequestBody.create(jsonBody, MediaType.parse("application/json")))
+                    .addHeader("Content-Type", "application/json")
+                    .build();
+            try (Response response = okHttpClient.newCall(request).execute()) {
+                int code = response.code();
+                String body = response.body() != null ? response.body().string() : "";
+                if (code >= 200 && code < 300) {
+                    return body;
+                }
+                if (code == 429 || code == 503 || code >= 500) {
+                    long ra = parseRetryAfterMillis(response);
+                    long backoff = ra > 0 ? ra : computeBackoffDelay(baseMs, attempt, maxMs);
+                    sleepSilently(backoff);
+                    continue;
+                }
+                throw new IOException("Unexpected response code: " + code + " body=" + body);
+            } catch (IOException ioe) {
+                if (attempt == maxAttempts) throw ioe;
+                long backoff = computeBackoffDelay(baseMs, attempt, maxMs);
+                sleepSilently(backoff);
+            }
+        }
+        throw new IOException("Retries exhausted for POST " + url);
     }
 
     private String callGeminiAPIWithCache(String cachedContentName, String userPrompt) throws IOException {
@@ -204,25 +218,13 @@ public class AIService {
         log.info("Request body length: {}", requestBody.length());
         log.info("Using cachedContent: {}", cachedContentName);
         log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
-        log.info("Estimated user prompt tokens: ~{}", estimateTokens(userPrompt));
-        
-        Request request = new Request.Builder()
-                .url(fullUrl)
-                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
-                .addHeader("Content-Type", "application/json")
-                .build();
-        
-        try (Response response = okHttpClient.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new IOException("Unexpected response code: " + response);
-            }
-            String responseBody = response.body().string();
-            String extractedContent = extractContentFromGeminiResponse(responseBody);
-            if (extractedContent == null) {
-                throw new RuntimeException("Gemini response was truncated or empty");
-            }
-            return extractedContent;
+
+        String responseBody = postJsonWithRetries(fullUrl, requestBody);
+        String extractedContent = extractContentFromGeminiResponse(responseBody);
+        if (extractedContent == null) {
+            throw new RuntimeException("Gemini response was truncated or empty");
         }
+        return extractedContent;
     }
     
     private String callGeminiAPIWithTemperature(String systemPrompt, String userPrompt, double temperature) throws IOException {
@@ -240,7 +242,7 @@ public class AIService {
                 throw new IOException("Unexpected response code: " + response);
             }
 
-            String responseBody = response.body().string();
+            String responseBody = postJsonWithRetries(fullUrl, requestBody);
             String extractedContent = extractContentFromGeminiResponse(responseBody);
             if (extractedContent == null) {
                 throw new RuntimeException("Gemini response was truncated or empty");
@@ -279,7 +281,7 @@ public class AIService {
         // Add generation config (no schema here; used by generic calls like JSON repair)
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", 0.8);
-        generationConfig.put("maxOutputTokens", 16000); // Increased for rich D&D storytelling (+4000 from 12000)
+        generationConfig.put("maxOutputTokens", 3000);
         requestBody.set("generationConfig", generationConfig);
         
         return objectMapper.writeValueAsString(requestBody);
@@ -311,7 +313,7 @@ public class AIService {
 
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", 16000);
+        generationConfig.put("maxOutputTokens", 3000);
         requestBody.set("generationConfig", generationConfig);
 
         return objectMapper.writeValueAsString(requestBody);
@@ -342,7 +344,7 @@ public class AIService {
 
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", 16000);
+        generationConfig.put("maxOutputTokens", 3000);
         generationConfig.put("response_mime_type", "application/json");
         generationConfig.set("response_schema", buildChatResponseSchema());
         requestBody.set("generationConfig", generationConfig);
@@ -371,7 +373,7 @@ public class AIService {
         
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", 0.8);
-        generationConfig.put("maxOutputTokens", 16000);
+        generationConfig.put("maxOutputTokens", 3000);
         generationConfig.put("response_mime_type", "application/json");
         generationConfig.set("response_schema", buildChatResponseSchema());
         requestBody.set("generationConfig", generationConfig);
@@ -404,7 +406,7 @@ public class AIService {
 
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", 0.3);
-        generationConfig.put("maxOutputTokens", 4000);
+        generationConfig.put("maxOutputTokens", 3000);
         generationConfig.put("response_mime_type", "application/json");
         generationConfig.set("response_schema", buildSummaryResponseSchema());
         requestBody.set("generationConfig", generationConfig);
@@ -583,28 +585,9 @@ public class AIService {
             log.info("Total tokens: {} (billable)", totalTokenCount);
             
             if (cachedContentTokenCount > 0) {
-                // Actual cached tokens detected
-                int uncachedPromptTokens = promptTokenCount - cachedContentTokenCount;
-                double actualSavings = cachedContentTokenCount * 0.75; // 75% discount on cached tokens
-                double fullCostWouldBe = totalTokenCount + actualSavings;
-                double savingsPercentage = (actualSavings / fullCostWouldBe) * 100;
-                
-                log.info("✅ CACHE HIT DETECTED!");
-                log.info("Cached tokens: {} (75% discount applied)", cachedContentTokenCount);
-                log.info("Uncached prompt tokens: {}", uncachedPromptTokens);
-                log.info("Actual savings: %.1f tokens (%.1f%% of total cost)", actualSavings, savingsPercentage);
-                log.info("Cost without cache: %.1f tokens vs Current cost: {} tokens", fullCostWouldBe, totalTokenCount);
+                log.info("Cached tokens: {}", cachedContentTokenCount);
             } else {
-                // No cache detected - estimate what could be cached
-                log.info("❌ NO CACHE DETECTED");
-                
-                // Estimate system prompt size (our system prompts are ~1800-2000 tokens)
-                int estimatedSystemTokens = Math.min(promptTokenCount, 2000);
-                double potentialSavings = estimatedSystemTokens * 0.75;
-                
-                log.info("Estimated system prompt tokens: {} (could be cached)", estimatedSystemTokens);
-                log.info("Potential savings with caching: %.1f tokens", potentialSavings);
-                log.info("💡 TIP: Identical system prompts should auto-cache on subsequent requests");
+                log.info("No cached tokens in this call");
             }
             
             // Track cache performance over time
@@ -657,7 +640,8 @@ public class AIService {
         return null; // Return null instead of throwing exception
     }
     
-    // Cached system prompt for D&D chat (static content) with optional cached player preferences
+    // System prompt for D&D chat
+    // If cachedPreferences is null -> constants only (stable). If provided -> used for composite cached content building.
     private String buildChatSystemPrompt(String cachedPreferences) {
         StringBuilder prompt = new StringBuilder();
         
@@ -855,6 +839,16 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
         return prompt.toString();
     }
 
+    private String appendPreferencesToUser(String userPrompt, String cachedPreferences) {
+        if (cachedPreferences == null || cachedPreferences.isEmpty()) {
+            return userPrompt;
+        }
+        StringBuilder sb = new StringBuilder(userPrompt == null ? "" : userPrompt);
+        sb.append("\n---\nPLAYER PREFERENCES (editable, user-provided):\n");
+        sb.append(cachedPreferences);
+        return sb.toString();
+    }
+
     // Deterministic JSON repair call (temperature = 0)
     public String callJsonRepair(String invalidJson, String parseError) {
         log.info("Attempting deterministic JSON repair (temp=0)");
@@ -968,68 +962,133 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
     }
 
     // ===== Explicit cache helpers =====
-    private String ensureSessionCompositeCache(String sessionId, String cachedPreferences) throws IOException, NoSuchAlgorithmException {
-        String compositeText = buildChatSystemPrompt(cachedPreferences);
+    private String ensureGlobalCompositeCache(String compositeText) throws IOException, NoSuchAlgorithmException {
         String fingerprint = sha256Hex(compositeText);
-        String existingFp = sessionCacheFingerprintById.get(sessionId);
-        String existingName = sessionCacheNameById.get(sessionId);
-        if (existingName != null && existingFp != null && existingFp.equals(fingerprint)) {
-            log.info("Reusing explicit cache for session {}: {}", sessionId, existingName);
-            return existingName;
+        long now = System.currentTimeMillis();
+        CachedEntry entry = globalCacheByHash.get(fingerprint);
+        if (entry != null && entry.expiresAtMillis > now) {
+            if (entry.cooldownUntilMillis == null || now >= entry.cooldownUntilMillis) {
+                log.info("Reusing explicit cache by hash: {} -> {}", fingerprint.substring(0, 8), entry.cachedName);
+            } else {
+                log.warn("Cache create cooldown active for hash {} until {}", fingerprint.substring(0, 8), Instant.ofEpochMilli(entry.cooldownUntilMillis));
+            }
+            return entry.cachedName;
         }
-        String createdName = createCachedContentResource(sessionId, compositeText, 24 * 60 * 60); // 24h TTL
-        if (createdName != null && !createdName.isEmpty()) {
-            sessionCacheNameById.put(sessionId, createdName);
-            sessionCacheFingerprintById.put(sessionId, fingerprint);
-            log.info("Created/updated explicit cache for session {}: {}", sessionId, createdName);
-            return createdName;
+
+        // Create or refresh with backoff and cooldown
+        String displayName = "dm-cache-" + fingerprint.substring(0, 8);
+        int ttlSeconds = (int) CACHE_TTL_SECONDS;
+        CreateResult created = createCachedContentResourceWithBackoff(displayName, compositeText, ttlSeconds, fingerprint, entry);
+        if (created != null && created.name != null && !created.name.isEmpty()) {
+            long expiresAt = now + (ttlSeconds * 1000L) - SAFETY_MARGIN_MILLIS;
+            globalCacheByHash.put(fingerprint, new CachedEntry(created.name, expiresAt, null));
+            log.info("Created/updated explicit cache {} for hash {} (expires ~{})", created.name, fingerprint.substring(0, 8), Instant.ofEpochMilli(expiresAt));
+            return created.name;
+        }
+        return entry != null ? entry.cachedName : null;
+    }
+
+    private static final class CreateResult { final String name; CreateResult(String name){ this.name = name; } }
+
+    private CreateResult createCachedContentResourceWithBackoff(String displayName, String text, int ttlSeconds, String hash, CachedEntry priorEntry) throws IOException {
+        String createUrl = "https://generativelanguage.googleapis.com/v1beta/cachedContents?key=" + geminiConfig.getKey();
+        int maxAttempts = 5;
+        long baseMs = 1000;
+        long maxMs = 60000;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            var body = objectMapper.createObjectNode();
+            body.put("model", "models/gemini-2.5-flash");
+            body.put("displayName", displayName);
+            body.put("ttl", ttlSeconds + "s");
+            var contents = objectMapper.createArrayNode();
+            var content = objectMapper.createObjectNode();
+            content.put("role", "user");
+            var parts = objectMapper.createArrayNode();
+            for (String chunk : chunkText(text, 7000)) {
+                var part = objectMapper.createObjectNode();
+                part.put("text", chunk);
+                parts.add(part);
+            }
+            content.set("parts", parts);
+            contents.add(content);
+            body.set("contents", contents);
+
+            String requestBody = objectMapper.writeValueAsString(body);
+            Request request = new Request.Builder()
+                    .url(createUrl)
+                    .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
+                    .addHeader("Content-Type", "application/json")
+                    .build();
+            try (Response response = okHttpClient.newCall(request).execute()) {
+                int code = response.code();
+                String respBody = response.body() != null ? response.body().string() : "";
+                if (code >= 200 && code < 300) {
+                    JsonNode json = objectMapper.readTree(respBody);
+                    String name = json.path("name").asText("");
+                    if (name == null || name.isEmpty()) {
+                        log.error("cachedContent create returned no name: {}", respBody);
+                        return null;
+                    }
+                    return new CreateResult(name);
+                }
+                if (code == 409) { // AlreadyExists
+                    log.warn("cachedContents create returned 409 AlreadyExists for hash {}", hash.substring(0, 8));
+                    if (priorEntry != null && priorEntry.cachedName != null) {
+                        return new CreateResult(priorEntry.cachedName);
+                    }
+                }
+                if (code == 429 || code >= 500) {
+                    long retryAfterMs = parseRetryAfterMillis(response);
+                    long backoff = retryAfterMs > 0 ? retryAfterMs : computeBackoffDelay(baseMs, attempt, maxMs);
+                    setCooldown(hash, backoff);
+                    sleepSilently(backoff);
+                    continue;
+                }
+                log.error("Failed to create cachedContent ({}): {}", code, respBody);
+                return null;
+            } catch (IOException ioe) {
+                long backoff = computeBackoffDelay(baseMs, attempt, maxMs);
+                setCooldown(hash, backoff);
+                sleepSilently(backoff);
+            }
         }
         return null;
     }
 
-    private String createCachedContentResource(String sessionId, String text, int ttlSeconds) throws IOException {
-        String modelName = "models/gemini-2.5-flash"; // Align with configured URL
-        String displayName = "dm-session-" + sessionId;
-        var body = objectMapper.createObjectNode();
-        body.put("model", modelName);
-        body.put("displayName", displayName);
-        body.put("ttl", ttlSeconds + "s");
-        
-        // contents: one role with multiple parts (chunked) to avoid per-part clipping
-        var contents = objectMapper.createArrayNode();
-        var content = objectMapper.createObjectNode();
-        content.put("role", "user");
-        var parts = objectMapper.createArrayNode();
-        for (String chunk : chunkText(text, 7000)) {
-            var part = objectMapper.createObjectNode();
-            part.put("text", chunk);
-            parts.add(part);
-        }
-        content.set("parts", parts);
-        contents.add(content);
-        body.set("contents", contents);
-        
-        String requestBody = objectMapper.writeValueAsString(body);
-        String createUrl = "https://generativelanguage.googleapis.com/v1beta/cachedContents?key=" + geminiConfig.getKey();
-        Request request = new Request.Builder()
-                .url(createUrl)
-                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
-                .addHeader("Content-Type", "application/json")
-                .build();
-        try (Response response = okHttpClient.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                log.error("Failed to create cachedContent: {}", response);
-                return null;
+    private void setCooldown(String hash, long delayMs) {
+        long until = System.currentTimeMillis() + delayMs;
+        globalCacheByHash.compute(hash, (h, existing) -> {
+            if (existing == null) return new CachedEntry(null, 0L, until);
+            return existing.withCooldown(until);
+        });
+    }
+
+    private long parseRetryAfterMillis(Response response) {
+        String ra = response.header("Retry-After");
+        if (ra == null) return 0L;
+        try {
+            long seconds = Long.parseLong(ra.trim());
+            return seconds * 1000L;
+        } catch (NumberFormatException nfe) {
+            try {
+                Instant when = Instant.parse(ra.trim());
+                long diff = Duration.between(Instant.now(), when).toMillis();
+                return Math.max(0L, diff);
+            } catch (Exception ignored) {
+                return 0L;
             }
-            String responseBody = response.body().string();
-            JsonNode json = objectMapper.readTree(responseBody);
-            String name = json.path("name").asText("");
-            if (name == null || name.isEmpty()) {
-                log.error("cachedContent create returned no name: {}", responseBody);
-                return null;
-            }
-            return name; // e.g., cachedContents/abc123
         }
+    }
+
+    private long computeBackoffDelay(long baseMs, int attempt, long maxMs) {
+        long exp = (long) (baseMs * Math.pow(2, attempt - 1));
+        long jitter = (long) (exp * 0.2 * (ThreadLocalRandom.current().nextDouble() * 2 - 1));
+        long withJitter = exp + jitter;
+        return Math.min(Math.max(withJitter, baseMs), maxMs);
+    }
+
+    private void sleepSilently(long ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
     }
 
     private List<String> chunkText(String text, int maxChunkSize) {
