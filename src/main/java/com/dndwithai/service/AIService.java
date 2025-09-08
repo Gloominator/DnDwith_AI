@@ -417,7 +417,6 @@ public class AIService {
     private JsonNode buildChatResponseSchema() {
         var schema = objectMapper.createObjectNode();
         schema.put("type", "OBJECT");
-        schema.put("additionalProperties", false);
 
         var required = objectMapper.createArrayNode();
         required.add("message");
@@ -431,13 +430,11 @@ public class AIService {
 
         var playerCard = objectMapper.createObjectNode();
         playerCard.put("type", "OBJECT");
-        playerCard.put("additionalProperties", false);
 
         var pcProps = objectMapper.createObjectNode();
 
         var hp = objectMapper.createObjectNode();
         hp.put("type", "OBJECT");
-        hp.put("additionalProperties", false);
         var hpReq = objectMapper.createArrayNode();
         hpReq.add("current");
         hpReq.add("maximum");
@@ -481,14 +478,44 @@ public class AIService {
 
         var skills = objectMapper.createObjectNode();
         skills.put("type", "OBJECT");
-        var skillsAp = objectMapper.createObjectNode();
-        skillsAp.put("type", "NUMBER");
-        skills.set("additionalProperties", skillsAp);
+        // Define non-empty properties for each skill (to satisfy OBJECT schema requirements)
+        var skillsProps = objectMapper.createObjectNode();
+        java.util.function.Consumer<String> addSkill = (name) -> {
+            var sk = objectMapper.createObjectNode();
+            sk.put("type", "OBJECT");
+            var skProps = objectMapper.createObjectNode();
+            var prof = objectMapper.createObjectNode();
+            prof.put("type", "BOOLEAN");
+            var dbl = objectMapper.createObjectNode();
+            dbl.put("type", "BOOLEAN");
+            skProps.set("proficient", prof);
+            skProps.set("doubleprof", dbl);
+            sk.set("properties", skProps);
+            skillsProps.set(name, sk);
+        };
+        addSkill.accept("acrobatics");
+        addSkill.accept("animal_handling");
+        addSkill.accept("arcana");
+        addSkill.accept("athletics");
+        addSkill.accept("deception");
+        addSkill.accept("history");
+        addSkill.accept("insight");
+        addSkill.accept("intimidation");
+        addSkill.accept("investigation");
+        addSkill.accept("medicine");
+        addSkill.accept("nature");
+        addSkill.accept("perception");
+        addSkill.accept("performance");
+        addSkill.accept("persuasion");
+        addSkill.accept("religion");
+        addSkill.accept("sleight_of_hand");
+        addSkill.accept("stealth");
+        addSkill.accept("survival");
+        skills.set("properties", skillsProps);
         pcProps.set("skills", skills);
 
         var abilities = objectMapper.createObjectNode();
         abilities.put("type", "OBJECT");
-        abilities.put("additionalProperties", false);
         var abReq = objectMapper.createArrayNode();
         abReq.add("str");
         abReq.add("dex");
@@ -514,6 +541,34 @@ public class AIService {
         loot.put("type", "ARRAY");
         var lootItems = objectMapper.createObjectNode();
         lootItems.put("type", "OBJECT");
+        // Non-empty properties for inventory items
+        var lootProps = objectMapper.createObjectNode();
+        var strT = objectMapper.createObjectNode(); strT.put("type", "STRING");
+        var numT = objectMapper.createObjectNode(); numT.put("type", "NUMBER");
+        var boolT = objectMapper.createObjectNode(); boolT.put("type", "BOOLEAN");
+        lootProps.set("item_id_suggestion", strT);
+        lootProps.set("name", strT);
+        lootProps.set("quantity", numT);
+        lootProps.set("type", strT);
+        lootProps.set("description", strT);
+        lootProps.set("template", strT);
+        lootProps.set("equipped", boolT);
+        var itemProperties = objectMapper.createObjectNode();
+        itemProperties.put("type", "OBJECT");
+        var itemPropertiesProps = objectMapper.createObjectNode();
+        var effectsArr = objectMapper.createObjectNode();
+        effectsArr.put("type", "ARRAY");
+        var effectItem = objectMapper.createObjectNode();
+        effectItem.put("type", "OBJECT");
+        var effectItemProps = objectMapper.createObjectNode();
+        var effId = objectMapper.createObjectNode(); effId.put("type", "STRING");
+        effectItemProps.set("id", effId);
+        effectItem.set("properties", effectItemProps);
+        effectsArr.set("items", effectItem);
+        itemPropertiesProps.set("effects", effectsArr);
+        itemProperties.set("properties", itemPropertiesProps);
+        lootProps.set("properties", itemProperties);
+        lootItems.set("properties", lootProps);
         loot.set("items", lootItems);
         pcProps.set("loot", loot);
 
@@ -521,6 +576,31 @@ public class AIService {
         spells.put("type", "ARRAY");
         var spellItems = objectMapper.createObjectNode();
         spellItems.put("type", "OBJECT");
+        var spellProps = objectMapper.createObjectNode();
+        var sStr = objectMapper.createObjectNode(); sStr.put("type", "STRING");
+        var sNum = objectMapper.createObjectNode(); sNum.put("type", "NUMBER");
+        var sBool = objectMapper.createObjectNode(); sBool.put("type", "BOOLEAN");
+        spellProps.set("id_suggestion", sStr);
+        spellProps.set("name", sStr);
+        spellProps.set("type", sStr);
+        spellProps.set("description", sStr);
+        spellProps.set("level", sNum);
+        spellProps.set("isPassive", sBool);
+        spellProps.set("castType", sStr);
+        spellProps.set("template", sStr);
+        var spellEffects = objectMapper.createObjectNode();
+        spellEffects.put("type", "ARRAY");
+        var sEffectItem = objectMapper.createObjectNode();
+        sEffectItem.put("type", "OBJECT");
+        var sEffectProps = objectMapper.createObjectNode();
+        var sEffId = objectMapper.createObjectNode(); sEffId.put("type", "STRING");
+        var sEffType = objectMapper.createObjectNode(); sEffType.put("type", "STRING");
+        sEffectProps.set("id", sEffId);
+        sEffectProps.set("type", sEffType);
+        sEffectItem.set("properties", sEffectProps);
+        spellEffects.set("items", sEffectItem);
+        spellProps.set("effects", spellEffects);
+        spellItems.set("properties", spellProps);
         spells.set("items", spellItems);
         pcProps.set("spells", spells);
 
@@ -534,12 +614,10 @@ public class AIService {
     private JsonNode buildSummaryResponseSchema() {
         var schema = objectMapper.createObjectNode();
         schema.put("type", "OBJECT");
-        schema.put("additionalProperties", false);
 
         var properties = objectMapper.createObjectNode();
         var summery = objectMapper.createObjectNode();
         summery.put("type", "OBJECT");
-        summery.put("additionalProperties", false);
 
         var req = objectMapper.createArrayNode();
         req.add("adventureHistory");
@@ -1003,8 +1081,13 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
             var contents = objectMapper.createArrayNode();
             var content = objectMapper.createObjectNode();
             content.put("role", "user");
+
+            // Build parts from chunks and log attempt metadata
             var parts = objectMapper.createArrayNode();
-            for (String chunk : chunkText(text, 7000)) {
+            java.util.List<String> chunks = chunkText(text, 7000);
+            log.info("cachedContents create attempt {}/{} for displayName={} ttl={}s parts={} textLength={}",
+                    attempt, maxAttempts, displayName, ttlSeconds, chunks.size(), (text == null ? 0 : text.length()));
+            for (String chunk : chunks) {
                 var part = objectMapper.createObjectNode();
                 part.put("text", chunk);
                 parts.add(part);
@@ -1014,6 +1097,7 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
             body.set("contents", contents);
 
             String requestBody = objectMapper.writeValueAsString(body);
+            log.debug("cachedContents request payload length: {}", requestBody.length());
             Request request = new Request.Builder()
                     .url(createUrl)
                     .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
@@ -1023,6 +1107,7 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
                 int code = response.code();
                 String respBody = response.body() != null ? response.body().string() : "";
                 if (code >= 200 && code < 300) {
+                    log.info("cachedContents create attempt {}/{} succeeded with HTTP {}", attempt, maxAttempts, code);
                     JsonNode json = objectMapper.readTree(respBody);
                     String name = json.path("name").asText("");
                     if (name == null || name.isEmpty()) {
@@ -1040,6 +1125,10 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
                 if (code == 429 || code >= 500) {
                     long retryAfterMs = parseRetryAfterMillis(response);
                     long backoff = retryAfterMs > 0 ? retryAfterMs : computeBackoffDelay(baseMs, attempt, maxMs);
+                    String retryAfterHeader = response.header("Retry-After");
+                    String bodySnippet = respBody.length() > 500 ? respBody.substring(0, 500) + "..." : respBody;
+                    log.warn("cachedContents create attempt {}/{} received HTTP {}. Retry-After: {}. Backoff: {} ms. Body: {}",
+                            attempt, maxAttempts, code, retryAfterHeader, backoff, bodySnippet);
                     setCooldown(hash, backoff);
                     sleepSilently(backoff);
                     continue;
@@ -1048,6 +1137,8 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
                 return null;
             } catch (IOException ioe) {
                 long backoff = computeBackoffDelay(baseMs, attempt, maxMs);
+                log.warn("cachedContents create attempt {}/{} failed with {}: {}. Backoff: {} ms",
+                        attempt, maxAttempts, ioe.getClass().getSimpleName(), ioe.getMessage(), backoff);
                 setCooldown(hash, backoff);
                 sleepSilently(backoff);
             }
