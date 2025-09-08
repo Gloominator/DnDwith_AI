@@ -137,15 +137,14 @@ public class AIService {
         var requestBody = objectMapper.createObjectNode();
         var contents = objectMapper.createArrayNode();
         
-        // System message (cached part)
-        var systemContent = objectMapper.createObjectNode();
+        // System instruction (cached part)
+        var systemInstruction = objectMapper.createObjectNode();
         var systemParts = objectMapper.createArrayNode();
         var systemPart = objectMapper.createObjectNode();
         systemPart.put("text", systemPrompt);
         systemParts.add(systemPart);
-        systemContent.set("parts", systemParts);
-        systemContent.put("role", "user"); // Gemini treats system as user role
-        contents.add(systemContent);
+        systemInstruction.set("parts", systemParts);
+        requestBody.set("systemInstruction", systemInstruction);
         
         // User message (dynamic part)
         var userContent = objectMapper.createObjectNode();
@@ -173,14 +172,13 @@ public class AIService {
         var requestBody = objectMapper.createObjectNode();
         var contents = objectMapper.createArrayNode();
 
-        var systemContent = objectMapper.createObjectNode();
+        var systemInstruction = objectMapper.createObjectNode();
         var systemParts = objectMapper.createArrayNode();
         var systemPart = objectMapper.createObjectNode();
         systemPart.put("text", systemPrompt);
         systemParts.add(systemPart);
-        systemContent.set("parts", systemParts);
-        systemContent.put("role", "user");
-        contents.add(systemContent);
+        systemInstruction.set("parts", systemParts);
+        requestBody.set("systemInstruction", systemInstruction);
 
         var userContent = objectMapper.createObjectNode();
         var userParts = objectMapper.createArrayNode();
