@@ -39,7 +39,7 @@ interface Skill {
   ]
 })
 export class SkillsDisplayComponent {
-  skillsData = input<{ [key: string]: { proficient: boolean; doubleprof?: boolean } } | null>(null);
+  skillsData = input<{ [key: string]: { proficient: boolean; doubleprof?: boolean } | boolean } | null>(null);
   private selectedMode: WritableSignal<string> = signal(RollStateEnum.NORMAL);
   abilityModifiers = input<{ [key: string]: number }>({});
   proficiencyBonus = input<number>(0);
@@ -68,8 +68,9 @@ export class SkillsDisplayComponent {
     return Object.keys(this.skillAbilityMap).map(key => {
       const abilityKey = this.skillAbilityMap[key];
       const abilityMod = modifiers[abilityKey] ?? 0;
-      const isProficient = skills[key]?.proficient ?? false;
-      const isDouble = skills[key]?.doubleprof ?? false;
+      const raw = (skills as any)[key];
+      const isProficient = typeof raw === 'boolean' ? raw : (raw?.proficient ?? false);
+      const isDouble = typeof raw === 'boolean' ? false : (raw?.doubleprof ?? false);
 
       const totalBonus = abilityMod + (isProficient ? (isDouble ? (profBonus * 2) : profBonus) : 0);
 
@@ -130,6 +131,21 @@ export class SkillsDisplayComponent {
   }
 
   constructor() {
+    // One-time diagnostics about incoming skills shape
+    try {
+      const snapshot = this.skillsData();
+      if (!snapshot) {
+        console.warn('[SkillsDisplay] skillsData is null at construct time');
+      } else {
+        const sampleKey = Object.keys(snapshot)[0];
+        // @ts-ignore
+        const sampleVal = sampleKey ? (snapshot as any)[sampleKey] : undefined;
+        console.log('[SkillsDisplay] skillsData sample', { key: sampleKey, value: sampleVal });
+      }
+    } catch (e) {
+      console.warn('[SkillsDisplay] Failed to log skillsData sample', e);
+    }
+
     this.rollBus.onSkillRequested
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ key, mode }) => {

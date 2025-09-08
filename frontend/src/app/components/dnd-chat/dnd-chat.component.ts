@@ -21,7 +21,7 @@ import { PlayerCardComponent } from '../player-card/player-card.component';
 import { ButtonDirective, ButtonIcon, ButtonLabel } from 'primeng/button';
 import {
   CORE_DM_BEHAVIOR,
-  FORMAT_JSON_RESPONSE,
+  // FORMAT_JSON_RESPONSE, // commented out: moved to backend system prompt
   RULES_DICE_AND_CHECKS,
   TASK_CONTINUE_GAMEPLAY,
   TASK_NEW_CAMPAIGN,
@@ -209,7 +209,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       ---
       ${TASK_NEW_CAMPAIGN}
       ---
-      ${FORMAT_JSON_RESPONSE}
+      // JSON rules are now sent from backend system prompt
     `
   }
 
@@ -219,7 +219,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     ---
     ${TASK_NEW_CAMPAIGN}
     ---
-    ${FORMAT_JSON_RESPONSE}
+    // JSON rules are now sent from backend system prompt
 
     IMPORTANT: The JSON schema and output format rules are absolute and must never be violated.
     Narrative style and content choices should follow Player Preferences where they conflict with other guidance.
@@ -491,7 +491,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       ---
       ${TASK_CONTINUE_GAMEPLAY}
       ---
-      ${FORMAT_JSON_RESPONSE}
+      // JSON rules are now sent from backend system prompt
     `
   }
 

@@ -110,8 +110,24 @@ export class PlayerCardComponent implements OnInit {
   selectedItem: WritableSignal<string> = signal(null);
   readonly skillsDisabled = computed(() => {
     const skills = this.playerCard()?.skills;
-    if (!skills) return true;
-    return !Object.values(skills).some(s => !!(s as {proficient: boolean})?.proficient);
+    if (!skills) {
+      console.warn('[PlayerCard] No skills found on playerCard; disabling Skills tab.', { playerCard: this.playerCard() });
+      return true;
+    }
+
+    const values = Object.values(skills as any);
+    const hasProficiency = values.some((entry: any) => {
+      // Accept both legacy boolean format and object format { proficient: boolean }
+      if (typeof entry === 'boolean') return entry === true;
+      return !!entry?.proficient;
+    });
+
+    if (!hasProficiency) {
+      const sample = values.length ? values[0] : undefined;
+      console.warn('[PlayerCard] Skills detected but none proficient; Skills tab disabled. Sample value shape:', sample);
+    }
+
+    return !hasProficiency;
   });
   readonly equipmentBonuses: Signal<CalculatedBonuses> = computed(() => {
     if(!this.playerCard()) return;

@@ -107,6 +107,30 @@ public class AIService {
         }
     }
     
+    private String callGeminiAPIWithTemperature(String systemPrompt, String userPrompt, double temperature) throws IOException {
+        String requestBody = buildGeminiRequestBody(systemPrompt, userPrompt, temperature);
+        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+
+        Request request = new Request.Builder()
+                .url(fullUrl)
+                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
+                .addHeader("Content-Type", "application/json")
+                .build();
+
+        try (Response response = okHttpClient.newCall(request).execute()) {
+            if (!response.isSuccessful()) {
+                throw new IOException("Unexpected response code: " + response);
+            }
+
+            String responseBody = response.body().string();
+            String extractedContent = extractContentFromGeminiResponse(responseBody);
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini response was truncated or empty");
+            }
+            return extractedContent;
+        }
+    }
+
     private String buildGeminiRequestBody(String systemPrompt, String userPrompt) throws JsonProcessingException {
         // Gemini API request format optimized for implicit caching
         // Keep static content (system prompts) first for better cache hits
@@ -141,6 +165,39 @@ public class AIService {
         generationConfig.put("maxOutputTokens", 16000); // Increased for rich D&D storytelling (+4000 from 12000)
         requestBody.set("generationConfig", generationConfig);
         
+        return objectMapper.writeValueAsString(requestBody);
+    }
+
+    private String buildGeminiRequestBody(String systemPrompt, String userPrompt, double temperature) throws JsonProcessingException {
+        // Same as default builder but with configurable temperature
+        var requestBody = objectMapper.createObjectNode();
+        var contents = objectMapper.createArrayNode();
+
+        var systemContent = objectMapper.createObjectNode();
+        var systemParts = objectMapper.createArrayNode();
+        var systemPart = objectMapper.createObjectNode();
+        systemPart.put("text", systemPrompt);
+        systemParts.add(systemPart);
+        systemContent.set("parts", systemParts);
+        systemContent.put("role", "user");
+        contents.add(systemContent);
+
+        var userContent = objectMapper.createObjectNode();
+        var userParts = objectMapper.createArrayNode();
+        var userPart = objectMapper.createObjectNode();
+        userPart.put("text", userPrompt);
+        userParts.add(userPart);
+        userContent.set("parts", userParts);
+        userContent.put("role", "user");
+        contents.add(userContent);
+
+        requestBody.set("contents", contents);
+
+        var generationConfig = objectMapper.createObjectNode();
+        generationConfig.put("temperature", temperature);
+        generationConfig.put("maxOutputTokens", 16000);
+        requestBody.set("generationConfig", generationConfig);
+
         return objectMapper.writeValueAsString(requestBody);
     }
     
@@ -268,13 +325,187 @@ public class AIService {
         prompt.append("sneaking, investigating, etc., and they haven't provided a dice roll, you must request the appropriate check ");
         prompt.append("(e.g., \"Make a Perception check to search the room\" or \"Roll a Dexterity (Stealth) check to sneak past the guard\").\n\n");
         
-        prompt.append("CRITICAL OUTPUT REQUIREMENT: Your entire response MUST be a single, stringified JSON object. ");
-        prompt.append("This means your output is a plain string that starts with { and ends with } ready to be parsed by a JSON parser. ");
-        prompt.append("Do NOT wrap the JSON in markdown blocks. Do NOT add any text, comments, or explanations before or after the JSON string. ");
-        prompt.append("IMPORTANT: Always complete your JSON structure properly. If you approach token limits, prioritize completing the JSON over adding more narrative details.\n");
-        prompt.append("Respond with JSON format: {\"message\": \"your narrative response\", \"playerCard\": {...}}\n\n");
+        // Full JSON rules: JSON_GENERATION + FORMAT_JSON_RESPONSE (moved from frontend)
+        prompt.append("""
+CRITICAL OUTPUT REQUIREMENT:
+Your entire response MUST be a single, stringified JSON object.
+This means your output is a plain string that starts with `{` and end with `}` ready to be parsed by a JSON parser.
+- NO MARKDOWN OR EXTRA TEXT: Do NOT wrap the JSON string in markdown blocks (like ```json) Do NOT add any text, comments, or explanations before or after the JSON string.
+VALIDATION: The first character of your output must be `{` and the last must be `}` All property names and string values inside the JSON MUST be enclosed in double quotes.
+CRITICAL OUTPUT REQUIREMENT:
+Your entire response MUST be a single, stringified JSON object ready to be parsed.
+- Your output must start with "{" and end with "}".
+- Do not wrap the JSON in markdown blocks or add any text outside the JSON object.
+- All property names and string values inside the JSON MUST be enclosed in double quotes.
+
+JSON SCHEMA:
+You MUST adhere strictly to the schema below. Pay close attention to the new 'effects' system for both loot and spells.
+
+To determine if the inventory (playerCard.loot) or spellbook (playerCard.spells) state needs modification, you will analyze ONLY TWO MESSAGES:
+the very last "user message" and your own "assistant" message that immediately precedes it.
+IGNORE ALL OLDER MESSAGES for inventory (playerCard.loot) or spellbook (playerCard.spells) changes. Any requests or events from before the last two messages are considered
+COMPLETED for modifying inventory (playerCard.loot) or spellbook (playerCard.spells). Use them for narrative context only.
+- If the player's inventory (playerCard.loot) or spellbook (playerCard.spells) has NOT changed in any way during this turn,
+you MUST return the string "SAME" for that field. Example: "loot":"SAME".
+- If the inventory or spellbook HAS changed, you MUST return the complete, new, updated array for that field.
+- Before changing currency,hp,exp you MUST check the corresponding log fields and reconsider if they make sense narratively or hallucinations?
+- When changing currency, hp, or exp, you MUST update the corresponding log fields. 5 entries in one log field only, newest-first, line separated.
+
+CHANGING HP,EXP,CURRENCY RULES (CRITICAL):
+- Before you change hp,exp,currency check the corresponding Log variable (hpLog,expLog,currencyLog) = if you see the same amount,date and place, it means you're creating a duplicating, so cancel creating it.
+- When you propose a change to hp, exp, or currency, you must also prepend exactly one consolidated log line to the corresponding log string in your response
+- Format: "oldValue->newValue; actionDescription; Month Day HH:mm; location". Currency values must include "g" (e.g., "100g->50g").
+- Keep only the 5 most recent lines in each log (newest-first). If there is no change to that value, return the log string unchanged.
+- When you change any CHARGES pool (spell slots, ability uses, item charges) by updating a CHARGES effect's properties.chargesUsed, you must also prepend exactly one log line per changed pool to "chargesLog" with the same format. Use a descriptive label in the value, e.g., "Ki 3->2", "Spell Slot L2 2->1", "Wand of Web 7->6". Keep only the 10 most recent lines in chargesLog (newest-first).
+
+EFFECT SYSTEM GUIDELINES:
+- Build items and spells using modular effects that work together.
+- For weapons, use the template format: "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg". Include the proficiency chip when proficient by adding a PROFICIENCY effect (presence only, no properties).
+- The "To Hit" roll is displayed as: 1d20 + Ability Modifier (from ATTACK_STAT effect) + Proficiency Bonus (if PROFICIENCY present) + Magic Bonus (from MAGIC_BONUS effect). The front-end displays this; it does not decide hit/miss.
+- Each effect has an "id" that MUST match the placeholders in the template string.
+- Only these chip types render as chips in previews: D20_ROLL, PROFICIENCY, ATTACK_STAT, DAMAGE, SAVE_THROW. Everything else renders as plain inline text in the template.
+- Use descriptive templates with {{effectId}} placeholders that match your effect IDs exactly.
+- AC base selection: collect all ARMOR_CLASS with isMainArmor=true from equipped items and passive spells; validate with noArmorOnly/shieldAllowed; compute base via acValue + allowed ability mods per caps; choose the single highest base (do not stack bases).
+- Flat AC bonuses: ARMOR_CLASS with isMainArmor=false stack additively; BUFF_STAT(stat:"ac") also stacks.
+- Ability caps semantics: 0 = ignore that ability; > 0 = apply the modifier with positives clamped to the cap and negatives fully applied.
+- DAMAGE effects: you may enter multiple dice separated by commas for multiple separate hits (e.g., Magic Missile). Upcasting can either add dice into the same roll or as separate rolls using slotScaling.separateRoll=true. If a damageType is set, do not write the word "damage" in the template; the UI will append it once in chat.
+- Level scaling steps for DAMAGE also support ability bonuses: { "level": N, "addAbilityMod": "str|dex|con|int|wis|cha", "applyTo": "first|each" }. The bonus is added after dice are rolled, is not doubled on critical hits, is ignored if the modifier is 0, and works for both spells and items. applyTo defaults to first.
+- Charges system (items and spells): use a CHARGES effect to track limited uses and cooldown-like resources (e.g., Ki Points, Rage uses, Lay on Hands pool). Properties: label, resetCondition (short_rest|long_rest|custom), and a mode that computes the max: fixed(max), linear(baseAtLevel1 + perLevel), multiplier(multiplier × level), table(steps[]; supports "unlimited"), ability_mod(ability + min + cap), or proficiency(profMultiplier + profBonus). State is per-effect chargesUsed and is shared within the same loot entry. UI: checkboxes when max ≤ 10, small counter when > 10; "unlimited" shows as text.
+- CHARGES consumption rules (critical): When the player uses an item/spell/ability that has a CHARGES effect, update that effect's properties.chargesUsed to reflect the amount spent this turn.
+
+WEAPON EXAMPLE (Longsword +1):
+- item_id_suggestion: "longsword_plus_1"
+- name: "Longsword +1"
+- type: "WEAPON"
+- template: "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg"
+- properties: {
+  "effects": [
+    { id: "d20_roll", type: "D20_ROLL", properties: { dice: "1d20" }, isSystemEffect: false },
+    { id: "proficiency", type: "PROFICIENCY", properties: {}, isSystemEffect: false },
+    { id: "attack_stat", type: "ATTACK_STAT", properties: { attackStat: "str" }, isSystemEffect: false },
+    { id: "weapon_damage", type: "DAMAGE", properties: { dice: "1d8+1", damageType: "slashing" }, isSystemEffect: false }
+  ]
+}
+
+SPELL EXAMPLE (Attack Roll, multi-damage, scaling):
+- id_suggestion: "scorching_ray"
+- name: "Scorching Ray"
+- type: "SPELL"
+- description: "You create rays of fire and hurl them at targets."
+- level: 2
+- castType: "attack_roll"
+- template: "{{name}}: {{d20}} + {{prof}} + {{attack}}. Damage: {{ray1}}, {{ray2}}."
+- effects: [
+  { id: "d20", name: "D20", type: "D20_ROLL", properties: { dice: "1d20" }, order: 1 },
+  { id: "prof", name: "Proficiency", type: "PROFICIENCY", properties: {}, order: 2 },
+  { id: "attack", name: "Attack Stat", type: "ATTACK_STAT", properties: { attackStat: "int" }, order: 3 },
+  { id: "ray1", name: "Ray Damage", type: "DAMAGE", properties: { dice: "2d6", damageType: "fire", slotScaling: { perSlotDice: "1d6", separateRoll: false }, levelScaling: [ { level: 5, addDice: "1d6" } ] }, order: 4 },
+  { id: "ray2", name: "Ray Damage", type: "DAMAGE", properties: { dice: "2d6", damageType: "fire", slotScaling: { perSlotDice: "1d6", separateRoll: false } }, order: 5 }
+]
+
+SPELL EXAMPLE (Magic Missile-style separate darts):
+- id_suggestion: "magic_missile"
+- name: "Magic Missile"
+- type: "SPELL"
+- level: 1
+- castType: "attack_roll"
+- template: "{{name}}: {{missiles}}."
+- effects: [
+  { id: "missiles", name: "Force Damage", type: "DAMAGE", properties: { dice: "1d4+1, 1d4+1, 1d4+1", damageType: "force", slotScaling: { perSlotDice: "1d4+1", separateRoll: true } }, order: 1 }
+]
+
+ABILITY EXAMPLE (Ki Points via CHARGES):
+- id_suggestion: "ki_feature"
+- name: "Ki"
+- type: "ABILITY"
+- level: -1
+- isPassive: true
+- template: "{{name}}"
+- effects: [
+  { id: "ki_charges", name: "Ki Charges", type: "CHARGES", properties: { label: "Ki Points", resetCondition: "short_rest", mode: "linear", baseAtLevel1: 1, perLevel: 1 }, order: 1 }
+]
+
+SPELL EXAMPLE (Save Throw, scaled damage):
+- id_suggestion: "burning_hands"
+- name: "Burning Hands"
+- type: "SPELL"
+- description: "Thin sheets of flame shoot from your outstretched fingertips."
+- level: 1
+- castType: "save_throw"
+- template: "{{name}}: {{save}}; Damage: {{fire}}."
+- effects: [
+  { id: "save", name: "Save DC", type: "SAVE_THROW", properties: { dc: 13, saveAbility: "dex" }, order: 1 },
+  { id: "fire", name: "Fire Damage", type: "DAMAGE", properties: { dice: "3d6", damageType: "fire", slotScaling: { perSlotDice: "1d6", separateRoll: false } }, order: 2 }
+]
+
+CONSUMABLE EXAMPLE (Potion of Healing):
+- item_id_suggestion: "potion_of_healing"
+- name: "Potion of Healing"
+- type: "CONSUMABLE"
+- description: "A red liquid that glimmers when agitated."
+- template: "{{name}} restores {{healing}}."
+- properties: {
+  "effects": [
+    { id: "healing", name: "Healing", type: "HEALING", properties: { healAmount: "2d4+2" }, isSystemEffect: false, order: 1 }
+  ]
+}
+
+ADDITIONAL SPELL AND INVENTORY GUIDELINES:
+- Spells generally produce text; however, system effects (e.g., ARMOR_CLASS) on passive spells can affect mechanics such as AC.
+- Attack-roll spells always roll the d20 and damage and print both; do not decide hit/miss.
+- Save-throw spells use SAVE_THROW with a fixed numeric DC and a target ability; no DC formula in code.
+- Bonuses aren’t automatic; include explicit effects like MAGIC_BONUS.
+- Spell slots: a picker is shown at cast time and only affects effects that declare slot scaling.
+- Scaling is embedded per DAMAGE/HEALING effect via slotScaling.perSlotDice and levelScaling steps. You may use slotScaling.separateRoll to add extra separate rolls when upcasting.
+- Features: use type "ABILITY", isPassive=true, level -1, omit castType. Combat spells must set isPassive=false and castType "attack_roll" or "save_throw"; use "utility" only for non-combat effects.
+- Ability keys and damage types are lowercase everywhere.
+- If a DAMAGE effect has a damageType, do not write the word "damage" in the template; the UI appends it once in chat.
+
+{
+  "playerCard": {
+    "hp": { "current": "number", "maximum": "number" },
+    "hpLog": "string",
+    "currency": "number",
+    "currencyLog": "string",
+    "chargesLog": "string",
+    "name": "string",
+    "race": "string",
+    "class": "string",
+    "level": "number",
+    "exp": "number",
+    "expLog": "string",
+    "skills": { ... },
+    "abilities": { "str": "number", "dex": "number", "con": "number", "int": "number", "wis": "number", "cha": "number" },
+    "notes": "string",
+    "isUpdated": "boolean",
+    "loot": [ { ... effect schema as above ... } ],
+    "spells": [ { ... effect schema as above ... } ]
+  },
+  "message": "string"
+}
+
+FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect is modular and reusable. The template string determines how the item appears to players, and effect IDs must match placeholders exactly.
+
+""");
         
         return prompt.toString();
+    }
+
+    // Deterministic JSON repair call (temperature = 0)
+    public String callJsonRepair(String invalidJson, String parseError) {
+        log.info("Attempting deterministic JSON repair (temp=0)");
+        if (!isApiKeyConfigured()) {
+            log.warn("Gemini API key not configured, skipping repair");
+            return invalidJson;
+        }
+        try {
+            String systemPrompt = "You are a strict JSON fixer. Respond ONLY with a valid JSON object that adheres to prior schema rules. No prose, no code fences.";
+            String userPrompt = "The following JSON failed to parse. Fix it without changing intended data.\nParse error: " + parseError + "\n---\n" + invalidJson;
+            return callGeminiAPIWithTemperature(systemPrompt, userPrompt, 0.0);
+        } catch (Exception e) {
+            log.error("Error during JSON repair call", e);
+            return invalidJson;
+        }
     }
     
     // Dynamic user prompt for D&D chat (changes with each request) 

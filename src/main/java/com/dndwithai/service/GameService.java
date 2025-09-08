@@ -46,12 +46,21 @@ public class GameService {
                 // We validate it's valid JSON and return it
                 objectMapper.readTree(fixedResponse); // Validate JSON
                 log.debug("JSON validation successful");
-                
                 return fixedResponse;
             } catch (JsonProcessingException jsonEx) {
                 log.error("JSON validation failed even after attempted fix", jsonEx);
                 log.error("Fixed response that failed validation: {}", fixedResponse);
-                throw jsonEx;
+                
+                // Deterministic repair pass using AI at temperature 0
+                String repaired = aiService.callJsonRepair(fixedResponse, jsonEx.getMessage());
+                try {
+                    objectMapper.readTree(repaired);
+                    log.info("JSON successfully repaired by AI repair pass");
+                    return repaired;
+                } catch (JsonProcessingException secondEx) {
+                    log.error("AI repair pass failed to produce valid JSON", secondEx);
+                    throw secondEx;
+                }
             }
             
         } catch (JsonProcessingException e) {
