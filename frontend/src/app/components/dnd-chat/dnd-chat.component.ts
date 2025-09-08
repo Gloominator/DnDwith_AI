@@ -294,15 +294,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   `;
 
     const messages: ChatMessage[] = [
-      { role: 'system', content: initialSystem }
+      { role: 'system', content: initialSystem },
+      { role: 'user', content: userPrompt }
     ];
-    if (preferences) {
-      messages.push({ role: 'system', content: `PLAYER PREFERENCES (override narrative guidance;
-      do not override JSON schema):\n${preferences}` });
-    }
-    messages.push({ role: 'user', content: userPrompt });
 
-    this.chatService.sendMessage(messages)
+    // Send preferences to backend on first call so they are injected into systemInstruction (cacheable)
+    const firstTurnPrefs = { preferencesUpdated: true, preferences } as const;
+    this.chatService.sendMessage(messages, firstTurnPrefs)
       .pipe(
         tap(result => this.parseMessage(result)),
         takeUntilDestroyed(this.destroyRef),

@@ -11,7 +11,13 @@ import okhttp3.*;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @Slf4j
@@ -22,6 +28,10 @@ public class AIService {
     private final OkHttpClient okHttpClient;
     private final ObjectMapper objectMapper;
     
+    // Explicit cache tracking (per-session composite of DM rules + JSON rules + preferences)
+    private final Map<String, String> sessionCacheNameById = new ConcurrentHashMap<>();
+    private final Map<String, String> sessionCacheFingerprintById = new ConcurrentHashMap<>();
+    
     public String callChatAI(List<ChatMessage> messages, String sessionId, String cachedPreferences) {
         log.info("Calling Gemini AI for chat with {} messages, sessionId: {}", messages.size(), sessionId);
         
@@ -31,8 +41,22 @@ public class AIService {
         }
         
         try {
-            String systemPrompt = buildChatSystemPrompt(cachedPreferences);
             String userPrompt = buildChatUserPrompt(messages);
+            
+            // Try explicit caching first (composite cache: DM rules + JSON rules + preferences)
+            try {
+                String cacheName = ensureSessionCompositeCache(sessionId, cachedPreferences);
+                if (cacheName != null && !cacheName.isEmpty()) {
+                    String geminiResponse = callGeminiAPIWithCache(cacheName, userPrompt);
+                    return geminiResponse;
+                }
+                log.warn("Explicit cache unavailable, falling back to implicit caching path");
+            } catch (Exception ex) {
+                log.error("Failed to use explicit cache, falling back to implicit caching path", ex);
+            }
+            
+            // Fallback to implicit caching with systemInstruction
+            String systemPrompt = buildChatSystemPrompt(cachedPreferences);
             String geminiResponse = callGeminiAPI(systemPrompt, userPrompt);
             
             // The response should already be a valid JSON string from Gemini
@@ -103,6 +127,36 @@ public class AIService {
                 throw new RuntimeException("Gemini response was truncated or empty");
             }
             
+            return extractedContent;
+        }
+    }
+
+    private String callGeminiAPIWithCache(String cachedContentName, String userPrompt) throws IOException {
+        String requestBody = buildGeminiRequestBodyWithCache(cachedContentName, userPrompt);
+        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+        
+        log.info("=== GEMINI API CALL DEBUG (EXPLICIT CACHE) ===");
+        log.info("API URL: {}", geminiConfig.getUrl());
+        log.info("Request body length: {}", requestBody.length());
+        log.info("Using cachedContent: {}", cachedContentName);
+        log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+        log.info("Estimated user prompt tokens: ~{}", estimateTokens(userPrompt));
+        
+        Request request = new Request.Builder()
+                .url(fullUrl)
+                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
+                .addHeader("Content-Type", "application/json")
+                .build();
+        
+        try (Response response = okHttpClient.newCall(request).execute()) {
+            if (!response.isSuccessful()) {
+                throw new IOException("Unexpected response code: " + response);
+            }
+            String responseBody = response.body().string();
+            String extractedContent = extractContentFromGeminiResponse(responseBody);
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini response was truncated or empty");
+            }
             return extractedContent;
         }
     }
@@ -196,6 +250,33 @@ public class AIService {
         generationConfig.put("maxOutputTokens", 16000);
         requestBody.set("generationConfig", generationConfig);
 
+        return objectMapper.writeValueAsString(requestBody);
+    }
+    
+    private String buildGeminiRequestBodyWithCache(String cachedContentName, String userPrompt) throws JsonProcessingException {
+        var requestBody = objectMapper.createObjectNode();
+        var contents = objectMapper.createArrayNode();
+        
+        // Reference explicit cached content by name
+        requestBody.put("cachedContent", cachedContentName);
+        
+        // User message (dynamic part)
+        var userContent = objectMapper.createObjectNode();
+        var userParts = objectMapper.createArrayNode();
+        var userPart = objectMapper.createObjectNode();
+        userPart.put("text", userPrompt);
+        userParts.add(userPart);
+        userContent.set("parts", userParts);
+        userContent.put("role", "user");
+        contents.add(userContent);
+        
+        requestBody.set("contents", contents);
+        
+        var generationConfig = objectMapper.createObjectNode();
+        generationConfig.put("temperature", 0.8);
+        generationConfig.put("maxOutputTokens", 16000);
+        requestBody.set("generationConfig", generationConfig);
+        
         return objectMapper.writeValueAsString(requestBody);
     }
     
@@ -603,5 +684,91 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
     // Estimate token count (rough approximation: ~4 chars per token)
     private int estimateTokens(String text) {
         return Math.round(text.length() / 4.0f);
+    }
+
+    // ===== Explicit cache helpers =====
+    private String ensureSessionCompositeCache(String sessionId, String cachedPreferences) throws IOException, NoSuchAlgorithmException {
+        String compositeText = buildChatSystemPrompt(cachedPreferences);
+        String fingerprint = sha256Hex(compositeText);
+        String existingFp = sessionCacheFingerprintById.get(sessionId);
+        String existingName = sessionCacheNameById.get(sessionId);
+        if (existingName != null && existingFp != null && existingFp.equals(fingerprint)) {
+            log.info("Reusing explicit cache for session {}: {}", sessionId, existingName);
+            return existingName;
+        }
+        String createdName = createCachedContentResource(sessionId, compositeText, 24 * 60 * 60); // 24h TTL
+        if (createdName != null && !createdName.isEmpty()) {
+            sessionCacheNameById.put(sessionId, createdName);
+            sessionCacheFingerprintById.put(sessionId, fingerprint);
+            log.info("Created/updated explicit cache for session {}: {}", sessionId, createdName);
+            return createdName;
+        }
+        return null;
+    }
+
+    private String createCachedContentResource(String sessionId, String text, int ttlSeconds) throws IOException {
+        String modelName = "models/gemini-2.5-flash"; // Align with configured URL
+        String displayName = "dm-session-" + sessionId;
+        var body = objectMapper.createObjectNode();
+        body.put("model", modelName);
+        body.put("displayName", displayName);
+        body.put("ttl", ttlSeconds + "s");
+        
+        // contents: one role with multiple parts (chunked) to avoid per-part clipping
+        var contents = objectMapper.createArrayNode();
+        var content = objectMapper.createObjectNode();
+        content.put("role", "user");
+        var parts = objectMapper.createArrayNode();
+        for (String chunk : chunkText(text, 7000)) {
+            var part = objectMapper.createObjectNode();
+            part.put("text", chunk);
+            parts.add(part);
+        }
+        content.set("parts", parts);
+        contents.add(content);
+        body.set("contents", contents);
+        
+        String requestBody = objectMapper.writeValueAsString(body);
+        String createUrl = "https://generativelanguage.googleapis.com/v1beta/cachedContents?key=" + geminiConfig.getKey();
+        Request request = new Request.Builder()
+                .url(createUrl)
+                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
+                .addHeader("Content-Type", "application/json")
+                .build();
+        try (Response response = okHttpClient.newCall(request).execute()) {
+            if (!response.isSuccessful()) {
+                log.error("Failed to create cachedContent: {}", response);
+                return null;
+            }
+            String responseBody = response.body().string();
+            JsonNode json = objectMapper.readTree(responseBody);
+            String name = json.path("name").asText("");
+            if (name == null || name.isEmpty()) {
+                log.error("cachedContent create returned no name: {}", responseBody);
+                return null;
+            }
+            return name; // e.g., cachedContents/abc123
+        }
+    }
+
+    private List<String> chunkText(String text, int maxChunkSize) {
+        List<String> chunks = new ArrayList<>();
+        if (text == null) return chunks;
+        int len = text.length();
+        for (int i = 0; i < len; i += maxChunkSize) {
+            int end = Math.min(len, i + maxChunkSize);
+            chunks.add(text.substring(i, end));
+        }
+        return chunks;
+    }
+
+    private String sha256Hex(String input) throws NoSuchAlgorithmException {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        byte[] digest = md.digest((input == null ? "" : input).getBytes(StandardCharsets.UTF_8));
+        StringBuilder sb = new StringBuilder();
+        for (byte b : digest) {
+            sb.append(String.format("%02x", b));
+        }
+        return sb.toString();
     }
 }
