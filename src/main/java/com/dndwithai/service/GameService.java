@@ -19,7 +19,7 @@ public class GameService {
     
     private final AIService aiService;
     private final ObjectMapper objectMapper;
-    private static final int MAX_PREFERENCES_LEN = 10_000;
+    private static final int MAX_PREFERENCES_LEN = 120_000; // ~30k tokens
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
     
     public String processGameChat(ChatRequest request) {

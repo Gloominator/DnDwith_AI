@@ -199,11 +199,11 @@
                   [rows]="8"
                   [ngModel]="playerPreferences()"
                   (ngModelChange)="onPreferencesChange($event)"
-                  [attr.maxlength]="10000"
-                  placeholder="Write your preferences for the DM here (max 10000 characters)"
+                  [attr.maxlength]="120000"
+                  placeholder="Write your preferences for the DM here (max 120000 characters)"
                 ></textarea>
                 <div class="char-counter" [ngClass]="{ 'near-limit': (preferencesLength() > 9800) }">
-                  {{ preferencesLength() }}/10000
+                  {{ preferencesLength() }}/120000
                 </div>
               </div>
             </ng-template>

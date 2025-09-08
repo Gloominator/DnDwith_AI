@@ -267,7 +267,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     Narrative style and content choices should follow Player Preferences where they conflict with other guidance.
   `;
 
-    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 10000).trim();
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 120000).trim();
 
     const userPrompt = `
     **Game Context:**
