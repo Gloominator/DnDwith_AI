@@ -189,6 +189,13 @@ export class PlayerCardComponent implements OnInit {
     wis: 'Wisdom',
     cha: 'Charisma'
   }
+  private readonly skillAbilityMap: { [key: string]: string } = {
+    acrobatics: 'dex', animal_handling: 'wis', arcana: 'int', athletics: 'str',
+    deception: 'cha', history: 'int', insight: 'wis', intimidation: 'cha',
+    investigation: 'int', medicine: 'wis', nature: 'int', perception: 'wis',
+    performance: 'cha', persuasion: 'cha', religion: 'int', sleight_of_hand: 'dex',
+    stealth: 'dex', survival: 'wis'
+  };
   abilities: Signal<{[ key: string ]: number | null}> = toSignal(
     this.playerCardForm.get('abilities').valueChanges,
     { initialValue: [] }
@@ -343,13 +350,75 @@ export class PlayerCardComponent implements OnInit {
 
   ngOnInit(): void {
     this.setInitPlayerCard();
+    this.rollBus.onSkillRequested
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ key, mode }) => {
+        console.log('[PlayerCard] onSkillRequested', { key, mode });
+        try {
+          this.rollSkillCheckFromBus(key, mode);
+        } catch (e) {
+          console.warn('[PlayerCard] rollSkillCheckFromBus failed', e);
+        }
+      });
     this.rollBus.onAbilityRequested
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ key, mode }) => {
+        console.log('[PlayerCard] onAbilityRequested', { key, mode });
         try {
+          console.log('[PlayerCard] rolling ability from bus', { ability: key, mode });
           this.rollAbilityCheck(key, mode);
         } catch {}
       });
+  }
+
+  private rollSkillCheckFromBus(skillKey: string, rollMode: string = RollStateEnum.NORMAL): void {
+    if (!skillKey) return;
+    const abilityKey = this.skillAbilityMap[skillKey];
+    const abilityData = this.equipmentBonuses()?.statsBonuses || {};
+    const abilityMod = abilityData?.[abilityKey] ?? 0;
+
+    const card = this.playerCardStateService.playerCard$();
+    const raw = (card?.skills as any)?.[skillKey];
+    const proficient = typeof raw === 'boolean' ? raw : !!raw?.proficient;
+    const doubleprof = typeof raw === 'boolean' ? false : !!raw?.doubleprof;
+    const profBonus = this.proficiencyBonus();
+    const skillMod = abilityMod + (proficient ? (doubleprof ? (profBonus * 2) : profBonus) : 0);
+
+    // Halfling Lucky stacks from passive spells
+    const passiveSpells = Array.isArray(card?.spells) ? card!.spells.filter(s => s?.isPassive) : [];
+    const halflingLuckyStacks = passiveSpells.reduce((sum, s) => sum + ((Array.isArray(s.effects) ? s.effects.filter(e => e?.type === 'HALFLING_LUCKY').length : 0)), 0);
+
+    let d20Roll: number;
+    let details: string;
+    if (rollMode === RollStateEnum.ADVANTAGE || rollMode === RollStateEnum.DISADVANTAGE) {
+      const r1 = Math.floor(Math.random() * 20) + 1;
+      const r2 = Math.floor(Math.random() * 20) + 1;
+      const a1 = this.applyHalflingLuckyToDieForChecks(r1, halflingLuckyStacks);
+      const a2 = this.applyHalflingLuckyToDieForChecks(r2, halflingLuckyStacks);
+      d20Roll = rollMode === RollStateEnum.ADVANTAGE ? Math.max(a1.value, a2.value) : Math.min(a1.value, a2.value);
+      const trig = (a1.triggers || 0) + (a2.triggers || 0);
+      const ann = trig > 0 ? ` (Halfling Lucky x${trig})` : '';
+      details = `Rolls: [${this.formatLuckyDieDisplayForChecks(r1, a1)}, ${this.formatLuckyDieDisplayForChecks(r2, a2)}] -> Used ${d20Roll}${ann}`;
+    } else {
+      const initial = Math.floor(Math.random() * 20) + 1;
+      const adjusted = this.applyHalflingLuckyToDieForChecks(initial, halflingLuckyStacks);
+      d20Roll = adjusted.value;
+      const ann = adjusted.triggers > 0 ? ` (Halfling Lucky x${adjusted.triggers})` : '';
+      details = `Roll: ${this.formatLuckyDieDisplayForChecks(initial, adjusted)}${ann}`;
+    }
+
+    const { totalBonus, parts } = this.computeGlobalCheckBonus('skill');
+    const final = d20Roll + skillMod + totalBonus;
+    const skillName = skillKey.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    const modStr = skillMod === 0 ? '' : (skillMod > 0 ? ` + ${skillMod}` : ` - ${Math.abs(skillMod)}`);
+    const partsStr = parts.length ? ' ' + parts.join(' ') : '';
+    const description = `${skillName} Check: ${final} (${details}${modStr}${partsStr})`;
+
+    this.emitRollResults.emit({
+      type: `SKILL_CHECK_${skillKey.toUpperCase()}`,
+      description
+    });
+    this.confirmationService.close();
   }
 
   callModeDialog(item: string, $event: MouseEvent): void {

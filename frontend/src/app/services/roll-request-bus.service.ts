@@ -11,15 +11,18 @@ export type RollRequest =
 export class RollRequestBusService {
 	private readonly skillSubject = new Subject<{ key: string; mode: RollMode }>();
 	private readonly abilitySubject = new Subject<{ key: string; mode: RollMode }>();
+	private readonly debug = true;
 
 	readonly onSkillRequested = this.skillSubject.asObservable();
 	readonly onAbilityRequested = this.abilitySubject.asObservable();
 
 	requestSkill(key: string, mode: RollMode = 'NORMAL'): void {
+		if (this.debug) console.log('[RollBus] requestSkill', { key, mode });
 		this.skillSubject.next({ key, mode });
 	}
 
 	requestAbility(key: string, mode: RollMode = 'NORMAL'): void {
+		if (this.debug) console.log('[RollBus] requestAbility', { key, mode });
 		this.abilitySubject.next({ key, mode });
 	}
 } 

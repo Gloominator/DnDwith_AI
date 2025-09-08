@@ -91,33 +91,51 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   ngAfterViewInit(): void {
     this.scrollToBottom();
+    if (this.debug) console.log('[Chat] AfterViewInit: setting up inline roll handlers');
     this.setupInlineRollHandlers();
   }
 
   private setupInlineRollHandlers(): void {
     const root = this.messagesArea?.nativeElement;
-    if (!root) return;
+    if (!root) {
+      if (this.debug) console.warn('[Chat] setupInlineRollHandlers: messagesArea root not found');
+      return;
+    }
     root.addEventListener('click', (ev: Event) => {
       const el = (ev.target as HTMLElement)?.closest('.roll-token') as HTMLElement | null;
-      if (!el) return;
+      if (!el) {
+        if (this.debug) console.log('[Chat] click: no .roll-token target');
+        return;
+      }
       const cl = el.classList;
       const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : '');
       const key = Array.from(cl).find(c => c.startsWith('key-'))?.replace('key-', '') || '';
       const modeCls = Array.from(cl).find(c => c.startsWith('mode-'))?.replace('mode-', '') || 'normal';
       const mode = (modeCls.toUpperCase() as RollMode) || 'NORMAL';
-      if (!kind || !key) return;
+      if (this.debug) console.log('[Chat] click on roll-token', { classes: Array.from(cl), kind, key, mode });
+      if (!kind || !key) {
+        if (this.debug) console.warn('[Chat] click: missing kind or key', { kind, key });
+        return;
+      }
       if (kind === 'skill') this.rollBus.requestSkill(key, mode);
       else this.rollBus.requestAbility(key, mode);
     });
 
     root.addEventListener('contextmenu', (ev: Event) => {
       const el = (ev.target as HTMLElement)?.closest('.roll-token') as HTMLElement | null;
-      if (!el) return;
+      if (!el) {
+        if (this.debug) console.log('[Chat] contextmenu: no .roll-token target');
+        return;
+      }
       ev.preventDefault();
       const cl = el.classList;
       const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : '');
       const key = Array.from(cl).find(c => c.startsWith('key-'))?.replace('key-', '') || '';
-      if (!kind || !key) return;
+      if (this.debug) console.log('[Chat] contextmenu on roll-token', { classes: Array.from(cl), kind, key });
+      if (!kind || !key) {
+        if (this.debug) console.warn('[Chat] contextmenu: missing kind or key', { kind, key });
+        return;
+      }
       this.pendingInlineRoll = { kind: kind as 'skill'|'ability', key };
       this.confirmationService.confirm({
         target: el,
@@ -133,6 +151,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.pendingInlineRoll = null;
     if (!req) return;
     const castMode = (mode || 'NORMAL') as RollMode;
+    if (this.debug) console.log('[Chat] onInlineRollMode', { req, mode: castMode });
     if (req.kind === 'skill') this.rollBus.requestSkill(req.key, castMode);
     else this.rollBus.requestAbility(req.key, castMode);
     this.confirmationService.close();
@@ -394,6 +413,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const kindCls = kind === 'skill' ? 'kind-skill' : 'kind-ability';
     const keyCls = `key-${key}`; // keys are lowercase with underscores
     const modeCls = `mode-${mode.toLowerCase()}`;
+    if (this.debug) console.log('[Chat] renderToken', { kind, key, label, mode });
     return `<span class="roll-token ${kindCls} ${keyCls} ${modeCls}">${safe}</span>`;
   }
 
@@ -464,7 +484,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           Object.entries(keyMap).map(([k, v]) => [k.toLowerCase(), v])
         );
         const key = keyMapLower[skillNameNorm];
+        if (this.debug) console.log('[Chat] pair match', { matched: m[0], start, end, around, mode, rawSkillName, skillNameNorm, key });
         if (!key) {
+          if (this.debug) console.warn('[Chat] pair match: unknown skill key for', rawSkillName);
           continue;
         }
         addMatch(start, end, this.renderToken('skill', key, m[0], mode));
@@ -484,7 +506,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         const mode = this.inferMode(around);
         const matchedSkill = (m[1] || '').toLowerCase();
         const key = skillsDictionary[matchedSkill] || '';
-        if (!key) continue;
+        if (this.debug) console.log('[Chat] skill match', { matched: m[0], matchedSkill, start, end, mode, key });
+        if (!key) {
+          if (this.debug) console.warn('[Chat] skill match: key not found for', matchedSkill);
+          continue;
+        }
         addMatch(start, end, this.renderToken('skill', key, m[0], mode));
       }
     }
@@ -501,7 +527,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         const mode = this.inferMode(around);
         const raw = m[0].replace(/\s+(check|test|roll)$/i, '').toUpperCase();
         const key = Object.entries(abilities).find(([k, arr]) => arr.some(n => n.toUpperCase() === raw))?.[0] || '';
-        if (!key) continue;
+        if (this.debug) console.log('[Chat] ability match', { matched: m[0], start, end, raw, mode, key });
+        if (!key) {
+          if (this.debug) console.warn('[Chat] ability match: key not found for', raw);
+          continue;
+        }
         addMatch(start, end, this.renderToken('ability', key, m[0], mode));
       }
     }
@@ -522,6 +552,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
 
     out = out.replace(/\n|\\n/g, '<br>').replace(/\t/g, '    ');
+    if (this.debug) console.log('[Chat] formatMessageContent result', { originalLength: src.length, matches: matches.length, htmlLength: out.length });
     return out;
   }
 
