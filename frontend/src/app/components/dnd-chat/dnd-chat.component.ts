@@ -203,6 +203,48 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return match ? match[1] : raw;
   };
 
+  // Extracts the first top-level JSON object from a string that may contain
+  // additional narrative text before/after the JSON.
+  private extractFirstJsonObject(raw: string): string | null {
+    if (!raw) return null;
+    const text = raw.trim();
+    const startIndex = text.indexOf('{');
+    if (startIndex < 0) return null;
+
+    let inString = false;
+    let isEscaped = false;
+    let depth = 0;
+
+    for (let i = startIndex; i < text.length; i++) {
+      const ch = text[i];
+
+      if (inString) {
+        if (isEscaped) {
+          isEscaped = false;
+        } else if (ch === '\\') {
+          isEscaped = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+
+      if (ch === '"') {
+        inString = true;
+        continue;
+      }
+      if (ch === '{') {
+        depth++;
+      } else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          return text.slice(startIndex, i + 1);
+        }
+      }
+    }
+    return null;
+  }
+
   private getGameStartPrompts(): string {
     return `
       ${CORE_DM_BEHAVIOR}
@@ -568,7 +610,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     console.log('Raw content end:', rawContent.substring(rawContent.length - 200));
     
     try {
-      const parsedAnswer = JSON.parse(rawContent);
+      const jsonCandidate = this.extractFirstJsonObject(rawContent) ?? rawContent;
+      const parsedAnswer = JSON.parse(jsonCandidate);
 
       this.pushMessage({
         content: parsedAnswer.message,
