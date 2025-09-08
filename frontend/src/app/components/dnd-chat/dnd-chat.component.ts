@@ -643,17 +643,34 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
       // Only update player card if newCardFromAI is not null
       if (newCardFromAI) {
-        Object.assign(finalUpdatedCard, {
-          name: newCardFromAI.name,
-          race: newCardFromAI.race,
-          class: newCardFromAI.class,
-          level: newCardFromAI.level,
-          skills: newCardFromAI.skills,
-          abilities: newCardFromAI.abilities,
-          notes: newCardFromAI.notes,
-          isUpdated: newCardFromAI.isUpdated,
-        });
-        if (typeof newCardFromAI?.chargesLog === 'string') {
+        const isSame = (v: any) => typeof v === 'string' && v.trim().toUpperCase() === 'SAME';
+
+        // Strings: ignore 'SAME' and empty; Numbers: require typeof number
+        if (typeof newCardFromAI.name === 'string' && !isSame(newCardFromAI.name)) {
+          finalUpdatedCard.name = newCardFromAI.name;
+        }
+        if (typeof newCardFromAI.race === 'string' && !isSame(newCardFromAI.race)) {
+          finalUpdatedCard.race = newCardFromAI.race;
+        }
+        if (typeof newCardFromAI.class === 'string' && !isSame(newCardFromAI.class)) {
+          (finalUpdatedCard as any).class = newCardFromAI.class;
+        }
+        if (typeof newCardFromAI.level === 'number') {
+          finalUpdatedCard.level = newCardFromAI.level;
+        }
+        if (newCardFromAI && typeof newCardFromAI.skills === 'object' && newCardFromAI.skills !== null && newCardFromAI.skills !== 'SAME') {
+          finalUpdatedCard.skills = newCardFromAI.skills;
+        }
+        if (newCardFromAI && typeof newCardFromAI.abilities === 'object' && newCardFromAI.abilities !== null && !Array.isArray(newCardFromAI.abilities)) {
+          finalUpdatedCard.abilities = newCardFromAI.abilities;
+        }
+        if (typeof newCardFromAI.notes === 'string' && !isSame(newCardFromAI.notes)) {
+          finalUpdatedCard.notes = newCardFromAI.notes;
+        }
+        if (typeof newCardFromAI.isUpdated === 'boolean') {
+          finalUpdatedCard.isUpdated = newCardFromAI.isUpdated;
+        }
+        if (typeof newCardFromAI?.chargesLog === 'string' && !isSame(newCardFromAI.chargesLog)) {
           (finalUpdatedCard as any).chargesLog = newCardFromAI.chargesLog;
         }
 
