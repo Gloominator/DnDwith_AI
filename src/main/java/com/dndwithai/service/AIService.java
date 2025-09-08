@@ -539,7 +539,10 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
         prompt.append("Create a factual, concise summary of game events based on the provided history. ");
         prompt.append("Focus strictly on narrative significant events, character choices with lasting consequences, and the progression of major plotlines.\n\n");
         
-        prompt.append("CRITICAL: Your entire response MUST be a single JSON object with this exact format:\n");
+        prompt.append("CRITICAL OUTPUT REQUIREMENT:\n");
+        prompt.append("Your entire response MUST be a single JSON object. Do NOT use markdown code fences or add any text outside the JSON.\n");
+        prompt.append("The first character must be '{' and the last must be '}'. All keys and string values must use double quotes.\n\n");
+        prompt.append("Exact format:\n");
         prompt.append("{\"summery\": {\"adventureHistory\": \"...\", \"keyRelationships\": \"...\", \"importantDecisions\": \"...\"}}\n\n");
         
         return prompt.toString();

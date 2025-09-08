@@ -102,10 +102,42 @@ public class GameService {
             // Call AI service to generate summary
             String aiResponse = aiService.callSummarizeAI(messages);
             
-            // Validate JSON and return
-            objectMapper.readTree(aiResponse); // Validate JSON
+            // Log response for debugging
+            log.debug("Summary AI response length: {}", aiResponse.length());
+            if (aiResponse.length() > 2000) {
+                log.debug("Summary AI response preview (first 500 chars): {}", aiResponse.substring(0, 500));
+                log.debug("Summary AI response end (last 500 chars): {}", aiResponse.substring(aiResponse.length() - 500));
+            } else {
+                log.debug("Summary AI response: {}", aiResponse);
+            }
             
-            return aiResponse;
+            // Attempt the same JSON fixups we use for chat
+            String fixedResponse = attemptJsonFix(aiResponse);
+            
+            log.debug("Fixed summary response length: {}", fixedResponse.length());
+            log.debug("Fixed summary response starts with: {}", fixedResponse.substring(0, Math.min(50, fixedResponse.length())));
+            log.debug("Fixed summary response ends with: {}", fixedResponse.substring(Math.max(0, fixedResponse.length() - 50)));
+            
+            log.debug("Attempting to validate summary JSON...");
+            try {
+                objectMapper.readTree(fixedResponse); // Validate JSON
+                log.debug("Summary JSON validation successful");
+                return fixedResponse;
+            } catch (JsonProcessingException jsonEx) {
+                log.error("Summary JSON validation failed even after attempted fix", jsonEx);
+                log.error("Fixed summary response that failed validation: {}", fixedResponse);
+                
+                // Deterministic repair pass using AI at temperature 0
+                String repaired = aiService.callJsonRepair(fixedResponse, jsonEx.getMessage());
+                try {
+                    objectMapper.readTree(repaired);
+                    log.info("Summary JSON successfully repaired by AI repair pass");
+                    return repaired;
+                } catch (JsonProcessingException secondEx) {
+                    log.error("AI repair pass failed to produce valid summary JSON", secondEx);
+                    throw secondEx;
+                }
+            }
             
         } catch (JsonProcessingException e) {
             log.error("Invalid JSON response from summarize AI", e);
@@ -173,6 +205,19 @@ public class GameService {
                 log.info("Removed markdown code blocks, new length: {}", trimmed.length());
             } else {
                 log.warn("Could not properly parse markdown code block structure");
+            }
+        }
+        
+        // Strip stray leading/trailing single backticks around JSON (e.g., `{"a":1}`)
+        if ((trimmed.startsWith("`") && !trimmed.startsWith("```")) || trimmed.endsWith("`")) {
+            log.info("Detected stray backticks, stripping from ends...");
+            int start = 0;
+            while (start < trimmed.length() && trimmed.charAt(start) == '`') start++;
+            int end = trimmed.length() - 1;
+            while (end >= start && trimmed.charAt(end) == '`') end--;
+            if (end >= start) {
+                trimmed = trimmed.substring(start, end + 1).trim();
+                log.info("Removed stray backticks, new length: {}", trimmed.length());
             }
         }
         
