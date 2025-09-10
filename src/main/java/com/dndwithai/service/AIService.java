@@ -169,6 +169,19 @@ public class AIService {
         try {
             String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences);
             String userPrompt = buildNarrativeUserPrompt(messages, summary);
+
+            // Try EXPLICIT cache first (composite: DM guide + preferences)
+            try {
+                String cacheName = ensureGlobalCompositeCache(sessionId, systemPrompt);
+                if (cacheName != null && !cacheName.isEmpty()) {
+                    return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.0, buildNarrativeResponseSchema(), TokenUsageService.Agent.NARRATIVE);
+                }
+                log.warn("Narrative explicit cache unavailable, falling back to implicit caching path");
+            } catch (Exception ex) {
+                log.error("Failed to use explicit cache for narrative, falling back to implicit path", ex);
+            }
+
+            // Implicit path with systemInstruction
             String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 0.0, buildNarrativeResponseSchema());
             String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
@@ -197,6 +210,19 @@ public class AIService {
         try {
             String systemPrompt = buildEditorSystemPrompt();
             String userPrompt = buildEditorUserPrompt(currentPlayerCardJson, editRequestText, summary);
+
+            // Try EXPLICIT cache first (schema/guidelines block)
+            try {
+                String cacheName = ensureGlobalCompositeCache(sessionId, systemPrompt);
+                if (cacheName != null && !cacheName.isEmpty()) {
+                    return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.0, buildEditorResponseSchema(), TokenUsageService.Agent.EDITOR);
+                }
+                log.warn("Editor explicit cache unavailable, falling back to implicit caching path");
+            } catch (Exception ex) {
+                log.error("Failed to use explicit cache for editor, falling back to implicit path", ex);
+            }
+
+            // Implicit path with systemInstruction
             String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 0.0, buildEditorResponseSchema());
             String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
@@ -264,6 +290,12 @@ public class AIService {
                     sleepSilently(backoff);
                     continue;
                 }
+                // For 4xx errors (e.g., schema issues), dump both request and response for debugging
+                try {
+                    String tag = "HTTP_" + code;
+                    dumpRequestBodyForDebug(jsonBody, tag);
+                    dumpResponseBodyForDebug(body, tag);
+                } catch (Exception ignored) {}
                 throw new IOException("Unexpected response code: " + code + " body=" + body);
             } catch (IOException ioe) {
                 if (attempt == maxAttempts) throw ioe;
@@ -289,6 +321,26 @@ public class AIService {
         if (extractedContent == null) {
             throw new RuntimeException("Gemini response was truncated or empty");
         }
+        return extractedContent;
+    }
+
+    private String callGeminiAPIWithCacheAndSchema(String sessionId, String cachedContentName, String userPrompt, double temperature, JsonNode responseSchema, TokenUsageService.Agent agent) throws IOException {
+        String requestBody = buildGeminiRequestBodyWithCacheAndSchema(cachedContentName, userPrompt, temperature, responseSchema);
+        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+
+        log.info("=== GEMINI API CALL DEBUG (EXPLICIT CACHE + SCHEMA) ===");
+        log.info("API URL: {}", geminiConfig.getUrl());
+        log.info("Request body length: {}", requestBody.length());
+        log.info("Using cachedContent: {}", cachedContentName);
+        log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+
+        String responseBody = postJsonWithRetries(fullUrl, requestBody);
+        String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.EXPLICIT);
+        if (extractedContent == null) {
+            throw new RuntimeException("Gemini response was truncated or empty");
+        }
+        // Record per-agent metrics
+        recordAgentUsage(responseBody, sessionId, agent, TokenUsageService.CacheMode.EXPLICIT);
         return extractedContent;
     }
     
@@ -443,6 +495,35 @@ public class AIService {
         generationConfig.set("response_schema", buildChatResponseSchema());
         requestBody.set("generationConfig", generationConfig);
         
+        return objectMapper.writeValueAsString(requestBody);
+    }
+
+    private String buildGeminiRequestBodyWithCacheAndSchema(String cachedContentName, String userPrompt, double temperature, JsonNode responseSchema) throws JsonProcessingException {
+        var requestBody = objectMapper.createObjectNode();
+        var contents = objectMapper.createArrayNode();
+
+        // Reference explicit cached content by name
+        requestBody.put("cachedContent", cachedContentName);
+
+        // User message (dynamic part)
+        var userContent = objectMapper.createObjectNode();
+        var userParts = objectMapper.createArrayNode();
+        var userPart = objectMapper.createObjectNode();
+        userPart.put("text", userPrompt);
+        userParts.add(userPart);
+        userContent.set("parts", userParts);
+        userContent.put("role", "user");
+        contents.add(userContent);
+
+        requestBody.set("contents", contents);
+
+        var generationConfig = objectMapper.createObjectNode();
+        generationConfig.put("temperature", temperature);
+        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForChat());
+        generationConfig.put("response_mime_type", "application/json");
+        generationConfig.set("response_schema", responseSchema);
+        requestBody.set("generationConfig", generationConfig);
+
         return objectMapper.writeValueAsString(requestBody);
     }
 
@@ -786,9 +867,10 @@ public class AIService {
         prompt.append("- If there are no character changes, omit 'editRequest'.\n");
         prompt.append("- message: ≤ 180 words; no meta/policy.\n\n");
 
-        prompt.append("EDIT REQUEST (PLAIN TEXT RULES):\n");
-        prompt.append("- When a change is needed, 'editRequest' must be a plain-text block where each line is 'variable_path: instruction'.\n");
-        prompt.append("- If no changes, do not include 'editRequest'.\n\n");
+        prompt.append("EDIT REQUEST (NATURAL LANGUAGE):\n");
+        prompt.append("- When a change is needed, 'editRequest' must be a short natural-language instruction list to the Editor.\n");
+        prompt.append("- Use concise, imperative sentences (no schema paths). Examples: 'Add a dagger and leather armor. Set HP to 9. Make Stealth proficient. Set Dex to 15. Give a shortbow with 20 arrows.'\n");
+        prompt.append("- If no changes, omit 'editRequest'.\n\n");
 
         prompt.append("PLAYER STATE VARIABLES GUIDE (names only):\n");
         prompt.append("- abilities.str, abilities.dex, abilities.con, abilities.int, abilities.wis, abilities.cha\n");
@@ -826,6 +908,9 @@ public class AIService {
         StringBuilder prompt = new StringBuilder();
         prompt.append("You are a deterministic character sheet editor. Temperature=0.\n");
         prompt.append("Apply the EDIT REQUEST to the current playerCard strictly.\n");
+        prompt.append("The EDIT REQUEST is written in natural language. Parse and map it to concrete playerCard changes.\n");
+        prompt.append("Interpret common phrases and map to fields: 'add a dagger' -> add loot item {name: 'Dagger', quantity: 1}; 'set HP to 9' -> hp.current=9 (and hp.maximum if explicitly stated); 'make Stealth proficient' -> skills.stealth.proficient=true; 'set Dex to 15' -> abilities.dex=15; 'give a shortbow with 20 arrows' -> add Shortbow and Arrows with quantities.\n");
+        prompt.append("Do not hallucinate unrelated items. If ambiguous, choose the safest minimal change consistent with the request.\n");
         prompt.append("OUTPUT (STRICT): Return a JSON object with 'playerCard' containing only changed fields and 'isUpdated': true. No 'message'.\n");
         prompt.append("If no valid changes, return {\"playerCard\": null}.\n");
         // Append legacy JSON schema prompt (with examples) from the chat system prompt so the Editor has full authoritative guidance
@@ -847,7 +932,7 @@ public class AIService {
         }
         sb.append("CURRENT PLAYER CARD (JSON):\n");
         sb.append(currentPlayerCardJson == null ? "{}" : currentPlayerCardJson).append("\n---\n");
-        sb.append("EDIT REQUEST (plain text, one instruction per line):\n");
+        sb.append("EDIT REQUEST (natural language):\n");
         sb.append(editRequestText == null ? "none" : editRequestText).append("\n");
         sb.append("Apply only supported variable paths; ignore unknowns. Include user preference hints if present.\n");
         return sb.toString();
@@ -860,6 +945,81 @@ public class AIService {
         var properties = objectMapper.createObjectNode();
         var playerCard = objectMapper.createObjectNode();
         playerCard.put("type", "OBJECT");
+
+        // Provide non-empty properties for OBJECT type to satisfy schema constraints
+        var pcProps = objectMapper.createObjectNode();
+
+        // Minimal set to allow common edits; editor returns only changed fields
+        var simpleString = (java.util.function.Supplier<JsonNode>) () -> { var n = objectMapper.createObjectNode(); n.put("type", "STRING"); return n; };
+        var simpleNumber = (java.util.function.Supplier<JsonNode>) () -> { var n = objectMapper.createObjectNode(); n.put("type", "NUMBER"); return n; };
+        var simpleBoolean = (java.util.function.Supplier<JsonNode>) () -> { var n = objectMapper.createObjectNode(); n.put("type", "BOOLEAN"); return n; };
+
+        // hp
+        var hp = objectMapper.createObjectNode(); hp.put("type", "OBJECT");
+        var hpProps = objectMapper.createObjectNode();
+        hpProps.set("current", simpleNumber.get());
+        hpProps.set("maximum", simpleNumber.get());
+        hp.set("properties", hpProps);
+        pcProps.set("hp", hp);
+
+        // abilities
+        var abilities = objectMapper.createObjectNode(); abilities.put("type", "OBJECT");
+        var abProps = objectMapper.createObjectNode();
+        abProps.set("str", simpleNumber.get());
+        abProps.set("dex", simpleNumber.get());
+        abProps.set("con", simpleNumber.get());
+        abProps.set("int", simpleNumber.get());
+        abProps.set("wis", simpleNumber.get());
+        abProps.set("cha", simpleNumber.get());
+        abilities.set("properties", abProps);
+        pcProps.set("abilities", abilities);
+
+        // skills (only proficiency flags)
+        var skills = objectMapper.createObjectNode(); skills.put("type", "OBJECT");
+        var skillsProps = objectMapper.createObjectNode();
+        java.util.function.Consumer<String> addSkill = (name) -> {
+            var sk = objectMapper.createObjectNode(); sk.put("type", "OBJECT");
+            var skProps = objectMapper.createObjectNode();
+            skProps.set("proficient", simpleBoolean.get());
+            skProps.set("doubleprof", simpleBoolean.get());
+            sk.set("properties", skProps);
+            skillsProps.set(name, sk);
+        };
+        addSkill.accept("acrobatics"); addSkill.accept("animal_handling"); addSkill.accept("arcana"); addSkill.accept("athletics"); addSkill.accept("deception"); addSkill.accept("history"); addSkill.accept("insight"); addSkill.accept("intimidation"); addSkill.accept("investigation"); addSkill.accept("medicine"); addSkill.accept("nature"); addSkill.accept("perception"); addSkill.accept("performance"); addSkill.accept("persuasion"); addSkill.accept("religion"); addSkill.accept("sleight_of_hand"); addSkill.accept("stealth"); addSkill.accept("survival");
+        skills.set("properties", skillsProps);
+        pcProps.set("skills", skills);
+
+        // identity/basic fields
+        pcProps.set("name", simpleString.get());
+        pcProps.set("race", simpleString.get());
+        pcProps.set("class", simpleString.get());
+        pcProps.set("level", simpleNumber.get());
+        pcProps.set("exp", simpleNumber.get());
+        pcProps.set("notes", simpleString.get());
+        pcProps.set("isUpdated", simpleBoolean.get());
+
+        // loot (minimal item shape)
+        var loot = objectMapper.createObjectNode(); loot.put("type", "ARRAY");
+        var lootItem = objectMapper.createObjectNode(); lootItem.put("type", "OBJECT");
+        var lootProps = objectMapper.createObjectNode();
+        lootProps.set("name", simpleString.get());
+        lootProps.set("quantity", simpleNumber.get());
+        lootItem.set("properties", lootProps);
+        loot.set("items", lootItem);
+        pcProps.set("loot", loot);
+
+        // spells (minimal)
+        var spells = objectMapper.createObjectNode(); spells.put("type", "ARRAY");
+        var spellItem = objectMapper.createObjectNode(); spellItem.put("type", "OBJECT");
+        var spellProps = objectMapper.createObjectNode();
+        spellProps.set("name", simpleString.get());
+        spellProps.set("type", simpleString.get());
+        spellProps.set("level", simpleNumber.get());
+        spellItem.set("properties", spellProps);
+        spells.set("items", spellItem);
+        pcProps.set("spells", spells);
+
+        playerCard.set("properties", pcProps);
         properties.set("playerCard", playerCard);
         schema.set("properties", properties);
 
@@ -1345,6 +1505,23 @@ CONSTRAINTS (STRICT):
             log.warn("Dumped Gemini raw response to {} ({} chars)", out.toAbsolutePath(), responseBody != null ? responseBody.length() : 0);
         } catch (Exception e) {
             log.warn("Failed to dump Gemini raw response: {}", e.toString());
+        }
+    }
+
+    private void dumpRequestBodyForDebug(String requestBody, String reasonTag) {
+        try {
+            String dirName = "logs";
+            Path dir = Paths.get(dirName);
+            if (!Files.exists(dir)) {
+                Files.createDirectories(dir);
+            }
+            String ts = java.time.ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+            String fileName = String.format("gemini_request_%s_%s.json", reasonTag, ts);
+            Path out = dir.resolve(fileName);
+            Files.writeString(out, requestBody);
+            log.warn("Dumped Gemini request payload to {} ({} chars)", out.toAbsolutePath(), requestBody != null ? requestBody.length() : 0);
+        } catch (Exception e) {
+            log.warn("Failed to dump Gemini request payload: {}", e.toString());
         }
     }
 

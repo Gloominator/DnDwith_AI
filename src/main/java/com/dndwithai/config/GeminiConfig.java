@@ -22,11 +22,11 @@ public class GeminiConfig {
     
     // Configurable maximum output tokens for Gemini responses
     // Global legacy cap (used as absolute upper bound)
-    private Integer maxOutputTokens = 3000;
+    private Integer maxOutputTokens = 16000;
 
     // Per use-case caps (configurable in code; can be overridden via properties if desired)
-    private Integer maxOutputTokensChat = 1200;
-    private Integer maxOutputTokensSummary = 2000;
+    private Integer maxOutputTokensChat = 8000;
+    private Integer maxOutputTokensSummary = 8000;
     
     @PostConstruct
     public void init() {
