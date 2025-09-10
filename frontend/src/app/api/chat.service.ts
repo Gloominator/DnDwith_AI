@@ -5,6 +5,7 @@ import { catchError, map } from 'rxjs/operators';
 import { environment } from '../../environment/environment';
 import { SessionStorageService } from '../services/session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
+import { PlayerCardStateService } from '../services/player-card-state.service';
 
 export interface ChatMessage {
   role: string;
@@ -21,12 +22,20 @@ export class ChatService {
   private http = inject(HttpClient);
   private apiUrl = environment.apiUrl;
   private sessionService = inject(SessionStorageService);
+  private playerState = inject(PlayerCardStateService);
 
   sendMessage(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string }): Observable<ChatMessage> {
     const body: any = {
       messages,
       sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
     };
+    // Include client source-of-truth playerCard snapshot for editor agent
+    const currentCard = this.playerState.playerCard$();
+    if (currentCard) {
+      try {
+        body.currentPlayerCard = JSON.stringify(currentCard);
+      } catch {}
+    }
     if (options?.preferencesUpdated === true) {
       body.preferencesUpdated = true;
       body.preferences = options.preferences ?? '';

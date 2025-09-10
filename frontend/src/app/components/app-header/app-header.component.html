@@ -44,6 +44,17 @@
       <div class="usage-row"><span>Tokens cached explicitly</span><strong>{{ usage()?.tokensCachedExplicit ?? 0 }}</strong></div>
       <div class="usage-row"><span>Model output tokens</span><strong>{{ usage()?.modelOutputTokens ?? 0 }}</strong></div>
       <div class="usage-separator"></div>
+      <h4>Per-agent</h4>
+      <div class="usage-row"><span>Narrative - sent</span><strong>{{ usage()?.narrative?.tokensSentWithoutCache ?? 0 }}</strong></div>
+      <div class="usage-row"><span>Narrative - implicit cache</span><strong>{{ usage()?.narrative?.tokensCachedImplicit ?? 0 }}</strong></div>
+      <div class="usage-row"><span>Narrative - output</span><strong>{{ usage()?.narrative?.modelOutputTokens ?? 0 }}</strong></div>
+      <div class="usage-row"><span>Editor - sent</span><strong>{{ usage()?.editor?.tokensSentWithoutCache ?? 0 }}</strong></div>
+      <div class="usage-row"><span>Editor - implicit cache</span><strong>{{ usage()?.editor?.tokensCachedImplicit ?? 0 }}</strong></div>
+      <div class="usage-row"><span>Editor - output</span><strong>{{ usage()?.editor?.modelOutputTokens ?? 0 }}</strong></div>
+      <div class="usage-row"><span>Summary - sent</span><strong>{{ usage()?.summary?.tokensSentWithoutCache ?? 0 }}</strong></div>
+      <div class="usage-row"><span>Summary - implicit cache</span><strong>{{ usage()?.summary?.tokensCachedImplicit ?? 0 }}</strong></div>
+      <div class="usage-row"><span>Summary - output</span><strong>{{ usage()?.summary?.modelOutputTokens ?? 0 }}</strong></div>
+      <div class="usage-separator"></div>
       <div class="usage-row"><span>Cost (input)</span><strong>{{ inputCost() | number:'1.2-2' }}$</strong></div>
       <div class="usage-row"><span>Cost (output)</span><strong>{{ outputCost() | number:'1.2-2' }}$</strong></div>
       <div class="usage-row"><span>Cost (explicit cache create)</span><strong>{{ explicitCacheCost() | number:'1.2-2' }}$</strong></div>

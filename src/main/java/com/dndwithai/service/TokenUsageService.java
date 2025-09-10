@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public class TokenUsageService {
 
     public enum CacheMode { EXPLICIT, IMPLICIT, NONE }
+    public enum Agent { NARRATIVE, EDITOR, SUMMARY, OTHER }
 
     @Data
     public static class UsageStats {
@@ -23,18 +24,54 @@ public class TokenUsageService {
         private final AtomicLong tokensCachedExplicit = new AtomicLong(0);
         private final AtomicLong modelOutputTokens = new AtomicLong(0);
 
+        // Per-agent counters
+        private final AtomicLong narrativeSent = new AtomicLong(0);
+        private final AtomicLong narrativeImplicit = new AtomicLong(0);
+        private final AtomicLong narrativeExplicit = new AtomicLong(0);
+        private final AtomicLong narrativeOutput = new AtomicLong(0);
+
+        private final AtomicLong editorSent = new AtomicLong(0);
+        private final AtomicLong editorImplicit = new AtomicLong(0);
+        private final AtomicLong editorExplicit = new AtomicLong(0);
+        private final AtomicLong editorOutput = new AtomicLong(0);
+
+        private final AtomicLong summarySent = new AtomicLong(0);
+        private final AtomicLong summaryImplicit = new AtomicLong(0);
+        private final AtomicLong summaryExplicit = new AtomicLong(0);
+        private final AtomicLong summaryOutput = new AtomicLong(0);
+
         public UsageSnapshot snapshot() {
             return new UsageSnapshot(
                     tokensSentWithoutCache.get(),
                     tokensCachedImplicit.get(),
                     tokensCachedExplicit.get(),
-                    modelOutputTokens.get()
+                    modelOutputTokens.get(),
+                    new AgentSnapshot(
+                            narrativeSent.get(), narrativeImplicit.get(), narrativeExplicit.get(), narrativeOutput.get()
+                    ),
+                    new AgentSnapshot(
+                            editorSent.get(), editorImplicit.get(), editorExplicit.get(), editorOutput.get()
+                    ),
+                    new AgentSnapshot(
+                            summarySent.get(), summaryImplicit.get(), summaryExplicit.get(), summaryOutput.get()
+                    )
             );
         }
     }
 
     @Data
     public static class UsageSnapshot {
+        private final long tokensSentWithoutCache;
+        private final long tokensCachedImplicit;
+        private final long tokensCachedExplicit;
+        private final long modelOutputTokens;
+        private final AgentSnapshot narrative;
+        private final AgentSnapshot editor;
+        private final AgentSnapshot summary;
+    }
+
+    @Data
+    public static class AgentSnapshot {
         private final long tokensSentWithoutCache;
         private final long tokensCachedImplicit;
         private final long tokensCachedExplicit;
@@ -60,6 +97,35 @@ public class TokenUsageService {
         stats.getModelOutputTokens().addAndGet(Math.max(0, candidatesTokenCount));
     }
 
+    public void recordAgent(String sessionId, Agent agent, CacheMode cacheMode, int promptTokenCount, int cachedContentTokenCount, int candidatesTokenCount) {
+        if (sessionId == null || sessionId.isEmpty()) return;
+        // Always update overall totals
+        record(sessionId, cacheMode, promptTokenCount, cachedContentTokenCount, candidatesTokenCount);
+        int sentWithoutCache = Math.max(0, promptTokenCount - Math.max(0, cachedContentTokenCount));
+        UsageStats stats = usageBySession.computeIfAbsent(sessionId, id -> new UsageStats());
+
+        switch (agent) {
+            case NARRATIVE -> {
+                stats.getNarrativeSent().addAndGet(sentWithoutCache);
+                if (cacheMode == CacheMode.IMPLICIT) stats.getNarrativeImplicit().addAndGet(Math.max(0, cachedContentTokenCount));
+                stats.getNarrativeOutput().addAndGet(Math.max(0, candidatesTokenCount));
+            }
+            case EDITOR -> {
+                stats.getEditorSent().addAndGet(sentWithoutCache);
+                if (cacheMode == CacheMode.IMPLICIT) stats.getEditorImplicit().addAndGet(Math.max(0, cachedContentTokenCount));
+                stats.getEditorOutput().addAndGet(Math.max(0, candidatesTokenCount));
+            }
+            case SUMMARY -> {
+                stats.getSummarySent().addAndGet(sentWithoutCache);
+                if (cacheMode == CacheMode.IMPLICIT) stats.getSummaryImplicit().addAndGet(Math.max(0, cachedContentTokenCount));
+                stats.getSummaryOutput().addAndGet(Math.max(0, candidatesTokenCount));
+            }
+            case OTHER -> {
+                // No per-agent bucket; totals already updated
+            }
+        }
+    }
+
     /**
      * Record tokens that were explicitly cached (i.e., paid for at cache creation time).
      * This should be called only when a new cachedContent resource is created/refreshed, not on reuse.
@@ -77,7 +143,8 @@ public class TokenUsageService {
     public UsageSnapshot getSnapshot(String sessionId) {
         UsageStats stats = usageBySession.get(sessionId);
         if (stats == null) {
-            return new UsageSnapshot(0, 0, 0, 0);
+            return new UsageSnapshot(0, 0, 0, 0,
+                    new AgentSnapshot(0,0,0,0), new AgentSnapshot(0,0,0,0), new AgentSnapshot(0,0,0,0));
         }
         return stats.snapshot();
     }

@@ -164,6 +164,63 @@ public class AIService {
         return extractedContent;
     }
 
+    // ===== New: Two-agent flow helpers =====
+    public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String summary) {
+        try {
+            String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences);
+            String userPrompt = buildNarrativeUserPrompt(messages, summary);
+            String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 0.0, buildNarrativeResponseSchema());
+            String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+
+            log.info("=== GEMINI API CALL DEBUG ===");
+            log.info("API URL: {}", geminiConfig.getUrl());
+            log.info("Request body length: {}", requestBody.length());
+            log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
+            log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+
+            String responseBody = postJsonWithRetries(fullUrl, requestBody);
+            String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini response was truncated or empty");
+            }
+            // Record per-agent metrics
+            recordAgentUsage(responseBody, sessionId, TokenUsageService.Agent.NARRATIVE, TokenUsageService.CacheMode.IMPLICIT);
+            return extractedContent;
+        } catch (Exception e) {
+            log.error("Error calling narrative AI", e);
+            // Minimal fallback JSON (no edit request)
+            return "{\n  \"message\": \"⚠️ Connection error with the DM. Please try again later.\"\n}";
+        }
+    }
+
+    public String callCharacterEditorAI(String sessionId, String currentPlayerCardJson, String editRequestText, String summary) {
+        try {
+            String systemPrompt = buildEditorSystemPrompt();
+            String userPrompt = buildEditorUserPrompt(currentPlayerCardJson, editRequestText, summary);
+            String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 0.0, buildEditorResponseSchema());
+            String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+
+            log.info("=== GEMINI API CALL DEBUG ===");
+            log.info("API URL: {}", geminiConfig.getUrl());
+            log.info("Request body length: {}", requestBody.length());
+            log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
+            log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+
+            String responseBody = postJsonWithRetries(fullUrl, requestBody);
+            String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini response was truncated or empty");
+            }
+            // Record per-agent metrics
+            recordAgentUsage(responseBody, sessionId, TokenUsageService.Agent.EDITOR, TokenUsageService.CacheMode.IMPLICIT);
+            return extractedContent;
+        } catch (Exception e) {
+            log.error("Error calling character editor AI", e);
+            // Return minimal valid delta indicating no change
+            return "{\n  \"playerCard\": null\n}";
+        }
+    }
+
     private String callGeminiAPIForSummary(String sessionId, String systemPrompt, String userPrompt) throws IOException {
         String requestBody = buildGeminiRequestBodyWithSummarySchema(systemPrompt, userPrompt);
         String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
@@ -179,6 +236,8 @@ public class AIService {
         if (extractedContent == null) {
             throw new RuntimeException("Gemini response was truncated or empty");
         }
+        // Record per-agent metrics
+        recordAgentUsage(responseBody, sessionId, TokenUsageService.Agent.SUMMARY, TokenUsageService.CacheMode.IMPLICIT);
         return extractedContent;
     }
 
@@ -387,6 +446,39 @@ public class AIService {
         return objectMapper.writeValueAsString(requestBody);
     }
 
+    private String buildGeminiRequestBodyWithSchema(String systemPrompt, String userPrompt, double temperature, JsonNode responseSchema) throws JsonProcessingException {
+        var requestBody = objectMapper.createObjectNode();
+        var contents = objectMapper.createArrayNode();
+
+        var systemInstruction = objectMapper.createObjectNode();
+        var systemParts = objectMapper.createArrayNode();
+        var systemPart = objectMapper.createObjectNode();
+        systemPart.put("text", systemPrompt);
+        systemParts.add(systemPart);
+        systemInstruction.set("parts", systemParts);
+        requestBody.set("systemInstruction", systemInstruction);
+
+        var userContent = objectMapper.createObjectNode();
+        var userParts = objectMapper.createArrayNode();
+        var userPart = objectMapper.createObjectNode();
+        userPart.put("text", userPrompt);
+        userParts.add(userPart);
+        userContent.set("parts", userParts);
+        userContent.put("role", "user");
+        contents.add(userContent);
+
+        requestBody.set("contents", contents);
+
+        var generationConfig = objectMapper.createObjectNode();
+        generationConfig.put("temperature", temperature);
+        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForChat());
+        generationConfig.put("response_mime_type", "application/json");
+        generationConfig.set("response_schema", responseSchema);
+        requestBody.set("generationConfig", generationConfig);
+
+        return objectMapper.writeValueAsString(requestBody);
+    }
+
     private String buildGeminiRequestBodyWithSummarySchema(String systemPrompt, String userPrompt) throws JsonProcessingException {
         var requestBody = objectMapper.createObjectNode();
         var contents = objectMapper.createArrayNode();
@@ -434,6 +526,27 @@ public class AIService {
         int base = (specific != null && specific > 0) ? specific : 2000;
         int upperBound = (legacy != null && legacy > 0) ? Math.min(legacy, 12000) : 12000;
         return Math.min(base, upperBound);
+    }
+
+    private JsonNode buildNarrativeResponseSchema() {
+        var schema = objectMapper.createObjectNode();
+        schema.put("type", "OBJECT");
+
+        var required = objectMapper.createArrayNode();
+        required.add("message");
+        schema.set("required", required);
+
+        var properties = objectMapper.createObjectNode();
+        var message = objectMapper.createObjectNode();
+        message.put("type", "STRING");
+        properties.set("message", message);
+
+        var editRequest = objectMapper.createObjectNode();
+        editRequest.put("type", "STRING");
+        properties.set("editRequest", editRequest);
+
+        schema.set("properties", properties);
+        return schema;
     }
 
     private JsonNode buildChatResponseSchema() {
@@ -663,6 +776,97 @@ public class AIService {
         schema.set("required", required);
         return schema;
     }
+
+    private String buildNarrativeSystemPrompt(String cachedPreferences) {
+        StringBuilder prompt = new StringBuilder();
+
+        prompt.append("You are a Dungeon Master (DM). Produce narrative and, only if needed, a plain-text edit request.\n\n");
+        prompt.append("OUTPUT FORMAT (STRICT):\n");
+        prompt.append("- Return a JSON object with fields: 'message' (string), and optional 'editRequest' (string).\n");
+        prompt.append("- If there are no character changes, omit 'editRequest'.\n");
+        prompt.append("- message: ≤ 180 words; no meta/policy.\n\n");
+
+        prompt.append("EDIT REQUEST (PLAIN TEXT RULES):\n");
+        prompt.append("- When a change is needed, 'editRequest' must be a plain-text block where each line is 'variable_path: instruction'.\n");
+        prompt.append("- If no changes, do not include 'editRequest'.\n\n");
+
+        prompt.append("PLAYER STATE VARIABLES GUIDE (names only):\n");
+        prompt.append("- abilities.str, abilities.dex, abilities.con, abilities.int, abilities.wis, abilities.cha\n");
+        prompt.append("- skills.<snake_case_skill>.proficient (e.g., skills.insight.proficient)\n");
+        prompt.append("- loot (add/remove/update by name or id_suggestion)\n");
+        prompt.append("- spells (add/remove/update by name or id_suggestion)\n");
+        prompt.append("- hp.current, hp.maximum, currency, exp; logs: hpLog, expLog, currencyLog, chargesLog\n");
+        prompt.append("- notes, class, race, level, name\n\n");
+
+        if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
+            prompt.append("PLAYER PREFERENCES (condensed; do not echo):\n");
+            prompt.append(cachedPreferences).append("\n\n");
+        }
+
+        prompt.append("Behavior: Ask only targeted follow-ups during character creation.\n");
+        return prompt.toString();
+    }
+
+    private String buildNarrativeUserPrompt(List<ChatMessage> messages, String summary) {
+        StringBuilder sb = new StringBuilder();
+        if (summary != null && !summary.isEmpty()) {
+            sb.append("Session summary:\n");
+            sb.append(summary).append("\n---\n");
+        }
+        sb.append("Recent messages:\n");
+        int maxMessages = 8;
+        List<ChatMessage> recent = messages.size() > maxMessages ? messages.subList(messages.size() - maxMessages, messages.size()) : messages;
+        for (ChatMessage m : recent) {
+            sb.append(m.getRole()).append(": ").append(m.getContent()).append("\n");
+        }
+        return sb.toString();
+    }
+
+    private String buildEditorSystemPrompt() {
+        StringBuilder prompt = new StringBuilder();
+        prompt.append("You are a deterministic character sheet editor. Temperature=0.\n");
+        prompt.append("Apply the EDIT REQUEST to the current playerCard strictly.\n");
+        prompt.append("OUTPUT (STRICT): Return a JSON object with 'playerCard' containing only changed fields and 'isUpdated': true. No 'message'.\n");
+        prompt.append("If no valid changes, return {\"playerCard\": null}.\n");
+        // Append legacy JSON schema prompt (with examples) from the chat system prompt so the Editor has full authoritative guidance
+        try {
+            String legacy = buildChatSystemPrompt(null);
+            int start = legacy.indexOf("CRITICAL OUTPUT REQUIREMENT:");
+            if (start >= 0) {
+                prompt.append("\n");
+                prompt.append(legacy.substring(start));
+            }
+        } catch (Exception ignored) {}
+        return prompt.toString();
+    }
+
+    private String buildEditorUserPrompt(String currentPlayerCardJson, String editRequestText, String summary) {
+        StringBuilder sb = new StringBuilder();
+        if (summary != null && !summary.isEmpty()) {
+            sb.append("Session summary:\n").append(summary).append("\n---\n");
+        }
+        sb.append("CURRENT PLAYER CARD (JSON):\n");
+        sb.append(currentPlayerCardJson == null ? "{}" : currentPlayerCardJson).append("\n---\n");
+        sb.append("EDIT REQUEST (plain text, one instruction per line):\n");
+        sb.append(editRequestText == null ? "none" : editRequestText).append("\n");
+        sb.append("Apply only supported variable paths; ignore unknowns. Include user preference hints if present.\n");
+        return sb.toString();
+    }
+
+    private JsonNode buildEditorResponseSchema() {
+        var schema = objectMapper.createObjectNode();
+        schema.put("type", "OBJECT");
+
+        var properties = objectMapper.createObjectNode();
+        var playerCard = objectMapper.createObjectNode();
+        playerCard.put("type", "OBJECT");
+        properties.set("playerCard", playerCard);
+        schema.set("properties", properties);
+
+        // No required fields; editor may legitimately return {"playerCard": null}
+        return schema;
+    }
+
     
     private String extractContentFromGeminiResponse(String responseBody) throws JsonProcessingException {
         return extractContentFromGeminiResponse(responseBody, null, TokenUsageService.CacheMode.NONE);
@@ -758,6 +962,19 @@ public class AIService {
         
         log.error("Failed to extract content from Gemini response: {}", responseBody);
         return null; // Return null instead of throwing exception
+    }
+
+    private void recordAgentUsage(String responseBody, String sessionId, TokenUsageService.Agent agent, TokenUsageService.CacheMode cacheMode) {
+        try {
+            JsonNode responseJson = objectMapper.readTree(responseBody);
+            JsonNode usageMetadata = responseJson.get("usageMetadata");
+            if (usageMetadata == null) return;
+            int promptTokenCount = usageMetadata.path("promptTokenCount").asInt(0);
+            int candidatesTokenCount = usageMetadata.path("candidatesTokenCount").asInt(0);
+            int cachedContentTokenCount = usageMetadata.path("cachedContentTokenCount").asInt(0);
+            tokenUsageService.recordAgent(sessionId, agent, cacheMode, promptTokenCount, cachedContentTokenCount, candidatesTokenCount);
+        } catch (Exception ignored) {
+        }
     }
     
     // System prompt for D&D chat

@@ -44,49 +44,65 @@ public class GameService {
 
             String cachedPreferences = preferencesCache.get(sessionId);
             
-            // Call AI service to get game response
-            String aiResponse = aiService.callChatAI(messages, sessionId, cachedPreferences);
-            
-            // Log response for debugging truncated JSON issues
-            log.debug("AI response length: {}", aiResponse.length());
-            if (aiResponse.length() > 2000) {
-                log.debug("AI response preview (first 500 chars): {}", aiResponse.substring(0, 500));
-                log.debug("AI response end (last 500 chars): {}", aiResponse.substring(aiResponse.length() - 500));
-            } else {
-                log.debug("AI response: {}", aiResponse);
-            }
-            
-            // Attempt to fix common JSON truncation issues
-            String fixedResponse = attemptJsonFix(aiResponse);
-            
-            // Sanitize clamped fields/logs
-            String sanitized = responseSanitizer.sanitize(fixedResponse, sessionId);
-            log.debug("Fixed response length: {}", sanitized.length());
-            log.debug("Fixed response starts with: {}", fixedResponse.substring(0, Math.min(50, fixedResponse.length())));
-            log.debug("Fixed response ends with: {}", sanitized.substring(Math.max(0, sanitized.length() - 50)));
-            
-            log.debug("Attempting to validate JSON...");
+            // Two-agent flow: Narrative then optional Editor
+            String narrativeJson = aiService.callNarrativeAI(sessionId, messages, cachedPreferences, null);
+            log.debug("Narrative response: {}", narrativeJson);
+
+            // Fix/sanitize narrative JSON, then parse
+            String narrativeFixed = attemptJsonFix(narrativeJson);
+            objectMapper.readTree(narrativeFixed); // validate
+
+            String messageOut;
+            String editRequestText = null;
             try {
-                // The AI should return a JSON string directly
-                // We validate it's valid JSON and return it
-                objectMapper.readTree(sanitized); // Validate JSON
-                log.debug("JSON validation successful");
+                var node = objectMapper.readTree(narrativeFixed);
+                messageOut = node.path("message").asText("");
+                if (node.has("editRequest") && !node.get("editRequest").isNull()) {
+                    editRequestText = node.get("editRequest").asText();
+                }
+            } catch (Exception parseEx) {
+                log.error("Failed parsing narrative JSON", parseEx);
+                return createErrorResponse("Unable to parse DM response");
+            }
+
+            // Decide whether to call editor
+            boolean hasEdit = editRequestText != null && !editRequestText.trim().isEmpty() && !"none".equalsIgnoreCase(editRequestText.trim());
+            if (!hasEdit) {
+                String minimal = String.format("{\n\"message\": %s,\n\"playerCard\": null\n}", objectMapper.writeValueAsString(messageOut));
+                String sanitized = responseSanitizer.sanitize(minimal, sessionId);
+                objectMapper.readTree(sanitized); // validate
+                return sanitized;
+            }
+
+            // Editor call with client-provided currentPlayerCard (source of truth for now)
+            String currentPlayerCard = request.getCurrentPlayerCard();
+            if (currentPlayerCard == null || currentPlayerCard.isBlank()) currentPlayerCard = "{}";
+
+            String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, editRequestText, null);
+            log.debug("Editor response: {}", editorJson);
+
+            String editorFixed = attemptJsonFix(editorJson);
+            try {
+                var editorNode = objectMapper.readTree(editorFixed);
+                var playerCardNode = editorNode.get("playerCard");
+
+                var result = objectMapper.createObjectNode();
+                result.put("message", messageOut);
+                if (playerCardNode == null || playerCardNode.isNull()) {
+                    result.putNull("playerCard");
+                } else {
+                    result.set("playerCard", playerCardNode);
+                }
+                String combined = objectMapper.writeValueAsString(result);
+                String sanitized = responseSanitizer.sanitize(combined, sessionId);
+                objectMapper.readTree(sanitized); // validate
                 return sanitized;
             } catch (JsonProcessingException jsonEx) {
-                log.error("JSON validation failed even after attempted fix", jsonEx);
-                log.error("Fixed response that failed validation: {}", fixedResponse);
-                
-                // Deterministic repair pass using AI at temperature 0
-                String repaired = aiService.callJsonRepair(fixedResponse, jsonEx.getMessage());
-                try {
-                    repaired = responseSanitizer.sanitize(repaired, sessionId);
-                    objectMapper.readTree(repaired);
-                    log.info("JSON successfully repaired by AI repair pass");
-                    return repaired;
-                } catch (JsonProcessingException secondEx) {
-                    log.error("AI repair pass failed to produce valid JSON", secondEx);
-                    throw secondEx;
-                }
+                log.error("Editor JSON validation failed", jsonEx);
+                // Return just the message if editor failed
+                String minimal = String.format("{\n\"message\": %s,\n\"playerCard\": null\n}", objectMapper.writeValueAsString(messageOut));
+                String sanitized = responseSanitizer.sanitize(minimal, sessionId);
+                return sanitized;
             }
             
         } catch (JsonProcessingException e) {

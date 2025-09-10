@@ -16,7 +16,7 @@ export class AppHeaderComponent {
   isSidebarVisible: boolean = false;
   activeSection: WritableSignal<string> = signal('HOME');
   usageOpen: boolean = false;
-  usage = signal<{ tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; } | null>(null);
+  usage = signal<{ tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; narrative?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }, editor?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }, summary?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; } } | null>(null);
   meta = signal<{ ttlSeconds: number; inputUsdPerMillion: number; outputUsdPerMillion: number; explicitCacheIngestUsdPerMillion: number; explicitCacheStorageUsdPerMillionPerHour: number; } | null>(null);
 
   constructor(private chatService: ChatService) {}
@@ -43,7 +43,7 @@ export class AppHeaderComponent {
   }
 
   refreshUsage() {
-    this.chatService.getUsage().subscribe(u => this.usage.set(u));
+    this.chatService.getUsage().subscribe(u => this.usage.set(u as any));
   }
 
   resetUsage() {
