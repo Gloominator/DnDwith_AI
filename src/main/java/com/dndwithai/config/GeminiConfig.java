@@ -20,6 +20,9 @@ public class GeminiConfig {
 
     private String url;
     
+    // Configurable maximum output tokens for Gemini responses
+    private Integer maxOutputTokens = 3000;
+    
     @PostConstruct
     public void init() {
         log.info("=== GEMINI CONFIGURATION DEBUG ===");
@@ -27,6 +30,7 @@ public class GeminiConfig {
         log.info("Property gemini.api.key: {}", System.getProperty("gemini.api.key"));
         log.info("Config key field: {}", key != null && !key.isEmpty() && !key.equals("NOT_SET") ? "EXISTS (length: " + key.length() + ")" : "EMPTY (value: '" + key + "')");
         log.info("Gemini API URL: {}", url);
+        log.info("Gemini maxOutputTokens: {}", maxOutputTokens);
         log.info("=== END DEBUG ===");
     }
     

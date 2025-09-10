@@ -78,8 +78,9 @@ public class AIService {
             }
             
             // Fallback to implicit caching with systemInstruction
+            // Do NOT include player preferences on implicit path to reduce prompt size
             String systemPrompt = buildChatSystemPrompt(null); // constants only
-            String fallbackUserPrompt = appendPreferencesToUser(userPrompt, cachedPreferences);
+            String fallbackUserPrompt = userPrompt;
             String geminiResponse = callGeminiAPIForChat(systemPrompt, fallbackUserPrompt);
             
             // The response should already be a valid JSON string from Gemini
@@ -281,7 +282,7 @@ public class AIService {
         // Add generation config (no schema here; used by generic calls like JSON repair)
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", 0.8);
-        generationConfig.put("maxOutputTokens", 3000);
+        generationConfig.put("maxOutputTokens", safeMaxOutputTokens());
         requestBody.set("generationConfig", generationConfig);
         
         return objectMapper.writeValueAsString(requestBody);
@@ -313,7 +314,7 @@ public class AIService {
 
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", 3000);
+        generationConfig.put("maxOutputTokens", safeMaxOutputTokens());
         requestBody.set("generationConfig", generationConfig);
 
         return objectMapper.writeValueAsString(requestBody);
@@ -344,7 +345,7 @@ public class AIService {
 
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", 3000);
+        generationConfig.put("maxOutputTokens", safeMaxOutputTokens());
         generationConfig.put("response_mime_type", "application/json");
         generationConfig.set("response_schema", buildChatResponseSchema());
         requestBody.set("generationConfig", generationConfig);
@@ -373,7 +374,7 @@ public class AIService {
         
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", 0.8);
-        generationConfig.put("maxOutputTokens", 3000);
+        generationConfig.put("maxOutputTokens", safeMaxOutputTokens());
         generationConfig.put("response_mime_type", "application/json");
         generationConfig.set("response_schema", buildChatResponseSchema());
         requestBody.set("generationConfig", generationConfig);
@@ -406,12 +407,21 @@ public class AIService {
 
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", 0.3);
-        generationConfig.put("maxOutputTokens", 3000);
+        generationConfig.put("maxOutputTokens", safeMaxOutputTokens());
         generationConfig.put("response_mime_type", "application/json");
         generationConfig.set("response_schema", buildSummaryResponseSchema());
         requestBody.set("generationConfig", generationConfig);
 
         return objectMapper.writeValueAsString(requestBody);
+    }
+
+    private int safeMaxOutputTokens() {
+        Integer configured = geminiConfig.getMaxOutputTokens();
+        // Guardrails: Gemini 2.5 Flash typically supports up to ~8k-16k output tokens, but we'll cap conservatively
+        int fallback = 3000;
+        int upperCap = 12000;
+        if (configured == null || configured <= 0) return fallback;
+        return Math.min(configured, upperCap);
     }
 
     private JsonNode buildChatResponseSchema() {
@@ -676,23 +686,12 @@ public class AIService {
         }
         
         JsonNode candidates = responseJson.get("candidates");
-        
+
         if (candidates != null && candidates.isArray() && candidates.size() > 0) {
             JsonNode firstCandidate = candidates.get(0);
-            
-            // Check for finish reason that might indicate truncation
-            JsonNode finishReason = firstCandidate.get("finishReason");
-            if (finishReason != null) {
-                String reason = finishReason.asText();
-                log.debug("Gemini finish reason: {}", reason);
-                if ("MAX_TOKENS".equals(reason)) {
-                    log.warn("Gemini response was truncated due to token limit - returning fallback");
-                    // When MAX_TOKENS is hit, Gemini often returns empty content
-                    // Return null so the calling method can use its fallback response
-                    return null;
-                }
-            }
-            
+
+            // Attempt to extract text first
+            String extractedText = null;
             JsonNode content = firstCandidate.get("content");
             if (content != null) {
                 JsonNode parts = content.get("parts");
@@ -700,17 +699,35 @@ public class AIService {
                     JsonNode firstPart = parts.get(0);
                     JsonNode text = firstPart.get("text");
                     if (text != null) {
-                        String extractedText = text.asText().trim();
+                        extractedText = text.asText().trim();
                         log.debug("Extracted text length: {}", extractedText.length());
                         log.debug("Extracted text starts with: {}", extractedText.substring(0, Math.min(50, extractedText.length())));
                         log.debug("Extracted text ends with: {}", extractedText.substring(Math.max(0, extractedText.length() - 50)));
-                        return extractedText;
                     }
                 } else {
                     log.warn("Gemini response content has no parts - likely truncated");
                 }
             } else {
                 log.warn("Gemini response has no content - likely truncated");
+            }
+
+            // Check finish reason after extraction and only fail if empty
+            JsonNode finishReason = firstCandidate.get("finishReason");
+            if (finishReason != null) {
+                String reason = finishReason.asText();
+                log.debug("Gemini finish reason: {}", reason);
+                if ("MAX_TOKENS".equals(reason)) {
+                    if (extractedText != null && !extractedText.isEmpty()) {
+                        log.warn("Gemini response truncated (MAX_TOKENS) but returning available content ({} chars)", extractedText.length());
+                        return extractedText;
+                    }
+                    log.warn("Gemini response truncated (MAX_TOKENS) with no usable content");
+                    return null;
+                }
+            }
+
+            if (extractedText != null) {
+                return extractedText;
             }
         }
         
@@ -727,6 +744,11 @@ public class AIService {
         prompt.append("Your primary goal is to create an immersive and engaging experience. ");
         prompt.append("Don't break character unless requested. ");
         prompt.append("Drive the story forward. \n\n");
+
+        // Conciseness and pacing
+        prompt.append("Keep the 'message' concise: under 180 words unless asked for detail. ");
+        prompt.append("Avoid lists/tables unless explicitly requested. ");
+        prompt.append("During character creation, ask only 1-2 targeted questions per turn.\n\n");
 
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
             prompt.append("PLAYER PREFERENCES (override narrative guidance; do not override JSON schema):\n");
