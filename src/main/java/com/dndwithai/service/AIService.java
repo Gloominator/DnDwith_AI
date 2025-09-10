@@ -174,6 +174,8 @@ public class AIService {
             try {
                 String cacheName = ensureGlobalCompositeCache(sessionId, systemPrompt);
                 if (cacheName != null && !cacheName.isEmpty()) {
+                    // Log full prompt details (including cached composite) for Narrative agent
+                    dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "EXPLICIT", systemPrompt, userPrompt, cacheName);
                     return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.0, buildNarrativeResponseSchema(), TokenUsageService.Agent.NARRATIVE);
                 }
                 log.warn("Narrative explicit cache unavailable, falling back to implicit caching path");
@@ -182,6 +184,8 @@ public class AIService {
             }
 
             // Implicit path with systemInstruction
+            // Log full prompt details for Narrative agent (implicit cache)
+            dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT", systemPrompt, userPrompt, null);
             String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 0.0, buildNarrativeResponseSchema());
             String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
@@ -215,6 +219,8 @@ public class AIService {
             try {
                 String cacheName = ensureGlobalCompositeCache(sessionId, systemPrompt);
                 if (cacheName != null && !cacheName.isEmpty()) {
+                    // Log full prompt details (including cached composite) for Editor agent
+                    dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "EXPLICIT", systemPrompt, userPrompt, cacheName);
                     return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 1.0, buildEditorResponseSchema(), TokenUsageService.Agent.EDITOR);
                 }
                 log.warn("Editor explicit cache unavailable, falling back to implicit caching path");
@@ -223,6 +229,8 @@ public class AIService {
             }
 
             // Implicit path with systemInstruction
+            // Log full prompt details for Editor agent (implicit cache)
+            dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "IMPLICIT", systemPrompt, userPrompt, null);
             String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 1.0, buildEditorResponseSchema());
             String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
@@ -861,7 +869,7 @@ public class AIService {
     private String buildNarrativeSystemPrompt(String cachedPreferences) {
         StringBuilder prompt = new StringBuilder();
 
-        prompt.append("You are a Dungeon Master (DM). Produce narrative and, only if needed, a plain-text edit request.\n\n");
+        prompt.append("You are a Dungeon Master (DM). Produce narrative and, only if needed, a character sheet edit request.\n\n");
         prompt.append("OUTPUT FORMAT (STRICT):\n");
         prompt.append("- Return a JSON object with fields: 'message' (string), and optional 'editRequest' (string).\n");
         prompt.append("- If there are no character changes, omit 'editRequest'.\n");
@@ -869,16 +877,12 @@ public class AIService {
 
         prompt.append("EDIT REQUEST (NATURAL LANGUAGE):\n");
         prompt.append("- When a change is needed, 'editRequest' must be a short natural-language instruction list to the Editor.\n");
-        prompt.append("- Use concise, imperative sentences (no schema paths). Examples: 'Add a dagger and leather armor. Set HP to 9. Make Stealth proficient. Set Dex to 15. Give a shortbow with 20 arrows.'\n");
+        prompt.append("- Use concise sentences. E.g: 'Add a dagger and leather armor. Set HP to 9.'\n");
+        prompt.append("- If your request is unusual, add details in edit request - the editor doesn't have the context that you have\n");
+         prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
         prompt.append("- If no changes, omit 'editRequest'.\n\n");
 
-        prompt.append("PLAYER STATE VARIABLES GUIDE (names only):\n");
-        prompt.append("- abilities.str, abilities.dex, abilities.con, abilities.int, abilities.wis, abilities.cha\n");
-        prompt.append("- skills.<snake_case_skill>.proficient (e.g., skills.insight.proficient)\n");
-        prompt.append("- loot (add/remove/update by name or id_suggestion)\n");
-        prompt.append("- spells (add/remove/update by name or id_suggestion)\n");
-        prompt.append("- hp.current, hp.maximum, currency, exp; logs: hpLog, expLog, currencyLog, chargesLog\n");
-        prompt.append("- notes, class, race, level, name\n\n");
+        
 
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
             prompt.append("PLAYER PREFERENCES (condensed; do not echo):\n");
@@ -907,10 +911,9 @@ public class AIService {
     private String buildEditorSystemPrompt() {
         StringBuilder prompt = new StringBuilder();
         prompt.append("You are a character sheet editor.\n");
-        prompt.append("Consider the adventure summary, chat history for context and apply the EDIT REQUEST to the current playerCard.\n");
-        prompt.append("The EDIT REQUEST is written in natural language. Parse and map it to concrete playerCard changes.\n");
-        prompt.append("OUTPUT (STRICT): Return a JSON object with 'playerCard' containing only changed fields and 'isUpdated': true. No 'message'.\n");
-        prompt.append("If no valid changes, return {\"playerCard\": null}.\n");
+        prompt.append("Your task is to apply the EDIT REQUEST to the current playerCard.\n");
+        prompt.append("Carefully read JSON schema and current player card, consider recent chat history. \n");
+        prompt.append("Apply the EDIT REQUEST or if no valid changes, return {\"playerCard\": null}.\n");
         // Append legacy JSON schema prompt (with examples) from the chat system prompt so the Editor has full authoritative guidance
         try {
             String legacy = buildChatSystemPrompt(null);
@@ -1177,27 +1180,19 @@ public class AIService {
         // Full JSON rules: JSON_GENERATION + FORMAT_JSON_RESPONSE (moved from frontend)
         prompt.append("""
 CRITICAL OUTPUT REQUIREMENT:
-Your entire response MUST be a single, stringified JSON object.
-This means your output is a plain string that starts with `{` and end with `}` ready to be parsed by a JSON parser.
-- NO MARKDOWN OR EXTRA TEXT: Do NOT wrap the JSON string in markdown blocks (like ```json) Do NOT add any text, comments, or explanations before or after the JSON string.
-VALIDATION: The first character of your output must be `{` and the last must be `}` All property names and string values inside the JSON MUST be enclosed in double quotes.
-CRITICAL OUTPUT REQUIREMENT:
+
 Your entire response MUST be a single, stringified JSON object ready to be parsed.
 - Your output must start with "{" and end with "}".
 - Do not wrap the JSON in markdown blocks or add any text outside the JSON object.
 - All property names and string values inside the JSON MUST be enclosed in double quotes.
 
 JSON SCHEMA:
-You MUST adhere strictly to the schema below. Pay close attention to the new 'effects' system for both loot and spells.
+You MUST adhere strictly to the schema below. Pay close attention to the'effects' system for both loot and spells.
 
-To determine if the inventory (playerCard.loot) or spellbook (playerCard.spells) state needs modification, you will analyze ONLY TWO MESSAGES:
-the very last "user message" and your own "assistant" message that immediately precedes it.
-IGNORE ALL OLDER MESSAGES for inventory (playerCard.loot) or spellbook (playerCard.spells) changes. Any requests or events from before the last two messages are considered
-COMPLETED for modifying inventory (playerCard.loot) or spellbook (playerCard.spells). Use them for narrative context only.
+
+
 - If a field did not change this turn, omit it from playerCard.
 - If a field changed, include it with the updated value. For collections like loot/spells, include the complete updated array for that field when it changes.
-- Before changing currency,hp,exp you MUST check the corresponding log fields and reconsider if they make sense narratively or hallucinations?
-- When changing currency, hp, or exp, you MUST update the corresponding log fields. 5 entries in one log field only, newest-first, line separated.
 
 CHANGING HP,EXP,CURRENCY RULES (CRITICAL):
 - Before you change hp,exp,currency check the corresponding Log variable (hpLog,expLog,currencyLog) = if you see the same amount,date and place, it means you're creating a duplicating, so cancel creating it.
@@ -1312,34 +1307,124 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
 {
   "playerCard": {
     "hp": { "current": "number", "maximum": "number" },
-    "hpLog": "string",
-    "currency": "number",
-    "currencyLog": "string",
-    "chargesLog": "string",
+    "hpLog": "string", // "14->9; goblin spear hit; March 14 11:15; Neverwinter Road"
+    "currency": "number", // keep track of player gold here
+    "currencyLog": "string", // "100g->50g; bought healing potion; October 14 11:15; Neverwinter Alchemist Shop"
+    "chargesLog": "string", // "Ki 3->2; used Flurry of Blows; October 14 11:15; Neverwinter Monastery"
     "name": "string",
     "race": "string",
     "class": "string",
     "level": "number",
-    "exp": "number",
-    "expLog": "string",
-    "skills": { ... },
+    "exp": "number",      
+    "expLog": "string", // "200->250; completed side quest; June 14 12:40; Blacklake District"
+      
+    "skills": {
+      "acrobatics": { "proficient": "boolean", "doubleprof": "boolean" },
+      "animal_handling": { "proficient": "boolean", "doubleprof": "boolean" },
+      "arcana": { "proficient": "boolean", "doubleprof": "boolean" },
+      "athletics": { "proficient": "boolean", "doubleprof": "boolean" },
+      "deception": { "proficient": "boolean", "doubleprof": "boolean" },
+      "history": { "proficient": "boolean", "doubleprof": "boolean" },
+      "insight": { "proficient": "boolean", "doubleprof": "boolean" },
+      "intimidation": { "proficient": "boolean", "doubleprof": "boolean" },
+      "investigation": { "proficient": "boolean", "doubleprof": "boolean" },
+      "medicine": { "proficient": "boolean", "doubleprof": "boolean" },
+      "nature": { "proficient": "boolean", "doubleprof": "boolean" },
+      "perception": { "proficient": "boolean", "doubleprof": "boolean" },
+      "performance": { "proficient": "boolean", "doubleprof": "boolean" },
+      "persuasion": { "proficient": "boolean", "doubleprof": "boolean" },
+      "religion": { "proficient": "boolean", "doubleprof": "boolean" },
+      "sleight_of_hand": { "proficient": "boolean", "doubleprof": "boolean" },
+      "stealth": { "proficient": "boolean", "doubleprof": "boolean" },
+      "survival": { "proficient": "boolean", "doubleprof": "boolean" }
+    },
     "abilities": { "str": "number", "dex": "number", "con": "number", "int": "number", "wis": "number", "cha": "number" },
     "notes": "string",
     "isUpdated": "boolean",
-    "loot": [ { ... effect schema as above ... } ],
-    "spells": [ { ... effect schema as above ... } ]
+
+    "loot": [
+      {
+        "item_id_suggestion": "string", // unique identifier like "longsword_1"
+        "name": "string", // display name like "Longsword"
+        "type": "string", // WEAPON, ARMOR, CONSUMABLE, MISC_ITEM, OTHER, SHIELD, ACCESSORY, AMMUNITION
+        "description": "string", // flavor description
+        "quantity": "number",
+        "template": "string", // Template for display with effect placeholders. For weapons use format: "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg"
+        "properties": {
+          "effects": [
+            {
+              "id": "string", // Must match template placeholders! Examples: "d20_roll", "proficiency", "attack_stat", "weapon_damage"
+              "name": "string", // Human-readable name like "Attack Stat" or "Slashing Damage"
+              "type": "DAMAGE | HEALING | GREAT_WEAPON_FIGHTING | ARMOR_CLASS | ATTACK_STAT | MAGIC_BONUS | D20_ROLL | PROFICIENCY | ELEMENTAL_ADEPT | GREAT_WEAPON_MASTER | SHARPSHOOTER | CHARGES",
+              "properties": {
+                DAMAGE: { "dice": "1d8+2" | "1d4+1, 1d4+1, 1d4+1", "damageType": "slashing|fire|...",
+                          "slotScaling": { "perSlotDice": "1d8", "separateRoll": false },
+                          "levelScaling": [{ "level": 5, "addDice": "1d8" } | { "level": 11, "addCount": 1, "separateRoll": true }] }
+                HEALING: { "healAmount": "2d4+2" }
+                ARMOR_CLASS: { "acValue": 15, "maxDexBonus": 2 }
+                ATTACK_STAT: { "attackStat": "str" }
+                MAGIC_BONUS: { "bonus": 1 }
+                STATIC_TEXT: { "text": "glows with magical light" }
+                CONDITIONAL_EFFECT: { "condition": "on critical hit", "effect": "target catches fire" }
+                D20_ROLL: { "dice": "1d20" }
+                  "shieldAllowed": true,
+                  "isMainArmor": true  // true = base AC formula candidate; false = flat AC bonus that stacks
+                }
+                CHARGES: { "label": "Uses", "resetCondition": "long_rest", "mode": "fixed", "max": 3 }
+              },
+              "isSystemEffect": "boolean", // true for ARMOR_CLASS only; these don't appear in preview but affect mechanics
+              "order": "number" // for ordering in display (1, 2, 3...)
+            }
+          ]
+        }
+      }
+    ],
+
+    "spells": [
+      {
+        "id_suggestion": "string",
+        "name": "string",
+        "type": "SPELL | ABILITY",
+        "description": "string", // 100 characters max
+        "level": "number", // base spell level; 0 for cantrips; -1 for passive ABILITY features
+        "isPassive": "boolean", // passive spells have no cast button
+        "castType": "attack_roll | save_throw | utility | null", // absent or null for passive
+        "template": "string", // Template like "{{name}} deals {{fire_damage}} to targets within {{range}}"
+        "effects": [
+          {
+            "id": "string", // Must match template placeholders
+            "name": "string",
+            "type": "DAMAGE | HEALING | STATIC_TEXT | CONDITIONAL_EFFECT | ATTACK_STAT | MAGIC_BONUS | PROFICIENCY | SAVE_THROW | D20_ROLL | GREAT_WEAPON_FIGHTING | ELEMENTAL_ADEPT | GREAT_WEAPON_MASTER | SHARPSHOOTER | CHARGES",
+            "properties": {
+              DAMAGE: { "dice": "1d10" | "1d4+1, 1d4+1, 1d4+1", "damageType": "fire",
+                        "slotScaling": { "perSlotDice": "1d10", "separateRoll": false },
+                        "levelScaling": [{ "level": 5, "addDice": "1d10" } | { "level": 11, "addCount": 1, "separateRoll": true }] }
+              HEALING: { "healAmount": "2d4+2", "slotScaling": { "perSlotDice": "1d4" }, "levelScaling": [{ "level": 5, "addDice": "1d4" }] }
+              SAVE_THROW: { "dc": 13, "saveAbility": "dex" }
+              ATTACK_STAT: { "attackStat": "int" }
+              MAGIC_BONUS: { "bonus": 1 }
+              D20_ROLL: { "dice": "1d20" }
+              CHARGES: { "label": "Ki Points", "resetCondition": "short_rest", "mode": "linear", "baseAtLevel1": 1, "perLevel": 1 }
+            },
+            "isSystemEffect": "boolean", // true for none in spells; all effects render unless explicitly system-only
+            "order": "number"
+          }
+        ]
+      }
+    ]
   },
-  "message": "string"
+
 }
 
-FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect is modular and reusable. The template string determines how the item appears to players, and effect IDs must match placeholders exactly.
 
+
+**FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect is modular and reusable. The template string determines how the item appears to players, and effect IDs must match placeholders exactly.**
 """);
         
         // Strict constraints to reduce verbosity and runaway fields
         prompt.append("""
 CONSTRAINTS (STRICT):
-- message: ≤ 180 words. No meta/policy/prose outside the game response.
+
 - For each loot/spell/item:
   - name: ≤ 40 chars, single line, no meta/policy/prose.
   - id_suggestion: ≤ 80 chars, snake_case or kebab-case, [a-z0-9_-] only.
@@ -1520,6 +1605,38 @@ CONSTRAINTS (STRICT):
             log.warn("Dumped Gemini request payload to {} ({} chars)", out.toAbsolutePath(), requestBody != null ? requestBody.length() : 0);
         } catch (Exception e) {
             log.warn("Failed to dump Gemini request payload: {}", e.toString());
+        }
+    }
+
+    private void dumpAgentPrompts(String sessionId, TokenUsageService.Agent agent, String cacheMode, String systemPrompt, String userPrompt, String cachedContentName) {
+        try {
+            String dirName = "logs";
+            Path dir = Paths.get(dirName);
+            if (!Files.exists(dir)) {
+                Files.createDirectories(dir);
+            }
+            String ts = java.time.ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+            String safeAgent = agent == null ? "UNKNOWN" : agent.name();
+            String fileName = String.format("agent_prompts_%s_%s_%s.json", safeAgent.toLowerCase(), sessionId, ts);
+            Path out = dir.resolve(fileName);
+
+            var root = objectMapper.createObjectNode();
+            root.put("sessionId", sessionId);
+            root.put("agent", safeAgent);
+            root.put("cacheMode", cacheMode);
+            if (cachedContentName != null) root.put("cachedContentName", cachedContentName);
+            root.put("systemPromptLength", systemPrompt == null ? 0 : systemPrompt.length());
+            root.put("userPromptLength", userPrompt == null ? 0 : userPrompt.length());
+            root.put("timestamp", ts);
+
+            root.put("systemPrompt", systemPrompt == null ? "" : systemPrompt);
+            root.put("userPrompt", userPrompt == null ? "" : userPrompt);
+
+            String json = objectMapper.writeValueAsString(root);
+            Files.writeString(out, json);
+            log.info("Dumped {} agent prompts to {} (sys:{} chars, user:{} chars)", safeAgent, out.toAbsolutePath(), systemPrompt == null ? 0 : systemPrompt.length(), userPrompt == null ? 0 : userPrompt.length());
+        } catch (Exception e) {
+            log.warn("Failed to dump agent prompts: {}", e.toString());
         }
     }
 

@@ -88,7 +88,13 @@ public class GameService {
 
             // Build short context: last 3 messages and optional adventure summary
             String summary = request.getSummery();
-            List<ChatMessage> last3 = messages.size() > 3 ? messages.subList(messages.size() - 3, messages.size()) : messages;
+            // Exclude any system messages from the short context to avoid leaking frontend tasks like TASK_NEW_CAMPAIGN to the Editor
+            List<ChatMessage> nonSystem = (messages == null)
+                    ? java.util.Collections.emptyList()
+                    : messages.stream()
+                        .filter(m -> m != null && m.getRole() != null && !"system".equalsIgnoreCase(m.getRole().trim()))
+                        .collect(java.util.stream.Collectors.toList());
+            List<ChatMessage> last3 = nonSystem.size() > 3 ? nonSystem.subList(nonSystem.size() - 3, nonSystem.size()) : nonSystem;
             StringBuilder contextBuilder = new StringBuilder();
             contextBuilder.append("Recent messages (last 3):\n");
             for (ChatMessage m : last3) {
