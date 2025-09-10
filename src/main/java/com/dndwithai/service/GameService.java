@@ -11,6 +11,11 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 
 @Service
 @Slf4j
@@ -78,8 +83,26 @@ public class GameService {
             String currentPlayerCard = request.getCurrentPlayerCard();
             if (currentPlayerCard == null || currentPlayerCard.isBlank()) currentPlayerCard = "{}";
 
-            String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, editRequestText, null);
+            // Dump the natural-language editor request to logs
+            dumpEditorRequest(sessionId, editRequestText);
+
+            // Build short context: last 3 messages and optional adventure summary
+            String summary = request.getSummery();
+            List<ChatMessage> last3 = messages.size() > 3 ? messages.subList(messages.size() - 3, messages.size()) : messages;
+            StringBuilder contextBuilder = new StringBuilder();
+            contextBuilder.append("Recent messages (last 3):\n");
+            for (ChatMessage m : last3) {
+                contextBuilder.append(m.getRole()).append(": ").append(m.getContent()).append("\n");
+            }
+            if (summary != null && !summary.isBlank()) {
+                contextBuilder.append("---\nAdventure summary:\n").append(summary).append("\n");
+            }
+
+            String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, editRequestText, contextBuilder.toString());
             log.debug("Editor response: {}", editorJson);
+
+            // Dump raw editor JSON response to logs
+            dumpEditorResponse(sessionId, editorJson);
 
             String editorFixed = attemptJsonFix(editorJson);
             try {
@@ -112,6 +135,40 @@ public class GameService {
         } catch (Exception e) {
             log.error("Error processing game chat", e);
             return createErrorResponse("An unexpected error occurred. Please try again.");
+        }
+    }
+
+    private void dumpEditorRequest(String sessionId, String editRequestText) {
+        try {
+            String dirName = "logs";
+            Path dir = Paths.get(dirName);
+            if (!Files.exists(dir)) {
+                Files.createDirectories(dir);
+            }
+            String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+            String fileName = String.format("editor_request_%s_%s.txt", sessionId, ts);
+            Path out = dir.resolve(fileName);
+            Files.writeString(out, editRequestText == null ? "" : editRequestText);
+            log.info("Dumped editor request to {} ({} chars)", out.toAbsolutePath(), editRequestText == null ? 0 : editRequestText.length());
+        } catch (Exception e) {
+            log.warn("Failed to dump editor request: {}", e.toString());
+        }
+    }
+
+    private void dumpEditorResponse(String sessionId, String editorJson) {
+        try {
+            String dirName = "logs";
+            Path dir = Paths.get(dirName);
+            if (!Files.exists(dir)) {
+                Files.createDirectories(dir);
+            }
+            String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+            String fileName = String.format("editor_response_%s_%s.json", sessionId, ts);
+            Path out = dir.resolve(fileName);
+            Files.writeString(out, editorJson == null ? "" : editorJson);
+            log.info("Dumped editor response to {} ({} chars)", out.toAbsolutePath(), editorJson == null ? 0 : editorJson.length());
+        } catch (Exception e) {
+            log.warn("Failed to dump editor response: {}", e.toString());
         }
     }
     

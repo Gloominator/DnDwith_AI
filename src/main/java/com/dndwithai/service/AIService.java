@@ -215,7 +215,7 @@ public class AIService {
             try {
                 String cacheName = ensureGlobalCompositeCache(sessionId, systemPrompt);
                 if (cacheName != null && !cacheName.isEmpty()) {
-                    return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.0, buildEditorResponseSchema(), TokenUsageService.Agent.EDITOR);
+                    return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 1.0, buildEditorResponseSchema(), TokenUsageService.Agent.EDITOR);
                 }
                 log.warn("Editor explicit cache unavailable, falling back to implicit caching path");
             } catch (Exception ex) {
@@ -223,7 +223,7 @@ public class AIService {
             }
 
             // Implicit path with systemInstruction
-            String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 0.0, buildEditorResponseSchema());
+            String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 1.0, buildEditorResponseSchema());
             String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
             log.info("=== GEMINI API CALL DEBUG ===");
@@ -906,11 +906,9 @@ public class AIService {
 
     private String buildEditorSystemPrompt() {
         StringBuilder prompt = new StringBuilder();
-        prompt.append("You are a deterministic character sheet editor. Temperature=0.\n");
-        prompt.append("Apply the EDIT REQUEST to the current playerCard strictly.\n");
+        prompt.append("You are a character sheet editor.\n");
+        prompt.append("Consider the adventure summary, chat history for context and apply the EDIT REQUEST to the current playerCard.\n");
         prompt.append("The EDIT REQUEST is written in natural language. Parse and map it to concrete playerCard changes.\n");
-        prompt.append("Interpret common phrases and map to fields: 'add a dagger' -> add loot item {name: 'Dagger', quantity: 1}; 'set HP to 9' -> hp.current=9 (and hp.maximum if explicitly stated); 'make Stealth proficient' -> skills.stealth.proficient=true; 'set Dex to 15' -> abilities.dex=15; 'give a shortbow with 20 arrows' -> add Shortbow and Arrows with quantities.\n");
-        prompt.append("Do not hallucinate unrelated items. If ambiguous, choose the safest minimal change consistent with the request.\n");
         prompt.append("OUTPUT (STRICT): Return a JSON object with 'playerCard' containing only changed fields and 'isUpdated': true. No 'message'.\n");
         prompt.append("If no valid changes, return {\"playerCard\": null}.\n");
         // Append legacy JSON schema prompt (with examples) from the chat system prompt so the Editor has full authoritative guidance

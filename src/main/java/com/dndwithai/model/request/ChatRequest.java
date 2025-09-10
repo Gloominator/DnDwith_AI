@@ -14,4 +14,6 @@ public class ChatRequest {
     private String preferences;
     // Client source-of-truth snapshot for editor agent
     private String currentPlayerCard;
+    // Optional adventure summary (frontend uses key "summery")
+    private String summery;
 }
