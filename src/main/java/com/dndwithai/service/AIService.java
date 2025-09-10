@@ -21,6 +21,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.format.DateTimeFormatter;
 
 @Service
 @Slf4j
@@ -30,6 +34,7 @@ public class AIService {
     private final GeminiConfig geminiConfig;
     private final OkHttpClient okHttpClient;
     private final ObjectMapper objectMapper;
+    private final TokenUsageService tokenUsageService;
     
     // Explicit cache tracking (per-session composite of DM rules + JSON rules + preferences)
     private final Map<String, String> sessionCacheNameById = new ConcurrentHashMap<>();
@@ -69,7 +74,7 @@ public class AIService {
                 String compositeText = buildChatSystemPrompt(cachedPreferences);
                 String cacheName = ensureGlobalCompositeCache(compositeText);
                 if (cacheName != null && !cacheName.isEmpty()) {
-                    String geminiResponse = callGeminiAPIWithCache(cacheName, userPrompt);
+                    String geminiResponse = callGeminiAPIWithCache(sessionId, cacheName, userPrompt);
                     return geminiResponse;
                 }
                 log.warn("Explicit cache unavailable, falling back to implicit caching path");
@@ -81,7 +86,7 @@ public class AIService {
             // Do NOT include player preferences on implicit path to reduce prompt size
             String systemPrompt = buildChatSystemPrompt(null); // constants only
             String fallbackUserPrompt = userPrompt;
-            String geminiResponse = callGeminiAPIForChat(systemPrompt, fallbackUserPrompt);
+            String geminiResponse = callGeminiAPIForChat(sessionId, systemPrompt, fallbackUserPrompt);
             
             // The response should already be a valid JSON string from Gemini
             return geminiResponse;
@@ -92,7 +97,7 @@ public class AIService {
         }
     }
     
-    public String callSummarizeAI(List<ChatMessage> messages) {
+    public String callSummarizeAI(String sessionId, List<ChatMessage> messages) {
         log.info("Calling Gemini AI for summary with {} messages", messages.size());
         
         if (!isApiKeyConfigured()) {
@@ -103,7 +108,7 @@ public class AIService {
         try {
             String systemPrompt = buildSummarySystemPrompt();
             String userPrompt = buildSummaryUserPrompt(messages);
-            String geminiResponse = callGeminiAPIForSummary(systemPrompt, userPrompt);
+            String geminiResponse = callGeminiAPIForSummary(sessionId, systemPrompt, userPrompt);
             
             return geminiResponse;
             
@@ -141,7 +146,7 @@ public class AIService {
         return extractedContent;
     }
 
-    private String callGeminiAPIForChat(String systemPrompt, String userPrompt) throws IOException {
+    private String callGeminiAPIForChat(String sessionId, String systemPrompt, String userPrompt) throws IOException {
         String requestBody = buildGeminiRequestBodyWithChatSchema(systemPrompt, userPrompt, 0.8);
         String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
@@ -152,14 +157,14 @@ public class AIService {
         log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
 
         String responseBody = postJsonWithRetries(fullUrl, requestBody);
-        String extractedContent = extractContentFromGeminiResponse(responseBody);
+        String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
         if (extractedContent == null) {
             throw new RuntimeException("Gemini response was truncated or empty");
         }
         return extractedContent;
     }
 
-    private String callGeminiAPIForSummary(String systemPrompt, String userPrompt) throws IOException {
+    private String callGeminiAPIForSummary(String sessionId, String systemPrompt, String userPrompt) throws IOException {
         String requestBody = buildGeminiRequestBodyWithSummarySchema(systemPrompt, userPrompt);
         String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
@@ -170,7 +175,7 @@ public class AIService {
         log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
 
         String responseBody = postJsonWithRetries(fullUrl, requestBody);
-        String extractedContent = extractContentFromGeminiResponse(responseBody);
+        String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
         if (extractedContent == null) {
             throw new RuntimeException("Gemini response was truncated or empty");
         }
@@ -210,7 +215,7 @@ public class AIService {
         throw new IOException("Retries exhausted for POST " + url);
     }
 
-    private String callGeminiAPIWithCache(String cachedContentName, String userPrompt) throws IOException {
+    private String callGeminiAPIWithCache(String sessionId, String cachedContentName, String userPrompt) throws IOException {
         String requestBody = buildGeminiRequestBodyWithCache(cachedContentName, userPrompt);
         String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
         
@@ -221,7 +226,7 @@ public class AIService {
         log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
 
         String responseBody = postJsonWithRetries(fullUrl, requestBody);
-        String extractedContent = extractContentFromGeminiResponse(responseBody);
+        String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.EXPLICIT);
         if (extractedContent == null) {
             throw new RuntimeException("Gemini response was truncated or empty");
         }
@@ -282,7 +287,7 @@ public class AIService {
         // Add generation config (no schema here; used by generic calls like JSON repair)
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", 0.8);
-        generationConfig.put("maxOutputTokens", safeMaxOutputTokens());
+        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForChat());
         requestBody.set("generationConfig", generationConfig);
         
         return objectMapper.writeValueAsString(requestBody);
@@ -314,7 +319,7 @@ public class AIService {
 
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", safeMaxOutputTokens());
+        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForChat());
         requestBody.set("generationConfig", generationConfig);
 
         return objectMapper.writeValueAsString(requestBody);
@@ -345,7 +350,7 @@ public class AIService {
 
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", safeMaxOutputTokens());
+        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForChat());
         generationConfig.put("response_mime_type", "application/json");
         generationConfig.set("response_schema", buildChatResponseSchema());
         requestBody.set("generationConfig", generationConfig);
@@ -374,7 +379,7 @@ public class AIService {
         
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", 0.8);
-        generationConfig.put("maxOutputTokens", safeMaxOutputTokens());
+        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForChat());
         generationConfig.put("response_mime_type", "application/json");
         generationConfig.set("response_schema", buildChatResponseSchema());
         requestBody.set("generationConfig", generationConfig);
@@ -407,7 +412,7 @@ public class AIService {
 
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", 0.3);
-        generationConfig.put("maxOutputTokens", safeMaxOutputTokens());
+        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForSummary());
         generationConfig.put("response_mime_type", "application/json");
         generationConfig.set("response_schema", buildSummaryResponseSchema());
         requestBody.set("generationConfig", generationConfig);
@@ -415,13 +420,20 @@ public class AIService {
         return objectMapper.writeValueAsString(requestBody);
     }
 
-    private int safeMaxOutputTokens() {
-        Integer configured = geminiConfig.getMaxOutputTokens();
-        // Guardrails: Gemini 2.5 Flash typically supports up to ~8k-16k output tokens, but we'll cap conservatively
-        int fallback = 3000;
-        int upperCap = 12000;
-        if (configured == null || configured <= 0) return fallback;
-        return Math.min(configured, upperCap);
+    private int safeMaxOutputTokensForChat() {
+        Integer legacy = geminiConfig.getMaxOutputTokens();
+        Integer specific = geminiConfig.getMaxOutputTokensChat();
+        int base = (specific != null && specific > 0) ? specific : 1200;
+        int upperBound = (legacy != null && legacy > 0) ? Math.min(legacy, 12000) : 12000;
+        return Math.min(base, upperBound);
+    }
+
+    private int safeMaxOutputTokensForSummary() {
+        Integer legacy = geminiConfig.getMaxOutputTokens();
+        Integer specific = geminiConfig.getMaxOutputTokensSummary();
+        int base = (specific != null && specific > 0) ? specific : 2000;
+        int upperBound = (legacy != null && legacy > 0) ? Math.min(legacy, 12000) : 12000;
+        return Math.min(base, upperBound);
     }
 
     private JsonNode buildChatResponseSchema() {
@@ -653,6 +665,10 @@ public class AIService {
     }
     
     private String extractContentFromGeminiResponse(String responseBody) throws JsonProcessingException {
+        return extractContentFromGeminiResponse(responseBody, null, TokenUsageService.CacheMode.NONE);
+    }
+
+    private String extractContentFromGeminiResponse(String responseBody, String sessionId, TokenUsageService.CacheMode cacheMode) throws JsonProcessingException {
         log.debug("Extracting content from Gemini response, body length: {}", responseBody.length());
         
         JsonNode responseJson = objectMapper.readTree(responseBody);
@@ -680,6 +696,13 @@ public class AIService {
             
             // Track cache performance over time
             logCachePerformanceMetrics(cachedContentTokenCount, promptTokenCount, totalTokenCount);
+
+            // Record per-session usage
+            try {
+                tokenUsageService.record(sessionId, cacheMode, promptTokenCount, cachedContentTokenCount, candidatesTokenCount);
+            } catch (Exception e) {
+                log.debug("Failed to record token usage: {}", e.toString());
+            }
             
         } else {
             log.debug("No token usage metadata found in response");
@@ -718,10 +741,12 @@ public class AIService {
                 log.debug("Gemini finish reason: {}", reason);
                 if ("MAX_TOKENS".equals(reason)) {
                     if (extractedText != null && !extractedText.isEmpty()) {
+                        dumpResponseBodyForDebug(responseBody, "MAXTOKENS");
                         log.warn("Gemini response truncated (MAX_TOKENS) but returning available content ({} chars)", extractedText.length());
                         return extractedText;
                     }
                     log.warn("Gemini response truncated (MAX_TOKENS) with no usable content");
+                    dumpResponseBodyForDebug(responseBody, "MAXTOKENS_EMPTY");
                     return null;
                 }
             }
@@ -936,6 +961,22 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
 
 """);
         
+        // Strict constraints to reduce verbosity and runaway fields
+        prompt.append("""
+CONSTRAINTS (STRICT):
+- message: ≤ 180 words. No meta/policy/prose outside the game response.
+- For each loot/spell/item:
+  - name: ≤ 40 chars, single line, no meta/policy/prose.
+  - id_suggestion: ≤ 80 chars, snake_case or kebab-case, [a-z0-9_-] only.
+  - description: ≤ 200 chars, no meta/policy/prose.
+  - template: ≤ 240 chars, use {{effectId}} placeholders only, no meta/policy/prose.
+- Do not output explanations or justifications anywhere.
+- Logs:
+  - hpLog, expLog, currencyLog: keep 5 newest lines; each line concise (≤ 140 chars).
+  - chargesLog: keep 10 newest lines; each line concise (≤ 140 chars).
+If a field would exceed its limit, shorten it and continue; never add meta text.
+""");
+        
         return prompt.toString();
     }
 
@@ -1001,6 +1042,13 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
         prompt.append("Exact format:\n");
         prompt.append("{\"summery\": {\"adventureHistory\": \"...\", \"keyRelationships\": \"...\", \"importantDecisions\": \"...\"}}\n\n");
         
+        // Summary constraints
+        prompt.append("""
+CONSTRAINTS (STRICT):
+- Keep text concise and factual. No meta/policy/prose.
+- Individual fields should be brief; avoid long lists.
+""");
+
         return prompt.toString();
     }
     
@@ -1040,15 +1088,20 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
     // Track cache performance metrics over multiple requests
     private void logCachePerformanceMetrics(int cachedTokens, int promptTokens, int totalTokens) {
         if (cachedTokens > 0) {
-            double cacheHitRate = ((double) cachedTokens / promptTokens) * 100;
-            log.info("📊 Cache Performance: %.1f%% of prompt tokens served from cache", cacheHitRate);
-            
-            if (cacheHitRate > 80) {
-                log.info("🚀 Excellent cache performance! System prompt fully cached.");
-            } else if (cacheHitRate > 50) {
-                log.info("✅ Good cache performance. Partial system prompt cached.");
+            if (promptTokens > 0) {
+                double cacheHitRate = ((double) cachedTokens / (double) promptTokens) * 100.0d;
+                // Use SLF4J style placeholders instead of printf formatting
+                log.info("📊 Cache Performance: {}% of prompt tokens served from cache", String.format("%.1f", cacheHitRate));
+
+                if (cacheHitRate > 80) {
+                    log.info("🚀 Excellent cache performance! System prompt fully cached.");
+                } else if (cacheHitRate > 50) {
+                    log.info("✅ Good cache performance. Partial system prompt cached.");
+                } else {
+                    log.info("⚠️ Low cache hit rate. Check if system prompts are consistent.");
+                }
             } else {
-                log.info("⚠️ Low cache hit rate. Check if system prompts are consistent.");
+                log.warn("📊 Cache Performance: promptTokenCount is zero/unavailable; cachedTokens={}", cachedTokens);
             }
         } else {
             log.info("📊 Cache Performance: First request or cache miss for this prompt");
@@ -1059,6 +1112,23 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
     // Estimate token count (rough approximation: ~4 chars per token)
     private int estimateTokens(String text) {
         return Math.round(text.length() / 4.0f);
+    }
+
+    private void dumpResponseBodyForDebug(String responseBody, String reasonTag) {
+        try {
+            String dirName = "logs";
+            Path dir = Paths.get(dirName);
+            if (!Files.exists(dir)) {
+                Files.createDirectories(dir);
+            }
+            String ts = java.time.ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+            String fileName = String.format("gemini_response_%s_%s.json", reasonTag, ts);
+            Path out = dir.resolve(fileName);
+            Files.writeString(out, responseBody);
+            log.warn("Dumped Gemini raw response to {} ({} chars)", out.toAbsolutePath(), responseBody != null ? responseBody.length() : 0);
+        } catch (Exception e) {
+            log.warn("Failed to dump Gemini raw response: {}", e.toString());
+        }
     }
 
     // ===== Explicit cache helpers =====

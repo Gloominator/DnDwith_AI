@@ -3,6 +3,7 @@ import { ButtonModule } from 'primeng/button';
 import { CommonModule } from '@angular/common';
 import { StickyHeaderDirective } from '../../shared/directives/sticky-header.directive';
 import { Drawer } from 'primeng/drawer';
+import { ChatService } from '../../api/chat.service';
 
 @Component({
   selector: 'app-header',
@@ -14,6 +15,10 @@ import { Drawer } from 'primeng/drawer';
 export class AppHeaderComponent {
   isSidebarVisible: boolean = false;
   activeSection: WritableSignal<string> = signal('HOME');
+  usageOpen: boolean = false;
+  usage = signal<{ tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; } | null>(null);
+
+  constructor(private chatService: ChatService) {}
 
   toggleMenu(): void {
     this.isSidebarVisible = !this.isSidebarVisible;
@@ -26,5 +31,20 @@ export class AppHeaderComponent {
 
   toggleProfile() {
     // Implement profile actions here if needed
+  }
+
+  toggleUsagePanel() {
+    this.usageOpen = !this.usageOpen;
+    if (this.usageOpen) {
+      this.refreshUsage();
+    }
+  }
+
+  refreshUsage() {
+    this.chatService.getUsage().subscribe(u => this.usage.set(u));
+  }
+
+  resetUsage() {
+    this.chatService.resetUsage().subscribe(() => this.refreshUsage());
   }
 }

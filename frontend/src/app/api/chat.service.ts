@@ -43,7 +43,8 @@ export class ChatService {
   }
 
   getSummarize(messages: ChatMessage[]): Observable<ChatMessage> {
-    return this.http.post<ChatMessage>(`${this.apiUrl}/summarize`, { messages }).pipe(
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    return this.http.post<ChatMessage>(`${this.apiUrl}/summarize`, { messages, sessionId }).pipe(
       map(response => {
         if (!response.role) {
           return { ...response, role: 'assistant' };
@@ -52,6 +53,16 @@ export class ChatService {
       }),
       catchError(this.handleError)
     );
+  }
+
+  getUsage(): Observable<{ tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    return this.http.get<{ tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }>(`${this.apiUrl}/usage`, { params: { sessionId } });
+  }
+
+  resetUsage(): Observable<void> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    return this.http.post<void>(`${this.apiUrl}/usage/reset`, null, { params: { sessionId } });
   }
 
   private handleError(error: HttpErrorResponse) {

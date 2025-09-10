@@ -12,6 +12,14 @@
       <button
         pButton
         type="button"
+        icon="pi pi-chart-bar"
+        class="p-button-rounded p-button-text p-button-secondary profile-button"
+        (click)="toggleUsagePanel()"
+        [attr.aria-pressed]="usageOpen">
+      </button>
+      <button
+        pButton
+        type="button"
         icon="pi pi-user"
         class="p-button-rounded p-button-text p-button-secondary profile-button"
         (click)="toggleProfile()">
@@ -20,6 +28,28 @@
 
   </div>
 </header>
+
+<p-drawer
+  [(visible)]="usageOpen"
+  [closeOnEscape]="true"
+  position="right"
+  styleClass="usage-drawer">
+  <ng-template pTemplate="header">
+    <h3 class="sidebar-title">Token usage (session)</h3>
+  </ng-template>
+  <ng-template pTemplate="content">
+    <div class="usage-content">
+      <div class="usage-row"><span>Tokens sent without cache</span><strong>{{ usage()?.tokensSentWithoutCache ?? 0 }}</strong></div>
+      <div class="usage-row"><span>Tokens cached implicitly</span><strong>{{ usage()?.tokensCachedImplicit ?? 0 }}</strong></div>
+      <div class="usage-row"><span>Tokens cached explicitly</span><strong>{{ usage()?.tokensCachedExplicit ?? 0 }}</strong></div>
+      <div class="usage-row"><span>Model output tokens</span><strong>{{ usage()?.modelOutputTokens ?? 0 }}</strong></div>
+      <div class="usage-actions">
+        <button pButton type="button" label="Reset" (click)="resetUsage()"></button>
+        <button pButton type="button" label="Refresh" class="p-button-text" (click)="refreshUsage()"></button>
+      </div>
+    </div>
+  </ng-template>
+</p-drawer>
 
 <p-drawer
   [(visible)]="isSidebarVisible"

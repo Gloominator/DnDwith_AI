@@ -19,6 +19,7 @@ public class GameService {
     
     private final AIService aiService;
     private final ObjectMapper objectMapper;
+    private final ResponseSanitizer responseSanitizer;
     private static final int MAX_PREFERENCES_LEN = 120_000; // ~30k tokens
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
     
@@ -58,17 +59,19 @@ public class GameService {
             // Attempt to fix common JSON truncation issues
             String fixedResponse = attemptJsonFix(aiResponse);
             
-            log.debug("Fixed response length: {}", fixedResponse.length());
+            // Sanitize clamped fields/logs
+            String sanitized = responseSanitizer.sanitize(fixedResponse, sessionId);
+            log.debug("Fixed response length: {}", sanitized.length());
             log.debug("Fixed response starts with: {}", fixedResponse.substring(0, Math.min(50, fixedResponse.length())));
-            log.debug("Fixed response ends with: {}", fixedResponse.substring(Math.max(0, fixedResponse.length() - 50)));
+            log.debug("Fixed response ends with: {}", sanitized.substring(Math.max(0, sanitized.length() - 50)));
             
             log.debug("Attempting to validate JSON...");
             try {
                 // The AI should return a JSON string directly
                 // We validate it's valid JSON and return it
-                objectMapper.readTree(fixedResponse); // Validate JSON
+                objectMapper.readTree(sanitized); // Validate JSON
                 log.debug("JSON validation successful");
-                return fixedResponse;
+                return sanitized;
             } catch (JsonProcessingException jsonEx) {
                 log.error("JSON validation failed even after attempted fix", jsonEx);
                 log.error("Fixed response that failed validation: {}", fixedResponse);
@@ -76,6 +79,7 @@ public class GameService {
                 // Deterministic repair pass using AI at temperature 0
                 String repaired = aiService.callJsonRepair(fixedResponse, jsonEx.getMessage());
                 try {
+                    repaired = responseSanitizer.sanitize(repaired, sessionId);
                     objectMapper.readTree(repaired);
                     log.info("JSON successfully repaired by AI repair pass");
                     return repaired;
@@ -95,12 +99,12 @@ public class GameService {
         }
     }
     
-    public String generateSummary(List<ChatMessage> messages) {
+    public String generateSummary(String sessionId, List<ChatMessage> messages) {
         try {
             log.info("Generating summary for {} messages", messages.size());
             
             // Call AI service to generate summary
-            String aiResponse = aiService.callSummarizeAI(messages);
+            String aiResponse = aiService.callSummarizeAI(sessionId, messages);
             
             // Log response for debugging
             log.debug("Summary AI response length: {}", aiResponse.length());
@@ -113,16 +117,17 @@ public class GameService {
             
             // Attempt the same JSON fixups we use for chat
             String fixedResponse = attemptJsonFix(aiResponse);
+            String sanitized = responseSanitizer.sanitize(fixedResponse, sessionId);
             
-            log.debug("Fixed summary response length: {}", fixedResponse.length());
-            log.debug("Fixed summary response starts with: {}", fixedResponse.substring(0, Math.min(50, fixedResponse.length())));
-            log.debug("Fixed summary response ends with: {}", fixedResponse.substring(Math.max(0, fixedResponse.length() - 50)));
+            log.debug("Fixed summary response length: {}", sanitized.length());
+            log.debug("Fixed summary response starts with: {}", sanitized.substring(0, Math.min(50, sanitized.length())));
+            log.debug("Fixed summary response ends with: {}", sanitized.substring(Math.max(0, sanitized.length() - 50)));
             
             log.debug("Attempting to validate summary JSON...");
             try {
-                objectMapper.readTree(fixedResponse); // Validate JSON
+                objectMapper.readTree(sanitized); // Validate JSON
                 log.debug("Summary JSON validation successful");
-                return fixedResponse;
+                return sanitized;
             } catch (JsonProcessingException jsonEx) {
                 log.error("Summary JSON validation failed even after attempted fix", jsonEx);
                 log.error("Fixed summary response that failed validation: {}", fixedResponse);
@@ -130,6 +135,7 @@ public class GameService {
                 // Deterministic repair pass using AI at temperature 0
                 String repaired = aiService.callJsonRepair(fixedResponse, jsonEx.getMessage());
                 try {
+                    repaired = responseSanitizer.sanitize(repaired, sessionId);
                     objectMapper.readTree(repaired);
                     log.info("Summary JSON successfully repaired by AI repair pass");
                     return repaired;
