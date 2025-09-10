@@ -50,4 +50,24 @@ public class GameController {
         tokenUsageService.reset(sessionId);
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/usage/meta")
+    public ResponseEntity<UsageMeta> getUsageMeta() {
+        UsageMeta meta = new UsageMeta(
+                3 * 60 * 60, // ttlSeconds
+                0.30,        // inputUsdPerMillion
+                2.50,        // outputUsdPerMillion
+                0.075,       // explicitCacheIngestUsdPerMillion
+                1.00         // explicitCacheStorageUsdPerMillionPerHour
+        );
+        return ResponseEntity.ok(meta);
+    }
+
+    public record UsageMeta(
+            int ttlSeconds,
+            double inputUsdPerMillion,
+            double outputUsdPerMillion,
+            double explicitCacheIngestUsdPerMillion,
+            double explicitCacheStorageUsdPerMillionPerHour
+    ) {}
 }

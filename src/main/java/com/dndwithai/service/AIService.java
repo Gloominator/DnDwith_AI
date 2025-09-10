@@ -55,7 +55,7 @@ public class AIService {
         }
     }
     private final Map<String, CachedEntry> globalCacheByHash = new ConcurrentHashMap<>();
-    private static final long CACHE_TTL_SECONDS = 24 * 60 * 60; // 24h
+    private static final long CACHE_TTL_SECONDS = 3 * 60 * 60; // 3h
     private static final long SAFETY_MARGIN_MILLIS = 10 * 60 * 1000; // 10m
     
     public String callChatAI(List<ChatMessage> messages, String sessionId, String cachedPreferences) {
@@ -72,7 +72,7 @@ public class AIService {
             // Try explicit caching first (composite cache: constants + preferences)
             try {
                 String compositeText = buildChatSystemPrompt(cachedPreferences);
-                String cacheName = ensureGlobalCompositeCache(compositeText);
+                String cacheName = ensureGlobalCompositeCache(sessionId, compositeText);
                 if (cacheName != null && !cacheName.isEmpty()) {
                     String geminiResponse = callGeminiAPIWithCache(sessionId, cacheName, userPrompt);
                     return geminiResponse;
@@ -773,7 +773,7 @@ public class AIService {
         // Conciseness and pacing
         prompt.append("Keep the 'message' concise: under 180 words unless asked for detail. ");
         prompt.append("Avoid lists/tables unless explicitly requested. ");
-        prompt.append("During character creation, ask only 1-2 targeted questions per turn.\n\n");
+        prompt.append("During character creation, ask only 3-4 targeted questions per turn.\n\n");
 
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
             prompt.append("PLAYER PREFERENCES (override narrative guidance; do not override JSON schema):\n");
@@ -1132,17 +1132,39 @@ CONSTRAINTS (STRICT):
     }
 
     // ===== Explicit cache helpers =====
-    private String ensureGlobalCompositeCache(String compositeText) throws IOException, NoSuchAlgorithmException {
+    private boolean verifyCachedContentExists(String cachedName) {
+        try {
+            String url = "https://generativelanguage.googleapis.com/v1beta/" + cachedName + "?key=" + geminiConfig.getKey();
+            Request request = new Request.Builder()
+                    .url(url)
+                    .get()
+                    .addHeader("Content-Type", "application/json")
+                    .build();
+            try (Response response = okHttpClient.newCall(request).execute()) {
+                int code = response.code();
+                return code >= 200 && code < 300;
+            }
+        } catch (Exception e) {
+            log.debug("Failed to verify cached content existence for {}: {}", cachedName, e.toString());
+            return false;
+        }
+    }
+    private String ensureGlobalCompositeCache(String sessionId, String compositeText) throws IOException, NoSuchAlgorithmException {
         String fingerprint = sha256Hex(compositeText);
         long now = System.currentTimeMillis();
         CachedEntry entry = globalCacheByHash.get(fingerprint);
         if (entry != null && entry.expiresAtMillis > now) {
             if (entry.cooldownUntilMillis == null || now >= entry.cooldownUntilMillis) {
-                log.info("Reusing explicit cache by hash: {} -> {}", fingerprint.substring(0, 8), entry.cachedName);
+                // Verify it still exists on provider side on every reuse
+                if (entry.cachedName != null && !entry.cachedName.isEmpty() && verifyCachedContentExists(entry.cachedName)) {
+                    log.info("Reusing explicit cache by hash: {} -> {}", fingerprint.substring(0, 8), entry.cachedName);
+                    return entry.cachedName;
+                }
+                log.warn("Cached content missing remotely for hash {}, recreating", fingerprint.substring(0, 8));
             } else {
                 log.warn("Cache create cooldown active for hash {} until {}", fingerprint.substring(0, 8), Instant.ofEpochMilli(entry.cooldownUntilMillis));
+                return entry.cachedName;
             }
-            return entry.cachedName;
         }
 
         // Create or refresh with backoff and cooldown
@@ -1153,12 +1175,21 @@ CONSTRAINTS (STRICT):
             long expiresAt = now + (ttlSeconds * 1000L) - SAFETY_MARGIN_MILLIS;
             globalCacheByHash.put(fingerprint, new CachedEntry(created.name, expiresAt, null));
             log.info("Created/updated explicit cache {} for hash {} (expires ~{})", created.name, fingerprint.substring(0, 8), Instant.ofEpochMilli(expiresAt));
+            // Record tokens "paid for" ONLY when a new cache was created/refreshed now (not for reuse).
+            if (created.createdNew) {
+                try {
+                    int estimatedTokens = estimateTokens(compositeText);
+                    tokenUsageService.recordExplicitCacheCreation(sessionId, estimatedTokens);
+                } catch (Exception e) {
+                    log.debug("Failed to record explicit cache creation tokens: {}", e.toString());
+                }
+            }
             return created.name;
         }
         return entry != null ? entry.cachedName : null;
     }
 
-    private static final class CreateResult { final String name; CreateResult(String name){ this.name = name; } }
+    private static final class CreateResult { final String name; final boolean createdNew; CreateResult(String name, boolean createdNew){ this.name = name; this.createdNew = createdNew; } }
 
     private CreateResult createCachedContentResourceWithBackoff(String displayName, String text, int ttlSeconds, String hash, CachedEntry priorEntry) throws IOException {
         String createUrl = "https://generativelanguage.googleapis.com/v1beta/cachedContents?key=" + geminiConfig.getKey();
@@ -1206,12 +1237,12 @@ CONSTRAINTS (STRICT):
                         log.error("cachedContent create returned no name: {}", respBody);
                         return null;
                     }
-                    return new CreateResult(name);
+                    return new CreateResult(name, true);
                 }
                 if (code == 409) { // AlreadyExists
                     log.warn("cachedContents create returned 409 AlreadyExists for hash {}", hash.substring(0, 8));
                     if (priorEntry != null && priorEntry.cachedName != null) {
-                        return new CreateResult(priorEntry.cachedName);
+                        return new CreateResult(priorEntry.cachedName, false);
                     }
                 }
                 if (code == 429 || code >= 500) {

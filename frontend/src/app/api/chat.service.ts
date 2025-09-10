@@ -60,6 +60,10 @@ export class ChatService {
     return this.http.get<{ tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }>(`${this.apiUrl}/usage`, { params: { sessionId } });
   }
 
+  getUsageMeta(): Observable<{ ttlSeconds: number; inputUsdPerMillion: number; outputUsdPerMillion: number; explicitCacheIngestUsdPerMillion: number; explicitCacheStorageUsdPerMillionPerHour: number; }> {
+    return this.http.get<{ ttlSeconds: number; inputUsdPerMillion: number; outputUsdPerMillion: number; explicitCacheIngestUsdPerMillion: number; explicitCacheStorageUsdPerMillionPerHour: number; }>(`${this.apiUrl}/usage/meta`);
+  }
+
   resetUsage(): Observable<void> {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
     return this.http.post<void>(`${this.apiUrl}/usage/reset`, null, { params: { sessionId } });
