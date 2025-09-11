@@ -168,23 +168,23 @@ public class AIService {
             String systemPrompt = buildEditorSystemPrompt();
             String userPrompt = buildEditorUserPrompt(currentPlayerCardJson, editRequestText, summary);
 
-            // Try EXPLICIT cache first (schema/guidelines block)
+            // Try EXPLICIT cache first (guidelines block, no response schema)
             try {
                 String cacheName = ensureGlobalCompositeCache(sessionId, systemPrompt);
                 if (cacheName != null && !cacheName.isEmpty()) {
                     // Log full prompt details (including cached composite) for Editor agent
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "EXPLICIT", systemPrompt, userPrompt, cacheName);
-                    return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.5, buildChatResponseSchema(), TokenUsageService.Agent.EDITOR);
+                    return callGeminiAPIWithCacheEditor(sessionId, cacheName, userPrompt);
                 }
                 log.warn("Editor explicit cache unavailable, falling back to implicit caching path");
             } catch (Exception ex) {
                 log.error("Failed to use explicit cache for editor, falling back to implicit path", ex);
             }
 
-            // Implicit path with systemInstruction
+            // Implicit path with systemInstruction (no response schema)
             // Log full prompt details for Editor agent (implicit cache)
             dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "IMPLICIT", systemPrompt, userPrompt, null);
-            String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 0.5, buildChatResponseSchema());
+            String requestBody = buildGeminiRequestBodyEditor(systemPrompt, userPrompt, 0.5);
             String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
             logApiCallDebug("EDITOR", requestBody, systemPrompt.length(), userPrompt.length(), null);
@@ -264,6 +264,21 @@ public class AIService {
         String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
         
         logApiCallDebug("EXPLICIT_CACHE", requestBody, null, userPrompt.length(), cachedContentName);
+
+        String responseBody = postJsonWithRetries(fullUrl, requestBody);
+        String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.EXPLICIT);
+        if (extractedContent == null) {
+            throw new RuntimeException("Gemini response was truncated or empty");
+        }
+        return extractedContent;
+    }
+
+    // Editor-specific explicit cache call with capped maxOutputTokens=1000
+    private String callGeminiAPIWithCacheEditor(String sessionId, String cachedContentName, String userPrompt) throws IOException {
+        String requestBody = buildGeminiRequestBodyWithCacheEditor(cachedContentName, userPrompt);
+        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+
+        logApiCallDebug("EXPLICIT_CACHE_EDITOR", requestBody, null, userPrompt.length(), cachedContentName);
 
         String responseBody = postJsonWithRetries(fullUrl, requestBody);
         String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.EXPLICIT);
@@ -381,6 +396,39 @@ public class AIService {
         return objectMapper.writeValueAsString(requestBody);
     }
 
+    // Editor-specific implicit request body with 1000 token cap and editor schema
+    private String buildGeminiRequestBodyEditor(String systemPrompt, String userPrompt, double temperature) throws JsonProcessingException {
+        var requestBody = objectMapper.createObjectNode();
+        var contents = objectMapper.createArrayNode();
+
+        var systemInstruction = objectMapper.createObjectNode();
+        var systemParts = objectMapper.createArrayNode();
+        var systemPart = objectMapper.createObjectNode();
+        systemPart.put("text", systemPrompt);
+        systemParts.add(systemPart);
+        systemInstruction.set("parts", systemParts);
+        requestBody.set("systemInstruction", systemInstruction);
+
+        var userContent = objectMapper.createObjectNode();
+        var userParts = objectMapper.createArrayNode();
+        var userPart = objectMapper.createObjectNode();
+        userPart.put("text", userPrompt);
+        userParts.add(userPart);
+        userContent.set("parts", userParts);
+        userContent.put("role", "user");
+        contents.add(userContent);
+
+        requestBody.set("contents", contents);
+
+        var generationConfig = objectMapper.createObjectNode();
+        generationConfig.put("temperature", temperature);
+        generationConfig.put("maxOutputTokens", 1000);
+        generationConfig.put("response_mime_type", "application/json");
+        requestBody.set("generationConfig", generationConfig);
+
+        return objectMapper.writeValueAsString(requestBody);
+    }
+
     // Removed old Chat-only schema builder (DM path uses non-schema builder)
     
     private String buildGeminiRequestBodyWithCache(String cachedContentName, String userPrompt) throws JsonProcessingException {
@@ -409,6 +457,33 @@ public class AIService {
         generationConfig.set("response_schema", buildChatResponseSchema());
         requestBody.set("generationConfig", generationConfig);
         
+        return objectMapper.writeValueAsString(requestBody);
+    }
+
+    // Editor-specific explicit cache request body with 1000 token cap
+    private String buildGeminiRequestBodyWithCacheEditor(String cachedContentName, String userPrompt) throws JsonProcessingException {
+        var requestBody = objectMapper.createObjectNode();
+        var contents = objectMapper.createArrayNode();
+
+        requestBody.put("cachedContent", cachedContentName);
+
+        var userContent = objectMapper.createObjectNode();
+        var userParts = objectMapper.createArrayNode();
+        var userPart = objectMapper.createObjectNode();
+        userPart.put("text", userPrompt);
+        userParts.add(userPart);
+        userContent.set("parts", userParts);
+        userContent.put("role", "user");
+        contents.add(userContent);
+
+        requestBody.set("contents", contents);
+
+        var generationConfig = objectMapper.createObjectNode();
+        generationConfig.put("temperature", 0.2);
+        generationConfig.put("maxOutputTokens", 1000);
+        generationConfig.put("response_mime_type", "application/json");
+        requestBody.set("generationConfig", generationConfig);
+
         return objectMapper.writeValueAsString(requestBody);
     }
 
@@ -791,7 +866,7 @@ public class AIService {
         
 
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
-            prompt.append("PLAYER PREFERENCES (condensed; do not echo):\n");
+            prompt.append("PLAYER PREFERENCES:\n");
             prompt.append(cachedPreferences).append("\n\n");
         }
 
@@ -853,35 +928,31 @@ public class AIService {
         var playerCard = objectMapper.createObjectNode();
         playerCard.put("type", "OBJECT");
 
-        // Provide non-empty properties for OBJECT type to satisfy schema constraints
         var pcProps = objectMapper.createObjectNode();
 
-        // Minimal set to allow common edits; editor returns only changed fields
         var simpleString = (java.util.function.Supplier<JsonNode>) () -> { var n = objectMapper.createObjectNode(); n.put("type", "STRING"); return n; };
         var simpleNumber = (java.util.function.Supplier<JsonNode>) () -> { var n = objectMapper.createObjectNode(); n.put("type", "NUMBER"); return n; };
         var simpleBoolean = (java.util.function.Supplier<JsonNode>) () -> { var n = objectMapper.createObjectNode(); n.put("type", "BOOLEAN"); return n; };
 
-        // hp
+        // Logs and basics
         var hp = objectMapper.createObjectNode(); hp.put("type", "OBJECT");
         var hpProps = objectMapper.createObjectNode();
         hpProps.set("current", simpleNumber.get());
         hpProps.set("maximum", simpleNumber.get());
         hp.set("properties", hpProps);
         pcProps.set("hp", hp);
+        pcProps.set("hpLog", simpleString.get());
+        pcProps.set("currency", simpleNumber.get());
+        pcProps.set("currencyLog", simpleString.get());
+        pcProps.set("chargesLog", simpleString.get());
+        pcProps.set("name", simpleString.get());
+        pcProps.set("race", simpleString.get());
+        pcProps.set("class", simpleString.get());
+        pcProps.set("level", simpleNumber.get());
+        pcProps.set("exp", simpleNumber.get());
+        pcProps.set("expLog", simpleString.get());
 
-        // abilities
-        var abilities = objectMapper.createObjectNode(); abilities.put("type", "OBJECT");
-        var abProps = objectMapper.createObjectNode();
-        abProps.set("str", simpleNumber.get());
-        abProps.set("dex", simpleNumber.get());
-        abProps.set("con", simpleNumber.get());
-        abProps.set("int", simpleNumber.get());
-        abProps.set("wis", simpleNumber.get());
-        abProps.set("cha", simpleNumber.get());
-        abilities.set("properties", abProps);
-        pcProps.set("abilities", abilities);
-
-        // skills (only proficiency flags)
+        // skills
         var skills = objectMapper.createObjectNode(); skills.put("type", "OBJECT");
         var skillsProps = objectMapper.createObjectNode();
         java.util.function.Consumer<String> addSkill = (name) -> {
@@ -896,41 +967,94 @@ public class AIService {
         skills.set("properties", skillsProps);
         pcProps.set("skills", skills);
 
-        // identity/basic fields
-        pcProps.set("name", simpleString.get());
-        pcProps.set("race", simpleString.get());
-        pcProps.set("class", simpleString.get());
-        pcProps.set("level", simpleNumber.get());
-        pcProps.set("exp", simpleNumber.get());
+        // abilities
+        var abilities = objectMapper.createObjectNode(); abilities.put("type", "OBJECT");
+        var abProps = objectMapper.createObjectNode();
+        abProps.set("str", simpleNumber.get());
+        abProps.set("dex", simpleNumber.get());
+        abProps.set("con", simpleNumber.get());
+        abProps.set("int", simpleNumber.get());
+        abProps.set("wis", simpleNumber.get());
+        abProps.set("cha", simpleNumber.get());
+        abilities.set("properties", abProps);
+        pcProps.set("abilities", abilities);
+
         pcProps.set("notes", simpleString.get());
         pcProps.set("isUpdated", simpleBoolean.get());
 
-        // loot (minimal item shape)
+        // loot (expanded)
         var loot = objectMapper.createObjectNode(); loot.put("type", "ARRAY");
         var lootItem = objectMapper.createObjectNode(); lootItem.put("type", "OBJECT");
         var lootProps = objectMapper.createObjectNode();
+        lootProps.set("item_id_suggestion", simpleString.get());
         lootProps.set("name", simpleString.get());
         lootProps.set("quantity", simpleNumber.get());
+        lootProps.set("type", simpleString.get());
+        lootProps.set("description", simpleString.get());
+        lootProps.set("template", simpleString.get());
+        lootProps.set("equipped", simpleBoolean.get());
+        var itemProperties = objectMapper.createObjectNode(); itemProperties.put("type", "OBJECT");
+        var itemPropsProps = objectMapper.createObjectNode();
+        var effectsArr = objectMapper.createObjectNode(); effectsArr.put("type", "ARRAY");
+        var effectItem = objectMapper.createObjectNode(); effectItem.put("type", "OBJECT");
+        var effectItemProps = objectMapper.createObjectNode();
+        effectItemProps.set("id", simpleString.get());
+        effectItemProps.set("name", simpleString.get());
+        effectItemProps.set("type", simpleString.get());
+        var effProperties = objectMapper.createObjectNode(); effProperties.put("type", "OBJECT");
+        // Gemini requires non-empty properties for OBJECT schemas
+        var effPropertiesProps = objectMapper.createObjectNode();
+        effPropertiesProps.set("freeform", simpleString.get());
+        effProperties.set("properties", effPropertiesProps);
+        effectItemProps.set("properties", effProperties);
+        effectItemProps.set("isSystemEffect", simpleBoolean.get());
+        effectItemProps.set("order", simpleNumber.get());
+        effectItem.set("properties", effectItemProps);
+        effectsArr.set("items", effectItem);
+        itemPropsProps.set("effects", effectsArr);
+        itemProperties.set("properties", itemPropsProps);
+        lootProps.set("properties", itemProperties);
         lootItem.set("properties", lootProps);
         loot.set("items", lootItem);
         pcProps.set("loot", loot);
 
-        // spells (minimal)
+        // spells (expanded)
         var spells = objectMapper.createObjectNode(); spells.put("type", "ARRAY");
-        var spellItem = objectMapper.createObjectNode(); spellItem.put("type", "OBJECT");
+        var spellItems = objectMapper.createObjectNode(); spellItems.put("type", "OBJECT");
         var spellProps = objectMapper.createObjectNode();
+        spellProps.set("id_suggestion", simpleString.get());
         spellProps.set("name", simpleString.get());
         spellProps.set("type", simpleString.get());
+        spellProps.set("description", simpleString.get());
         spellProps.set("level", simpleNumber.get());
-        spellItem.set("properties", spellProps);
-        spells.set("items", spellItem);
+        spellProps.set("isPassive", simpleBoolean.get());
+        spellProps.set("castType", simpleString.get());
+        spellProps.set("template", simpleString.get());
+        var spellEffects = objectMapper.createObjectNode(); spellEffects.put("type", "ARRAY");
+        var sEffectItem = objectMapper.createObjectNode(); sEffectItem.put("type", "OBJECT");
+        var sEffectProps = objectMapper.createObjectNode();
+        sEffectProps.set("id", simpleString.get());
+        sEffectProps.set("name", simpleString.get());
+        sEffectProps.set("type", simpleString.get());
+        var sEffProperties = objectMapper.createObjectNode(); sEffProperties.put("type", "OBJECT");
+        // Gemini requires non-empty properties for OBJECT schemas
+        var sEffPropertiesProps = objectMapper.createObjectNode();
+        sEffPropertiesProps.set("freeform", simpleString.get());
+        sEffProperties.set("properties", sEffPropertiesProps);
+        sEffectProps.set("properties", sEffProperties);
+        sEffectProps.set("isSystemEffect", simpleBoolean.get());
+        sEffectProps.set("order", simpleNumber.get());
+        sEffectItem.set("properties", sEffectProps);
+        spellEffects.set("items", sEffectItem);
+        spellProps.set("effects", spellEffects);
+        spellItems.set("properties", spellProps);
+        spells.set("items", spellItems);
         pcProps.set("spells", spells);
 
         playerCard.set("properties", pcProps);
         properties.set("playerCard", playerCard);
         schema.set("properties", properties);
 
-        // No required fields; editor may legitimately return {"playerCard": null}
         return schema;
     }
 

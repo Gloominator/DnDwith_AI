@@ -49,8 +49,8 @@ public class GameService {
 
             String cachedPreferences = preferencesCache.get(sessionId);
             
-            // Unified DM agent at temperature 1.0
-            String narrativeJson = aiService.callDmAI(sessionId, messages, cachedPreferences, null);
+            // DM agent (schema-enforced)
+            String narrativeJson = aiService.callNarrativeAI(sessionId, messages, cachedPreferences, null);
             log.debug("Narrative response: {}", narrativeJson);
 
             // Fix/sanitize narrative JSON, then parse
@@ -70,21 +70,30 @@ public class GameService {
                 return createErrorResponse("Unable to parse DM response");
             }
 
-            // Always call the Character Editor, even if editRequest is missing.
-            // The Editor is instructed to also apply any unapplied changes inferred from recent context,
-            // and to return {"playerCard": null} if nothing should change.
             boolean hasEdit = editRequestText != null && !editRequestText.trim().isEmpty() && !"none".equalsIgnoreCase(editRequestText.trim());
+
+            // Only call the Editor when a non-empty, non-"none" edit request exists
+            if (!hasEdit) {
+                var result = objectMapper.createObjectNode();
+                result.put("message", messageOut);
+                result.putNull("playerCard");
+                String combined = objectMapper.writeValueAsString(result);
+                String sanitized = responseSanitizer.sanitize(combined, sessionId);
+                objectMapper.readTree(sanitized);
+                dumpSanitizedResponse(sessionId, "chat", sanitized);
+                return sanitized;
+            }
 
             // Editor call with client-provided currentPlayerCard (source of truth for now)
             String currentPlayerCard = request.getCurrentPlayerCard();
             if (currentPlayerCard == null || currentPlayerCard.isBlank()) currentPlayerCard = "{}";
 
-            // Dump the natural-language editor request to logs (may be null/"none")
-            dumpEditorRequest(sessionId, hasEdit ? editRequestText : "none");
+            // Dump the natural-language editor request to logs
+            dumpEditorRequest(sessionId, editRequestText);
 
             // Build short context: last 3 messages and optional adventure summary
             String summary = request.getSummery();
-            // Exclude any system messages from the short context to avoid leaking frontend tasks like TASK_NEW_CAMPAIGN to the Editor
+            // Exclude any system messages from the short context to avoid leaking frontend tasks
             List<ChatMessage> nonSystem = (messages == null)
                     ? java.util.Collections.emptyList()
                     : messages.stream()
@@ -100,7 +109,7 @@ public class GameService {
                 contextBuilder.append("---\nAdventure summary:\n").append(summary).append("\n");
             }
 
-            String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, hasEdit ? editRequestText : "none", contextBuilder.toString());
+            String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, editRequestText, contextBuilder.toString());
             log.debug("Editor response: {}", editorJson);
 
             // Dump raw editor JSON response to logs

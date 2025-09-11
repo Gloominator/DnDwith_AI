@@ -59,10 +59,14 @@ export class PlayerCardStateService {
         }
         this.playerCardState.set(parsedCard);
       } catch (error) {
-        this.playerCardState.set(null);
+        const def = this.createDefaultPlayerCard();
+        this.playerCardState.set(def);
+        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(def));
       }
     } else {
-      this.playerCardState.set(null);
+      const def = this.createDefaultPlayerCard();
+      this.playerCardState.set(def);
+      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(def));
     }
 
     const storedSummary = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SUMMERY);
@@ -215,5 +219,47 @@ export class PlayerCardStateService {
   getProficiencyBonus(level: number): number {
     if (level < 1) return 0;
     return 1 + Math.ceil(level / 4);
+  }
+
+  private createDefaultPlayerCard(): PlayerCard {
+    return {
+      name: '',
+      race: '',
+      class: '',
+      background: '',
+      level: 1,
+      exp: 0,
+      expLog: '',
+      hp: { current: 8, maximum: 8 },
+      hpLog: '',
+      currency: 0,
+      currencyLog: '',
+      chargesLog: '',
+      abilities: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 },
+      skills: {
+        acrobatics: { proficient: false, doubleprof: false },
+        animal_handling: { proficient: false, doubleprof: false },
+        arcana: { proficient: false, doubleprof: false },
+        athletics: { proficient: false, doubleprof: false },
+        deception: { proficient: false, doubleprof: false },
+        history: { proficient: false, doubleprof: false },
+        insight: { proficient: false, doubleprof: false },
+        intimidation: { proficient: false, doubleprof: false },
+        investigation: { proficient: false, doubleprof: false },
+        medicine: { proficient: false, doubleprof: false },
+        nature: { proficient: false, doubleprof: false },
+        perception: { proficient: false, doubleprof: false },
+        performance: { proficient: false, doubleprof: false },
+        persuasion: { proficient: false, doubleprof: false },
+        religion: { proficient: false, doubleprof: false },
+        sleight_of_hand: { proficient: false, doubleprof: false },
+        stealth: { proficient: false, doubleprof: false },
+        survival: { proficient: false, doubleprof: false }
+      },
+      notes: '',
+      isUpdated: false,
+      loot: [],
+      spells: []
+    };
   }
 }
