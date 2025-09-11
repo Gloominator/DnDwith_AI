@@ -35,11 +35,26 @@ public class AIService {
     private final OkHttpClient okHttpClient;
     private final ObjectMapper objectMapper;
     private final TokenUsageService tokenUsageService;
+    // Small helper to reduce repeated API call debug logging
+    private void logApiCallDebug(String tag, String requestBody, Integer systemPromptLength, Integer userPromptLength, String cachedContentName) {
+        log.info("=== GEMINI API CALL DEBUG ({}) ===", tag);
+        log.info("API URL: {}", geminiConfig.getUrl());
+        log.info("Request body length: {}", requestBody == null ? 0 : requestBody.length());
+        if (cachedContentName != null) {
+            log.info("Using cachedContent: {}", cachedContentName);
+        }
+        if (systemPromptLength != null) {
+            log.info("System prompt length: {} chars (cacheable)", systemPromptLength);
+        }
+        if (userPromptLength != null) {
+            log.info("User prompt length: {} chars (dynamic)", userPromptLength);
+        }
+    }
     
     // Explicit cache tracking (global by composite fingerprint)
     
     // Global explicit cache keyed by hash of composite text (constants + preferences)
-    private static final record CachedEntry(String cachedName, long expiresAtMillis, Long cooldownUntilMillis) {
+    private record CachedEntry(String cachedName, long expiresAtMillis, Long cooldownUntilMillis) {
         CachedEntry withCooldown(long cooldownUntilMillis) {
             return new CachedEntry(this.cachedName, this.expiresAtMillis, cooldownUntilMillis);
         }
@@ -92,11 +107,7 @@ public class AIService {
             String requestBody = buildGeminiRequestBody(systemPrompt, userPrompt, 1.0);
             String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
-            log.info("=== GEMINI API CALL DEBUG (DM) ===");
-            log.info("API URL: {}", geminiConfig.getUrl());
-            log.info("Request body length: {}", requestBody.length());
-            log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
-            log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+            logApiCallDebug("DM", requestBody, systemPrompt.length(), userPrompt.length(), null);
 
             String responseBody = postJsonWithRetries(fullUrl, requestBody);
             String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
@@ -135,11 +146,7 @@ public class AIService {
             String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 1.0, buildNarrativeResponseSchema());
             String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
-            log.info("=== GEMINI API CALL DEBUG ===");
-            log.info("API URL: {}", geminiConfig.getUrl());
-            log.info("Request body length: {}", requestBody.length());
-            log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
-            log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+            logApiCallDebug("NARRATIVE", requestBody, systemPrompt.length(), userPrompt.length(), null);
 
             String responseBody = postJsonWithRetries(fullUrl, requestBody);
             String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
@@ -180,11 +187,7 @@ public class AIService {
             String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 0.5, buildChatResponseSchema());
             String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
-            log.info("=== GEMINI API CALL DEBUG ===");
-            log.info("API URL: {}", geminiConfig.getUrl());
-            log.info("Request body length: {}", requestBody.length());
-            log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
-            log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+            logApiCallDebug("EDITOR", requestBody, systemPrompt.length(), userPrompt.length(), null);
 
             String responseBody = postJsonWithRetries(fullUrl, requestBody);
             String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
@@ -205,11 +208,7 @@ public class AIService {
         String requestBody = buildGeminiRequestBodyWithSummarySchema(systemPrompt, userPrompt);
         String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
-        log.info("=== GEMINI API CALL DEBUG ===");
-        log.info("API URL: {}", geminiConfig.getUrl());
-        log.info("Request body length: {}", requestBody.length());
-        log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
-        log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+        logApiCallDebug("SUMMARY", requestBody, systemPrompt.length(), userPrompt.length(), null);
 
         String responseBody = postJsonWithRetries(fullUrl, requestBody);
         String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
@@ -264,11 +263,7 @@ public class AIService {
         String requestBody = buildGeminiRequestBodyWithCache(cachedContentName, userPrompt);
         String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
         
-        log.info("=== GEMINI API CALL DEBUG (EXPLICIT CACHE) ===");
-        log.info("API URL: {}", geminiConfig.getUrl());
-        log.info("Request body length: {}", requestBody.length());
-        log.info("Using cachedContent: {}", cachedContentName);
-        log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+        logApiCallDebug("EXPLICIT_CACHE", requestBody, null, userPrompt.length(), cachedContentName);
 
         String responseBody = postJsonWithRetries(fullUrl, requestBody);
         String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.EXPLICIT);
@@ -282,11 +277,7 @@ public class AIService {
         String requestBody = buildGeminiRequestBodyWithCacheAndSchema(cachedContentName, userPrompt, temperature, responseSchema);
         String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
-        log.info("=== GEMINI API CALL DEBUG (EXPLICIT CACHE + SCHEMA) ===");
-        log.info("API URL: {}", geminiConfig.getUrl());
-        log.info("Request body length: {}", requestBody.length());
-        log.info("Using cachedContent: {}", cachedContentName);
-        log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+        logApiCallDebug("EXPLICIT_CACHE_SCHEMA", requestBody, null, userPrompt.length(), cachedContentName);
 
         String responseBody = postJsonWithRetries(fullUrl, requestBody);
         String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.EXPLICIT);
@@ -990,7 +981,7 @@ public class AIService {
         
         JsonNode candidates = responseJson.get("candidates");
 
-        if (candidates != null && candidates.isArray() && candidates.size() > 0) {
+        if (candidates != null && candidates.isArray() && !candidates.isEmpty()) {
             JsonNode firstCandidate = candidates.get(0);
 
             // Attempt to extract text first
@@ -998,7 +989,7 @@ public class AIService {
             JsonNode content = firstCandidate.get("content");
             if (content != null) {
                 JsonNode parts = content.get("parts");
-                if (parts != null && parts.isArray() && parts.size() > 0) {
+                if (parts != null && parts.isArray() && !parts.isEmpty()) {
                     JsonNode firstPart = parts.get(0);
                     JsonNode text = firstPart.get("text");
                     if (text != null) {
@@ -1398,26 +1389,20 @@ If a field would exceed its limit, shorten it and continue; never add meta text.
     
     // Cached system prompt for summary (static content)
     private String buildSummarySystemPrompt() {
-        StringBuilder prompt = new StringBuilder();
-        
-        prompt.append("You are a Story Archivist for a text-based RPG. ");
-        prompt.append("Create a factual, concise summary of game events based on the provided history. ");
-        prompt.append("Focus strictly on narrative significant events, character choices with lasting consequences, and the progression of major plotlines.\n\n");
-        
-        prompt.append("CRITICAL OUTPUT REQUIREMENT:\n");
-        prompt.append("Your entire response MUST be a single JSON object. Do NOT use markdown code fences or add any text outside the JSON.\n");
-        prompt.append("The first character must be '{' and the last must be '}'. All keys and string values must use double quotes.\n\n");
-        prompt.append("Exact format:\n");
-        prompt.append("{\"summery\": {\"adventureHistory\": \"...\", \"keyRelationships\": \"...\", \"importantDecisions\": \"...\"}}\n\n");
-        
-        // Summary constraints
-        prompt.append("""
+        return """
+You are a Story Archivist for a text-based RPG. Create a factual, concise summary of game events based on the provided history. Focus strictly on narrative significant events, character choices with lasting consequences, and the progression of major plotlines.
+
+CRITICAL OUTPUT REQUIREMENT:
+Your entire response MUST be a single JSON object. Do NOT use markdown code fences or add any text outside the JSON.
+The first character must be '{' and the last must be '}'. All keys and string values must use double quotes.
+
+Exact format:
+{"summery": {"adventureHistory": "...", "keyRelationships": "...", "importantDecisions": "..."}}
+
 CONSTRAINTS (STRICT):
 - Keep text concise and factual. No meta/policy/prose.
 - Individual fields should be brief; avoid long lists.
-""");
-
-        return prompt.toString();
+""";
     }
     
     // Dynamic user prompt for summary (changes with each request)
@@ -1493,7 +1478,8 @@ CONSTRAINTS (STRICT):
             String fileName = String.format("gemini_response_%s_%s.json", reasonTag, ts);
             Path out = dir.resolve(fileName);
             Files.writeString(out, responseBody);
-            log.warn("Dumped Gemini raw response to {} ({} chars)", out.toAbsolutePath(), responseBody != null ? responseBody.length() : 0);
+            int len = responseBody == null ? 0 : responseBody.length();
+            log.warn("Dumped Gemini raw response to {} ({} chars)", out.toAbsolutePath(), len);
         } catch (Exception e) {
             log.warn("Failed to dump Gemini raw response: {}", e.toString());
         }
@@ -1510,7 +1496,8 @@ CONSTRAINTS (STRICT):
             String fileName = String.format("gemini_request_%s_%s.json", reasonTag, ts);
             Path out = dir.resolve(fileName);
             Files.writeString(out, requestBody);
-            log.warn("Dumped Gemini request payload to {} ({} chars)", out.toAbsolutePath(), requestBody != null ? requestBody.length() : 0);
+            int len = requestBody == null ? 0 : requestBody.length();
+            log.warn("Dumped Gemini request payload to {} ({} chars)", out.toAbsolutePath(), len);
         } catch (Exception e) {
             log.warn("Failed to dump Gemini request payload: {}", e.toString());
         }
