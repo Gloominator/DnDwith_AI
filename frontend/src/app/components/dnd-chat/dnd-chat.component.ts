@@ -655,7 +655,21 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           finalUpdatedCard.level = newCardFromAI.level;
         }
         if (newCardFromAI && typeof newCardFromAI.skills === 'object' && newCardFromAI.skills !== null) {
-          finalUpdatedCard.skills = newCardFromAI.skills;
+          const mergedSkills: any = { ...(finalUpdatedCard.skills || {}) };
+          const incomingSkills: any = newCardFromAI.skills;
+          Object.keys(incomingSkills).forEach(key => {
+            const incoming = incomingSkills[key];
+            if (incoming && typeof incoming === 'object') {
+              const base = mergedSkills[key] && typeof mergedSkills[key] === 'object' ? mergedSkills[key] : {};
+              mergedSkills[key] = {
+                ...base,
+                ...incoming
+              };
+            } else {
+              mergedSkills[key] = incoming;
+            }
+          });
+          finalUpdatedCard.skills = mergedSkills;
         }
         if (newCardFromAI && typeof newCardFromAI.abilities === 'object' && newCardFromAI.abilities !== null && !Array.isArray(newCardFromAI.abilities)) {
           finalUpdatedCard.abilities = newCardFromAI.abilities;

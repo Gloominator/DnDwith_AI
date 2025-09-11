@@ -36,20 +36,10 @@ public class AIService {
     private final ObjectMapper objectMapper;
     private final TokenUsageService tokenUsageService;
     
-    // Explicit cache tracking (per-session composite of DM rules + JSON rules + preferences)
-    private final Map<String, String> sessionCacheNameById = new ConcurrentHashMap<>();
-    private final Map<String, String> sessionCacheFingerprintById = new ConcurrentHashMap<>();
+    // Explicit cache tracking (global by composite fingerprint)
     
     // Global explicit cache keyed by hash of composite text (constants + preferences)
-    private static final class CachedEntry {
-        final String cachedName;
-        final long expiresAtMillis;
-        final Long cooldownUntilMillis; // nullable
-        CachedEntry(String cachedName, long expiresAtMillis, Long cooldownUntilMillis) {
-            this.cachedName = cachedName;
-            this.expiresAtMillis = expiresAtMillis;
-            this.cooldownUntilMillis = cooldownUntilMillis;
-        }
+    private static final record CachedEntry(String cachedName, long expiresAtMillis, Long cooldownUntilMillis) {
         CachedEntry withCooldown(long cooldownUntilMillis) {
             return new CachedEntry(this.cachedName, this.expiresAtMillis, cooldownUntilMillis);
         }
@@ -58,44 +48,7 @@ public class AIService {
     private static final long CACHE_TTL_SECONDS = 3 * 60 * 60; // 3h
     private static final long SAFETY_MARGIN_MILLIS = 10 * 60 * 1000; // 10m
     
-    public String callChatAI(List<ChatMessage> messages, String sessionId, String cachedPreferences) {
-        log.info("Calling Gemini AI for chat with {} messages, sessionId: {}", messages.size(), sessionId);
-        
-        if (!isApiKeyConfigured()) {
-            log.warn("Gemini API key not configured, returning error message");
-            return getFallbackChatResponse();
-        }
-        
-        try {
-            String userPrompt = buildChatUserPrompt(messages);
-            
-            // Try explicit caching first (composite cache: constants + preferences)
-            try {
-                String compositeText = buildChatSystemPrompt(cachedPreferences);
-                String cacheName = ensureGlobalCompositeCache(sessionId, compositeText);
-                if (cacheName != null && !cacheName.isEmpty()) {
-                    String geminiResponse = callGeminiAPIWithCache(sessionId, cacheName, userPrompt);
-                    return geminiResponse;
-                }
-                log.warn("Explicit cache unavailable, falling back to implicit caching path");
-            } catch (Exception ex) {
-                log.error("Failed to use explicit cache, falling back to implicit caching path", ex);
-            }
-            
-            // Fallback to implicit caching with systemInstruction
-            // Do NOT include player preferences on implicit path to reduce prompt size
-            String systemPrompt = buildChatSystemPrompt(null); // constants only
-            String fallbackUserPrompt = userPrompt;
-            String geminiResponse = callGeminiAPIForChat(sessionId, systemPrompt, fallbackUserPrompt);
-            
-            // The response should already be a valid JSON string from Gemini
-            return geminiResponse;
-            
-        } catch (Exception e) {
-            log.error("Error calling Gemini API for chat", e);
-            return getFallbackChatResponse();
-        }
-    }
+    // Removed old Chat-only flow (merged into DM)
     
     public String callSummarizeAI(String sessionId, List<ChatMessage> messages) {
         log.info("Calling Gemini AI for summary with {} messages", messages.size());
@@ -108,9 +61,7 @@ public class AIService {
         try {
             String systemPrompt = buildSummarySystemPrompt();
             String userPrompt = buildSummaryUserPrompt(messages);
-            String geminiResponse = callGeminiAPIForSummary(sessionId, systemPrompt, userPrompt);
-            
-            return geminiResponse;
+            return callGeminiAPIForSummary(sessionId, systemPrompt, userPrompt);
             
         } catch (Exception e) {
             log.error("Error calling Gemini API for summary", e);
@@ -125,46 +76,41 @@ public class AIService {
         return configured;
     }
     
-    private String callGeminiAPI(String systemPrompt, String userPrompt) throws IOException {
-        String requestBody = buildGeminiRequestBody(systemPrompt, userPrompt);
-        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
-        
-        log.info("=== GEMINI API CALL DEBUG ===");
-        log.info("API URL: {}", geminiConfig.getUrl());
-        log.info("Request body length: {}", requestBody.length());
-        log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
-        log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+    
 
-        String responseBody = postJsonWithRetries(fullUrl, requestBody);
-        String extractedContent = extractContentFromGeminiResponse(responseBody);
-        
-        // If extraction returns null (e.g., due to MAX_TOKENS), throw exception to trigger fallback
-        if (extractedContent == null) {
-            throw new RuntimeException("Gemini response was truncated or empty");
-        }
-        
-        return extractedContent;
-    }
-
-    private String callGeminiAPIForChat(String sessionId, String systemPrompt, String userPrompt) throws IOException {
-        String requestBody = buildGeminiRequestBodyWithChatSchema(systemPrompt, userPrompt, 0.8);
-        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
-
-        log.info("=== GEMINI API CALL DEBUG ===");
-        log.info("API URL: {}", geminiConfig.getUrl());
-        log.info("Request body length: {}", requestBody.length());
-        log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
-        log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
-
-        String responseBody = postJsonWithRetries(fullUrl, requestBody);
-        String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
-        if (extractedContent == null) {
-            throw new RuntimeException("Gemini response was truncated or empty");
-        }
-        return extractedContent;
-    }
+    // Removed old Chat-only flow (merged into DM)
 
     // ===== New: Two-agent flow helpers =====
+    public String callDmAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String summary) {
+        try {
+            String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences);
+            String userPrompt = buildNarrativeUserPrompt(messages, summary);
+
+            // Log full prompt details for DM agent (implicit cache, no response schema)
+            dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT", systemPrompt, userPrompt, null);
+
+            String requestBody = buildGeminiRequestBody(systemPrompt, userPrompt, 1.0);
+            String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+
+            log.info("=== GEMINI API CALL DEBUG (DM) ===");
+            log.info("API URL: {}", geminiConfig.getUrl());
+            log.info("Request body length: {}", requestBody.length());
+            log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
+            log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
+
+            String responseBody = postJsonWithRetries(fullUrl, requestBody);
+            String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini response was truncated or empty");
+            }
+            // Record per-agent metrics
+            recordAgentUsage(responseBody, sessionId, TokenUsageService.Agent.NARRATIVE, TokenUsageService.CacheMode.IMPLICIT);
+            return extractedContent;
+        } catch (Exception e) {
+            log.error("Error calling DM AI", e);
+            return "{\n  \"message\": \"⚠️ Connection error with the DM. Please try again later.\"\n}";
+        }
+    }
     public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String summary) {
         try {
             String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences);
@@ -186,7 +132,7 @@ public class AIService {
             // Implicit path with systemInstruction
             // Log full prompt details for Narrative agent (implicit cache)
             dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT", systemPrompt, userPrompt, null);
-            String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 0.0, buildNarrativeResponseSchema());
+            String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 1.0, buildNarrativeResponseSchema());
             String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
             log.info("=== GEMINI API CALL DEBUG ===");
@@ -221,7 +167,7 @@ public class AIService {
                 if (cacheName != null && !cacheName.isEmpty()) {
                     // Log full prompt details (including cached composite) for Editor agent
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "EXPLICIT", systemPrompt, userPrompt, cacheName);
-                    return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 1.0, buildEditorResponseSchema(), TokenUsageService.Agent.EDITOR);
+                    return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.5, buildChatResponseSchema(), TokenUsageService.Agent.EDITOR);
                 }
                 log.warn("Editor explicit cache unavailable, falling back to implicit caching path");
             } catch (Exception ex) {
@@ -231,7 +177,7 @@ public class AIService {
             // Implicit path with systemInstruction
             // Log full prompt details for Editor agent (implicit cache)
             dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "IMPLICIT", systemPrompt, userPrompt, null);
-            String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 1.0, buildEditorResponseSchema());
+            String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 0.5, buildChatResponseSchema());
             String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
 
             log.info("=== GEMINI API CALL DEBUG ===");
@@ -444,38 +390,7 @@ public class AIService {
         return objectMapper.writeValueAsString(requestBody);
     }
 
-    private String buildGeminiRequestBodyWithChatSchema(String systemPrompt, String userPrompt, double temperature) throws JsonProcessingException {
-        var requestBody = objectMapper.createObjectNode();
-        var contents = objectMapper.createArrayNode();
-
-        var systemInstruction = objectMapper.createObjectNode();
-        var systemParts = objectMapper.createArrayNode();
-        var systemPart = objectMapper.createObjectNode();
-        systemPart.put("text", systemPrompt);
-        systemParts.add(systemPart);
-        systemInstruction.set("parts", systemParts);
-        requestBody.set("systemInstruction", systemInstruction);
-
-        var userContent = objectMapper.createObjectNode();
-        var userParts = objectMapper.createArrayNode();
-        var userPart = objectMapper.createObjectNode();
-        userPart.put("text", userPrompt);
-        userParts.add(userPart);
-        userContent.set("parts", userParts);
-        userContent.put("role", "user");
-        contents.add(userContent);
-
-        requestBody.set("contents", contents);
-
-        var generationConfig = objectMapper.createObjectNode();
-        generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForChat());
-        generationConfig.put("response_mime_type", "application/json");
-        generationConfig.set("response_schema", buildChatResponseSchema());
-        requestBody.set("generationConfig", generationConfig);
-
-        return objectMapper.writeValueAsString(requestBody);
-    }
+    // Removed old Chat-only schema builder (DM path uses non-schema builder)
     
     private String buildGeminiRequestBodyWithCache(String cachedContentName, String userPrompt) throws JsonProcessingException {
         var requestBody = objectMapper.createObjectNode();
@@ -869,18 +784,18 @@ public class AIService {
     private String buildNarrativeSystemPrompt(String cachedPreferences) {
         StringBuilder prompt = new StringBuilder();
 
-        prompt.append("You are a Dungeon Master (DM). Produce narrative and, only if needed, a character sheet edit request.\n\n");
-        prompt.append("OUTPUT FORMAT (STRICT):\n");
-        prompt.append("- Return a JSON object with fields: 'message' (string), and optional 'editRequest' (string).\n");
-        prompt.append("- If there are no character changes, omit 'editRequest'.\n");
+        prompt.append("You are a Dungeon Master (DM). Produce narrative and a character sheet editRequest.\n\n");
+        prompt.append("CRITICAL: OUTPUT FORMAT:\n");
+        prompt.append("- !!!Return a JSON object with fields: 'message' (string) and 'editRequest' (string)!!!\n");
         prompt.append("- message: ≤ 180 words; no meta/policy.\n\n");
 
-        prompt.append("EDIT REQUEST (NATURAL LANGUAGE):\n");
-        prompt.append("- When a change is needed, 'editRequest' must be a short natural-language instruction list to the Editor.\n");
+        prompt.append("EDIT REQUEST:\n");
+        prompt.append("- 'editRequest' must be a short natural-language instruction list to the Editor.\n");
         prompt.append("- Use concise sentences. E.g: 'Add a dagger and leather armor. Set HP to 9.'\n");
         prompt.append("- If your request is unusual, add details in edit request - the editor doesn't have the context that you have\n");
-         prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
-        prompt.append("- If no changes, omit 'editRequest'.\n\n");
+        prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
+        prompt.append("- If you described any mechanical change (hp/exp/currency updates, skill/ability proficiency changes, inventory or spellbook changes, charges used), you MUST include an 'editRequest' that exactly lists those changes.\n");
+        
 
         
 
@@ -912,8 +827,8 @@ public class AIService {
         StringBuilder prompt = new StringBuilder();
         prompt.append("You are a character sheet editor.\n");
         prompt.append("Your task is to apply the EDIT REQUEST to the current playerCard.\n");
-        prompt.append("Carefully read JSON schema and current player card, consider recent chat history. \n");
-        prompt.append("Apply the EDIT REQUEST or if no valid changes, return {\"playerCard\": null}.\n");
+        prompt.append("Carefully read JSON schema and current player card, look at recent chat history and see if we applied the recent changes in chat. \n");
+        prompt.append("Apply the EDIT REQUEST and/or unapplied changes or if no valid changes, return {\"playerCard\": null}.\n");
         // Append legacy JSON schema prompt (with examples) from the chat system prompt so the Editor has full authoritative guidance
         try {
             String legacy = buildChatSystemPrompt(null);
@@ -935,7 +850,7 @@ public class AIService {
         sb.append(currentPlayerCardJson == null ? "{}" : currentPlayerCardJson).append("\n---\n");
         sb.append("EDIT REQUEST (natural language):\n");
         sb.append(editRequestText == null ? "none" : editRequestText).append("\n");
-        sb.append("Apply only supported variable paths; ignore unknowns. Include user preference hints if present.\n");
+        sb.append("Include concise descriptions, types, templates, and effects when relevant.\n");
         return sb.toString();
     }
 
@@ -1300,7 +1215,7 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
 - Bonuses aren’t automatic; include explicit effects like MAGIC_BONUS.
 - Spell slots: a picker is shown at cast time and only affects effects that declare slot scaling.
 - Scaling is embedded per DAMAGE/HEALING effect via slotScaling.perSlotDice and levelScaling steps. You may use slotScaling.separateRoll to add extra separate rolls when upcasting.
-- Features: use type "ABILITY", isPassive=true, level -1, omit castType. Combat spells must set isPassive=false and castType "attack_roll" or "save_throw"; use "utility" only for non-combat effects.
+- Features: use type "ABILITY", level -1, omit castType. Active abilities/spells must set isPassive=false and castType "attack_roll" or "save_throw"; use "utility" only for non-combat effects.
 - Ability keys and damage types are lowercase everywhere.
 - If a DAMAGE effect has a damageType, do not write the word "damage" in the template; the UI appends it once in chat.
 
@@ -1416,7 +1331,8 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
 
 }
 
-
+Represent passive features as spells entries (type: "ABILITY", isPassive: true, level: -1, no castType); mirror mechanical impacts in skills/abilities; add nuances to notes.
+ add a passive spell for spellcasters to track spell slots; rage for barbarians; ki for monks, lay on hands for paladins, etc. Racial/class abilities should get charges too if they have a cooldown.
 
 **FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect is modular and reusable. The template string determines how the item appears to players, and effect IDs must match placeholders exactly.**
 """);
@@ -1440,15 +1356,7 @@ If a field would exceed its limit, shorten it and continue; never add meta text.
         return prompt.toString();
     }
 
-    private String appendPreferencesToUser(String userPrompt, String cachedPreferences) {
-        if (cachedPreferences == null || cachedPreferences.isEmpty()) {
-            return userPrompt;
-        }
-        StringBuilder sb = new StringBuilder(userPrompt == null ? "" : userPrompt);
-        sb.append("\n---\nPLAYER PREFERENCES (editable, user-provided):\n");
-        sb.append(cachedPreferences);
-        return sb.toString();
-    }
+    
 
     // Deterministic JSON repair call (temperature = 0)
     public String callJsonRepair(String invalidJson, String parseError) {

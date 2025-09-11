@@ -49,8 +49,8 @@ public class GameService {
 
             String cachedPreferences = preferencesCache.get(sessionId);
             
-            // Two-agent flow: Narrative then optional Editor
-            String narrativeJson = aiService.callNarrativeAI(sessionId, messages, cachedPreferences, null);
+            // Unified DM agent at temperature 1.0
+            String narrativeJson = aiService.callDmAI(sessionId, messages, cachedPreferences, null);
             log.debug("Narrative response: {}", narrativeJson);
 
             // Fix/sanitize narrative JSON, then parse
@@ -70,21 +70,17 @@ public class GameService {
                 return createErrorResponse("Unable to parse DM response");
             }
 
-            // Decide whether to call editor
+            // Always call the Character Editor, even if editRequest is missing.
+            // The Editor is instructed to also apply any unapplied changes inferred from recent context,
+            // and to return {"playerCard": null} if nothing should change.
             boolean hasEdit = editRequestText != null && !editRequestText.trim().isEmpty() && !"none".equalsIgnoreCase(editRequestText.trim());
-            if (!hasEdit) {
-                String minimal = String.format("{\n\"message\": %s,\n\"playerCard\": null\n}", objectMapper.writeValueAsString(messageOut));
-                String sanitized = responseSanitizer.sanitize(minimal, sessionId);
-                objectMapper.readTree(sanitized); // validate
-                return sanitized;
-            }
 
             // Editor call with client-provided currentPlayerCard (source of truth for now)
             String currentPlayerCard = request.getCurrentPlayerCard();
             if (currentPlayerCard == null || currentPlayerCard.isBlank()) currentPlayerCard = "{}";
 
-            // Dump the natural-language editor request to logs
-            dumpEditorRequest(sessionId, editRequestText);
+            // Dump the natural-language editor request to logs (may be null/"none")
+            dumpEditorRequest(sessionId, hasEdit ? editRequestText : "none");
 
             // Build short context: last 3 messages and optional adventure summary
             String summary = request.getSummery();
@@ -104,7 +100,7 @@ public class GameService {
                 contextBuilder.append("---\nAdventure summary:\n").append(summary).append("\n");
             }
 
-            String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, editRequestText, contextBuilder.toString());
+            String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, hasEdit ? editRequestText : "none", contextBuilder.toString());
             log.debug("Editor response: {}", editorJson);
 
             // Dump raw editor JSON response to logs
@@ -125,13 +121,39 @@ public class GameService {
                 String combined = objectMapper.writeValueAsString(result);
                 String sanitized = responseSanitizer.sanitize(combined, sessionId);
                 objectMapper.readTree(sanitized); // validate
+                dumpSanitizedResponse(sessionId, "chat", sanitized);
                 return sanitized;
             } catch (JsonProcessingException jsonEx) {
                 log.error("Editor JSON validation failed", jsonEx);
-                // Return just the message if editor failed
-                String minimal = String.format("{\n\"message\": %s,\n\"playerCard\": null\n}", objectMapper.writeValueAsString(messageOut));
-                String sanitized = responseSanitizer.sanitize(minimal, sessionId);
-                return sanitized;
+                log.error("Fixed editor response that failed validation: {}", editorFixed);
+
+                // Deterministic repair pass using AI at temperature 0
+                String repaired = aiService.callJsonRepair(editorFixed, jsonEx.getMessage());
+                try {
+                    var repairedNode = objectMapper.readTree(repaired);
+                    var playerCardNode = repairedNode.get("playerCard");
+
+                    var result = objectMapper.createObjectNode();
+                    result.put("message", messageOut);
+                    if (playerCardNode == null || playerCardNode.isNull()) {
+                        result.putNull("playerCard");
+                    } else {
+                        result.set("playerCard", playerCardNode);
+                    }
+                    String combined = objectMapper.writeValueAsString(result);
+                    String sanitized = responseSanitizer.sanitize(combined, sessionId);
+                    objectMapper.readTree(sanitized);
+                    log.info("Editor JSON successfully repaired by AI repair pass");
+                    dumpSanitizedResponse(sessionId, "chat", sanitized);
+                    return sanitized;
+                } catch (JsonProcessingException secondEx) {
+                    log.error("AI repair pass failed to produce valid editor JSON", secondEx);
+                    // Return just the message if editor failed
+                    String minimal = String.format("{\n\"message\": %s,\n\"playerCard\": null\n}", objectMapper.writeValueAsString(messageOut));
+                    String sanitized = responseSanitizer.sanitize(minimal, sessionId);
+                    dumpSanitizedResponse(sessionId, "chat", sanitized);
+                    return sanitized;
+                }
             }
             
         } catch (JsonProcessingException e) {
@@ -178,6 +200,24 @@ public class GameService {
         }
     }
     
+    private void dumpSanitizedResponse(String sessionId, String kind, String json) {
+        try {
+            String dirName = "logs";
+            Path dir = Paths.get(dirName);
+            if (!Files.exists(dir)) {
+                Files.createDirectories(dir);
+            }
+            String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+            String safeKind = kind == null || kind.isBlank() ? "general" : kind.toLowerCase();
+            String fileName = String.format("sanitized_response_%s_%s_%s.json", safeKind, sessionId, ts);
+            Path out = dir.resolve(fileName);
+            Files.writeString(out, json == null ? "" : json);
+            log.info("Dumped sanitized {} response to {} ({} chars)", safeKind, out.toAbsolutePath(), json == null ? 0 : json.length());
+        } catch (Exception e) {
+            log.warn("Failed to dump sanitized response: {}", e.toString());
+        }
+    }
+    
     public String generateSummary(String sessionId, List<ChatMessage> messages) {
         try {
             log.info("Generating summary for {} messages", messages.size());
@@ -206,6 +246,7 @@ public class GameService {
             try {
                 objectMapper.readTree(sanitized); // Validate JSON
                 log.debug("Summary JSON validation successful");
+                dumpSanitizedResponse(sessionId, "summary", sanitized);
                 return sanitized;
             } catch (JsonProcessingException jsonEx) {
                 log.error("Summary JSON validation failed even after attempted fix", jsonEx);
@@ -217,6 +258,7 @@ public class GameService {
                     repaired = responseSanitizer.sanitize(repaired, sessionId);
                     objectMapper.readTree(repaired);
                     log.info("Summary JSON successfully repaired by AI repair pass");
+                    dumpSanitizedResponse(sessionId, "summary", repaired);
                     return repaired;
                 } catch (JsonProcessingException secondEx) {
                     log.error("AI repair pass failed to produce valid summary JSON", secondEx);

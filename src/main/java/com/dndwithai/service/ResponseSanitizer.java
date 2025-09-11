@@ -34,15 +34,127 @@ public class ResponseSanitizer {
                 clampLog(playerCard, "currencyLog", 5, 140, sessionId);
                 clampLog(playerCard, "chargesLog", 10, 140, sessionId);
 
-                // Loot / Spells elements (do not clamp array size; clamp fields inside)
+                // Loot / Spells elements
                 clampCollectionItems(playerCard, "loot", sessionId);
                 clampCollectionItems(playerCard, "spells", sessionId);
+                dedupeAndClampArray(playerCard, "spells", 30, sessionId);
+                dedupeAndClampArray(playerCard, "loot", 60, sessionId);
+
+                // Normalize enums for loot.type, spells.type, and spells.castType to avoid runaway strings
+                normalizeCollections(playerCard, sessionId);
             }
 
             return objectMapper.writeValueAsString(obj);
         } catch (Exception e) {
             log.debug("Sanitizer: failed to sanitize response: {}", e.toString());
             return json;
+        }
+    }
+
+    private void dedupeAndClampArray(ObjectNode parent, String field, int maxItems, String sessionId) {
+        JsonNode arr = parent.get(field);
+        if (!(arr instanceof ArrayNode)) return;
+        ArrayNode a = (ArrayNode) arr;
+        java.util.LinkedHashMap<String, ObjectNode> seen = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < a.size(); i++) {
+            JsonNode n = a.get(i);
+            if (!(n instanceof ObjectNode)) continue;
+            ObjectNode on = (ObjectNode) n;
+            String key = buildStableKey(on);
+            if (!seen.containsKey(key)) {
+                seen.put(key, on);
+            }
+        }
+        ArrayNode rebuilt = objectMapper.createArrayNode();
+        int kept = 0;
+        for (ObjectNode on : seen.values()) {
+            if (kept >= maxItems) break;
+            rebuilt.add(on);
+            kept++;
+        }
+        if (a.size() != rebuilt.size()) {
+            log.info("[sanitize][{}] {}: clamped+deduped {} -> {} items", sessionId, field, a.size(), rebuilt.size());
+        }
+        parent.set(field, rebuilt);
+    }
+
+    private String buildStableKey(ObjectNode on) {
+        String name = safeLower(on.get("name"));
+        String type = safeLower(on.get("type"));
+        String id = safeLower(on.get("id_suggestion"));
+        // Prefer id suggestion; fallback to name+type
+        return (id.isEmpty() ? name + "|" + type : id);
+    }
+
+    private String safeLower(JsonNode n) {
+        return (n != null && n.isTextual()) ? n.asText().trim().toLowerCase() : "";
+    }
+
+    private void normalizeCollections(ObjectNode playerCard, String sessionId) {
+        // Loot type normalization
+        JsonNode lootArr = playerCard.get("loot");
+        if (lootArr instanceof ArrayNode) {
+            ArrayNode arr = (ArrayNode) lootArr;
+            for (int i = 0; i < arr.size(); i++) {
+                JsonNode n = arr.get(i);
+                if (n instanceof ObjectNode) {
+                    ObjectNode on = (ObjectNode) n;
+                    normalizeEnum(on, "type", new String[]{
+                            "WEAPON","ARMOR","CONSUMABLE","MISC_ITEM","OTHER","SHIELD","ACCESSORY","AMMUNITION"
+                    }, "loot["+i+"]", sessionId);
+                }
+            }
+        }
+        // Spells normalization
+        JsonNode spellsArr = playerCard.get("spells");
+        if (spellsArr instanceof ArrayNode) {
+            ArrayNode arr = (ArrayNode) spellsArr;
+            for (int i = 0; i < arr.size(); i++) {
+                JsonNode n = arr.get(i);
+                if (n instanceof ObjectNode) {
+                    ObjectNode on = (ObjectNode) n;
+                    normalizeEnum(on, "type", new String[]{"SPELL","ABILITY"}, "spells["+i+"]", sessionId);
+                    normalizeEnum(on, "castType", new String[]{"attack_roll","save_throw","utility"}, "spells["+i+"]", sessionId);
+                }
+            }
+        }
+    }
+
+    private void normalizeEnum(ObjectNode node, String field, String[] allowed, String ctx, String sessionId) {
+        JsonNode n = node.get(field);
+        if (n == null || n.isNull()) return;
+        if (n.isTextual()) {
+            String raw = sanitizeWhitespace(n.asText());
+            String candidate = raw;
+            // quick cleanup: take first token-like segment
+            if (candidate.contains(" ")) candidate = candidate.split("\\s+")[0];
+            if (candidate.contains("|")) candidate = candidate.split("\\|")[0];
+            // try to match ignoring case
+            String matched = null;
+            for (String a : allowed) {
+                if (a.equalsIgnoreCase(candidate)) { matched = a; break; }
+            }
+            if (matched == null) {
+                // try contains (to recover from duplicated strings)
+                for (String a : allowed) {
+                    if (raw.toUpperCase().contains(a)) { matched = a; break; }
+                }
+            }
+            if (matched == null) {
+                // If nothing matches: for castType set null; for type keep a safe default
+                if ("castType".equals(field)) {
+                    node.putNull(field);
+                    log.info("[sanitize][{}] {}.{} reset to null from '{}'", sessionId, ctx, field, raw);
+                } else {
+                    // default to OTHER for loot.type, SPELL for spells.type depending on presence
+                    String def = ("type".equals(field) && ctx.startsWith("spells")) ? "SPELL" : "OTHER";
+                    node.put(field, def);
+                    log.info("[sanitize][{}] {}.{} defaulted to '{}' from '{}'", sessionId, ctx, field, def, raw);
+                }
+            } else if (!matched.equals(raw)) {
+                node.put(field, matched);
+                log.info("[sanitize][{}] {}.{} normalized '{}' -> '{}'", sessionId, ctx, field, raw, matched);
+            }
         }
     }
 
