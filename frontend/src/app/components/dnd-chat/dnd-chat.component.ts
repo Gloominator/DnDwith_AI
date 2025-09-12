@@ -672,7 +672,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           finalUpdatedCard.skills = mergedSkills;
         }
         if (newCardFromAI && typeof newCardFromAI.abilities === 'object' && newCardFromAI.abilities !== null && !Array.isArray(newCardFromAI.abilities)) {
-          finalUpdatedCard.abilities = newCardFromAI.abilities;
+          const mergedAbilities: any = { ...(finalUpdatedCard.abilities || {}) };
+          const incomingAbilities: any = newCardFromAI.abilities;
+          Object.keys(incomingAbilities).forEach(key => {
+            const incomingVal = (incomingAbilities as any)[key];
+            if (typeof incomingVal === 'number' && Number.isFinite(incomingVal)) {
+              (mergedAbilities as any)[key] = incomingVal;
+            }
+          });
+          (finalUpdatedCard as any).abilities = mergedAbilities;
         }
         if (typeof newCardFromAI.notes === 'string') {
           finalUpdatedCard.notes = newCardFromAI.notes;
