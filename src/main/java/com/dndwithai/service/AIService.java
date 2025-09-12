@@ -285,6 +285,8 @@ public class AIService {
         if (extractedContent == null) {
             throw new RuntimeException("Gemini response was truncated or empty");
         }
+        // Record per-agent metrics for Editor when using explicit cache path
+        recordAgentUsage(responseBody, sessionId, TokenUsageService.Agent.EDITOR, TokenUsageService.CacheMode.EXPLICIT);
         return extractedContent;
     }
 
