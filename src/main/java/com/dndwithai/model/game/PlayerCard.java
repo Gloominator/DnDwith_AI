@@ -28,6 +28,5 @@ public class PlayerCard {
     private Object spells; // Can be List<Spell> or String "SAME"
     private Abilities abilities;
     private Object skills; // Can be Skills or String "SAME"
-    private String notes;
     private Boolean isUpdated;
 }

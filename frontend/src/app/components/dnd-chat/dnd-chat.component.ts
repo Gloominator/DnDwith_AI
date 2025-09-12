@@ -686,9 +686,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           });
           (finalUpdatedCard as any).abilities = mergedAbilities;
         }
-        if (typeof newCardFromAI.notes === 'string') {
-          finalUpdatedCard.notes = newCardFromAI.notes;
-        }
+        // ignore legacy notes field from AI
         if (typeof newCardFromAI.isUpdated === 'boolean') {
           finalUpdatedCard.isUpdated = newCardFromAI.isUpdated;
         }

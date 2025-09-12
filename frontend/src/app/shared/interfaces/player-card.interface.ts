@@ -56,6 +56,5 @@ export interface PlayerCard {
   spells: Spell[];
   abilities: PlayCardAbilities;
   skills: PlayerCardSkills;
-  notes: string; 
   isUpdated: boolean
 }

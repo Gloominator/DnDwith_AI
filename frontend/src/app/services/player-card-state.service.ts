@@ -256,7 +256,6 @@ export class PlayerCardStateService {
         stealth: { proficient: false, doubleprof: false },
         survival: { proficient: false, doubleprof: false }
       },
-      notes: '',
       isUpdated: false,
       loot: [],
       spells: []

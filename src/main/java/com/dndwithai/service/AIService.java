@@ -740,8 +740,6 @@ public class AIService {
         abProps.set("cha", simpleNumber.get());
         abilities.set("properties", abProps);
         pcProps.set("abilities", abilities);
-
-        pcProps.set("notes", simpleString.get());
         pcProps.set("isUpdated", simpleBoolean.get());
 
         var loot = objectMapper.createObjectNode();
@@ -991,8 +989,6 @@ public class AIService {
         abProps.set("cha", simpleNumber.get());
         abilities.set("properties", abProps);
         pcProps.set("abilities", abilities);
-
-        pcProps.set("notes", simpleString.get());
         pcProps.set("isUpdated", simpleBoolean.get());
 
         // loot (expanded)
@@ -1382,7 +1378,6 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
       "survival": { "proficient": "boolean", "doubleprof": "boolean" }
     },
     "abilities": { "str": "number", "dex": "number", "con": "number", "int": "number", "wis": "number", "cha": "number" },
-    "notes": "string",
     "isUpdated": "boolean",
 
     "loot": [
