@@ -273,7 +273,7 @@ public class AIService {
         return extractedContent;
     }
 
-    // Editor-specific explicit cache call with capped maxOutputTokens=3000
+    // Editor-specific explicit cache call with capped maxOutputTokens=8000
     private String callGeminiAPIWithCacheEditor(String sessionId, String cachedContentName, String userPrompt) throws IOException {
         String requestBody = buildGeminiRequestBodyWithCacheEditor(cachedContentName, userPrompt);
         String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
@@ -396,7 +396,7 @@ public class AIService {
         return objectMapper.writeValueAsString(requestBody);
     }
 
-    // Editor-specific implicit request body with 2000 token cap and editor schema
+    // Editor-specific implicit request body with 8000 token cap and editor schema
     private String buildGeminiRequestBodyEditor(String systemPrompt, String userPrompt, double temperature) throws JsonProcessingException {
         var requestBody = objectMapper.createObjectNode();
         var contents = objectMapper.createArrayNode();
@@ -422,7 +422,7 @@ public class AIService {
 
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", 3000);
+        generationConfig.put("maxOutputTokens", 8000);
         generationConfig.put("response_mime_type", "application/json");
         requestBody.set("generationConfig", generationConfig);
 
@@ -460,7 +460,7 @@ public class AIService {
         return objectMapper.writeValueAsString(requestBody);
     }
 
-    // Editor-specific explicit cache request body with 3000 token cap
+    // Editor-specific explicit cache request body with 8000 token cap
     private String buildGeminiRequestBodyWithCacheEditor(String cachedContentName, String userPrompt) throws JsonProcessingException {
         var requestBody = objectMapper.createObjectNode();
         var contents = objectMapper.createArrayNode();
@@ -480,7 +480,7 @@ public class AIService {
 
         var generationConfig = objectMapper.createObjectNode();
         generationConfig.put("temperature", 0.2);
-        generationConfig.put("maxOutputTokens", 3000);
+        generationConfig.put("maxOutputTokens", 8000);
         generationConfig.put("response_mime_type", "application/json");
         requestBody.set("generationConfig", generationConfig);
 
