@@ -8,7 +8,8 @@ import {
   OnInit, Signal,
   signal,
   ViewChild,
-  WritableSignal
+  WritableSignal,
+  ChangeDetectorRef
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -67,6 +68,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private zone: NgZone = inject(NgZone);
   private sessionStorageService = inject(SessionStorageService);
   private pendingStats = inject(PendingStatsService);
+  private cdRef: ChangeDetectorRef = inject(ChangeDetectorRef);
   messages: ChatMessage[] = [];
   userInput: string = '';
   isLoading: WritableSignal<boolean> = signal(false);
@@ -852,6 +854,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       }
 
       this.playerCardStateService.updatePlayerCard(finalUpdatedCard as PlayerCard);
+      // Force view to pick up new state, including components gated by previous emptiness
+      queueMicrotask(() => {
+        try {
+          this.cdRef.detectChanges();
+        } catch {}
+      });
 
       if (pending.hp || pending.exp || pending.currency) {
         this.pendingStats.propose(pending);
@@ -959,6 +967,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     messageToUpdate.content = newContent;
     messageToUpdate.isEditing = false;
     this.saveMessageToHistory(JSON.stringify(this.messages));
+    // After message handling cycle, ensure UI reflects any state changes
+    queueMicrotask(() => {
+      try {
+        this.cdRef.detectChanges();
+      } catch {}
+    });
   }
 
   private generateSummery(message: ChatMessage): Observable<ChatMessage> {
