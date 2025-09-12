@@ -636,6 +636,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       });
 
       const newCardFromAI = parsedAnswer.playerCard;
+      const playerCardDelta = parsedAnswer.playerCardDelta;
+      const hasDelta = playerCardDelta && typeof playerCardDelta === 'object';
       const currentCard = this.playerCard();
       const finalUpdatedCard = { ...currentCard } as PlayerCard;
 
@@ -692,24 +694,77 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           (finalUpdatedCard as any).chargesLog = newCardFromAI.chargesLog;
         }
 
-        if (Array.isArray(newCardFromAI.loot)) {
-          finalUpdatedCard.loot = newCardFromAI.loot;
+        // Legacy array handling (disabled when delta present)
+        if (!hasDelta) {
+          if (Array.isArray(newCardFromAI.loot)) {
+            finalUpdatedCard.loot = newCardFromAI.loot;
+          }
+          if (Array.isArray(newCardFromAI.spells)) {
+            const normalizedSpells = newCardFromAI.spells
+              .map((s: any) => this.normalizeSpellForState(s));
+            finalUpdatedCard.spells = normalizedSpells as any;
+          }
         }
-        if (Array.isArray(newCardFromAI.spells)) {
-          const normalizedSpells = newCardFromAI.spells
-            .map((s: any) => {
-              if (!s || typeof s !== 'object') return s;
-              const n: any = { ...s };
-              if (typeof n.level !== 'number') n.level = 0;
-              if (typeof n.isPassive !== 'boolean') n.isPassive = true;
-              if (n.isPassive) delete n.castType;
-              if (!Array.isArray(n.effects)) {
-                const propsEffects = n?.properties?.effects;
-                n.effects = Array.isArray(propsEffects) ? propsEffects : [];
-              }
-              return n;
-            });
-          finalUpdatedCard.spells = normalizedSpells;
+      }
+
+      // Apply delta-based updates for loot and spells if provided
+      if (hasDelta) {
+        const ensureArray = <T>(arr: T[] | undefined | null): T[] => Array.isArray(arr) ? arr : [];
+        finalUpdatedCard.loot = ensureArray((finalUpdatedCard as any).loot) as any;
+        finalUpdatedCard.spells = ensureArray((finalUpdatedCard as any).spells) as any;
+
+        // Case-insensitive compare helper
+        const fold = (s: any) => (typeof s === 'string' ? s.trim().toLowerCase() : '');
+
+        // 1) Deletions first
+        const lootDeleteIds: string[] = Array.isArray(playerCardDelta.lootDeleteIds) ? playerCardDelta.lootDeleteIds : [];
+        if (lootDeleteIds.length) {
+          const delSet = new Set(lootDeleteIds.map(fold));
+          finalUpdatedCard.loot = (finalUpdatedCard.loot || []).filter((item: any) => {
+            const id = (item?.item_id_suggestion || item?.id_suggestion || '').toString();
+            return !delSet.has(fold(id));
+          });
+        }
+
+        const spellsDeleteIds: string[] = Array.isArray(playerCardDelta.spellsDeleteIds) ? playerCardDelta.spellsDeleteIds : [];
+        if (spellsDeleteIds.length) {
+          const delSet = new Set(spellsDeleteIds.map(fold));
+          finalUpdatedCard.spells = (finalUpdatedCard.spells || []).filter((s: any) => !delSet.has(fold((s?.id_suggestion || '').toString())));
+        }
+
+        // 2) Upserts (replace if exists else add), preserving client-only fields
+        const lootUpsert: any[] = Array.isArray(playerCardDelta.lootUpsert) ? playerCardDelta.lootUpsert : [];
+        for (const raw of lootUpsert) {
+          if (!raw || typeof raw !== 'object') continue;
+          const incoming = this.normalizeItemForState(raw);
+          const incomingId = fold((incoming as any)?.item_id_suggestion);
+          if (!incomingId) continue;
+          const list = (finalUpdatedCard.loot || []) as any[];
+          const idx = list.findIndex((it: any) => fold((it?.item_id_suggestion || it?.id_suggestion || '').toString()) === incomingId);
+          if (idx >= 0) {
+            const preserved = this.preserveLootClientState(list[idx], incoming);
+            list[idx] = preserved as any;
+          } else {
+            list.push(incoming as any);
+          }
+          finalUpdatedCard.loot = list as any;
+        }
+
+        const spellsUpsert: any[] = Array.isArray(playerCardDelta.spellsUpsert) ? playerCardDelta.spellsUpsert : [];
+        for (const raw of spellsUpsert) {
+          if (!raw || typeof raw !== 'object') continue;
+          const incoming = this.normalizeSpellForState(raw);
+          const incomingId = fold((incoming as any)?.id_suggestion);
+          if (!incomingId) continue;
+          const list = (finalUpdatedCard.spells || []) as any[];
+          const idx = list.findIndex((s: any) => fold((s?.id_suggestion || '').toString()) === incomingId);
+          if (idx >= 0) {
+            const preserved = this.preserveSpellClientState(list[idx], incoming);
+            list[idx] = preserved as any;
+          } else {
+            list.push(incoming as any);
+          }
+          finalUpdatedCard.spells = list as any;
         }
       }
 
@@ -812,6 +867,80 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         role: result.role
       });
     }
+  }
+
+  // --- Helpers: normalization and preservation for delta updates ---
+  private normalizeItemForState(item: any): any {
+    if (!item || typeof item !== 'object') return item;
+    const n: any = { ...item };
+    n.properties = n.properties && typeof n.properties === 'object' ? { ...n.properties } : { effects: [] };
+    if (!Array.isArray(n.properties.effects)) {
+      n.properties.effects = Array.isArray(n?.properties?.effects) ? n.properties.effects : [];
+    }
+    return n;
+  }
+
+  private normalizeSpellForState(spell: any): any {
+    if (!spell || typeof spell !== 'object') return spell;
+    const n: any = { ...spell };
+    if (typeof n.level !== 'number') n.level = 0;
+    if (typeof n.isPassive !== 'boolean') n.isPassive = true;
+    if (n.isPassive) delete n.castType;
+    if (!Array.isArray(n.effects)) {
+      const propsEffects = n?.properties?.effects;
+      n.effects = Array.isArray(propsEffects) ? propsEffects : [];
+    }
+    return n;
+  }
+
+  private preserveLootClientState(oldItem: any, newItem: any): any {
+    const out: any = { ...newItem };
+    // Preserve equipped flags
+    if (typeof (oldItem as any)?.equipped !== 'undefined') out.equipped = (oldItem as any).equipped;
+    if (typeof (oldItem as any)?.equippedAt !== 'undefined') out.equippedAt = (oldItem as any).equippedAt;
+    // Preserve CHARGES.chargesUsed by effect id
+    const oldEff: any[] = (((oldItem as any)?.properties?.effects) || []) as any[];
+    const newEff: any[] = (((out as any)?.properties?.effects) || []) as any[];
+    if (Array.isArray(oldEff) && Array.isArray(newEff)) {
+      const byId = new Map<string, any>();
+      oldEff.forEach(e => { if (e && typeof e === 'object' && typeof e.id === 'string') byId.set(e.id, e); });
+      out.properties.effects = newEff.map(ne => {
+        const old = byId.get(ne?.id);
+        if (old && (ne?.type === 'CHARGES' || old?.type === 'CHARGES')) {
+          const used = (old?.properties?.chargesUsed);
+          if (typeof used === 'number') {
+            return { ...ne, properties: { ...(ne?.properties || {}), chargesUsed: used } };
+          }
+        }
+        return ne;
+      });
+    }
+    return out;
+  }
+
+  private preserveSpellClientState(oldSpell: any, newSpell: any): any {
+    const out: any = { ...newSpell };
+    // Preserve armor-as-main toggles
+    if (typeof (oldSpell as any)?.armorAsMainEquipped !== 'undefined') out.armorAsMainEquipped = (oldSpell as any).armorAsMainEquipped;
+    if (typeof (oldSpell as any)?.armorAsMainEquippedAt !== 'undefined') out.armorAsMainEquippedAt = (oldSpell as any).armorAsMainEquippedAt;
+    // Preserve CHARGES.chargesUsed by effect id
+    const oldEff: any[] = (((oldSpell as any)?.effects) || []) as any[];
+    const newEff: any[] = (((out as any)?.effects) || []) as any[];
+    if (Array.isArray(oldEff) && Array.isArray(newEff)) {
+      const byId = new Map<string, any>();
+      oldEff.forEach(e => { if (e && typeof e === 'object' && typeof e.id === 'string') byId.set(e.id, e); });
+      out.effects = newEff.map(ne => {
+        const old = byId.get(ne?.id);
+        if (old && (ne?.type === 'CHARGES' || old?.type === 'CHARGES')) {
+          const used = (old?.properties?.chargesUsed);
+          if (typeof used === 'number') {
+            return { ...ne, properties: { ...(ne?.properties || {}), chargesUsed: used } };
+          }
+        }
+        return ne;
+      });
+    }
+    return out;
   }
 
   startEditing(messageId: string): void {

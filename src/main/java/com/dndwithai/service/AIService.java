@@ -895,6 +895,17 @@ public class AIService {
         prompt.append("Your task is to apply the EDIT REQUEST to the current playerCard.\n");
         prompt.append("Carefully read JSON schema and current player card, look at recent chat history and see if we applied the recent changes in chat. \n");
         prompt.append("Apply the EDIT REQUEST and/or unapplied changes or if no valid changes, return {\"playerCard\": null}.\n");
+        prompt.append("\nCRITICAL: INVENTORY AND SPELLBOOK CHANGES MUST USE DELTAS\n");
+        prompt.append("- Unless adding a new object, Do NOT return full arrays for playerCard.loot or playerCard.spells.\n");
+        prompt.append("- Instead, use top-level 'playerCardDelta' with: lootUpsert[], lootDeleteIds[], spellsUpsert[], spellsDeleteIds[].\n");
+        prompt.append("- Upsert rule: if id exists (case-insensitive), replace that object entirely; if not, add it.\n");
+        prompt.append("- Delete rule: only remove entries whose ids are listed in *DeleteIds.\n");
+        prompt.append("- Unmentioned entries remain unchanged.\n");
+        prompt.append("- Loot id: item_id_suggestion (required). Spell id: id_suggestion (required).\n");
+        prompt.append("- All id matching is case-insensitive; trim whitespace.\n");
+        prompt.append("\nExamples:\n");
+        prompt.append("{\n  \"message\": \"You find a longsword.\",\n  \"playerCard\": null,\n  \"playerCardDelta\": {\n    \"lootUpsert\": [{ \"item_id_suggestion\": \"longsword_001\", \"name\": \"Longsword\", \"type\": \"WEAPON\", \"quantity\": 1, \"template\": \"{{name}} {{attack_stat}} deals {{damage_1}}.\", \"properties\": { \"effects\": [ { \"id\": \"attack_stat\", \"type\": \"ATTACK_STAT\", \"properties\": { \"attackStat\": \"str\" } }, { \"id\": \"damage_1\", \"type\": \"DAMAGE\", \"properties\": { \"dice\": \"1d8\", \"damageType\": \"slashing\" } } ] } }],\n    \"lootDeleteIds\": [],\n    \"spellsUpsert\": [],\n    \"spellsDeleteIds\": []\n  }\n}\n");
+        prompt.append("{\n  \"message\": \"Drop the broken dagger.\",\n  \"playerCard\": null,\n  \"playerCardDelta\": { \"lootUpsert\": [], \"lootDeleteIds\": [\"broken_dagger\"], \"spellsUpsert\": [], \"spellsDeleteIds\": [] }\n}\n");
         // Append legacy JSON schema prompt (with examples) from the chat system prompt so the Editor has full authoritative guidance
         try {
             String legacy = buildChatSystemPrompt(null);

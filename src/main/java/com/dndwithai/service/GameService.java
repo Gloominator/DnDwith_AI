@@ -119,6 +119,7 @@ public class GameService {
             try {
                 var editorNode = objectMapper.readTree(editorFixed);
                 var playerCardNode = editorNode.get("playerCard");
+                var playerCardDeltaNode = editorNode.get("playerCardDelta");
 
                 var result = objectMapper.createObjectNode();
                 result.put("message", messageOut);
@@ -126,6 +127,11 @@ public class GameService {
                     result.putNull("playerCard");
                 } else {
                     result.set("playerCard", playerCardNode);
+                }
+                if (playerCardDeltaNode != null && !playerCardDeltaNode.isNull()) {
+                    result.set("playerCardDelta", playerCardDeltaNode);
+                } else {
+                    result.putNull("playerCardDelta");
                 }
                 String combined = objectMapper.writeValueAsString(result);
                 String sanitized = responseSanitizer.sanitize(combined, sessionId);
@@ -141,6 +147,7 @@ public class GameService {
                 try {
                     var repairedNode = objectMapper.readTree(repaired);
                     var playerCardNode = repairedNode.get("playerCard");
+                    var playerCardDeltaNode = repairedNode.get("playerCardDelta");
 
                     var result = objectMapper.createObjectNode();
                     result.put("message", messageOut);
@@ -148,6 +155,11 @@ public class GameService {
                         result.putNull("playerCard");
                     } else {
                         result.set("playerCard", playerCardNode);
+                    }
+                    if (playerCardDeltaNode != null && !playerCardDeltaNode.isNull()) {
+                        result.set("playerCardDelta", playerCardDeltaNode);
+                    } else {
+                        result.putNull("playerCardDelta");
                     }
                     String combined = objectMapper.writeValueAsString(result);
                     String sanitized = responseSanitizer.sanitize(combined, sessionId);
