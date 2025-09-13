@@ -109,13 +109,16 @@ public class GameService {
                 contextBuilder.append("---\nAdventure summary:\n").append(summary).append("\n");
             }
 
-            String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, editRequestText, contextBuilder.toString());
+            String shortContext = contextBuilder.toString();
+            String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, editRequestText, shortContext);
             log.debug("Editor response: {}", editorJson);
 
             // Dump raw editor JSON response to logs
             dumpEditorResponse(sessionId, editorJson);
 
             String editorFixed = attemptJsonFix(editorJson);
+            // Detect degraded fixes (parsed but likely truncated or missing critical data)
+            boolean degraded = isDegradedEditorJson(editorJson, editorFixed);
             try {
                 var editorNode = objectMapper.readTree(editorFixed);
                 var playerCardNode = editorNode.get("playerCard");
@@ -136,6 +139,32 @@ public class GameService {
                 String combined = objectMapper.writeValueAsString(result);
                 String sanitized = responseSanitizer.sanitize(combined, sessionId);
                 objectMapper.readTree(sanitized); // validate
+
+                if (degraded || isShittyEditorPayload(editorJson, editorFixed, result)) {
+                    log.warn("Editor JSON appears degraded; invoking repair agent (temp=0)");
+                    String repaired = aiService.callEditorRepair(sessionId, currentPlayerCard, editRequestText, shortContext, editorFixed,
+                            buildEditorErrorSummary(editorJson, editorFixed));
+                    try {
+                        var repairedNode = objectMapper.readTree(repaired);
+                        var rPlayer = repairedNode.get("playerCard");
+                        var rDelta = repairedNode.get("playerCardDelta");
+                        var finalResult = objectMapper.createObjectNode();
+                        finalResult.put("message", messageOut);
+                        finalResult.set("playerCard", rPlayer == null || rPlayer.isNull() ? objectMapper.nullNode() : rPlayer);
+                        finalResult.set("playerCardDelta", rDelta == null || rDelta.isNull() ? objectMapper.nullNode() : rDelta);
+                        String finalCombined = objectMapper.writeValueAsString(finalResult);
+                        String finalSanitized = responseSanitizer.sanitize(finalCombined, sessionId);
+                        objectMapper.readTree(finalSanitized);
+                        dumpSanitizedResponse(sessionId, "chat", finalSanitized);
+                        return finalSanitized;
+                    } catch (JsonProcessingException ignore) {
+                        log.error("Repair agent returned invalid JSON; proceeding with salvage and warning");
+                        String salvaged = buildSalvagedWithWarning(messageOut, editorFixed, sessionId);
+                        dumpSanitizedResponse(sessionId, "chat", salvaged);
+                        return salvaged;
+                    }
+                }
+
                 dumpSanitizedResponse(sessionId, "chat", sanitized);
                 return sanitized;
             } catch (JsonProcessingException jsonEx) {
@@ -169,8 +198,8 @@ public class GameService {
                     return sanitized;
                 } catch (JsonProcessingException secondEx) {
                     log.error("AI repair pass failed to produce valid editor JSON", secondEx);
-                    // Return just the message if editor failed
-                    String minimal = String.format("{\n\"message\": %s,\n\"playerCard\": null\n}", objectMapper.writeValueAsString(messageOut));
+                    // Return message + warning if editor failed entirely
+                    String minimal = String.format("{\n\"message\": %s,\n\"playerCard\": null\n}", objectMapper.writeValueAsString(appendWarning(messageOut)));
                     String sanitized = responseSanitizer.sanitize(minimal, sessionId);
                     dumpSanitizedResponse(sessionId, "chat", sanitized);
                     return sanitized;
@@ -636,5 +665,79 @@ public class GameService {
         }
         
         return fixed.toString();
+    }
+
+    private boolean isDegradedEditorJson(String original, String fixed) {
+        if (original == null || fixed == null) return true;
+        int origLen = original.length();
+        int fixLen = fixed.length();
+        // If we had to shrink by more than 20%, likely truncated
+        if (fixLen < origLen * 0.8) return true;
+        // If fixed contains our truncation/closure hints
+        if (fixed.contains("JSON structure repair completed") || fixed.contains("Response was truncated")) return true;
+        return false;
+    }
+
+    private boolean isShittyEditorPayload(String raw, String fixed, com.fasterxml.jackson.databind.node.ObjectNode combinedResult) {
+        try {
+            // Require at least one of playerCard or playerCardDelta keys present (may be null)
+            boolean hasPlayer = combinedResult.has("playerCard");
+            boolean hasDelta = combinedResult.has("playerCardDelta");
+            if (!hasPlayer && !hasDelta) return true;
+
+            // Look for obviously cut arrays/objects
+            if (fixed != null && (fixed.endsWith(",") || fixed.contains("\"lootUpsert\":[{") && !fixed.contains("}]"))) {
+                return true;
+            }
+            return false;
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private String buildEditorErrorSummary(String raw, String fixed) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Detected degraded editor JSON. ");
+        if (raw != null && fixed != null) {
+            int delta = raw.length() - fixed.length();
+            if (delta > 0) sb.append("Shrank by ").append(delta).append(" chars. ");
+        }
+        if (fixed != null && fixed.contains("Attempted JSON fix by truncating and closing structure")) {
+            sb.append("Truncation + closure applied. ");
+        }
+        return sb.toString().trim();
+    }
+
+    private String buildSalvagedWithWarning(String messageOut, String editorFixed, String sessionId) {
+        try {
+            var node = objectMapper.readTree(editorFixed);
+            var result = objectMapper.createObjectNode();
+            result.put("message", appendWarning(messageOut));
+            var playerCardNode = node.get("playerCard");
+            var playerCardDeltaNode = node.get("playerCardDelta");
+            result.set("playerCard", playerCardNode == null || playerCardNode.isNull() ? objectMapper.nullNode() : playerCardNode);
+            result.set("playerCardDelta", playerCardDeltaNode == null || playerCardDeltaNode.isNull() ? objectMapper.nullNode() : playerCardDeltaNode);
+            String combined = objectMapper.writeValueAsString(result);
+            String sanitized = responseSanitizer.sanitize(combined, sessionId);
+            objectMapper.readTree(sanitized);
+            return sanitized;
+        } catch (Exception e) {
+            String minimal = String.format("{\n\"message\": %s,\n\"playerCard\": null\n}", safeJsonString(appendWarning(messageOut)));
+            return responseSanitizer.sanitize(minimal, sessionId);
+        }
+    }
+
+    private String appendWarning(String messageOut) {
+        String warning = "\n\nSystem: error in editing character sheet. Some changes may be missing.";
+        if (messageOut == null || messageOut.isBlank()) return warning.trim();
+        return messageOut + warning;
+    }
+
+    private String safeJsonString(String s) {
+        try {
+            return objectMapper.writeValueAsString(s);
+        } catch (Exception e) {
+            return "\"" + (s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\"")) + "\"";
+        }
     }
 }

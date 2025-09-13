@@ -8,6 +8,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
+import com.dndwithai.service.llm.LlmRouter;
+import com.dndwithai.service.llm.LlmClient;
+import com.dndwithai.service.llm.LlmRequest;
+import com.dndwithai.service.llm.LlmResponse;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.*;
 import org.springframework.stereotype.Service;
@@ -38,6 +42,7 @@ public class AIService {
     private final GeminiClient geminiClient;
     private final ObjectMapper objectMapper;
     private final TokenUsageService tokenUsageService;
+    private final LlmRouter llmRouter;
     
     // Small helpers reused across request builders
     private String apiUrl() { return geminiConfig.getUrl() + "?key=" + geminiConfig.getKey(); }
@@ -182,18 +187,27 @@ public class AIService {
             // Implicit path with systemInstruction
             // Log full prompt details for Narrative agent (implicit cache)
             dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT", systemPrompt, userPrompt, null);
-            String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 1.0, buildNarrativeResponseSchema());
-            String fullUrl = apiUrl();
-
-            logApiCallDebug("NARRATIVE", requestBody, systemPrompt.length(), userPrompt.length(), null);
-
-            String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
-            String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
+            LlmClient client = llmRouter.resolve(null, null);
+            var req = LlmRequest.builder()
+                .sessionId(sessionId)
+                .systemPrompt(systemPrompt)
+                .userPrompt(userPrompt)
+                .temperature(1.0)
+                .maxOutputTokens(safeMaxOutputTokensForChat())
+                .responseSchema(buildNarrativeResponseSchema())
+                .mimeJson(true)
+                .agent(TokenUsageService.Agent.NARRATIVE)
+                .build();
+            LlmResponse llmResp;
+            try {
+                llmResp = client.generate(req);
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            String extractedContent = llmResp.getText();
             if (extractedContent == null) {
                 throw new RuntimeException("Gemini response was truncated or empty");
             }
-            // Record per-agent metrics
-            recordAgentUsage(responseBody, sessionId, TokenUsageService.Agent.NARRATIVE, TokenUsageService.CacheMode.IMPLICIT);
             return extractedContent;
         } catch (Exception e) {
             log.error("Error calling narrative AI", e);
@@ -223,18 +237,26 @@ public class AIService {
             // Implicit path with systemInstruction (no response schema)
             // Log full prompt details for Editor agent (implicit cache)
             dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "IMPLICIT", systemPrompt, userPrompt, null);
-            String requestBody = buildGeminiRequestBodyEditor(systemPrompt, userPrompt, 0.5);
-            String fullUrl = apiUrl();
-
-            logApiCallDebug("EDITOR", requestBody, systemPrompt.length(), userPrompt.length(), null);
-
-            String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
-            String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
+            LlmClient client = llmRouter.resolve(null, null);
+            var req = LlmRequest.builder()
+                .sessionId(sessionId)
+                .systemPrompt(systemPrompt)
+                .userPrompt(userPrompt)
+                .temperature(0.5)
+                .maxOutputTokens(8000)
+                .mimeJson(true)
+                .agent(TokenUsageService.Agent.EDITOR)
+                .build();
+            LlmResponse llmResp;
+            try {
+                llmResp = client.generate(req);
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            String extractedContent = llmResp.getText();
             if (extractedContent == null) {
                 throw new RuntimeException("Gemini response was truncated or empty");
             }
-            // Record per-agent metrics
-            recordAgentUsage(responseBody, sessionId, TokenUsageService.Agent.EDITOR, TokenUsageService.CacheMode.IMPLICIT);
             return extractedContent;
         } catch (Exception e) {
             log.error("Error calling character editor AI", e);
@@ -243,19 +265,72 @@ public class AIService {
         }
     }
 
+    public String callEditorRepair(String sessionId, String currentPlayerCardJson, String editRequestText, String summary, String brokenJson, String errorSummary) {
+        try {
+            String systemPrompt = buildEditorSystemPrompt();
+            String baseUser = buildEditorUserPrompt(currentPlayerCardJson, editRequestText, summary);
+
+            StringBuilder repairUser = new StringBuilder();
+            repairUser.append("Context (same as editor call):\n");
+            repairUser.append(baseUser).append("\n---\n");
+            repairUser.append("Broken JSON from previous attempt (repair without inventing new content):\n");
+            repairUser.append(brokenJson == null ? "{}" : brokenJson).append("\n---\n");
+            repairUser.append("Error diagnostics:\n");
+            repairUser.append(errorSummary == null ? "unknown" : errorSummary).append("\n\n");
+            repairUser.append("TASK: Return ONLY a single valid JSON object adhering to the editor schema. ");
+            repairUser.append("Prefer completing truncated structures and preserving intact data. ");
+            repairUser.append("Do not wrap in code fences. No prose.\n");
+
+            // Deterministic, strict JSON output
+            LlmClient client = llmRouter.resolve(null, null);
+            var req = LlmRequest.builder()
+                .sessionId(sessionId)
+                .systemPrompt(systemPrompt)
+                .userPrompt(repairUser.toString())
+                .temperature(0.0)
+                .maxOutputTokens(8000)
+                .mimeJson(true)
+                .agent(TokenUsageService.Agent.EDITOR)
+                .build();
+            LlmResponse llmResp;
+            try {
+                llmResp = client.generate(req);
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            String extractedContent = llmResp.getText();
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini repair response was truncated or empty");
+            }
+            return extractedContent;
+        } catch (Exception e) {
+            log.error("Error calling editor repair AI", e);
+            return brokenJson == null ? "{\n  \"playerCard\": null\n}" : brokenJson;
+        }
+    }
+
     private String callGeminiAPIForSummary(String sessionId, String systemPrompt, String userPrompt) throws IOException {
-        String requestBody = buildGeminiRequestBodyWithSummarySchema(systemPrompt, userPrompt);
-        String fullUrl = apiUrl();
-
-        logApiCallDebug("SUMMARY", requestBody, systemPrompt.length(), userPrompt.length(), null);
-
-        String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
-        String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
+        LlmClient client = llmRouter.resolve(null, null);
+        var req = LlmRequest.builder()
+            .sessionId(sessionId)
+            .systemPrompt(systemPrompt)
+            .userPrompt(userPrompt)
+            .temperature(0.3)
+            .maxOutputTokens(safeMaxOutputTokensForSummary())
+            .responseSchema(buildSummaryResponseSchema())
+            .mimeJson(true)
+            .agent(TokenUsageService.Agent.SUMMARY)
+            .build();
+        LlmResponse llmResp;
+        try {
+            llmResp = client.generate(req);
+        } catch (Exception e) {
+            throw new IOException(e);
+        }
+        String extractedContent = llmResp.getText();
         if (extractedContent == null) {
             throw new RuntimeException("Gemini response was truncated or empty");
         }
-        // Record per-agent metrics
-        recordAgentUsage(responseBody, sessionId, TokenUsageService.Agent.SUMMARY, TokenUsageService.CacheMode.IMPLICIT);
         return extractedContent;
     }
 
@@ -265,59 +340,75 @@ public class AIService {
 
     // Editor-specific explicit cache call with capped maxOutputTokens=8000
     private String callGeminiAPIWithCacheEditor(String sessionId, String cachedContentName, String userPrompt) throws IOException {
-        String requestBody = buildGeminiRequestBodyWithCacheEditor(cachedContentName, userPrompt);
-        String fullUrl = apiUrl();
-
-        logApiCallDebug("EXPLICIT_CACHE_EDITOR", requestBody, null, userPrompt.length(), cachedContentName);
-
-        String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
-        String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.EXPLICIT);
+        LlmClient client = llmRouter.resolve(null, null);
+        var req = LlmRequest.builder()
+            .sessionId(sessionId)
+            .userPrompt(userPrompt)
+            .temperature(0.2)
+            .maxOutputTokens(8000)
+            .cachedContentName(cachedContentName)
+            .mimeJson(true)
+            .agent(TokenUsageService.Agent.EDITOR)
+            .build();
+        LlmResponse llmResp;
+        try {
+            llmResp = client.generate(req);
+        } catch (Exception e) {
+            throw new IOException(e);
+        }
+        String extractedContent = llmResp.getText();
         if (extractedContent == null) {
             throw new RuntimeException("Gemini response was truncated or empty");
         }
-        // Record per-agent metrics for Editor when using explicit cache path
-        recordAgentUsage(responseBody, sessionId, TokenUsageService.Agent.EDITOR, TokenUsageService.CacheMode.EXPLICIT);
         return extractedContent;
     }
 
     private String callGeminiAPIWithCacheAndSchema(String sessionId, String cachedContentName, String userPrompt, double temperature, JsonNode responseSchema, TokenUsageService.Agent agent) throws IOException {
-        String requestBody = buildGeminiRequestBodyWithCacheAndSchema(cachedContentName, userPrompt, temperature, responseSchema);
-        String fullUrl = apiUrl();
-
-        logApiCallDebug("EXPLICIT_CACHE_SCHEMA", requestBody, null, userPrompt.length(), cachedContentName);
-
-        String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
-        String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.EXPLICIT);
+        LlmClient client = llmRouter.resolve(null, null);
+        var req = LlmRequest.builder()
+            .sessionId(sessionId)
+            .userPrompt(userPrompt)
+            .temperature(temperature)
+            .maxOutputTokens(safeMaxOutputTokensForChat())
+            .responseSchema(responseSchema)
+            .cachedContentName(cachedContentName)
+            .mimeJson(true)
+            .agent(agent)
+            .build();
+        LlmResponse llmResp;
+        try {
+            llmResp = client.generate(req);
+        } catch (Exception e) {
+            throw new IOException(e);
+        }
+        String extractedContent = llmResp.getText();
         if (extractedContent == null) {
             throw new RuntimeException("Gemini response was truncated or empty");
         }
-        // Record per-agent metrics
-        recordAgentUsage(responseBody, sessionId, agent, TokenUsageService.CacheMode.EXPLICIT);
         return extractedContent;
     }
     
     private String callGeminiAPIWithTemperature(String systemPrompt, String userPrompt, double temperature) throws IOException {
-        String requestBody = buildGeminiRequestBody(systemPrompt, userPrompt, temperature);
-        String fullUrl = apiUrl();
-
-        Request request = new Request.Builder()
-                .url(fullUrl)
-                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
-                .addHeader("Content-Type", "application/json")
-                .build();
-
-        try (Response response = okHttpClient.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new IOException("Unexpected response code: " + response);
-            }
-
-            String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
-            String extractedContent = extractContentFromGeminiResponse(responseBody);
-            if (extractedContent == null) {
-                throw new RuntimeException("Gemini response was truncated or empty");
-            }
-            return extractedContent;
+        LlmClient client = llmRouter.resolve(null, null);
+        var req = LlmRequest.builder()
+            .sessionId(null)
+            .systemPrompt(systemPrompt)
+            .userPrompt(userPrompt)
+            .temperature(temperature)
+            .maxOutputTokens(safeMaxOutputTokensForChat())
+            .mimeJson(false)
+            .build();
+        LlmResponse llmResp;
+        try {
+            llmResp = client.generate(req);
+        } catch (Exception e) {
+            throw new IOException(e);
         }
+        String extractedContent = llmResp.getText();
+        if (extractedContent == null) {
+            throw new RuntimeException("Gemini response was truncated or empty");
+        }
+        return extractedContent;
     }
 
     
