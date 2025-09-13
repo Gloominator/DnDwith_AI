@@ -265,7 +265,7 @@ public class AIService {
         }
     }
 
-    public String callEditorRepair(String sessionId, String currentPlayerCardJson, String editRequestText, String summary, String brokenJson, String errorSummary) {
+    public String callEditorRepair(String sessionId, String currentPlayerCardJson, String editRequestText, String summary, String appliedPortionJson, String brokenTail, String errorSummary) {
         try {
             String systemPrompt = buildEditorSystemPrompt();
             String baseUser = buildEditorUserPrompt(currentPlayerCardJson, editRequestText, summary);
@@ -273,13 +273,19 @@ public class AIService {
             StringBuilder repairUser = new StringBuilder();
             repairUser.append("Context (same as editor call):\n");
             repairUser.append(baseUser).append("\n---\n");
-            repairUser.append("Broken JSON from previous attempt (repair without inventing new content):\n");
-            repairUser.append(brokenJson == null ? "{}" : brokenJson).append("\n---\n");
-            repairUser.append("Error diagnostics:\n");
+            repairUser.append("Applied portion (already applied — do not repeat or overwrite):\n");
+            repairUser.append(appliedPortionJson == null ? "{\"playerCard\": null, \"playerCardDelta\": null}" : appliedPortionJson).append("\n");
+            repairUser.append("=== BROKEN PART STARTS HERE ===\n");
+            repairUser.append(brokenTail == null ? "" : brokenTail).append("\n---\n");
+            repairUser.append("Diagnostics: ");
             repairUser.append(errorSummary == null ? "unknown" : errorSummary).append("\n\n");
-            repairUser.append("TASK: Return ONLY a single valid JSON object adhering to the editor schema. ");
-            repairUser.append("Prefer completing truncated structures and preserving intact data. ");
-            repairUser.append("Do not wrap in code fences. No prose.\n");
+
+            repairUser.append("TASK:\n");
+            repairUser.append("Return one valid JSON object that follows the editor schema. The content ABOVE the separator has already been applied. ");
+            repairUser.append("Output ONLY the missing edits that were not applied yet. Do not repeat or modify previously applied entries. ");
+            repairUser.append("For arrays (lootUpsert/spellsUpsert), include only the additional objects that were cut off. ");
+            repairUser.append("For scalar fields, include only keys that were missing. If nothing is left to add, return {\"playerCard\": null, \"playerCardDelta\": null}. ");
+            repairUser.append("Respond with JSON only — no prose, no code fences.\n");
 
             // Deterministic, strict JSON output
             LlmClient client = llmRouter.resolve(null, null);
@@ -305,7 +311,7 @@ public class AIService {
             return extractedContent;
         } catch (Exception e) {
             log.error("Error calling editor repair AI", e);
-            return brokenJson == null ? "{\n  \"playerCard\": null\n}" : brokenJson;
+            return "{\n  \"playerCard\": null, \n  \"playerCardDelta\": null\n}";
         }
     }
 

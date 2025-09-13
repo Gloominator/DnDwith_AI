@@ -124,49 +124,53 @@ public class GameService {
                 var playerCardNode = editorNode.get("playerCard");
                 var playerCardDeltaNode = editorNode.get("playerCardDelta");
 
-                var result = objectMapper.createObjectNode();
-                result.put("message", messageOut);
+                var baseResult = objectMapper.createObjectNode();
+                baseResult.put("message", messageOut);
                 if (playerCardNode == null || playerCardNode.isNull()) {
-                    result.putNull("playerCard");
+                    baseResult.putNull("playerCard");
                 } else {
-                    result.set("playerCard", playerCardNode);
+                    baseResult.set("playerCard", playerCardNode);
                 }
                 if (playerCardDeltaNode != null && !playerCardDeltaNode.isNull()) {
-                    result.set("playerCardDelta", playerCardDeltaNode);
+                    baseResult.set("playerCardDelta", playerCardDeltaNode);
                 } else {
-                    result.putNull("playerCardDelta");
+                    baseResult.putNull("playerCardDelta");
                 }
-                String combined = objectMapper.writeValueAsString(result);
-                String sanitized = responseSanitizer.sanitize(combined, sessionId);
-                objectMapper.readTree(sanitized); // validate
+                String baseCombined = objectMapper.writeValueAsString(baseResult);
+                String baseSanitized = responseSanitizer.sanitize(baseCombined, sessionId);
+                objectMapper.readTree(baseSanitized); // validate
 
-                if (degraded || isShittyEditorPayload(editorJson, editorFixed, result)) {
-                    log.warn("Editor JSON appears degraded; invoking repair agent (temp=0)");
-                    String repaired = aiService.callEditorRepair(sessionId, currentPlayerCard, editRequestText, shortContext, editorFixed,
+                if (degraded || isShittyEditorPayload(editorJson, editorFixed, baseResult)) {
+                    log.warn("Editor JSON appears degraded; applying salvage and invoking delta-only repair (temp=0)");
+                    // Split into applied portion and broken tail
+                    SplitParts parts = splitAppliedAndBroken(editorJson);
+                    String appliedPortion = parts.appliedJson;
+                    String brokenTail = parts.brokenTail;
+                    if (appliedPortion == null || appliedPortion.isBlank()) {
+                        appliedPortion = baseCombined; // fallback to already parsed base
+                    }
+
+                    String repaired = aiService.callEditorRepair(sessionId, currentPlayerCard, editRequestText, shortContext, appliedPortion, brokenTail,
                             buildEditorErrorSummary(editorJson, editorFixed));
                     try {
                         var repairedNode = objectMapper.readTree(repaired);
-                        var rPlayer = repairedNode.get("playerCard");
-                        var rDelta = repairedNode.get("playerCardDelta");
-                        var finalResult = objectMapper.createObjectNode();
-                        finalResult.put("message", messageOut);
-                        finalResult.set("playerCard", rPlayer == null || rPlayer.isNull() ? objectMapper.nullNode() : rPlayer);
-                        finalResult.set("playerCardDelta", rDelta == null || rDelta.isNull() ? objectMapper.nullNode() : rDelta);
-                        String finalCombined = objectMapper.writeValueAsString(finalResult);
+                        var merged = mergeDeltaOnly(baseResult, repairedNode);
+                        String finalCombined = objectMapper.writeValueAsString(merged);
                         String finalSanitized = responseSanitizer.sanitize(finalCombined, sessionId);
                         objectMapper.readTree(finalSanitized);
                         dumpSanitizedResponse(sessionId, "chat", finalSanitized);
                         return finalSanitized;
                     } catch (JsonProcessingException ignore) {
-                        log.error("Repair agent returned invalid JSON; proceeding with salvage and warning");
-                        String salvaged = buildSalvagedWithWarning(messageOut, editorFixed, sessionId);
+                        log.error("Repair agent returned invalid JSON; salvaging deltas and warning");
+                        // Attempt to salvage from repaired string as delta-only, else just warn
+                        String salvaged = trySalvageDeltaAndWarn(messageOut, baseResult, repaired, sessionId);
                         dumpSanitizedResponse(sessionId, "chat", salvaged);
                         return salvaged;
                     }
                 }
 
-                dumpSanitizedResponse(sessionId, "chat", sanitized);
-                return sanitized;
+                dumpSanitizedResponse(sessionId, "chat", baseSanitized);
+                return baseSanitized;
             } catch (JsonProcessingException jsonEx) {
                 log.error("Editor JSON validation failed", jsonEx);
                 log.error("Fixed editor response that failed validation: {}", editorFixed);
@@ -667,6 +671,86 @@ public class GameService {
         return fixed.toString();
     }
 
+    private static final class SplitParts { final String appliedJson; final String brokenTail; SplitParts(String a, String b){ this.appliedJson=a; this.brokenTail=b; } }
+
+    private SplitParts splitAppliedAndBroken(String raw) {
+        if (raw == null || raw.isBlank()) return new SplitParts("{\n\"playerCard\": null, \n\"playerCardDelta\": null\n}", "");
+        String trimmed = raw.trim();
+        // Walk back to find last likely safe position (closing brace of top-level or of an array/object entry)
+        for (int i = trimmed.length(); i > 0; i--) {
+            String candidate = trimmed.substring(0, i);
+            try {
+                var node = objectMapper.readTree(candidate);
+                // Normalize to just the two fields if present
+                var out = objectMapper.createObjectNode();
+                if (node.has("playerCard")) out.set("playerCard", node.get("playerCard")); else out.putNull("playerCard");
+                if (node.has("playerCardDelta")) out.set("playerCardDelta", node.get("playerCardDelta")); else out.putNull("playerCardDelta");
+                String applied = objectMapper.writeValueAsString(out);
+                String tail = trimmed.substring(i);
+                return new SplitParts(applied, tail);
+            } catch (Exception ignored) { /* keep searching */ }
+        }
+        return new SplitParts("{\n\"playerCard\": null, \n\"playerCardDelta\": null\n}", trimmed);
+    }
+
+    private com.fasterxml.jackson.databind.node.ObjectNode mergeDeltaOnly(com.fasterxml.jackson.databind.node.ObjectNode base, com.fasterxml.jackson.databind.JsonNode deltaOnly) {
+        var merged = base.deepCopy();
+        if (deltaOnly == null || deltaOnly.isNull() || !deltaOnly.isObject()) return merged;
+        var deltaPlayer = deltaOnly.get("playerCard");
+        var deltaDelta = deltaOnly.get("playerCardDelta");
+
+        if (deltaPlayer != null && !deltaPlayer.isNull()) {
+            if (!merged.has("playerCard") || merged.get("playerCard").isNull()) {
+                merged.set("playerCard", deltaPlayer);
+            } else if (deltaPlayer.isObject() && merged.get("playerCard").isObject()) {
+                // Only add keys that don't already exist in base
+                var baseObj = (com.fasterxml.jackson.databind.node.ObjectNode) merged.get("playerCard");
+                deltaPlayer.fieldNames().forEachRemaining(fn -> {
+                    if (!baseObj.has(fn)) baseObj.set(fn, deltaPlayer.get(fn));
+                });
+            }
+        }
+
+        if (deltaDelta != null && !deltaDelta.isNull()) {
+            if (!merged.has("playerCardDelta") || merged.get("playerCardDelta").isNull()) {
+                merged.set("playerCardDelta", deltaDelta);
+            } else if (deltaDelta.isObject() && merged.get("playerCardDelta").isObject()) {
+                var baseDelta = (com.fasterxml.jackson.databind.node.ObjectNode) merged.get("playerCardDelta");
+                mergeArrayAppend(baseDelta, deltaDelta, "lootUpsert");
+                mergeArrayAppend(baseDelta, deltaDelta, "spellsUpsert");
+                mergeArrayAppend(baseDelta, deltaDelta, "lootDeleteIds");
+                mergeArrayAppend(baseDelta, deltaDelta, "spellsDeleteIds");
+            }
+        }
+        return merged;
+    }
+
+    private void mergeArrayAppend(com.fasterxml.jackson.databind.node.ObjectNode baseDelta, com.fasterxml.jackson.databind.JsonNode deltaDelta, String field) {
+        var add = deltaDelta.get(field);
+        if (add == null || add.isNull() || !add.isArray() || add.size() == 0) return;
+        var baseArr = baseDelta.get(field);
+        if (baseArr == null || baseArr.isNull() || !baseArr.isArray()) {
+            baseDelta.set(field, add);
+            return;
+        }
+        for (com.fasterxml.jackson.databind.JsonNode el : add) {
+            ((com.fasterxml.jackson.databind.node.ArrayNode) baseArr).add(el);
+        }
+    }
+
+    private String trySalvageDeltaAndWarn(String messageOut, com.fasterxml.jackson.databind.node.ObjectNode baseResult, String repaired, String sessionId) {
+        try {
+            var repairedNode = objectMapper.readTree(repaired);
+            var merged = mergeDeltaOnly(baseResult, repairedNode);
+            merged.put("message", appendWarning(messageOut));
+            String combined = objectMapper.writeValueAsString(merged);
+            String sanitized = responseSanitizer.sanitize(combined, sessionId);
+            objectMapper.readTree(sanitized);
+            return sanitized;
+        } catch (Exception e) {
+            return buildSalvagedWithWarning(messageOut, baseResult.toString(), sessionId);
+        }
+    }
     private boolean isDegradedEditorJson(String original, String fixed) {
         if (original == null || fixed == null) return true;
         int origLen = original.length();
