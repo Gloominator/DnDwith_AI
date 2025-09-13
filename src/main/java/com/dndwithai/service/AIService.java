@@ -311,7 +311,7 @@ public class AIService {
                 throw new IOException("Unexpected response code: " + response);
             }
 
-            String responseBody = postJsonWithRetries(fullUrl, requestBody);
+            String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
             String extractedContent = extractContentFromGeminiResponse(responseBody);
             if (extractedContent == null) {
                 throw new RuntimeException("Gemini response was truncated or empty");

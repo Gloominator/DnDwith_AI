@@ -21,8 +21,8 @@ public class ResponseSanitizer {
             if (!(root instanceof ObjectNode)) return json;
             ObjectNode obj = (ObjectNode) root;
 
-            // message clamp (≤180 words)
-            clampField(obj, new String[]{"message"}, 180, true, sessionId);
+            // message clamp (≤234 words) — increased by 30% for narrative responses
+            clampField(obj, new String[]{"message"}, 234, true, sessionId);
 
             // playerCard clamps
             JsonNode pc = obj.get("playerCard");
