@@ -2,11 +2,8 @@ package com.dndwithai.service;
 
 import com.dndwithai.config.GeminiConfig;
 import com.dndwithai.model.ChatMessage;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import com.dndwithai.service.llm.LlmRouter;
 import com.dndwithai.service.llm.LlmClient;
@@ -16,20 +13,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.List;
-import java.util.ArrayList;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
-import java.time.Duration;
-import java.time.Instant;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 @Service
 @Slf4j
@@ -39,41 +27,17 @@ public class AIService {
     private final GeminiConfig geminiConfig;
     // Transport and provider logic now handled by LLM adapters via LlmRouter
     private final ObjectMapper objectMapper;
-    private final TokenUsageService tokenUsageService;
     private final LlmRouter llmRouter;
     
     // Small helpers reused across request builders
     
     // Request shaping is now handled by provider adapters
-    // Small helper to reduce repeated API call debug logging
-    private void logApiCallDebug(String tag, String requestBody, Integer systemPromptLength, Integer userPromptLength, String cachedContentName) {
-        log.info("=== GEMINI API CALL DEBUG ({}) ===", tag);
-        log.info("API URL: {}", geminiConfig.getUrl());
-        log.info("Request body length: {}", requestBody == null ? 0 : requestBody.length());
-        if (cachedContentName != null) {
-            log.info("Using cachedContent: {}", cachedContentName);
-        }
-        if (systemPromptLength != null) {
-            log.info("System prompt length: {} chars (cacheable)", systemPromptLength);
-        }
-        if (userPromptLength != null) {
-            log.info("User prompt length: {} chars (dynamic)", userPromptLength);
-        }
-    }
+    // Small helper to reduce repeated API call debug logging (removed unused detailed logger)
     
     // Explicit cache tracking (global by composite fingerprint)
     
     // Global explicit cache keyed by hash of composite text (constants + preferences)
-    private record CachedEntry(String cachedName, long expiresAtMillis, Long cooldownUntilMillis) {
-        CachedEntry withCooldown(long cooldownUntilMillis) {
-            return new CachedEntry(this.cachedName, this.expiresAtMillis, cooldownUntilMillis);
-        }
-    }
-    private final Map<String, CachedEntry> globalCacheByHash = new ConcurrentHashMap<>();
     private static final long CACHE_TTL_SECONDS = 30 * 60; // 30m
-    private static final long SAFETY_MARGIN_MILLIS = 10 * 60 * 1000; // 10m
-    
-    // Removed old Chat-only flow (merged into DM)
     
     public String callSummarizeAI(String sessionId, List<ChatMessage> messages) {
         log.info("Calling Gemini AI for summary with {} messages", messages.size());
@@ -102,8 +66,6 @@ public class AIService {
     }
     
     
-
-    // Removed old Chat-only flow (merged into DM)
 
     // ===== New: Two-agent flow helpers =====
     
@@ -602,6 +564,7 @@ EFFECT SYSTEM GUIDELINES:
 - AC base selection: collect all ARMOR_CLASS with isMainArmor=true from equipped items and passive spells; validate with noArmorOnly/shieldAllowed; compute base via acValue + allowed ability mods per caps; choose the single highest base (do not stack bases).
 - Flat AC bonuses: ARMOR_CLASS with isMainArmor=false stack additively; BUFF_STAT(stat:"ac") also stacks.
 - Ability caps semantics: 0 = ignore that ability; > 0 = apply the modifier with positives clamped to the cap and negatives fully applied.
+- ARMOR_CLASS ability cap fields: use maxDexBonus, maxConBonus, maxWisBonus; 0 turns that ability's bonus OFF; a positive number limits how much positive bonus is added (99 is unlim)
 - DAMAGE effects: you may enter multiple dice separated by commas for multiple separate hits (e.g., Magic Missile). Upcasting can either add dice into the same roll or as separate rolls using slotScaling.separateRoll=true. If a damageType is set, do not write the word "damage" in the template; the UI will append it once in chat.
 - Level scaling steps for DAMAGE also support ability bonuses: { "level": N, "addAbilityMod": "str|dex|con|int|wis|cha", "applyTo": "first|each" }. The bonus is added after dice are rolled, is not doubled on critical hits, is ignored if the modifier is 0, and works for both spells and items. applyTo defaults to first.
 - Charges system (items and spells): use a CHARGES effect to track limited uses and cooldown-like resources (e.g., Ki Points, Rage uses, Lay on Hands pool). Properties: label, resetCondition (short_rest|long_rest|custom), and a mode that computes the max: fixed(max), linear(baseAtLevel1 + perLevel), multiplier(multiplier × level), table(steps[]; supports "unlimited"), ability_mod(ability + min + cap), or proficiency(profMultiplier + profBonus). State is per-effect chargesUsed and is shared within the same loot entry. UI: checkboxes when max ≤ 10, small counter when > 10; "unlimited" shows as text.
@@ -751,7 +714,7 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
                           "slotScaling": { "perSlotDice": "1d8", "separateRoll": false },
                           "levelScaling": [{ "level": 5, "addDice": "1d8" } | { "level": 11, "addCount": 1, "separateRoll": true }] }
                 HEALING: { "healAmount": "2d4+2" }
-                ARMOR_CLASS: { "acValue": 15, "maxDexBonus": 2 }
+                ARMOR_CLASS: { "acValue": 15, "maxDexBonus": 2, "maxConBonus": 0, "maxWisBonus": 0 }
                 ATTACK_STAT: { "attackStat": "str" }
                 MAGIC_BONUS: { "bonus": 1 }
                 STATIC_TEXT: { "text": "glows with magical light" }
@@ -897,70 +860,7 @@ CONSTRAINTS (STRICT):
             """;
     }
     
-    // Track cache performance metrics over multiple requests
-    private void logCachePerformanceMetrics(int cachedTokens, int promptTokens, int totalTokens) {
-        if (cachedTokens > 0) {
-            if (promptTokens > 0) {
-                double cacheHitRate = ((double) cachedTokens / (double) promptTokens) * 100.0d;
-                // Use SLF4J style placeholders instead of printf formatting
-                log.info("📊 Cache Performance: {}% of prompt tokens served from cache", String.format("%.1f", cacheHitRate));
-
-                if (cacheHitRate > 80) {
-                    log.info("🚀 Excellent cache performance! System prompt fully cached.");
-                } else if (cacheHitRate > 50) {
-                    log.info("✅ Good cache performance. Partial system prompt cached.");
-                } else {
-                    log.info("⚠️ Low cache hit rate. Check if system prompts are consistent.");
-                }
-            } else {
-                log.warn("📊 Cache Performance: promptTokenCount is zero/unavailable; cachedTokens={}", cachedTokens);
-            }
-        } else {
-            log.info("📊 Cache Performance: First request or cache miss for this prompt");
-            log.info("💡 Next identical system prompt should hit cache and save ~75% on system tokens");
-        }
-    }
-    
-    // Estimate token count (rough approximation: ~4 chars per token)
-    private int estimateTokens(String text) {
-        return Math.round(text.length() / 4.0f);
-    }
-
-    private void dumpResponseBodyForDebug(String responseBody, String reasonTag) {
-        try {
-            String dirName = "logs";
-            Path dir = Paths.get(dirName);
-            if (!Files.exists(dir)) {
-                Files.createDirectories(dir);
-            }
-            String ts = java.time.ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-            String fileName = String.format("gemini_response_%s_%s.json", reasonTag, ts);
-            Path out = dir.resolve(fileName);
-            Files.writeString(out, responseBody);
-            int len = responseBody == null ? 0 : responseBody.length();
-            log.warn("Dumped Gemini raw response to {} ({} chars)", out.toAbsolutePath(), len);
-        } catch (Exception e) {
-            log.warn("Failed to dump Gemini raw response: {}", e.toString());
-        }
-    }
-
-    private void dumpRequestBodyForDebug(String requestBody, String reasonTag) {
-        try {
-            String dirName = "logs";
-            Path dir = Paths.get(dirName);
-            if (!Files.exists(dir)) {
-                Files.createDirectories(dir);
-            }
-            String ts = java.time.ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-            String fileName = String.format("gemini_request_%s_%s.json", reasonTag, ts);
-            Path out = dir.resolve(fileName);
-            Files.writeString(out, requestBody);
-            int len = requestBody == null ? 0 : requestBody.length();
-            log.warn("Dumped Gemini request payload to {} ({} chars)", out.toAbsolutePath(), len);
-        } catch (Exception e) {
-            log.warn("Failed to dump Gemini request payload: {}", e.toString());
-        }
-    }
+    // Removed unused performance and payload dump helpers
 
     private void dumpAgentPrompts(String sessionId, TokenUsageService.Agent agent, String cacheMode, String systemPrompt, String userPrompt, String cachedContentName) {
         try {

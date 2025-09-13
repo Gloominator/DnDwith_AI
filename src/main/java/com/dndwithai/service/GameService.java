@@ -279,22 +279,14 @@ public class GameService {
             // Call AI service to generate summary
             String aiResponse = aiService.callSummarizeAI(sessionId, messages);
             
-            // Log response for debugging
+            // Log response size for debugging (avoid dumping large payloads)
             log.debug("Summary AI response length: {}", aiResponse.length());
-            if (aiResponse.length() > 2000) {
-                log.debug("Summary AI response preview (first 500 chars): {}", aiResponse.substring(0, 500));
-                log.debug("Summary AI response end (last 500 chars): {}", aiResponse.substring(aiResponse.length() - 500));
-            } else {
-                log.debug("Summary AI response: {}", aiResponse);
-            }
             
             // Attempt the same JSON fixups we use for chat
             String fixedResponse = attemptJsonFix(aiResponse);
             String sanitized = responseSanitizer.sanitize(fixedResponse, sessionId);
             
             log.debug("Fixed summary response length: {}", sanitized.length());
-            log.debug("Fixed summary response starts with: {}", sanitized.substring(0, Math.min(50, sanitized.length())));
-            log.debug("Fixed summary response ends with: {}", sanitized.substring(Math.max(0, sanitized.length() - 50)));
             
             log.debug("Attempting to validate summary JSON...");
             try {
