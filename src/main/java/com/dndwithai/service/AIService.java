@@ -35,6 +35,7 @@ public class AIService {
     
     private final GeminiConfig geminiConfig;
     private final OkHttpClient okHttpClient;
+    private final GeminiClient geminiClient;
     private final ObjectMapper objectMapper;
     private final TokenUsageService tokenUsageService;
     
@@ -123,7 +124,7 @@ public class AIService {
         }
     }
     private final Map<String, CachedEntry> globalCacheByHash = new ConcurrentHashMap<>();
-    private static final long CACHE_TTL_SECONDS = 3 * 60 * 60; // 3h
+    private static final long CACHE_TTL_SECONDS = 30 * 60; // 30m
     private static final long SAFETY_MARGIN_MILLIS = 10 * 60 * 1000; // 10m
     
     // Removed old Chat-only flow (merged into DM)
@@ -186,7 +187,7 @@ public class AIService {
 
             logApiCallDebug("NARRATIVE", requestBody, systemPrompt.length(), userPrompt.length(), null);
 
-            String responseBody = postJsonWithRetries(fullUrl, requestBody);
+            String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
             String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
             if (extractedContent == null) {
                 throw new RuntimeException("Gemini response was truncated or empty");
@@ -227,7 +228,7 @@ public class AIService {
 
             logApiCallDebug("EDITOR", requestBody, systemPrompt.length(), userPrompt.length(), null);
 
-            String responseBody = postJsonWithRetries(fullUrl, requestBody);
+            String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
             String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
             if (extractedContent == null) {
                 throw new RuntimeException("Gemini response was truncated or empty");
@@ -248,7 +249,7 @@ public class AIService {
 
         logApiCallDebug("SUMMARY", requestBody, systemPrompt.length(), userPrompt.length(), null);
 
-        String responseBody = postJsonWithRetries(fullUrl, requestBody);
+        String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
         String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
         if (extractedContent == null) {
             throw new RuntimeException("Gemini response was truncated or empty");
@@ -258,44 +259,7 @@ public class AIService {
         return extractedContent;
     }
 
-    // POST helper with retries for 429/503/timeouts
-    private String postJsonWithRetries(String url, String jsonBody) throws IOException {
-        int maxAttempts = 3;
-        long baseMs = 1500;
-        long maxMs = 12000;
-        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            Request request = new Request.Builder()
-                    .url(url)
-                    .post(RequestBody.create(jsonBody, MediaType.parse("application/json")))
-                    .addHeader("Content-Type", "application/json")
-                    .build();
-            try (Response response = okHttpClient.newCall(request).execute()) {
-                int code = response.code();
-                String body = response.body() != null ? response.body().string() : "";
-                if (code >= 200 && code < 300) {
-                    return body;
-                }
-                if (code == 429 || code == 503 || code >= 500) {
-                    long ra = parseRetryAfterMillis(response);
-                    long backoff = ra > 0 ? ra : computeBackoffDelay(baseMs, attempt, maxMs);
-                    sleepSilently(backoff);
-                    continue;
-                }
-                // For 4xx errors (e.g., schema issues), dump both request and response for debugging
-                try {
-                    String tag = "HTTP_" + code;
-                    dumpRequestBodyForDebug(jsonBody, tag);
-                    dumpResponseBodyForDebug(body, tag);
-                } catch (Exception ignored) {}
-                throw new IOException("Unexpected response code: " + code + " body=" + body);
-            } catch (IOException ioe) {
-                if (attempt == maxAttempts) throw ioe;
-                long backoff = computeBackoffDelay(baseMs, attempt, maxMs);
-                sleepSilently(backoff);
-            }
-        }
-        throw new IOException("Retries exhausted for POST " + url);
-    }
+    // postJsonWithRetries moved to GeminiClient (no semantics change)
 
     
 
@@ -306,7 +270,7 @@ public class AIService {
 
         logApiCallDebug("EXPLICIT_CACHE_EDITOR", requestBody, null, userPrompt.length(), cachedContentName);
 
-        String responseBody = postJsonWithRetries(fullUrl, requestBody);
+        String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
         String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.EXPLICIT);
         if (extractedContent == null) {
             throw new RuntimeException("Gemini response was truncated or empty");
@@ -322,7 +286,7 @@ public class AIService {
 
         logApiCallDebug("EXPLICIT_CACHE_SCHEMA", requestBody, null, userPrompt.length(), cachedContentName);
 
-        String responseBody = postJsonWithRetries(fullUrl, requestBody);
+        String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
         String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.EXPLICIT);
         if (extractedContent == null) {
             throw new RuntimeException("Gemini response was truncated or empty");
