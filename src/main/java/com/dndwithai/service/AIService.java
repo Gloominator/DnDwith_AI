@@ -5,6 +5,8 @@ import com.dndwithai.model.ChatMessage;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.*;
@@ -35,6 +37,67 @@ public class AIService {
     private final OkHttpClient okHttpClient;
     private final ObjectMapper objectMapper;
     private final TokenUsageService tokenUsageService;
+    
+    // Small helpers reused across request builders
+    private String apiUrl() { return geminiConfig.getUrl() + "?key=" + geminiConfig.getKey(); }
+    
+    private ObjectNode createSystemInstructionNode(String text) {
+        ObjectNode systemInstruction = objectMapper.createObjectNode();
+        ArrayNode systemParts = objectMapper.createArrayNode();
+        ObjectNode systemPart = objectMapper.createObjectNode();
+        systemPart.put("text", text);
+        systemParts.add(systemPart);
+        systemInstruction.set("parts", systemParts);
+        return systemInstruction;
+    }
+    
+    private ObjectNode createUserContentNode(String userPrompt) {
+        ObjectNode userContent = objectMapper.createObjectNode();
+        ArrayNode userParts = objectMapper.createArrayNode();
+        ObjectNode userPart = objectMapper.createObjectNode();
+        userPart.put("text", userPrompt);
+        userParts.add(userPart);
+        userContent.set("parts", userParts);
+        userContent.put("role", "user");
+        return userContent;
+    }
+    
+    private ObjectNode createGenerationConfig(double temperature, int maxOutputTokens) {
+        ObjectNode generationConfig = objectMapper.createObjectNode();
+        generationConfig.put("temperature", temperature);
+        generationConfig.put("maxOutputTokens", maxOutputTokens);
+        return generationConfig;
+    }
+    
+    private ObjectNode createGenerationConfigJson(double temperature, int maxOutputTokens) {
+        ObjectNode generationConfig = createGenerationConfig(temperature, maxOutputTokens);
+        generationConfig.put("response_mime_type", "application/json");
+        return generationConfig;
+    }
+    
+    private ObjectNode createGenerationConfigJsonWithSchema(double temperature, int maxOutputTokens, JsonNode responseSchema) {
+        ObjectNode generationConfig = createGenerationConfigJson(temperature, maxOutputTokens);
+        generationConfig.set("response_schema", responseSchema);
+        return generationConfig;
+    }
+    
+    private ObjectNode createRequestBodyWithSystemAndUser(String systemPrompt, String userPrompt) {
+        ObjectNode requestBody = objectMapper.createObjectNode();
+        ArrayNode contents = objectMapper.createArrayNode();
+        requestBody.set("systemInstruction", createSystemInstructionNode(systemPrompt));
+        contents.add(createUserContentNode(userPrompt));
+        requestBody.set("contents", contents);
+        return requestBody;
+    }
+    
+    private ObjectNode createRequestBodyWithCachedContent(String cachedContentName, String userPrompt) {
+        ObjectNode requestBody = objectMapper.createObjectNode();
+        ArrayNode contents = objectMapper.createArrayNode();
+        requestBody.put("cachedContent", cachedContentName);
+        contents.add(createUserContentNode(userPrompt));
+        requestBody.set("contents", contents);
+        return requestBody;
+    }
     // Small helper to reduce repeated API call debug logging
     private void logApiCallDebug(String tag, String requestBody, Integer systemPromptLength, Integer userPromptLength, String cachedContentName) {
         log.info("=== GEMINI API CALL DEBUG ({}) ===", tag);
@@ -96,32 +159,7 @@ public class AIService {
     // Removed old Chat-only flow (merged into DM)
 
     // ===== New: Two-agent flow helpers =====
-    public String callDmAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String summary) {
-        try {
-            String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences);
-            String userPrompt = buildNarrativeUserPrompt(messages, summary);
-
-            // Log full prompt details for DM agent (implicit cache, no response schema)
-            dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT", systemPrompt, userPrompt, null);
-
-            String requestBody = buildGeminiRequestBody(systemPrompt, userPrompt, 1.0);
-            String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
-
-            logApiCallDebug("DM", requestBody, systemPrompt.length(), userPrompt.length(), null);
-
-            String responseBody = postJsonWithRetries(fullUrl, requestBody);
-            String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.IMPLICIT);
-            if (extractedContent == null) {
-                throw new RuntimeException("Gemini response was truncated or empty");
-            }
-            // Record per-agent metrics
-            recordAgentUsage(responseBody, sessionId, TokenUsageService.Agent.NARRATIVE, TokenUsageService.CacheMode.IMPLICIT);
-            return extractedContent;
-        } catch (Exception e) {
-            log.error("Error calling DM AI", e);
-            return "{\n  \"message\": \"⚠️ Connection error with the DM. Please try again later.\"\n}";
-        }
-    }
+    
     public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String summary) {
         try {
             String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences);
@@ -144,7 +182,7 @@ public class AIService {
             // Log full prompt details for Narrative agent (implicit cache)
             dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT", systemPrompt, userPrompt, null);
             String requestBody = buildGeminiRequestBodyWithSchema(systemPrompt, userPrompt, 1.0, buildNarrativeResponseSchema());
-            String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+            String fullUrl = apiUrl();
 
             logApiCallDebug("NARRATIVE", requestBody, systemPrompt.length(), userPrompt.length(), null);
 
@@ -185,7 +223,7 @@ public class AIService {
             // Log full prompt details for Editor agent (implicit cache)
             dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "IMPLICIT", systemPrompt, userPrompt, null);
             String requestBody = buildGeminiRequestBodyEditor(systemPrompt, userPrompt, 0.5);
-            String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+            String fullUrl = apiUrl();
 
             logApiCallDebug("EDITOR", requestBody, systemPrompt.length(), userPrompt.length(), null);
 
@@ -206,7 +244,7 @@ public class AIService {
 
     private String callGeminiAPIForSummary(String sessionId, String systemPrompt, String userPrompt) throws IOException {
         String requestBody = buildGeminiRequestBodyWithSummarySchema(systemPrompt, userPrompt);
-        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+        String fullUrl = apiUrl();
 
         logApiCallDebug("SUMMARY", requestBody, systemPrompt.length(), userPrompt.length(), null);
 
@@ -259,24 +297,12 @@ public class AIService {
         throw new IOException("Retries exhausted for POST " + url);
     }
 
-    private String callGeminiAPIWithCache(String sessionId, String cachedContentName, String userPrompt) throws IOException {
-        String requestBody = buildGeminiRequestBodyWithCache(cachedContentName, userPrompt);
-        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
-        
-        logApiCallDebug("EXPLICIT_CACHE", requestBody, null, userPrompt.length(), cachedContentName);
-
-        String responseBody = postJsonWithRetries(fullUrl, requestBody);
-        String extractedContent = extractContentFromGeminiResponse(responseBody, sessionId, TokenUsageService.CacheMode.EXPLICIT);
-        if (extractedContent == null) {
-            throw new RuntimeException("Gemini response was truncated or empty");
-        }
-        return extractedContent;
-    }
+    
 
     // Editor-specific explicit cache call with capped maxOutputTokens=8000
     private String callGeminiAPIWithCacheEditor(String sessionId, String cachedContentName, String userPrompt) throws IOException {
         String requestBody = buildGeminiRequestBodyWithCacheEditor(cachedContentName, userPrompt);
-        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+        String fullUrl = apiUrl();
 
         logApiCallDebug("EXPLICIT_CACHE_EDITOR", requestBody, null, userPrompt.length(), cachedContentName);
 
@@ -292,7 +318,7 @@ public class AIService {
 
     private String callGeminiAPIWithCacheAndSchema(String sessionId, String cachedContentName, String userPrompt, double temperature, JsonNode responseSchema, TokenUsageService.Agent agent) throws IOException {
         String requestBody = buildGeminiRequestBodyWithCacheAndSchema(cachedContentName, userPrompt, temperature, responseSchema);
-        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+        String fullUrl = apiUrl();
 
         logApiCallDebug("EXPLICIT_CACHE_SCHEMA", requestBody, null, userPrompt.length(), cachedContentName);
 
@@ -308,7 +334,7 @@ public class AIService {
     
     private String callGeminiAPIWithTemperature(String systemPrompt, String userPrompt, double temperature) throws IOException {
         String requestBody = buildGeminiRequestBody(systemPrompt, userPrompt, temperature);
-        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
+        String fullUrl = apiUrl();
 
         Request request = new Request.Builder()
                 .url(fullUrl)
@@ -330,257 +356,54 @@ public class AIService {
         }
     }
 
-    private String buildGeminiRequestBody(String systemPrompt, String userPrompt) throws JsonProcessingException {
-        // Gemini API request format optimized for implicit caching
-        // Keep static content (system prompts) first for better cache hits
-        var requestBody = objectMapper.createObjectNode();
-        var contents = objectMapper.createArrayNode();
-        
-        // System instruction (cached part)
-        var systemInstruction = objectMapper.createObjectNode();
-        var systemParts = objectMapper.createArrayNode();
-        var systemPart = objectMapper.createObjectNode();
-        systemPart.put("text", systemPrompt);
-        systemParts.add(systemPart);
-        systemInstruction.set("parts", systemParts);
-        requestBody.set("systemInstruction", systemInstruction);
-        
-        // User message (dynamic part)
-        var userContent = objectMapper.createObjectNode();
-        var userParts = objectMapper.createArrayNode();
-        var userPart = objectMapper.createObjectNode();
-        userPart.put("text", userPrompt);
-        userParts.add(userPart);
-        userContent.set("parts", userParts);
-        userContent.put("role", "user");
-        contents.add(userContent);
-        
-        requestBody.set("contents", contents);
-        
-        // Add generation config (no schema here; used by generic calls like JSON repair)
-        var generationConfig = objectMapper.createObjectNode();
-        generationConfig.put("temperature", 0.8);
-        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForChat());
-        requestBody.set("generationConfig", generationConfig);
-        
-        return objectMapper.writeValueAsString(requestBody);
-    }
+    
 
     private String buildGeminiRequestBody(String systemPrompt, String userPrompt, double temperature) throws JsonProcessingException {
         // Same as default builder but with configurable temperature
-        var requestBody = objectMapper.createObjectNode();
-        var contents = objectMapper.createArrayNode();
-
-        var systemInstruction = objectMapper.createObjectNode();
-        var systemParts = objectMapper.createArrayNode();
-        var systemPart = objectMapper.createObjectNode();
-        systemPart.put("text", systemPrompt);
-        systemParts.add(systemPart);
-        systemInstruction.set("parts", systemParts);
-        requestBody.set("systemInstruction", systemInstruction);
-
-        var userContent = objectMapper.createObjectNode();
-        var userParts = objectMapper.createArrayNode();
-        var userPart = objectMapper.createObjectNode();
-        userPart.put("text", userPrompt);
-        userParts.add(userPart);
-        userContent.set("parts", userParts);
-        userContent.put("role", "user");
-        contents.add(userContent);
-
-        requestBody.set("contents", contents);
-
-        var generationConfig = objectMapper.createObjectNode();
-        generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForChat());
+        ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
+        ObjectNode generationConfig = createGenerationConfig(temperature, safeMaxOutputTokensForChat());
         requestBody.set("generationConfig", generationConfig);
-
         return objectMapper.writeValueAsString(requestBody);
     }
 
     // Editor-specific implicit request body with 8000 token cap and editor schema
     private String buildGeminiRequestBodyEditor(String systemPrompt, String userPrompt, double temperature) throws JsonProcessingException {
-        var requestBody = objectMapper.createObjectNode();
-        var contents = objectMapper.createArrayNode();
-
-        var systemInstruction = objectMapper.createObjectNode();
-        var systemParts = objectMapper.createArrayNode();
-        var systemPart = objectMapper.createObjectNode();
-        systemPart.put("text", systemPrompt);
-        systemParts.add(systemPart);
-        systemInstruction.set("parts", systemParts);
-        requestBody.set("systemInstruction", systemInstruction);
-
-        var userContent = objectMapper.createObjectNode();
-        var userParts = objectMapper.createArrayNode();
-        var userPart = objectMapper.createObjectNode();
-        userPart.put("text", userPrompt);
-        userParts.add(userPart);
-        userContent.set("parts", userParts);
-        userContent.put("role", "user");
-        contents.add(userContent);
-
-        requestBody.set("contents", contents);
-
-        var generationConfig = objectMapper.createObjectNode();
-        generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", 8000);
-        generationConfig.put("response_mime_type", "application/json");
+        ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
+        ObjectNode generationConfig = createGenerationConfigJson(temperature, 8000);
         requestBody.set("generationConfig", generationConfig);
-
         return objectMapper.writeValueAsString(requestBody);
     }
 
     // Removed old Chat-only schema builder (DM path uses non-schema builder)
     
-    private String buildGeminiRequestBodyWithCache(String cachedContentName, String userPrompt) throws JsonProcessingException {
-        var requestBody = objectMapper.createObjectNode();
-        var contents = objectMapper.createArrayNode();
-        
-        // Reference explicit cached content by name
-        requestBody.put("cachedContent", cachedContentName);
-        
-        // User message (dynamic part)
-        var userContent = objectMapper.createObjectNode();
-        var userParts = objectMapper.createArrayNode();
-        var userPart = objectMapper.createObjectNode();
-        userPart.put("text", userPrompt);
-        userParts.add(userPart);
-        userContent.set("parts", userParts);
-        userContent.put("role", "user");
-        contents.add(userContent);
-        
-        requestBody.set("contents", contents);
-        
-        var generationConfig = objectMapper.createObjectNode();
-        generationConfig.put("temperature", 0.8);
-        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForChat());
-        generationConfig.put("response_mime_type", "application/json");
-        generationConfig.set("response_schema", buildChatResponseSchema());
-        requestBody.set("generationConfig", generationConfig);
-        
-        return objectMapper.writeValueAsString(requestBody);
-    }
+    
 
     // Editor-specific explicit cache request body with 8000 token cap
     private String buildGeminiRequestBodyWithCacheEditor(String cachedContentName, String userPrompt) throws JsonProcessingException {
-        var requestBody = objectMapper.createObjectNode();
-        var contents = objectMapper.createArrayNode();
-
-        requestBody.put("cachedContent", cachedContentName);
-
-        var userContent = objectMapper.createObjectNode();
-        var userParts = objectMapper.createArrayNode();
-        var userPart = objectMapper.createObjectNode();
-        userPart.put("text", userPrompt);
-        userParts.add(userPart);
-        userContent.set("parts", userParts);
-        userContent.put("role", "user");
-        contents.add(userContent);
-
-        requestBody.set("contents", contents);
-
-        var generationConfig = objectMapper.createObjectNode();
-        generationConfig.put("temperature", 0.2);
-        generationConfig.put("maxOutputTokens", 8000);
-        generationConfig.put("response_mime_type", "application/json");
+        ObjectNode requestBody = createRequestBodyWithCachedContent(cachedContentName, userPrompt);
+        ObjectNode generationConfig = createGenerationConfigJson(0.2, 8000);
         requestBody.set("generationConfig", generationConfig);
-
         return objectMapper.writeValueAsString(requestBody);
     }
 
     private String buildGeminiRequestBodyWithCacheAndSchema(String cachedContentName, String userPrompt, double temperature, JsonNode responseSchema) throws JsonProcessingException {
-        var requestBody = objectMapper.createObjectNode();
-        var contents = objectMapper.createArrayNode();
-
-        // Reference explicit cached content by name
-        requestBody.put("cachedContent", cachedContentName);
-
-        // User message (dynamic part)
-        var userContent = objectMapper.createObjectNode();
-        var userParts = objectMapper.createArrayNode();
-        var userPart = objectMapper.createObjectNode();
-        userPart.put("text", userPrompt);
-        userParts.add(userPart);
-        userContent.set("parts", userParts);
-        userContent.put("role", "user");
-        contents.add(userContent);
-
-        requestBody.set("contents", contents);
-
-        var generationConfig = objectMapper.createObjectNode();
-        generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForChat());
-        generationConfig.put("response_mime_type", "application/json");
-        generationConfig.set("response_schema", responseSchema);
+        ObjectNode requestBody = createRequestBodyWithCachedContent(cachedContentName, userPrompt);
+        ObjectNode generationConfig = createGenerationConfigJsonWithSchema(temperature, safeMaxOutputTokensForChat(), responseSchema);
         requestBody.set("generationConfig", generationConfig);
-
         return objectMapper.writeValueAsString(requestBody);
     }
 
     private String buildGeminiRequestBodyWithSchema(String systemPrompt, String userPrompt, double temperature, JsonNode responseSchema) throws JsonProcessingException {
-        var requestBody = objectMapper.createObjectNode();
-        var contents = objectMapper.createArrayNode();
-
-        var systemInstruction = objectMapper.createObjectNode();
-        var systemParts = objectMapper.createArrayNode();
-        var systemPart = objectMapper.createObjectNode();
-        systemPart.put("text", systemPrompt);
-        systemParts.add(systemPart);
-        systemInstruction.set("parts", systemParts);
-        requestBody.set("systemInstruction", systemInstruction);
-
-        var userContent = objectMapper.createObjectNode();
-        var userParts = objectMapper.createArrayNode();
-        var userPart = objectMapper.createObjectNode();
-        userPart.put("text", userPrompt);
-        userParts.add(userPart);
-        userContent.set("parts", userParts);
-        userContent.put("role", "user");
-        contents.add(userContent);
-
-        requestBody.set("contents", contents);
-
-        var generationConfig = objectMapper.createObjectNode();
-        generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForChat());
-        generationConfig.put("response_mime_type", "application/json");
-        generationConfig.set("response_schema", responseSchema);
+        ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
+        ObjectNode generationConfig = createGenerationConfigJsonWithSchema(temperature, safeMaxOutputTokensForChat(), responseSchema);
         requestBody.set("generationConfig", generationConfig);
-
         return objectMapper.writeValueAsString(requestBody);
     }
 
     private String buildGeminiRequestBodyWithSummarySchema(String systemPrompt, String userPrompt) throws JsonProcessingException {
-        var requestBody = objectMapper.createObjectNode();
-        var contents = objectMapper.createArrayNode();
-
-        var systemInstruction = objectMapper.createObjectNode();
-        var systemParts = objectMapper.createArrayNode();
-        var systemPart = objectMapper.createObjectNode();
-        systemPart.put("text", systemPrompt);
-        systemParts.add(systemPart);
-        systemInstruction.set("parts", systemParts);
-        requestBody.set("systemInstruction", systemInstruction);
-
-        var userContent = objectMapper.createObjectNode();
-        var userParts = objectMapper.createArrayNode();
-        var userPart = objectMapper.createObjectNode();
-        userPart.put("text", userPrompt);
-        userParts.add(userPart);
-        userContent.set("parts", userParts);
-        userContent.put("role", "user");
-        contents.add(userContent);
-
-        requestBody.set("contents", contents);
-
-        var generationConfig = objectMapper.createObjectNode();
-        generationConfig.put("temperature", 0.3);
-        generationConfig.put("maxOutputTokens", safeMaxOutputTokensForSummary());
-        generationConfig.put("response_mime_type", "application/json");
-        generationConfig.set("response_schema", buildSummaryResponseSchema());
+        ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
+        ObjectNode generationConfig = createGenerationConfigJsonWithSchema(0.3, safeMaxOutputTokensForSummary(), buildSummaryResponseSchema());
         requestBody.set("generationConfig", generationConfig);
-
         return objectMapper.writeValueAsString(requestBody);
     }
 
@@ -621,200 +444,7 @@ public class AIService {
         return schema;
     }
 
-    private JsonNode buildChatResponseSchema() {
-        var schema = objectMapper.createObjectNode();
-        schema.put("type", "OBJECT");
-
-        var required = objectMapper.createArrayNode();
-        required.add("message");
-        schema.set("required", required);
-
-        var properties = objectMapper.createObjectNode();
-
-        var message = objectMapper.createObjectNode();
-        message.put("type", "STRING");
-        properties.set("message", message);
-
-        var playerCard = objectMapper.createObjectNode();
-        playerCard.put("type", "OBJECT");
-
-        var pcProps = objectMapper.createObjectNode();
-
-        var hp = objectMapper.createObjectNode();
-        hp.put("type", "OBJECT");
-        var hpReq = objectMapper.createArrayNode();
-        hpReq.add("current");
-        hpReq.add("maximum");
-        hp.set("required", hpReq);
-        var hpProps = objectMapper.createObjectNode();
-        var hpCurrent = objectMapper.createObjectNode();
-        hpCurrent.put("type", "NUMBER");
-        var hpMaximum = objectMapper.createObjectNode();
-        hpMaximum.put("type", "NUMBER");
-        hpProps.set("current", hpCurrent);
-        hpProps.set("maximum", hpMaximum);
-        hp.set("properties", hpProps);
-        pcProps.set("hp", hp);
-
-        var simpleString = (java.util.function.Supplier<JsonNode>) () -> {
-            var n = objectMapper.createObjectNode();
-            n.put("type", "STRING");
-            return n;
-        };
-        var simpleNumber = (java.util.function.Supplier<JsonNode>) () -> {
-            var n = objectMapper.createObjectNode();
-            n.put("type", "NUMBER");
-            return n;
-        };
-        var simpleBoolean = (java.util.function.Supplier<JsonNode>) () -> {
-            var n = objectMapper.createObjectNode();
-            n.put("type", "BOOLEAN");
-            return n;
-        };
-
-        pcProps.set("hpLog", simpleString.get());
-        pcProps.set("currency", simpleNumber.get());
-        pcProps.set("currencyLog", simpleString.get());
-        pcProps.set("chargesLog", simpleString.get());
-        pcProps.set("name", simpleString.get());
-        pcProps.set("race", simpleString.get());
-        pcProps.set("class", simpleString.get());
-        pcProps.set("level", simpleNumber.get());
-        pcProps.set("exp", simpleNumber.get());
-        pcProps.set("expLog", simpleString.get());
-
-        var skills = objectMapper.createObjectNode();
-        skills.put("type", "OBJECT");
-        // Define non-empty properties for each skill (to satisfy OBJECT schema requirements)
-        var skillsProps = objectMapper.createObjectNode();
-        java.util.function.Consumer<String> addSkill = (name) -> {
-            var sk = objectMapper.createObjectNode();
-            sk.put("type", "OBJECT");
-            var skProps = objectMapper.createObjectNode();
-            var prof = objectMapper.createObjectNode();
-            prof.put("type", "BOOLEAN");
-            var dbl = objectMapper.createObjectNode();
-            dbl.put("type", "BOOLEAN");
-            skProps.set("proficient", prof);
-            skProps.set("doubleprof", dbl);
-            sk.set("properties", skProps);
-            skillsProps.set(name, sk);
-        };
-        addSkill.accept("acrobatics");
-        addSkill.accept("animal_handling");
-        addSkill.accept("arcana");
-        addSkill.accept("athletics");
-        addSkill.accept("deception");
-        addSkill.accept("history");
-        addSkill.accept("insight");
-        addSkill.accept("intimidation");
-        addSkill.accept("investigation");
-        addSkill.accept("medicine");
-        addSkill.accept("nature");
-        addSkill.accept("perception");
-        addSkill.accept("performance");
-        addSkill.accept("persuasion");
-        addSkill.accept("religion");
-        addSkill.accept("sleight_of_hand");
-        addSkill.accept("stealth");
-        addSkill.accept("survival");
-        skills.set("properties", skillsProps);
-        pcProps.set("skills", skills);
-
-        var abilities = objectMapper.createObjectNode();
-        abilities.put("type", "OBJECT");
-        var abReq = objectMapper.createArrayNode();
-        abReq.add("str");
-        abReq.add("dex");
-        abReq.add("con");
-        abReq.add("int");
-        abReq.add("wis");
-        abReq.add("cha");
-        abilities.set("required", abReq);
-        var abProps = objectMapper.createObjectNode();
-        abProps.set("str", simpleNumber.get());
-        abProps.set("dex", simpleNumber.get());
-        abProps.set("con", simpleNumber.get());
-        abProps.set("int", simpleNumber.get());
-        abProps.set("wis", simpleNumber.get());
-        abProps.set("cha", simpleNumber.get());
-        abilities.set("properties", abProps);
-        pcProps.set("abilities", abilities);
-        pcProps.set("isUpdated", simpleBoolean.get());
-
-        var loot = objectMapper.createObjectNode();
-        loot.put("type", "ARRAY");
-        var lootItems = objectMapper.createObjectNode();
-        lootItems.put("type", "OBJECT");
-        // Non-empty properties for inventory items
-        var lootProps = objectMapper.createObjectNode();
-        var strT = objectMapper.createObjectNode(); strT.put("type", "STRING");
-        var numT = objectMapper.createObjectNode(); numT.put("type", "NUMBER");
-        var boolT = objectMapper.createObjectNode(); boolT.put("type", "BOOLEAN");
-        lootProps.set("item_id_suggestion", strT);
-        lootProps.set("name", strT);
-        lootProps.set("quantity", numT);
-        lootProps.set("type", strT);
-        lootProps.set("description", strT);
-        lootProps.set("template", strT);
-        lootProps.set("equipped", boolT);
-        var itemProperties = objectMapper.createObjectNode();
-        itemProperties.put("type", "OBJECT");
-        var itemPropertiesProps = objectMapper.createObjectNode();
-        var effectsArr = objectMapper.createObjectNode();
-        effectsArr.put("type", "ARRAY");
-        var effectItem = objectMapper.createObjectNode();
-        effectItem.put("type", "OBJECT");
-        var effectItemProps = objectMapper.createObjectNode();
-        var effId = objectMapper.createObjectNode(); effId.put("type", "STRING");
-        effectItemProps.set("id", effId);
-        effectItem.set("properties", effectItemProps);
-        effectsArr.set("items", effectItem);
-        itemPropertiesProps.set("effects", effectsArr);
-        itemProperties.set("properties", itemPropertiesProps);
-        lootProps.set("properties", itemProperties);
-        lootItems.set("properties", lootProps);
-        loot.set("items", lootItems);
-        pcProps.set("loot", loot);
-
-        var spells = objectMapper.createObjectNode();
-        spells.put("type", "ARRAY");
-        var spellItems = objectMapper.createObjectNode();
-        spellItems.put("type", "OBJECT");
-        var spellProps = objectMapper.createObjectNode();
-        var sStr = objectMapper.createObjectNode(); sStr.put("type", "STRING");
-        var sNum = objectMapper.createObjectNode(); sNum.put("type", "NUMBER");
-        var sBool = objectMapper.createObjectNode(); sBool.put("type", "BOOLEAN");
-        spellProps.set("id_suggestion", sStr);
-        spellProps.set("name", sStr);
-        spellProps.set("type", sStr);
-        spellProps.set("description", sStr);
-        spellProps.set("level", sNum);
-        spellProps.set("isPassive", sBool);
-        spellProps.set("castType", sStr);
-        spellProps.set("template", sStr);
-        var spellEffects = objectMapper.createObjectNode();
-        spellEffects.put("type", "ARRAY");
-        var sEffectItem = objectMapper.createObjectNode();
-        sEffectItem.put("type", "OBJECT");
-        var sEffectProps = objectMapper.createObjectNode();
-        var sEffId = objectMapper.createObjectNode(); sEffId.put("type", "STRING");
-        var sEffType = objectMapper.createObjectNode(); sEffType.put("type", "STRING");
-        sEffectProps.set("id", sEffId);
-        sEffectProps.set("type", sEffType);
-        sEffectItem.set("properties", sEffectProps);
-        spellEffects.set("items", sEffectItem);
-        spellProps.set("effects", spellEffects);
-        spellItems.set("properties", spellProps);
-        spells.set("items", spellItems);
-        pcProps.set("spells", spells);
-
-        playerCard.set("properties", pcProps);
-        properties.set("playerCard", playerCard);
-
-        schema.set("properties", properties);
-        return schema;
-    }
+    
 
     private JsonNode buildSummaryResponseSchema() {
         var schema = objectMapper.createObjectNode();
@@ -931,141 +561,7 @@ public class AIService {
         return sb.toString();
     }
 
-    private JsonNode buildEditorResponseSchema() {
-        var schema = objectMapper.createObjectNode();
-        schema.put("type", "OBJECT");
-
-        var properties = objectMapper.createObjectNode();
-        var playerCard = objectMapper.createObjectNode();
-        playerCard.put("type", "OBJECT");
-
-        var pcProps = objectMapper.createObjectNode();
-
-        var simpleString = (java.util.function.Supplier<JsonNode>) () -> { var n = objectMapper.createObjectNode(); n.put("type", "STRING"); return n; };
-        var simpleNumber = (java.util.function.Supplier<JsonNode>) () -> { var n = objectMapper.createObjectNode(); n.put("type", "NUMBER"); return n; };
-        var simpleBoolean = (java.util.function.Supplier<JsonNode>) () -> { var n = objectMapper.createObjectNode(); n.put("type", "BOOLEAN"); return n; };
-
-        // Logs and basics
-        var hp = objectMapper.createObjectNode(); hp.put("type", "OBJECT");
-        var hpProps = objectMapper.createObjectNode();
-        hpProps.set("current", simpleNumber.get());
-        hpProps.set("maximum", simpleNumber.get());
-        hp.set("properties", hpProps);
-        pcProps.set("hp", hp);
-        pcProps.set("hpLog", simpleString.get());
-        pcProps.set("currency", simpleNumber.get());
-        pcProps.set("currencyLog", simpleString.get());
-        pcProps.set("chargesLog", simpleString.get());
-        pcProps.set("name", simpleString.get());
-        pcProps.set("race", simpleString.get());
-        pcProps.set("class", simpleString.get());
-        pcProps.set("level", simpleNumber.get());
-        pcProps.set("exp", simpleNumber.get());
-        pcProps.set("expLog", simpleString.get());
-
-        // skills
-        var skills = objectMapper.createObjectNode(); skills.put("type", "OBJECT");
-        var skillsProps = objectMapper.createObjectNode();
-        java.util.function.Consumer<String> addSkill = (name) -> {
-            var sk = objectMapper.createObjectNode(); sk.put("type", "OBJECT");
-            var skProps = objectMapper.createObjectNode();
-            skProps.set("proficient", simpleBoolean.get());
-            skProps.set("doubleprof", simpleBoolean.get());
-            sk.set("properties", skProps);
-            skillsProps.set(name, sk);
-        };
-        addSkill.accept("acrobatics"); addSkill.accept("animal_handling"); addSkill.accept("arcana"); addSkill.accept("athletics"); addSkill.accept("deception"); addSkill.accept("history"); addSkill.accept("insight"); addSkill.accept("intimidation"); addSkill.accept("investigation"); addSkill.accept("medicine"); addSkill.accept("nature"); addSkill.accept("perception"); addSkill.accept("performance"); addSkill.accept("persuasion"); addSkill.accept("religion"); addSkill.accept("sleight_of_hand"); addSkill.accept("stealth"); addSkill.accept("survival");
-        skills.set("properties", skillsProps);
-        pcProps.set("skills", skills);
-
-        // abilities
-        var abilities = objectMapper.createObjectNode(); abilities.put("type", "OBJECT");
-        var abProps = objectMapper.createObjectNode();
-        abProps.set("str", simpleNumber.get());
-        abProps.set("dex", simpleNumber.get());
-        abProps.set("con", simpleNumber.get());
-        abProps.set("int", simpleNumber.get());
-        abProps.set("wis", simpleNumber.get());
-        abProps.set("cha", simpleNumber.get());
-        abilities.set("properties", abProps);
-        pcProps.set("abilities", abilities);
-        pcProps.set("isUpdated", simpleBoolean.get());
-
-        // loot (expanded)
-        var loot = objectMapper.createObjectNode(); loot.put("type", "ARRAY");
-        var lootItem = objectMapper.createObjectNode(); lootItem.put("type", "OBJECT");
-        var lootProps = objectMapper.createObjectNode();
-        lootProps.set("item_id_suggestion", simpleString.get());
-        lootProps.set("name", simpleString.get());
-        lootProps.set("quantity", simpleNumber.get());
-        lootProps.set("type", simpleString.get());
-        lootProps.set("description", simpleString.get());
-        lootProps.set("template", simpleString.get());
-        lootProps.set("equipped", simpleBoolean.get());
-        var itemProperties = objectMapper.createObjectNode(); itemProperties.put("type", "OBJECT");
-        var itemPropsProps = objectMapper.createObjectNode();
-        var effectsArr = objectMapper.createObjectNode(); effectsArr.put("type", "ARRAY");
-        var effectItem = objectMapper.createObjectNode(); effectItem.put("type", "OBJECT");
-        var effectItemProps = objectMapper.createObjectNode();
-        effectItemProps.set("id", simpleString.get());
-        effectItemProps.set("name", simpleString.get());
-        effectItemProps.set("type", simpleString.get());
-        var effProperties = objectMapper.createObjectNode(); effProperties.put("type", "OBJECT");
-        // Gemini requires non-empty properties for OBJECT schemas
-        var effPropertiesProps = objectMapper.createObjectNode();
-        effPropertiesProps.set("freeform", simpleString.get());
-        effProperties.set("properties", effPropertiesProps);
-        effectItemProps.set("properties", effProperties);
-        effectItemProps.set("isSystemEffect", simpleBoolean.get());
-        effectItemProps.set("order", simpleNumber.get());
-        effectItem.set("properties", effectItemProps);
-        effectsArr.set("items", effectItem);
-        itemPropsProps.set("effects", effectsArr);
-        itemProperties.set("properties", itemPropsProps);
-        lootProps.set("properties", itemProperties);
-        lootItem.set("properties", lootProps);
-        loot.set("items", lootItem);
-        pcProps.set("loot", loot);
-
-        // spells (expanded)
-        var spells = objectMapper.createObjectNode(); spells.put("type", "ARRAY");
-        var spellItems = objectMapper.createObjectNode(); spellItems.put("type", "OBJECT");
-        var spellProps = objectMapper.createObjectNode();
-        spellProps.set("id_suggestion", simpleString.get());
-        spellProps.set("name", simpleString.get());
-        spellProps.set("type", simpleString.get());
-        spellProps.set("description", simpleString.get());
-        spellProps.set("level", simpleNumber.get());
-        spellProps.set("isPassive", simpleBoolean.get());
-        spellProps.set("castType", simpleString.get());
-        spellProps.set("template", simpleString.get());
-        var spellEffects = objectMapper.createObjectNode(); spellEffects.put("type", "ARRAY");
-        var sEffectItem = objectMapper.createObjectNode(); sEffectItem.put("type", "OBJECT");
-        var sEffectProps = objectMapper.createObjectNode();
-        sEffectProps.set("id", simpleString.get());
-        sEffectProps.set("name", simpleString.get());
-        sEffectProps.set("type", simpleString.get());
-        var sEffProperties = objectMapper.createObjectNode(); sEffProperties.put("type", "OBJECT");
-        // Gemini requires non-empty properties for OBJECT schemas
-        var sEffPropertiesProps = objectMapper.createObjectNode();
-        sEffPropertiesProps.set("freeform", simpleString.get());
-        sEffProperties.set("properties", sEffPropertiesProps);
-        sEffectProps.set("properties", sEffProperties);
-        sEffectProps.set("isSystemEffect", simpleBoolean.get());
-        sEffectProps.set("order", simpleNumber.get());
-        sEffectItem.set("properties", sEffectProps);
-        spellEffects.set("items", sEffectItem);
-        spellProps.set("effects", spellEffects);
-        spellItems.set("properties", spellProps);
-        spells.set("items", spellItems);
-        pcProps.set("spells", spells);
-
-        playerCard.set("properties", pcProps);
-        properties.set("playerCard", playerCard);
-        schema.set("properties", properties);
-
-        return schema;
-    }
+    
 
     
     private String extractContentFromGeminiResponse(String responseBody) throws JsonProcessingException {
@@ -1499,25 +995,7 @@ If a field would exceed its limit, shorten it and continue; never add meta text.
     }
     
     // Dynamic user prompt for D&D chat (changes with each request) 
-    private String buildChatUserPrompt(List<ChatMessage> messages) {
-        StringBuilder prompt = new StringBuilder();
-        
-        // Limit to last N messages to keep prompt size manageable for caching
-        int maxMessages = 10; // Keep last 10 messages (~6000 tokens max)
-        List<ChatMessage> recentMessages = messages.size() > maxMessages 
-            ? messages.subList(messages.size() - maxMessages, messages.size())
-            : messages;
-        
-        log.debug("Building user prompt with {} messages (limited from {} total)", 
-                 recentMessages.size(), messages.size());
-        
-        prompt.append("Recent messages history:\n");
-        for (ChatMessage message : recentMessages) {
-            prompt.append(message.getRole()).append(": ").append(message.getContent()).append("\n");
-        }
-        
-        return prompt.toString();
-    }
+    
     
     // Cached system prompt for summary (static content)
     private String buildSummarySystemPrompt() {
@@ -1549,14 +1027,7 @@ CONSTRAINTS (STRICT):
         return prompt.toString();
     }
     
-    private String getFallbackChatResponse() {
-        return """
-            {
-                "message": "⚠️ Connection error with the DM. Please try again later.",
-                "playerCard": null
-            }
-            """;
-    }
+    
     
     private String getFallbackSummaryResponse() {
         return """

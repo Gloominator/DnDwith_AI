@@ -530,7 +530,7 @@ export class PlayerCardComponent implements OnInit {
         wis: playerStats?.abilities?.wis,
         cha: playerStats?.abilities?.cha,
       },
-      notes: playerStats?.notes ?? ''
+    
     };
 
     this.playerCardForm.patchValue(patch);
