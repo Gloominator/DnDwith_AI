@@ -13,7 +13,6 @@ import com.dndwithai.service.llm.LlmClient;
 import com.dndwithai.service.llm.LlmRequest;
 import com.dndwithai.service.llm.LlmResponse;
 import lombok.extern.slf4j.Slf4j;
-import okhttp3.*;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -38,72 +37,14 @@ import java.time.format.DateTimeFormatter;
 public class AIService {
     
     private final GeminiConfig geminiConfig;
-    private final OkHttpClient okHttpClient;
-    private final GeminiClient geminiClient;
+    // Transport and provider logic now handled by LLM adapters via LlmRouter
     private final ObjectMapper objectMapper;
     private final TokenUsageService tokenUsageService;
     private final LlmRouter llmRouter;
     
     // Small helpers reused across request builders
-    private String apiUrl() { return geminiConfig.getUrl() + "?key=" + geminiConfig.getKey(); }
     
-    private ObjectNode createSystemInstructionNode(String text) {
-        ObjectNode systemInstruction = objectMapper.createObjectNode();
-        ArrayNode systemParts = objectMapper.createArrayNode();
-        ObjectNode systemPart = objectMapper.createObjectNode();
-        systemPart.put("text", text);
-        systemParts.add(systemPart);
-        systemInstruction.set("parts", systemParts);
-        return systemInstruction;
-    }
-    
-    private ObjectNode createUserContentNode(String userPrompt) {
-        ObjectNode userContent = objectMapper.createObjectNode();
-        ArrayNode userParts = objectMapper.createArrayNode();
-        ObjectNode userPart = objectMapper.createObjectNode();
-        userPart.put("text", userPrompt);
-        userParts.add(userPart);
-        userContent.set("parts", userParts);
-        userContent.put("role", "user");
-        return userContent;
-    }
-    
-    private ObjectNode createGenerationConfig(double temperature, int maxOutputTokens) {
-        ObjectNode generationConfig = objectMapper.createObjectNode();
-        generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", maxOutputTokens);
-        return generationConfig;
-    }
-    
-    private ObjectNode createGenerationConfigJson(double temperature, int maxOutputTokens) {
-        ObjectNode generationConfig = createGenerationConfig(temperature, maxOutputTokens);
-        generationConfig.put("response_mime_type", "application/json");
-        return generationConfig;
-    }
-    
-    private ObjectNode createGenerationConfigJsonWithSchema(double temperature, int maxOutputTokens, JsonNode responseSchema) {
-        ObjectNode generationConfig = createGenerationConfigJson(temperature, maxOutputTokens);
-        generationConfig.set("response_schema", responseSchema);
-        return generationConfig;
-    }
-    
-    private ObjectNode createRequestBodyWithSystemAndUser(String systemPrompt, String userPrompt) {
-        ObjectNode requestBody = objectMapper.createObjectNode();
-        ArrayNode contents = objectMapper.createArrayNode();
-        requestBody.set("systemInstruction", createSystemInstructionNode(systemPrompt));
-        contents.add(createUserContentNode(userPrompt));
-        requestBody.set("contents", contents);
-        return requestBody;
-    }
-    
-    private ObjectNode createRequestBodyWithCachedContent(String cachedContentName, String userPrompt) {
-        ObjectNode requestBody = objectMapper.createObjectNode();
-        ArrayNode contents = objectMapper.createArrayNode();
-        requestBody.put("cachedContent", cachedContentName);
-        contents.add(createUserContentNode(userPrompt));
-        requestBody.set("contents", contents);
-        return requestBody;
-    }
+    // Request shaping is now handled by provider adapters
     // Small helper to reduce repeated API call debug logging
     private void logApiCallDebug(String tag, String requestBody, Integer systemPromptLength, Integer userPromptLength, String cachedContentName) {
         log.info("=== GEMINI API CALL DEBUG ({}) ===", tag);
@@ -173,7 +114,10 @@ public class AIService {
 
             // Try EXPLICIT cache first (composite: DM guide + preferences)
             try {
-                String cacheName = ensureGlobalCompositeCache(sessionId, systemPrompt);
+                LlmClient client = llmRouter.resolve(null, null);
+                String cacheName = client.supportsExplicitCache()
+                        ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
+                        : null;
                 if (cacheName != null && !cacheName.isEmpty()) {
                     // Log full prompt details (including cached composite) for Narrative agent
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "EXPLICIT", systemPrompt, userPrompt, cacheName);
@@ -223,7 +167,10 @@ public class AIService {
 
             // Try EXPLICIT cache first (guidelines block, no response schema)
             try {
-                String cacheName = ensureGlobalCompositeCache(sessionId, systemPrompt);
+                LlmClient client = llmRouter.resolve(null, null);
+                String cacheName = client.supportsExplicitCache()
+                        ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
+                        : null;
                 if (cacheName != null && !cacheName.isEmpty()) {
                     // Log full prompt details (including cached composite) for Editor agent
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "EXPLICIT", systemPrompt, userPrompt, cacheName);
@@ -419,54 +366,7 @@ public class AIService {
 
     
 
-    private String buildGeminiRequestBody(String systemPrompt, String userPrompt, double temperature) throws JsonProcessingException {
-        // Same as default builder but with configurable temperature
-        ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
-        ObjectNode generationConfig = createGenerationConfig(temperature, safeMaxOutputTokensForChat());
-        requestBody.set("generationConfig", generationConfig);
-        return objectMapper.writeValueAsString(requestBody);
-    }
-
-    // Editor-specific implicit request body with 8000 token cap and editor schema
-    private String buildGeminiRequestBodyEditor(String systemPrompt, String userPrompt, double temperature) throws JsonProcessingException {
-        ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
-        ObjectNode generationConfig = createGenerationConfigJson(temperature, 8000);
-        requestBody.set("generationConfig", generationConfig);
-        return objectMapper.writeValueAsString(requestBody);
-    }
-
-    // Removed old Chat-only schema builder (DM path uses non-schema builder)
-    
-    
-
-    // Editor-specific explicit cache request body with 8000 token cap
-    private String buildGeminiRequestBodyWithCacheEditor(String cachedContentName, String userPrompt) throws JsonProcessingException {
-        ObjectNode requestBody = createRequestBodyWithCachedContent(cachedContentName, userPrompt);
-        ObjectNode generationConfig = createGenerationConfigJson(0.2, 8000);
-        requestBody.set("generationConfig", generationConfig);
-        return objectMapper.writeValueAsString(requestBody);
-    }
-
-    private String buildGeminiRequestBodyWithCacheAndSchema(String cachedContentName, String userPrompt, double temperature, JsonNode responseSchema) throws JsonProcessingException {
-        ObjectNode requestBody = createRequestBodyWithCachedContent(cachedContentName, userPrompt);
-        ObjectNode generationConfig = createGenerationConfigJsonWithSchema(temperature, safeMaxOutputTokensForChat(), responseSchema);
-        requestBody.set("generationConfig", generationConfig);
-        return objectMapper.writeValueAsString(requestBody);
-    }
-
-    private String buildGeminiRequestBodyWithSchema(String systemPrompt, String userPrompt, double temperature, JsonNode responseSchema) throws JsonProcessingException {
-        ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
-        ObjectNode generationConfig = createGenerationConfigJsonWithSchema(temperature, safeMaxOutputTokensForChat(), responseSchema);
-        requestBody.set("generationConfig", generationConfig);
-        return objectMapper.writeValueAsString(requestBody);
-    }
-
-    private String buildGeminiRequestBodyWithSummarySchema(String systemPrompt, String userPrompt) throws JsonProcessingException {
-        ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
-        ObjectNode generationConfig = createGenerationConfigJsonWithSchema(0.3, safeMaxOutputTokensForSummary(), buildSummaryResponseSchema());
-        requestBody.set("generationConfig", generationConfig);
-        return objectMapper.writeValueAsString(requestBody);
-    }
+    // Legacy request body builders removed (handled in Gemini adapter)
 
     private int safeMaxOutputTokensForChat() {
         Integer legacy = geminiConfig.getMaxOutputTokens();
@@ -625,114 +525,9 @@ public class AIService {
     
 
     
-    private String extractContentFromGeminiResponse(String responseBody) throws JsonProcessingException {
-        return extractContentFromGeminiResponse(responseBody, null, TokenUsageService.CacheMode.NONE);
-    }
+    // Response extraction is handled by provider adapters
 
-    private String extractContentFromGeminiResponse(String responseBody, String sessionId, TokenUsageService.CacheMode cacheMode) throws JsonProcessingException {
-        log.debug("Extracting content from Gemini response, body length: {}", responseBody.length());
-        
-        JsonNode responseJson = objectMapper.readTree(responseBody);
-        
-        // Extract and log detailed token usage information including cache metrics
-        JsonNode usageMetadata = responseJson.get("usageMetadata");
-        if (usageMetadata != null) {
-            int promptTokenCount = usageMetadata.path("promptTokenCount").asInt(0);
-            int candidatesTokenCount = usageMetadata.path("candidatesTokenCount").asInt(0);
-            int totalTokenCount = usageMetadata.path("totalTokenCount").asInt(0);
-            
-            // Check for cached content tokens (Gemini 2.5 Flash provides this info)
-            int cachedContentTokenCount = usageMetadata.path("cachedContentTokenCount").asInt(0);
-            
-            log.info("=== DETAILED TOKEN USAGE ===");
-            log.info("Prompt tokens: {} (system + user input)", promptTokenCount);
-            log.info("Response tokens: {} (AI output)", candidatesTokenCount);
-            log.info("Total tokens: {} (billable)", totalTokenCount);
-            
-            if (cachedContentTokenCount > 0) {
-                log.info("Cached tokens: {}", cachedContentTokenCount);
-            } else {
-                log.info("No cached tokens in this call");
-            }
-            
-            // Track cache performance over time
-            logCachePerformanceMetrics(cachedContentTokenCount, promptTokenCount, totalTokenCount);
-
-            // Record per-session usage
-            try {
-                tokenUsageService.record(sessionId, cacheMode, promptTokenCount, cachedContentTokenCount, candidatesTokenCount);
-            } catch (Exception e) {
-                log.debug("Failed to record token usage: {}", e.toString());
-            }
-            
-        } else {
-            log.debug("No token usage metadata found in response");
-        }
-        
-        JsonNode candidates = responseJson.get("candidates");
-
-        if (candidates != null && candidates.isArray() && !candidates.isEmpty()) {
-            JsonNode firstCandidate = candidates.get(0);
-
-            // Attempt to extract text first
-            String extractedText = null;
-            JsonNode content = firstCandidate.get("content");
-            if (content != null) {
-                JsonNode parts = content.get("parts");
-                if (parts != null && parts.isArray() && !parts.isEmpty()) {
-                    JsonNode firstPart = parts.get(0);
-                    JsonNode text = firstPart.get("text");
-                    if (text != null) {
-                        extractedText = text.asText().trim();
-                        log.debug("Extracted text length: {}", extractedText.length());
-                        log.debug("Extracted text starts with: {}", extractedText.substring(0, Math.min(50, extractedText.length())));
-                        log.debug("Extracted text ends with: {}", extractedText.substring(Math.max(0, extractedText.length() - 50)));
-                    }
-                } else {
-                    log.warn("Gemini response content has no parts - likely truncated");
-                }
-            } else {
-                log.warn("Gemini response has no content - likely truncated");
-            }
-
-            // Check finish reason after extraction and only fail if empty
-            JsonNode finishReason = firstCandidate.get("finishReason");
-            if (finishReason != null) {
-                String reason = finishReason.asText();
-                log.debug("Gemini finish reason: {}", reason);
-                if ("MAX_TOKENS".equals(reason)) {
-                    if (extractedText != null && !extractedText.isEmpty()) {
-                        dumpResponseBodyForDebug(responseBody, "MAXTOKENS");
-                        log.warn("Gemini response truncated (MAX_TOKENS) but returning available content ({} chars)", extractedText.length());
-                        return extractedText;
-                    }
-                    log.warn("Gemini response truncated (MAX_TOKENS) with no usable content");
-                    dumpResponseBodyForDebug(responseBody, "MAXTOKENS_EMPTY");
-                    return null;
-                }
-            }
-
-            if (extractedText != null) {
-                return extractedText;
-            }
-        }
-        
-        log.error("Failed to extract content from Gemini response: {}", responseBody);
-        return null; // Return null instead of throwing exception
-    }
-
-    private void recordAgentUsage(String responseBody, String sessionId, TokenUsageService.Agent agent, TokenUsageService.CacheMode cacheMode) {
-        try {
-            JsonNode responseJson = objectMapper.readTree(responseBody);
-            JsonNode usageMetadata = responseJson.get("usageMetadata");
-            if (usageMetadata == null) return;
-            int promptTokenCount = usageMetadata.path("promptTokenCount").asInt(0);
-            int candidatesTokenCount = usageMetadata.path("candidatesTokenCount").asInt(0);
-            int cachedContentTokenCount = usageMetadata.path("cachedContentTokenCount").asInt(0);
-            tokenUsageService.recordAgent(sessionId, agent, cacheMode, promptTokenCount, cachedContentTokenCount, candidatesTokenCount);
-        } catch (Exception ignored) {
-        }
-    }
+    // Per-agent usage recording is handled inside adapters
     
     // System prompt for D&D chat
     // If cachedPreferences is null -> constants only (stable). If provided -> used for composite cached content building.
@@ -1199,198 +994,5 @@ CONSTRAINTS (STRICT):
         }
     }
 
-    // ===== Explicit cache helpers =====
-    private boolean verifyCachedContentExists(String cachedName) {
-        try {
-            String url = "https://generativelanguage.googleapis.com/v1beta/" + cachedName + "?key=" + geminiConfig.getKey();
-            Request request = new Request.Builder()
-                    .url(url)
-                    .get()
-                    .addHeader("Content-Type", "application/json")
-                    .build();
-            try (Response response = okHttpClient.newCall(request).execute()) {
-                int code = response.code();
-                return code >= 200 && code < 300;
-            }
-        } catch (Exception e) {
-            log.debug("Failed to verify cached content existence for {}: {}", cachedName, e.toString());
-            return false;
-        }
-    }
-    private String ensureGlobalCompositeCache(String sessionId, String compositeText) throws IOException, NoSuchAlgorithmException {
-        String fingerprint = sha256Hex(compositeText);
-        long now = System.currentTimeMillis();
-        CachedEntry entry = globalCacheByHash.get(fingerprint);
-        if (entry != null && entry.expiresAtMillis > now) {
-            if (entry.cooldownUntilMillis == null || now >= entry.cooldownUntilMillis) {
-                // Verify it still exists on provider side on every reuse
-                if (entry.cachedName != null && !entry.cachedName.isEmpty() && verifyCachedContentExists(entry.cachedName)) {
-                    log.info("Reusing explicit cache by hash: {} -> {}", fingerprint.substring(0, 8), entry.cachedName);
-                    return entry.cachedName;
-                }
-                log.warn("Cached content missing remotely for hash {}, recreating", fingerprint.substring(0, 8));
-            } else {
-                log.warn("Cache create cooldown active for hash {} until {}", fingerprint.substring(0, 8), Instant.ofEpochMilli(entry.cooldownUntilMillis));
-                return entry.cachedName;
-            }
-        }
-
-        // Create or refresh with backoff and cooldown
-        String displayName = "dm-cache-" + fingerprint.substring(0, 8);
-        int ttlSeconds = (int) CACHE_TTL_SECONDS;
-        CreateResult created = createCachedContentResourceWithBackoff(displayName, compositeText, ttlSeconds, fingerprint, entry);
-        if (created != null && created.name != null && !created.name.isEmpty()) {
-            long expiresAt = now + (ttlSeconds * 1000L) - SAFETY_MARGIN_MILLIS;
-            globalCacheByHash.put(fingerprint, new CachedEntry(created.name, expiresAt, null));
-            log.info("Created/updated explicit cache {} for hash {} (expires ~{})", created.name, fingerprint.substring(0, 8), Instant.ofEpochMilli(expiresAt));
-            // Record tokens "paid for" ONLY when a new cache was created/refreshed now (not for reuse).
-            if (created.createdNew) {
-                try {
-                    int estimatedTokens = estimateTokens(compositeText);
-                    tokenUsageService.recordExplicitCacheCreation(sessionId, estimatedTokens);
-                } catch (Exception e) {
-                    log.debug("Failed to record explicit cache creation tokens: {}", e.toString());
-                }
-            }
-            return created.name;
-        }
-        return entry != null ? entry.cachedName : null;
-    }
-
-    private static final class CreateResult { final String name; final boolean createdNew; CreateResult(String name, boolean createdNew){ this.name = name; this.createdNew = createdNew; } }
-
-    private CreateResult createCachedContentResourceWithBackoff(String displayName, String text, int ttlSeconds, String hash, CachedEntry priorEntry) throws IOException {
-        String createUrl = "https://generativelanguage.googleapis.com/v1beta/cachedContents?key=" + geminiConfig.getKey();
-        int maxAttempts = 5;
-        long baseMs = 1000;
-        long maxMs = 60000;
-        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            var body = objectMapper.createObjectNode();
-            body.put("model", "models/gemini-2.5-flash");
-            body.put("displayName", displayName);
-            body.put("ttl", ttlSeconds + "s");
-            var contents = objectMapper.createArrayNode();
-            var content = objectMapper.createObjectNode();
-            content.put("role", "user");
-
-            // Build parts from chunks and log attempt metadata
-            var parts = objectMapper.createArrayNode();
-            java.util.List<String> chunks = chunkText(text, 7000);
-            log.info("cachedContents create attempt {}/{} for displayName={} ttl={}s parts={} textLength={}",
-                    attempt, maxAttempts, displayName, ttlSeconds, chunks.size(), (text == null ? 0 : text.length()));
-            for (String chunk : chunks) {
-                var part = objectMapper.createObjectNode();
-                part.put("text", chunk);
-                parts.add(part);
-            }
-            content.set("parts", parts);
-            contents.add(content);
-            body.set("contents", contents);
-
-            String requestBody = objectMapper.writeValueAsString(body);
-            log.debug("cachedContents request payload length: {}", requestBody.length());
-            Request request = new Request.Builder()
-                    .url(createUrl)
-                    .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
-                    .addHeader("Content-Type", "application/json")
-                    .build();
-            try (Response response = okHttpClient.newCall(request).execute()) {
-                int code = response.code();
-                String respBody = response.body() != null ? response.body().string() : "";
-                if (code >= 200 && code < 300) {
-                    log.info("cachedContents create attempt {}/{} succeeded with HTTP {}", attempt, maxAttempts, code);
-                    JsonNode json = objectMapper.readTree(respBody);
-                    String name = json.path("name").asText("");
-                    if (name == null || name.isEmpty()) {
-                        log.error("cachedContent create returned no name: {}", respBody);
-                        return null;
-                    }
-                    return new CreateResult(name, true);
-                }
-                if (code == 409) { // AlreadyExists
-                    log.warn("cachedContents create returned 409 AlreadyExists for hash {}", hash.substring(0, 8));
-                    if (priorEntry != null && priorEntry.cachedName != null) {
-                        return new CreateResult(priorEntry.cachedName, false);
-                    }
-                }
-                if (code == 429 || code >= 500) {
-                    long retryAfterMs = parseRetryAfterMillis(response);
-                    long backoff = retryAfterMs > 0 ? retryAfterMs : computeBackoffDelay(baseMs, attempt, maxMs);
-                    String retryAfterHeader = response.header("Retry-After");
-                    String bodySnippet = respBody.length() > 500 ? respBody.substring(0, 500) + "..." : respBody;
-                    log.warn("cachedContents create attempt {}/{} received HTTP {}. Retry-After: {}. Backoff: {} ms. Body: {}",
-                            attempt, maxAttempts, code, retryAfterHeader, backoff, bodySnippet);
-                    setCooldown(hash, backoff);
-                    sleepSilently(backoff);
-                    continue;
-                }
-                log.error("Failed to create cachedContent ({}): {}", code, respBody);
-                return null;
-            } catch (IOException ioe) {
-                long backoff = computeBackoffDelay(baseMs, attempt, maxMs);
-                log.warn("cachedContents create attempt {}/{} failed with {}: {}. Backoff: {} ms",
-                        attempt, maxAttempts, ioe.getClass().getSimpleName(), ioe.getMessage(), backoff);
-                setCooldown(hash, backoff);
-                sleepSilently(backoff);
-            }
-        }
-        return null;
-    }
-
-    private void setCooldown(String hash, long delayMs) {
-        long until = System.currentTimeMillis() + delayMs;
-        globalCacheByHash.compute(hash, (h, existing) -> {
-            if (existing == null) return new CachedEntry(null, 0L, until);
-            return existing.withCooldown(until);
-        });
-    }
-
-    private long parseRetryAfterMillis(Response response) {
-        String ra = response.header("Retry-After");
-        if (ra == null) return 0L;
-        try {
-            long seconds = Long.parseLong(ra.trim());
-            return seconds * 1000L;
-        } catch (NumberFormatException nfe) {
-            try {
-                Instant when = Instant.parse(ra.trim());
-                long diff = Duration.between(Instant.now(), when).toMillis();
-                return Math.max(0L, diff);
-            } catch (Exception ignored) {
-                return 0L;
-            }
-        }
-    }
-
-    private long computeBackoffDelay(long baseMs, int attempt, long maxMs) {
-        long exp = (long) (baseMs * Math.pow(2, attempt - 1));
-        long jitter = (long) (exp * 0.2 * (ThreadLocalRandom.current().nextDouble() * 2 - 1));
-        long withJitter = exp + jitter;
-        return Math.min(Math.max(withJitter, baseMs), maxMs);
-    }
-
-    private void sleepSilently(long ms) {
-        try { Thread.sleep(ms); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
-    }
-
-    private List<String> chunkText(String text, int maxChunkSize) {
-        List<String> chunks = new ArrayList<>();
-        if (text == null) return chunks;
-        int len = text.length();
-        for (int i = 0; i < len; i += maxChunkSize) {
-            int end = Math.min(len, i + maxChunkSize);
-            chunks.add(text.substring(i, end));
-        }
-        return chunks;
-    }
-
-    private String sha256Hex(String input) throws NoSuchAlgorithmException {
-        MessageDigest md = MessageDigest.getInstance("SHA-256");
-        byte[] digest = md.digest((input == null ? "" : input).getBytes(StandardCharsets.UTF_8));
-        StringBuilder sb = new StringBuilder();
-        for (byte b : digest) {
-            sb.append(String.format("%02x", b));
-        }
-        return sb.toString();
-    }
+    // Explicit cache is handled by provider adapters via LlmClient.ensureCachedContent
 }
