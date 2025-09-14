@@ -1,13 +1,15 @@
 import { Component, EventEmitter, inject, input, Output, signal, WritableSignal } from '@angular/core';
 import { SplitButtonModule } from 'primeng/splitbutton';
 import { MenuItem } from 'primeng/api';
-import { DiceRollerService } from './dice-roller.service';
+import { DiceRollResponse, DiceRollerService } from './dice-roller.service';
+import { finalize } from 'rxjs/operators';
+import { ButtonModule } from 'primeng/button';
 
 
 @Component({
   standalone: true,
   selector: 'app-dice-roller',
-  imports: [SplitButtonModule],
+  imports: [SplitButtonModule, ButtonModule],
   templateUrl: 'dice-roller.component.html',
   styleUrls: ['./dice-roller.component.scss'],
 })
@@ -15,6 +17,7 @@ export class DiceRollerComponent {
   selectedDie = signal<string>('1d20');
   styleClass = input<string>('');
   rollResult: WritableSignal<number> = signal(0);
+  breakdown = signal<string>('');
   disabled = input(false);
   @Output() emitRollResults: EventEmitter<number> = new EventEmitter();
 
@@ -22,9 +25,44 @@ export class DiceRollerComponent {
   private readonly diceRollerService: DiceRollerService = inject(DiceRollerService);
 
   roll() {
-    const total = this.diceRollerService.roll();
-    this.rollResult.set(total as number);
-    this.emitRollResults.emit(total as number);
+    this.diceRollerService.roll('normal')
+      .pipe(finalize(() => {}))
+      .subscribe({
+        next: (res: DiceRollResponse) => {
+          this.rollResult.set(res.total);
+          this.breakdown.set(res.breakdown);
+          this.emitRollResults.emit(res.total);
+        },
+        error: () => {
+          // Leave previous result; could add a toast later
+        }
+      });
+  }
+
+  rollAdv() {
+    this.diceRollerService.roll('adv')
+      .pipe(finalize(() => {}))
+      .subscribe({
+        next: (res: DiceRollResponse) => {
+          this.rollResult.set(res.total);
+          this.breakdown.set(res.breakdown);
+          this.emitRollResults.emit(res.total);
+        },
+        error: () => {}
+      });
+  }
+
+  rollDis() {
+    this.diceRollerService.roll('dis')
+      .pipe(finalize(() => {}))
+      .subscribe({
+        next: (res: DiceRollResponse) => {
+          this.rollResult.set(res.total);
+          this.breakdown.set(res.breakdown);
+          this.emitRollResults.emit(res.total);
+        },
+        error: () => {}
+      });
   }
 
   private buildMenu(): MenuItem[] {

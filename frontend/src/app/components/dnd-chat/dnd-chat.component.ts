@@ -20,14 +20,7 @@ import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerCardComponent } from '../player-card/player-card.component';
 import { ButtonDirective, ButtonIcon, ButtonLabel } from 'primeng/button';
-import {
-  CORE_DM_BEHAVIOR,
-  // FORMAT_JSON_RESPONSE, // commented out: moved to backend system prompt
-  RULES_DICE_AND_CHECKS,
-  TASK_CONTINUE_GAMEPLAY,
-  TASK_NEW_CAMPAIGN,
-  TASK_SUMMARIZE_HISTORY
-} from '../../shared/prompts/prompts';
+// Frontend prompt constants removed: backend is authoritative for system prompts
 import { Observable, of } from 'rxjs';
 import { PlayerCard } from '../../shared/interfaces/player-card.interface';
 import { Tooltip } from 'primeng/tooltip';
@@ -266,27 +259,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return null;
   }
 
-  private getGameStartPrompts(): string {
-    return `
-      ${CORE_DM_BEHAVIOR}
-      ---
-      ${TASK_NEW_CAMPAIGN}
-      ---
-      // JSON rules are now sent from backend system prompt
-    `
-  }
+  private getGameStartPrompts(): string { return ''; }
 
   private sendInstructionsAndStart(): void {
-    const initialSystem = `
-    ${CORE_DM_BEHAVIOR}
-    ---
-    ${TASK_NEW_CAMPAIGN}
-    ---
-    // JSON rules are now sent from backend system prompt
-
-    IMPORTANT: The JSON schema and output format rules are absolute and must never be violated.
-    Narrative style and content choices should follow Player Preferences where they conflict with other guidance.
-  `;
+    const initialSystem = '';
 
     const preferences = (this.preferencesService.getPreferences() || '').slice(0, 120000).trim();
 
@@ -296,7 +272,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   `;
 
     const messages: ChatMessage[] = [
-      { role: 'system', content: initialSystem },
       { role: 'user', content: userPrompt }
     ];
 
@@ -556,17 +531,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return out;
   }
 
-  private getBasePrompt(): string {
-    return `
-      ${CORE_DM_BEHAVIOR}
-      ---
-      ${RULES_DICE_AND_CHECKS}
-      ---
-      ${TASK_CONTINUE_GAMEPLAY}
-      ---
-      // JSON rules are now sent from backend system prompt
-    `
-  }
+  private getBasePrompt(): string { return ''; }
 
   sendMessage(): void {
     if (!this.userInput.trim()) return;
@@ -596,9 +561,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const messages: ChatMessage[] = [];
     messages.push({ role: 'user', content: userPrompt });
 
-    if(this.messages?.length < 20) {
-      messages.push({ role: 'system', content: TASK_NEW_CAMPAIGN });
-    }
+    // Backend handles all system prompts; no system message sent from FE
 
     const prefsPayload = this.preferencesService.consumeDirtyPayload();
     this.chatService.sendMessage(messages, prefsPayload || undefined)
@@ -977,16 +940,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const existingSummary = this.campaignSummary() ?? '';
     this.isLoading.set(false);
 
-    const summarizationPrompt = `
-    ${TASK_SUMMARIZE_HISTORY}
-    ---
-    ${JSON.stringify(this.messages)}
-    ---
-    **Data for Summarization:**
-
-    Previous Summary
-    ${existingSummary || 'No previous summary.'}
-  `;
+    const summarizationPrompt = JSON.stringify({
+      messages: this.messages,
+      previousSummary: existingSummary || ''
+    });
 
     return this.chatService.getSummarize([{ role: 'user', content: summarizationPrompt }])
       .pipe(
