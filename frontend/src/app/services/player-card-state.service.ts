@@ -59,10 +59,14 @@ export class PlayerCardStateService {
         }
         this.playerCardState.set(parsedCard);
       } catch (error) {
-        this.playerCardState.set(null);
+        const def = this.createDefaultPlayerCard();
+        this.playerCardState.set(def);
+        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(def));
       }
     } else {
-      this.playerCardState.set(null);
+      const def = this.createDefaultPlayerCard();
+      this.playerCardState.set(def);
+      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(def));
     }
 
     const storedSummary = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SUMMERY);
@@ -114,7 +118,7 @@ export class PlayerCardStateService {
     const currentCard = this.playerCardState();
     if (!currentCard) return;
     const now = Date.now();
-    const currentLoot = currentCard.loot === 'SAME' ? [] : (currentCard.loot || []);
+    const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
     const updatedLoot = currentLoot.map(it => this.isItemIdMatch(it, itemId) ? { ...it, equipped: true, equippedAt: now } : it);
     this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
   }
@@ -122,7 +126,7 @@ export class PlayerCardStateService {
   unequipItem(itemId: string): void {
     const currentCard = this.playerCardState();
     if (!currentCard) return;
-    const currentLoot = currentCard.loot === 'SAME' ? [] : (currentCard.loot || []);
+    const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
     const updatedLoot = currentLoot.map(it => this.isItemIdMatch(it, itemId) ? { ...it, equipped: false, equippedAt: undefined } : it);
     this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
   }
@@ -131,7 +135,7 @@ export class PlayerCardStateService {
     const currentCard = this.playerCardState();
     if (!currentCard) return;
     const now = Date.now();
-    const currentLoot = currentCard.loot === 'SAME' ? [] : (currentCard.loot || []);
+    const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
     const updatedLoot = currentLoot.map(it => {
       if (!this.isItemIdMatch(it, itemId)) return it;
       const equippedNow = (it as any)?.equipped !== false; // default true
@@ -158,7 +162,7 @@ export class PlayerCardStateService {
     const currentCard = this.playerCardState();
     if (!currentCard) return;
     const now = Date.now();
-    const currentSpells = currentCard.spells === 'SAME' ? [] : (currentCard.spells || []);
+    const currentSpells = Array.isArray(currentCard.spells) ? currentCard.spells : [];
     const updatedSpells = currentSpells.map(spell => {
       const currentId = (spell as any).id_suggestion;
       if (currentId !== spellId) return spell;
@@ -181,7 +185,7 @@ export class PlayerCardStateService {
   addItemToInventory(newItem: InventoryItem): void {
     const currentCard = this.playerCardState();
     if (currentCard) {
-      const currentLoot = currentCard.loot === 'SAME' ? [] : (currentCard.loot || []);
+      const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
       const updatedLoot = [...currentLoot, newItem];
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
     }
@@ -190,7 +194,7 @@ export class PlayerCardStateService {
   updateItemInInventory(updatedItem: InventoryItem): void {
     const currentCard = this.playerCardState();
     if (currentCard) {
-      const currentLoot = currentCard.loot === 'SAME' ? [] : (currentCard.loot || []);
+      const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
       // Handle both property names for compatibility
       const updatedItemId = (updatedItem as any).item_id_suggestion || (updatedItem as any).id_suggestion;
 
@@ -206,7 +210,7 @@ export class PlayerCardStateService {
   removeItemFromInventory(itemId: string): void {
     const currentCard = this.playerCardState();
     if (currentCard) {
-      const currentLoot = currentCard.loot === 'SAME' ? [] : (currentCard.loot || []);
+      const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
       const updatedLoot = currentLoot.filter(item => item.item_id_suggestion !== itemId);
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
     }
@@ -215,5 +219,46 @@ export class PlayerCardStateService {
   getProficiencyBonus(level: number): number {
     if (level < 1) return 0;
     return 1 + Math.ceil(level / 4);
+  }
+
+  private createDefaultPlayerCard(): PlayerCard {
+    return {
+      name: '',
+      race: '',
+      class: '',
+      background: '',
+      level: 1,
+      exp: 0,
+      expLog: '',
+      hp: { current: 8, maximum: 8 },
+      hpLog: '',
+      currency: 0,
+      currencyLog: '',
+      chargesLog: '',
+      abilities: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 },
+      skills: {
+        acrobatics: { proficient: false, doubleprof: false },
+        animal_handling: { proficient: false, doubleprof: false },
+        arcana: { proficient: false, doubleprof: false },
+        athletics: { proficient: false, doubleprof: false },
+        deception: { proficient: false, doubleprof: false },
+        history: { proficient: false, doubleprof: false },
+        insight: { proficient: false, doubleprof: false },
+        intimidation: { proficient: false, doubleprof: false },
+        investigation: { proficient: false, doubleprof: false },
+        medicine: { proficient: false, doubleprof: false },
+        nature: { proficient: false, doubleprof: false },
+        perception: { proficient: false, doubleprof: false },
+        performance: { proficient: false, doubleprof: false },
+        persuasion: { proficient: false, doubleprof: false },
+        religion: { proficient: false, doubleprof: false },
+        sleight_of_hand: { proficient: false, doubleprof: false },
+        stealth: { proficient: false, doubleprof: false },
+        survival: { proficient: false, doubleprof: false }
+      },
+      isUpdated: false,
+      loot: [],
+      spells: []
+    };
   }
 }

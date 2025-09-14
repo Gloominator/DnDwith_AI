@@ -70,6 +70,19 @@
   }
 }
 
+[pButton][icon="pi pi-chart-bar"] {
+  background-color: transparent !important;
+  border: 1px solid var(--header-border) !important;
+  color: var(--header-text-secondary) !important;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  &:hover {
+    background-color: var(--header-button-hover-bg) !important;
+    border-color: var(--header-text-secondary) !important;
+  }
+}
+
 [pButton][icon="pi pi-user"] {
   border-radius: 50%;
 }
@@ -107,6 +120,9 @@
     //  display: flex;
     //  height: 100%;
     //}
+  }
+  .usage-drawer .p-drawer-content {
+    padding: 1rem 1.25rem;
   }
 }
 
@@ -219,5 +235,22 @@
       color: var(--header-text-secondary);
       line-height: 1.6;
     }
+  }
+}
+
+.usage-content {
+  color: var(--header-text);
+  .usage-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--header-border);
+    span { color: var(--header-text-secondary); }
+  }
+  .usage-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
   }
 }

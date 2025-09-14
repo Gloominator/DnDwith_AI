@@ -12,4 +12,8 @@ public class ChatRequest {
     // New optional fields for player preferences caching flow
     private Boolean preferencesUpdated;
     private String preferences;
+    // Client source-of-truth snapshot for editor agent
+    private String currentPlayerCard;
+    // Optional adventure summary (frontend uses key "summery")
+    private String summery;
 }

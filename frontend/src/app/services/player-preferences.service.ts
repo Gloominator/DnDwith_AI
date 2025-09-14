@@ -31,7 +31,8 @@ export class PlayerPreferencesService {
 		const clamped = this.clamp(initial);
 		this.preferencesState.set(clamped);
 		this.persist();
-		this.isDirty = clamped.length > 0; // initial sync if anything exists
+		// Do not mark dirty on init; we only send preferences when the user changes them
+		this.isDirty = false;
 	}
 
 	preferences$() {
@@ -44,9 +45,12 @@ export class PlayerPreferencesService {
 
 	setPreferences(next: string): void {
 		const clamped = this.clamp(next || '');
-		this.preferencesState.set(clamped);
-		this.persist();
-		this.isDirty = true; // mark dirty on any change, including clearing
+		// Only mark dirty when the value actually changes
+		if (clamped !== this.preferencesState()) {
+			this.preferencesState.set(clamped);
+			this.persist();
+			this.isDirty = true;
+		}
 	}
 
 	consumeDirtyPayload(): { preferencesUpdated: boolean; preferences: string } | null {

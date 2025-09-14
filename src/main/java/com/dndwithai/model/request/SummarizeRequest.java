@@ -8,4 +8,5 @@ import java.util.List;
 @Data
 public class SummarizeRequest {
     private List<ChatMessage> messages;
+    private String sessionId;
 }

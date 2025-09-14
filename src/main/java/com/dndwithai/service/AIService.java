@@ -2,15 +2,21 @@ package com.dndwithai.service;
 
 import com.dndwithai.config.GeminiConfig;
 import com.dndwithai.model.ChatMessage;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import com.dndwithai.service.llm.LlmRouter;
+import com.dndwithai.service.llm.LlmClient;
+import com.dndwithai.service.llm.LlmRequest;
+import com.dndwithai.service.llm.LlmResponse;
 import lombok.extern.slf4j.Slf4j;
-import okhttp3.*;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Service
@@ -19,32 +25,21 @@ import java.util.List;
 public class AIService {
     
     private final GeminiConfig geminiConfig;
-    private final OkHttpClient okHttpClient;
+    // Transport and provider logic now handled by LLM adapters via LlmRouter
     private final ObjectMapper objectMapper;
+    private final LlmRouter llmRouter;
     
-    public String callChatAI(List<ChatMessage> messages, String sessionId, String cachedPreferences) {
-        log.info("Calling Gemini AI for chat with {} messages, sessionId: {}", messages.size(), sessionId);
-        
-        if (!isApiKeyConfigured()) {
-            log.warn("Gemini API key not configured, returning error message");
-            return getFallbackChatResponse();
-        }
-        
-        try {
-            String systemPrompt = buildChatSystemPrompt(cachedPreferences);
-            String userPrompt = buildChatUserPrompt(messages);
-            String geminiResponse = callGeminiAPI(systemPrompt, userPrompt);
-            
-            // The response should already be a valid JSON string from Gemini
-            return geminiResponse;
-            
-        } catch (Exception e) {
-            log.error("Error calling Gemini API for chat", e);
-            return getFallbackChatResponse();
-        }
-    }
+    // Small helpers reused across request builders
     
-    public String callSummarizeAI(List<ChatMessage> messages) {
+    // Request shaping is now handled by provider adapters
+    // Small helper to reduce repeated API call debug logging (removed unused detailed logger)
+    
+    // Explicit cache tracking (global by composite fingerprint)
+    
+    // Global explicit cache keyed by hash of composite text (constants + preferences)
+    private static final long CACHE_TTL_SECONDS = 30 * 60; // 30m
+    
+    public String callSummarizeAI(String sessionId, List<ChatMessage> messages) {
         log.info("Calling Gemini AI for summary with {} messages", messages.size());
         
         if (!isApiKeyConfigured()) {
@@ -55,9 +50,7 @@ public class AIService {
         try {
             String systemPrompt = buildSummarySystemPrompt();
             String userPrompt = buildSummaryUserPrompt(messages);
-            String geminiResponse = callGeminiAPI(systemPrompt, userPrompt);
-            
-            return geminiResponse;
+            return callGeminiAPIForSummary(sessionId, systemPrompt, userPrompt);
             
         } catch (Exception e) {
             log.error("Error calling Gemini API for summary", e);
@@ -72,229 +65,434 @@ public class AIService {
         return configured;
     }
     
-    private String callGeminiAPI(String systemPrompt, String userPrompt) throws IOException {
-        String requestBody = buildGeminiRequestBody(systemPrompt, userPrompt);
-        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
-        
-        log.info("=== GEMINI API CALL DEBUG ===");
-        log.info("API URL: {}", geminiConfig.getUrl());
-        log.info("Request body length: {}", requestBody.length());
-        log.info("System prompt length: {} chars (cacheable)", systemPrompt.length());
-        log.info("User prompt length: {} chars (dynamic)", userPrompt.length());
-        log.info("Estimated system prompt tokens: ~{}", estimateTokens(systemPrompt));
-        log.info("Estimated user prompt tokens: ~{}", estimateTokens(userPrompt));
-        
-        Request request = new Request.Builder()
-                .url(fullUrl)
-                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
-                .addHeader("Content-Type", "application/json")
-                .build();
-        
-        try (Response response = okHttpClient.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new IOException("Unexpected response code: " + response);
+    
+
+    // ===== New: Two-agent flow helpers =====
+    
+    public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String summary) {
+        try {
+            String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences);
+            String userPrompt = buildNarrativeUserPrompt(messages, summary);
+
+            // Try EXPLICIT cache first (composite: DM guide + preferences)
+            try {
+                LlmClient client = llmRouter.resolve(null, null);
+                String cacheName = client.supportsExplicitCache()
+                        ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
+                        : null;
+                if (cacheName != null && !cacheName.isEmpty()) {
+                    // Log full prompt details (including cached composite) for Narrative agent
+                    dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "EXPLICIT", systemPrompt, userPrompt, cacheName);
+                    return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.0, buildNarrativeResponseSchema(), TokenUsageService.Agent.NARRATIVE);
+                }
+                log.warn("Narrative explicit cache unavailable, falling back to implicit caching path");
+            } catch (Exception ex) {
+                log.error("Failed to use explicit cache for narrative, falling back to implicit path", ex);
             }
-            
-            String responseBody = response.body().string();
-            String extractedContent = extractContentFromGeminiResponse(responseBody);
-            
-            // If extraction returns null (e.g., due to MAX_TOKENS), throw exception to trigger fallback
+
+            // Implicit path with systemInstruction
+            // Log full prompt details for Narrative agent (implicit cache)
+            dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT", systemPrompt, userPrompt, null);
+            LlmClient client = llmRouter.resolve(null, null);
+            var req = LlmRequest.builder()
+                .sessionId(sessionId)
+                .systemPrompt(systemPrompt)
+                .userPrompt(userPrompt)
+                .temperature(1.0)
+                .maxOutputTokens(safeMaxOutputTokensForChat())
+                .responseSchema(buildNarrativeResponseSchema())
+                .mimeJson(true)
+                .agent(TokenUsageService.Agent.NARRATIVE)
+                .build();
+            LlmResponse llmResp;
+            try {
+                llmResp = client.generate(req);
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            String extractedContent = llmResp.getText();
             if (extractedContent == null) {
                 throw new RuntimeException("Gemini response was truncated or empty");
             }
-            
             return extractedContent;
+        } catch (Exception e) {
+            log.error("Error calling narrative AI", e);
+            // Minimal fallback JSON (no edit request)
+            return "{\n  \"message\": \"⚠️ Connection error with the DM. Please try again later.\"\n}";
         }
+    }
+
+    public String callCharacterEditorAI(String sessionId, String currentPlayerCardJson, String editRequestText, String summary) {
+        try {
+            String systemPrompt = buildEditorSystemPrompt();
+            String userPrompt = buildEditorUserPrompt(currentPlayerCardJson, editRequestText, summary);
+
+            // Try EXPLICIT cache first (guidelines block, no response schema)
+            try {
+                LlmClient client = llmRouter.resolve(null, null);
+                String cacheName = client.supportsExplicitCache()
+                        ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
+                        : null;
+                if (cacheName != null && !cacheName.isEmpty()) {
+                    // Log full prompt details (including cached composite) for Editor agent
+                    dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "EXPLICIT", systemPrompt, userPrompt, cacheName);
+                    return callGeminiAPIWithCacheEditor(sessionId, cacheName, userPrompt);
+                }
+                log.warn("Editor explicit cache unavailable, falling back to implicit caching path");
+            } catch (Exception ex) {
+                log.error("Failed to use explicit cache for editor, falling back to implicit path", ex);
+            }
+
+            // Implicit path with systemInstruction (no response schema)
+            // Log full prompt details for Editor agent (implicit cache)
+            dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "IMPLICIT", systemPrompt, userPrompt, null);
+            LlmClient client = llmRouter.resolve(null, null);
+            var req = LlmRequest.builder()
+                .sessionId(sessionId)
+                .systemPrompt(systemPrompt)
+                .userPrompt(userPrompt)
+                .temperature(0.5)
+                .maxOutputTokens(8000)
+                .mimeJson(true)
+                .agent(TokenUsageService.Agent.EDITOR)
+                .build();
+            LlmResponse llmResp;
+            try {
+                llmResp = client.generate(req);
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            String extractedContent = llmResp.getText();
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini response was truncated or empty");
+            }
+            return extractedContent;
+        } catch (Exception e) {
+            log.error("Error calling character editor AI", e);
+            // Return minimal valid delta indicating no change
+            return "{\n  \"playerCard\": null\n}";
+        }
+    }
+
+    public String callEditorRepair(String sessionId, String currentPlayerCardJson, String editRequestText, String summary, String appliedPortionJson, String brokenTail, String errorSummary) {
+        try {
+            String systemPrompt = buildEditorSystemPrompt();
+            String baseUser = buildEditorUserPrompt(currentPlayerCardJson, editRequestText, summary);
+
+            StringBuilder repairUser = new StringBuilder();
+            repairUser.append("Context (same as editor call):\n");
+            repairUser.append(baseUser).append("\n---\n");
+            repairUser.append("Applied portion (already applied — do not repeat or overwrite):\n");
+            repairUser.append(appliedPortionJson == null ? "{\"playerCard\": null, \"playerCardDelta\": null}" : appliedPortionJson).append("\n");
+            repairUser.append("=== BROKEN PART STARTS HERE ===\n");
+            repairUser.append(brokenTail == null ? "" : brokenTail).append("\n---\n");
+            repairUser.append("Diagnostics: ");
+            repairUser.append(errorSummary == null ? "unknown" : errorSummary).append("\n\n");
+
+            repairUser.append("TASK:\n");
+            repairUser.append("Return one valid JSON object that follows the editor schema. The content ABOVE the separator has already been applied. ");
+            repairUser.append("Output ONLY the missing edits that were not applied yet. Do not repeat or modify previously applied entries. ");
+            repairUser.append("For arrays (lootUpsert/spellsUpsert), include only the additional objects that were cut off. ");
+            repairUser.append("For scalar fields, include only keys that were missing. If nothing is left to add, return {\"playerCard\": null, \"playerCardDelta\": null}. ");
+            repairUser.append("Respond with JSON only — no prose, no code fences.\n");
+
+            // Deterministic, strict JSON output
+            LlmClient client = llmRouter.resolve(null, null);
+            var req = LlmRequest.builder()
+                .sessionId(sessionId)
+                .systemPrompt(systemPrompt)
+                .userPrompt(repairUser.toString())
+                .temperature(0.0)
+                .maxOutputTokens(8000)
+                .mimeJson(true)
+                .agent(TokenUsageService.Agent.EDITOR)
+                .build();
+            LlmResponse llmResp;
+            try {
+                llmResp = client.generate(req);
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            String extractedContent = llmResp.getText();
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini repair response was truncated or empty");
+            }
+            return extractedContent;
+        } catch (Exception e) {
+            log.error("Error calling editor repair AI", e);
+            return "{\n  \"playerCard\": null, \n  \"playerCardDelta\": null\n}";
+        }
+    }
+
+    private String callGeminiAPIForSummary(String sessionId, String systemPrompt, String userPrompt) throws IOException {
+        LlmClient client = llmRouter.resolve(null, null);
+        var req = LlmRequest.builder()
+            .sessionId(sessionId)
+            .systemPrompt(systemPrompt)
+            .userPrompt(userPrompt)
+            .temperature(0.3)
+            .maxOutputTokens(safeMaxOutputTokensForSummary())
+            .responseSchema(buildSummaryResponseSchema())
+            .mimeJson(true)
+            .agent(TokenUsageService.Agent.SUMMARY)
+            .build();
+        LlmResponse llmResp;
+        try {
+            llmResp = client.generate(req);
+        } catch (Exception e) {
+            throw new IOException(e);
+        }
+        String extractedContent = llmResp.getText();
+        if (extractedContent == null) {
+            throw new RuntimeException("Gemini response was truncated or empty");
+        }
+        return extractedContent;
+    }
+
+    // postJsonWithRetries moved to GeminiClient (no semantics change)
+
+    
+
+    // Editor-specific explicit cache call with capped maxOutputTokens=8000
+    private String callGeminiAPIWithCacheEditor(String sessionId, String cachedContentName, String userPrompt) throws IOException {
+        LlmClient client = llmRouter.resolve(null, null);
+        var req = LlmRequest.builder()
+            .sessionId(sessionId)
+            .userPrompt(userPrompt)
+            .temperature(0.2)
+            .maxOutputTokens(8000)
+            .cachedContentName(cachedContentName)
+            .mimeJson(true)
+            .agent(TokenUsageService.Agent.EDITOR)
+            .build();
+        LlmResponse llmResp;
+        try {
+            llmResp = client.generate(req);
+        } catch (Exception e) {
+            throw new IOException(e);
+        }
+        String extractedContent = llmResp.getText();
+        if (extractedContent == null) {
+            throw new RuntimeException("Gemini response was truncated or empty");
+        }
+        return extractedContent;
+    }
+
+    private String callGeminiAPIWithCacheAndSchema(String sessionId, String cachedContentName, String userPrompt, double temperature, JsonNode responseSchema, TokenUsageService.Agent agent) throws IOException {
+        LlmClient client = llmRouter.resolve(null, null);
+        var req = LlmRequest.builder()
+            .sessionId(sessionId)
+            .userPrompt(userPrompt)
+            .temperature(temperature)
+            .maxOutputTokens(safeMaxOutputTokensForChat())
+            .responseSchema(responseSchema)
+            .cachedContentName(cachedContentName)
+            .mimeJson(true)
+            .agent(agent)
+            .build();
+        LlmResponse llmResp;
+        try {
+            llmResp = client.generate(req);
+        } catch (Exception e) {
+            throw new IOException(e);
+        }
+        String extractedContent = llmResp.getText();
+        if (extractedContent == null) {
+            throw new RuntimeException("Gemini response was truncated or empty");
+        }
+        return extractedContent;
     }
     
     private String callGeminiAPIWithTemperature(String systemPrompt, String userPrompt, double temperature) throws IOException {
-        String requestBody = buildGeminiRequestBody(systemPrompt, userPrompt, temperature);
-        String fullUrl = geminiConfig.getUrl() + "?key=" + geminiConfig.getKey();
-
-        Request request = new Request.Builder()
-                .url(fullUrl)
-                .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
-                .addHeader("Content-Type", "application/json")
-                .build();
-
-        try (Response response = okHttpClient.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new IOException("Unexpected response code: " + response);
-            }
-
-            String responseBody = response.body().string();
-            String extractedContent = extractContentFromGeminiResponse(responseBody);
-            if (extractedContent == null) {
-                throw new RuntimeException("Gemini response was truncated or empty");
-            }
-            return extractedContent;
+        LlmClient client = llmRouter.resolve(null, null);
+        var req = LlmRequest.builder()
+            .sessionId(null)
+            .systemPrompt(systemPrompt)
+            .userPrompt(userPrompt)
+            .temperature(temperature)
+            .maxOutputTokens(safeMaxOutputTokensForChat())
+            .mimeJson(false)
+            .build();
+        LlmResponse llmResp;
+        try {
+            llmResp = client.generate(req);
+        } catch (Exception e) {
+            throw new IOException(e);
         }
+        String extractedContent = llmResp.getText();
+        if (extractedContent == null) {
+            throw new RuntimeException("Gemini response was truncated or empty");
+        }
+        return extractedContent;
     }
 
-    private String buildGeminiRequestBody(String systemPrompt, String userPrompt) throws JsonProcessingException {
-        // Gemini API request format optimized for implicit caching
-        // Keep static content (system prompts) first for better cache hits
-        var requestBody = objectMapper.createObjectNode();
-        var contents = objectMapper.createArrayNode();
-        
-        // System instruction (cached part)
-        var systemInstruction = objectMapper.createObjectNode();
-        var systemParts = objectMapper.createArrayNode();
-        var systemPart = objectMapper.createObjectNode();
-        systemPart.put("text", systemPrompt);
-        systemParts.add(systemPart);
-        systemInstruction.set("parts", systemParts);
-        requestBody.set("systemInstruction", systemInstruction);
-        
-        // User message (dynamic part)
-        var userContent = objectMapper.createObjectNode();
-        var userParts = objectMapper.createArrayNode();
-        var userPart = objectMapper.createObjectNode();
-        userPart.put("text", userPrompt);
-        userParts.add(userPart);
-        userContent.set("parts", userParts);
-        userContent.put("role", "user");
-        contents.add(userContent);
-        
-        requestBody.set("contents", contents);
-        
-        // Add generation config for better D&D responses
-        var generationConfig = objectMapper.createObjectNode();
-        generationConfig.put("temperature", 0.8);
-        generationConfig.put("maxOutputTokens", 16000); // Increased for rich D&D storytelling (+4000 from 12000)
-        requestBody.set("generationConfig", generationConfig);
-        
-        return objectMapper.writeValueAsString(requestBody);
-    }
-
-    private String buildGeminiRequestBody(String systemPrompt, String userPrompt, double temperature) throws JsonProcessingException {
-        // Same as default builder but with configurable temperature
-        var requestBody = objectMapper.createObjectNode();
-        var contents = objectMapper.createArrayNode();
-
-        var systemInstruction = objectMapper.createObjectNode();
-        var systemParts = objectMapper.createArrayNode();
-        var systemPart = objectMapper.createObjectNode();
-        systemPart.put("text", systemPrompt);
-        systemParts.add(systemPart);
-        systemInstruction.set("parts", systemParts);
-        requestBody.set("systemInstruction", systemInstruction);
-
-        var userContent = objectMapper.createObjectNode();
-        var userParts = objectMapper.createArrayNode();
-        var userPart = objectMapper.createObjectNode();
-        userPart.put("text", userPrompt);
-        userParts.add(userPart);
-        userContent.set("parts", userParts);
-        userContent.put("role", "user");
-        contents.add(userContent);
-
-        requestBody.set("contents", contents);
-
-        var generationConfig = objectMapper.createObjectNode();
-        generationConfig.put("temperature", temperature);
-        generationConfig.put("maxOutputTokens", 16000);
-        requestBody.set("generationConfig", generationConfig);
-
-        return objectMapper.writeValueAsString(requestBody);
-    }
     
-    private String extractContentFromGeminiResponse(String responseBody) throws JsonProcessingException {
-        log.debug("Extracting content from Gemini response, body length: {}", responseBody.length());
-        
-        JsonNode responseJson = objectMapper.readTree(responseBody);
-        
-        // Extract and log detailed token usage information including cache metrics
-        JsonNode usageMetadata = responseJson.get("usageMetadata");
-        if (usageMetadata != null) {
-            int promptTokenCount = usageMetadata.path("promptTokenCount").asInt(0);
-            int candidatesTokenCount = usageMetadata.path("candidatesTokenCount").asInt(0);
-            int totalTokenCount = usageMetadata.path("totalTokenCount").asInt(0);
-            
-            // Check for cached content tokens (Gemini 2.5 Flash provides this info)
-            int cachedContentTokenCount = usageMetadata.path("cachedContentTokenCount").asInt(0);
-            
-            log.info("=== DETAILED TOKEN USAGE ===");
-            log.info("Prompt tokens: {} (system + user input)", promptTokenCount);
-            log.info("Response tokens: {} (AI output)", candidatesTokenCount);
-            log.info("Total tokens: {} (billable)", totalTokenCount);
-            
-            if (cachedContentTokenCount > 0) {
-                // Actual cached tokens detected
-                int uncachedPromptTokens = promptTokenCount - cachedContentTokenCount;
-                double actualSavings = cachedContentTokenCount * 0.75; // 75% discount on cached tokens
-                double fullCostWouldBe = totalTokenCount + actualSavings;
-                double savingsPercentage = (actualSavings / fullCostWouldBe) * 100;
-                
-                log.info("✅ CACHE HIT DETECTED!");
-                log.info("Cached tokens: {} (75% discount applied)", cachedContentTokenCount);
-                log.info("Uncached prompt tokens: {}", uncachedPromptTokens);
-                log.info("Actual savings: %.1f tokens (%.1f%% of total cost)", actualSavings, savingsPercentage);
-                log.info("Cost without cache: %.1f tokens vs Current cost: {} tokens", fullCostWouldBe, totalTokenCount);
-            } else {
-                // No cache detected - estimate what could be cached
-                log.info("❌ NO CACHE DETECTED");
-                
-                // Estimate system prompt size (our system prompts are ~1800-2000 tokens)
-                int estimatedSystemTokens = Math.min(promptTokenCount, 2000);
-                double potentialSavings = estimatedSystemTokens * 0.75;
-                
-                log.info("Estimated system prompt tokens: {} (could be cached)", estimatedSystemTokens);
-                log.info("Potential savings with caching: %.1f tokens", potentialSavings);
-                log.info("💡 TIP: Identical system prompts should auto-cache on subsequent requests");
-            }
-            
-            // Track cache performance over time
-            logCachePerformanceMetrics(cachedContentTokenCount, promptTokenCount, totalTokenCount);
-            
-        } else {
-            log.debug("No token usage metadata found in response");
-        }
-        
-        JsonNode candidates = responseJson.get("candidates");
-        
-        if (candidates != null && candidates.isArray() && candidates.size() > 0) {
-            JsonNode firstCandidate = candidates.get(0);
-            
-            // Check for finish reason that might indicate truncation
-            JsonNode finishReason = firstCandidate.get("finishReason");
-            if (finishReason != null) {
-                String reason = finishReason.asText();
-                log.debug("Gemini finish reason: {}", reason);
-                if ("MAX_TOKENS".equals(reason)) {
-                    log.warn("Gemini response was truncated due to token limit - returning fallback");
-                    // When MAX_TOKENS is hit, Gemini often returns empty content
-                    // Return null so the calling method can use its fallback response
-                    return null;
-                }
-            }
-            
-            JsonNode content = firstCandidate.get("content");
-            if (content != null) {
-                JsonNode parts = content.get("parts");
-                if (parts != null && parts.isArray() && parts.size() > 0) {
-                    JsonNode firstPart = parts.get(0);
-                    JsonNode text = firstPart.get("text");
-                    if (text != null) {
-                        String extractedText = text.asText().trim();
-                        log.debug("Extracted text length: {}", extractedText.length());
-                        log.debug("Extracted text starts with: {}", extractedText.substring(0, Math.min(50, extractedText.length())));
-                        log.debug("Extracted text ends with: {}", extractedText.substring(Math.max(0, extractedText.length() - 50)));
-                        return extractedText;
-                    }
-                } else {
-                    log.warn("Gemini response content has no parts - likely truncated");
-                }
-            } else {
-                log.warn("Gemini response has no content - likely truncated");
-            }
-        }
-        
-        log.error("Failed to extract content from Gemini response: {}", responseBody);
-        return null; // Return null instead of throwing exception
+
+    // Legacy request body builders removed (handled in Gemini adapter)
+
+    private int safeMaxOutputTokensForChat() {
+        Integer legacy = geminiConfig.getMaxOutputTokens();
+        Integer specific = geminiConfig.getMaxOutputTokensChat();
+        int base = (specific != null && specific > 0) ? specific : 1200;
+        int upperBound = (legacy != null && legacy > 0) ? Math.min(legacy, 12000) : 12000;
+        return Math.min(base, upperBound);
     }
+
+    private int safeMaxOutputTokensForSummary() {
+        Integer legacy = geminiConfig.getMaxOutputTokens();
+        Integer specific = geminiConfig.getMaxOutputTokensSummary();
+        int base = (specific != null && specific > 0) ? specific : 2000;
+        int upperBound = (legacy != null && legacy > 0) ? Math.min(legacy, 12000) : 12000;
+        return Math.min(base, upperBound);
+    }
+
+    private JsonNode buildNarrativeResponseSchema() {
+        var schema = objectMapper.createObjectNode();
+        schema.put("type", "OBJECT");
+
+        var required = objectMapper.createArrayNode();
+        required.add("message");
+        schema.set("required", required);
+
+        var properties = objectMapper.createObjectNode();
+        var message = objectMapper.createObjectNode();
+        message.put("type", "STRING");
+        properties.set("message", message);
+
+        var editRequest = objectMapper.createObjectNode();
+        editRequest.put("type", "STRING");
+        properties.set("editRequest", editRequest);
+
+        schema.set("properties", properties);
+        return schema;
+    }
+
     
-    // Cached system prompt for D&D chat (static content) with optional cached player preferences
+
+    private JsonNode buildSummaryResponseSchema() {
+        var schema = objectMapper.createObjectNode();
+        schema.put("type", "OBJECT");
+
+        var properties = objectMapper.createObjectNode();
+        var summery = objectMapper.createObjectNode();
+        summery.put("type", "OBJECT");
+
+        var req = objectMapper.createArrayNode();
+        req.add("adventureHistory");
+        req.add("keyRelationships");
+        req.add("importantDecisions");
+        summery.set("required", req);
+
+        var sProps = objectMapper.createObjectNode();
+        var strType = objectMapper.createObjectNode();
+        strType.put("type", "STRING");
+        sProps.set("adventureHistory", strType);
+        sProps.set("keyRelationships", strType);
+        sProps.set("importantDecisions", strType);
+        summery.set("properties", sProps);
+
+        properties.set("summery", summery);
+        schema.set("properties", properties);
+
+        var required = objectMapper.createArrayNode();
+        required.add("summery");
+        schema.set("required", required);
+        return schema;
+    }
+
+    private String buildNarrativeSystemPrompt(String cachedPreferences) {
+        StringBuilder prompt = new StringBuilder();
+
+        prompt.append("You are a Dungeon Master (DM). Produce narrative and a character sheet editRequest.\n\n");
+        prompt.append("CRITICAL: OUTPUT FORMAT:\n");
+        prompt.append("- !!!Return a JSON object with fields: 'message' (string) and 'editRequest' (string)!!!\n");
+        prompt.append("- message: ≤ 180 words; no meta/policy.\n\n");
+
+        prompt.append("EDIT REQUEST:\n");
+        prompt.append("- 'editRequest' must be a short natural-language instruction list to the Editor.\n");
+        prompt.append("- Use concise sentences. E.g: 'Add a dagger and leather armor. Set HP to 9.'\n");
+        prompt.append("- If your request is unusual, add details in edit request - the editor doesn't have the context that you have\n");
+        prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
+        prompt.append("- If you described any mechanical change (hp/exp/currency updates, skill/ability proficiency changes, inventory or spellbook changes, charges used), you MUST include an 'editRequest' that exactly lists those changes.\n");
+        
+
+        
+
+        if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
+            prompt.append("PLAYER PREFERENCES:\n");
+            prompt.append(cachedPreferences).append("\n\n");
+        }
+
+        prompt.append("Behavior: Ask only targeted follow-ups during character creation.\n");
+        return prompt.toString();
+    }
+
+    private String buildNarrativeUserPrompt(List<ChatMessage> messages, String summary) {
+        StringBuilder sb = new StringBuilder();
+        if (summary != null && !summary.isEmpty()) {
+            sb.append("Session summary:\n");
+            sb.append(summary).append("\n---\n");
+        }
+        sb.append("Recent messages:\n");
+        int maxMessages = 8;
+        List<ChatMessage> recent = messages.size() > maxMessages ? messages.subList(messages.size() - maxMessages, messages.size()) : messages;
+        for (ChatMessage m : recent) {
+            sb.append(m.getRole()).append(": ").append(m.getContent()).append("\n");
+        }
+        return sb.toString();
+    }
+
+    private String buildEditorSystemPrompt() {
+        StringBuilder prompt = new StringBuilder();
+        prompt.append("You are a character sheet editor.\n");
+        prompt.append("Your task is to apply the EDIT REQUEST to the current playerCard.\n");
+        prompt.append("Carefully read JSON schema and current player card, look at recent chat history and see if we applied the recent changes in chat. \n");
+        prompt.append("Apply the EDIT REQUEST and/or unapplied changes or if no valid changes, return {\"playerCard\": null}.\n");
+        prompt.append("\nCRITICAL: INVENTORY AND SPELLBOOK CHANGES MUST USE DELTAS\n");
+        prompt.append("- Unless adding a new object, Do NOT return full arrays for playerCard.loot or playerCard.spells.\n");
+        prompt.append("- Instead, use top-level 'playerCardDelta' with: lootUpsert[], lootDeleteIds[], spellsUpsert[], spellsDeleteIds[].\n");
+        prompt.append("- Upsert rule: if id exists (case-insensitive), replace that object entirely; if not, add it.\n");
+        prompt.append("- Delete rule: only remove entries whose ids are listed in *DeleteIds.\n");
+        prompt.append("- Unmentioned entries remain unchanged.\n");
+        prompt.append("- Loot id: item_id_suggestion (required). Spell id: id_suggestion (required).\n");
+        prompt.append("- All id matching is case-insensitive; trim whitespace.\n");
+        prompt.append("\nExamples:\n");
+        prompt.append("{\n  \"message\": \"You find a longsword.\",\n  \"playerCard\": null,\n  \"playerCardDelta\": {\n    \"lootUpsert\": [{ \"item_id_suggestion\": \"longsword_001\", \"name\": \"Longsword\", \"type\": \"WEAPON\", \"quantity\": 1, \"template\": \"{{name}} {{attack_stat}} deals {{damage_1}}.\", \"properties\": { \"effects\": [ { \"id\": \"attack_stat\", \"type\": \"ATTACK_STAT\", \"properties\": { \"attackStat\": \"str\" } }, { \"id\": \"damage_1\", \"type\": \"DAMAGE\", \"properties\": { \"dice\": \"1d8\", \"damageType\": \"slashing\" } } ] } }],\n    \"lootDeleteIds\": [],\n    \"spellsUpsert\": [],\n    \"spellsDeleteIds\": []\n  }\n}\n");
+        prompt.append("{\n  \"message\": \"Drop the broken dagger.\",\n  \"playerCard\": null,\n  \"playerCardDelta\": { \"lootUpsert\": [], \"lootDeleteIds\": [\"broken_dagger\"], \"spellsUpsert\": [], \"spellsDeleteIds\": [] }\n}\n");
+        // Append legacy JSON schema prompt (with examples) from the chat system prompt so the Editor has full authoritative guidance
+        try {
+            String legacy = buildChatSystemPrompt(null);
+            int start = legacy.indexOf("CRITICAL OUTPUT REQUIREMENT:");
+            if (start >= 0) {
+                prompt.append("\n");
+                prompt.append(legacy.substring(start));
+            }
+        } catch (Exception ignored) {}
+        return prompt.toString();
+    }
+
+    private String buildEditorUserPrompt(String currentPlayerCardJson, String editRequestText, String summary) {
+        StringBuilder sb = new StringBuilder();
+        if (summary != null && !summary.isEmpty()) {
+            sb.append("Session summary:\n").append(summary).append("\n---\n");
+        }
+        sb.append("CURRENT PLAYER CARD (JSON):\n");
+        sb.append(currentPlayerCardJson == null ? "{}" : currentPlayerCardJson).append("\n---\n");
+        sb.append("EDIT REQUEST (natural language):\n");
+        sb.append(editRequestText == null ? "none" : editRequestText).append("\n");
+        sb.append("Include concise descriptions, types, templates, and effects when relevant.\n");
+        return sb.toString();
+    }
+
+    
+
+    
+    // Response extraction is handled by provider adapters
+
+    // Per-agent usage recording is handled inside adapters
+    
+    // System prompt for D&D chat
+    // If cachedPreferences is null -> constants only (stable). If provided -> used for composite cached content building.
     private String buildChatSystemPrompt(String cachedPreferences) {
         StringBuilder prompt = new StringBuilder();
         
@@ -302,6 +500,11 @@ public class AIService {
         prompt.append("Your primary goal is to create an immersive and engaging experience. ");
         prompt.append("Don't break character unless requested. ");
         prompt.append("Drive the story forward. \n\n");
+
+        // Conciseness and pacing
+        prompt.append("Keep the 'message' concise: under 180 words unless asked for detail. ");
+        prompt.append("Avoid lists/tables unless explicitly requested. ");
+        prompt.append("During character creation, ask only 3-4 targeted questions per turn.\n\n");
 
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
             prompt.append("PLAYER PREFERENCES (override narrative guidance; do not override JSON schema):\n");
@@ -330,28 +533,19 @@ public class AIService {
         // Full JSON rules: JSON_GENERATION + FORMAT_JSON_RESPONSE (moved from frontend)
         prompt.append("""
 CRITICAL OUTPUT REQUIREMENT:
-Your entire response MUST be a single, stringified JSON object.
-This means your output is a plain string that starts with `{` and end with `}` ready to be parsed by a JSON parser.
-- NO MARKDOWN OR EXTRA TEXT: Do NOT wrap the JSON string in markdown blocks (like ```json) Do NOT add any text, comments, or explanations before or after the JSON string.
-VALIDATION: The first character of your output must be `{` and the last must be `}` All property names and string values inside the JSON MUST be enclosed in double quotes.
-CRITICAL OUTPUT REQUIREMENT:
+
 Your entire response MUST be a single, stringified JSON object ready to be parsed.
 - Your output must start with "{" and end with "}".
 - Do not wrap the JSON in markdown blocks or add any text outside the JSON object.
 - All property names and string values inside the JSON MUST be enclosed in double quotes.
 
 JSON SCHEMA:
-You MUST adhere strictly to the schema below. Pay close attention to the new 'effects' system for both loot and spells.
+You MUST adhere strictly to the schema below. Pay close attention to the'effects' system for both loot and spells.
 
-To determine if the inventory (playerCard.loot) or spellbook (playerCard.spells) state needs modification, you will analyze ONLY TWO MESSAGES:
-the very last "user message" and your own "assistant" message that immediately precedes it.
-IGNORE ALL OLDER MESSAGES for inventory (playerCard.loot) or spellbook (playerCard.spells) changes. Any requests or events from before the last two messages are considered
-COMPLETED for modifying inventory (playerCard.loot) or spellbook (playerCard.spells). Use them for narrative context only.
-- If the player's inventory (playerCard.loot) or spellbook (playerCard.spells) has NOT changed in any way during this turn,
-you MUST return the string "SAME" for that field. Example: "loot":"SAME".
-- If the inventory or spellbook HAS changed, you MUST return the complete, new, updated array for that field.
-- Before changing currency,hp,exp you MUST check the corresponding log fields and reconsider if they make sense narratively or hallucinations?
-- When changing currency, hp, or exp, you MUST update the corresponding log fields. 5 entries in one log field only, newest-first, line separated.
+
+
+- If a field did not change this turn, omit it from playerCard.
+- If a field changed, include it with the updated value. For collections like loot/spells, include the complete updated array for that field when it changes.
 
 CHANGING HP,EXP,CURRENCY RULES (CRITICAL):
 - Before you change hp,exp,currency check the corresponding Log variable (hpLog,expLog,currencyLog) = if you see the same amount,date and place, it means you're creating a duplicating, so cancel creating it.
@@ -370,6 +564,7 @@ EFFECT SYSTEM GUIDELINES:
 - AC base selection: collect all ARMOR_CLASS with isMainArmor=true from equipped items and passive spells; validate with noArmorOnly/shieldAllowed; compute base via acValue + allowed ability mods per caps; choose the single highest base (do not stack bases).
 - Flat AC bonuses: ARMOR_CLASS with isMainArmor=false stack additively; BUFF_STAT(stat:"ac") also stacks.
 - Ability caps semantics: 0 = ignore that ability; > 0 = apply the modifier with positives clamped to the cap and negatives fully applied.
+- ARMOR_CLASS ability cap fields: use maxDexBonus, maxConBonus, maxWisBonus; 0 turns that ability's bonus OFF; a positive number limits how much positive bonus is added (99 is unlim)
 - DAMAGE effects: you may enter multiple dice separated by commas for multiple separate hits (e.g., Magic Missile). Upcasting can either add dice into the same roll or as separate rolls using slotScaling.separateRoll=true. If a damageType is set, do not write the word "damage" in the template; the UI will append it once in chat.
 - Level scaling steps for DAMAGE also support ability bonuses: { "level": N, "addAbilityMod": "str|dex|con|int|wis|cha", "applyTo": "first|each" }. The bonus is added after dice are rolled, is not doubled on critical hits, is ignored if the modifier is 0, and works for both spells and items. applyTo defaults to first.
 - Charges system (items and spells): use a CHARGES effect to track limited uses and cooldown-like resources (e.g., Ki Points, Rage uses, Lay on Hands pool). Properties: label, resetCondition (short_rest|long_rest|custom), and a mode that computes the max: fixed(max), linear(baseAtLevel1 + perLevel), multiplier(multiplier × level), table(steps[]; supports "unlimited"), ability_mod(ability + min + cap), or proficiency(profMultiplier + profBonus). State is per-effect chargesUsed and is shared within the same loot entry. UI: checkboxes when max ≤ 10, small counter when > 10; "unlimited" shows as text.
@@ -459,39 +654,147 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
 - Bonuses aren’t automatic; include explicit effects like MAGIC_BONUS.
 - Spell slots: a picker is shown at cast time and only affects effects that declare slot scaling.
 - Scaling is embedded per DAMAGE/HEALING effect via slotScaling.perSlotDice and levelScaling steps. You may use slotScaling.separateRoll to add extra separate rolls when upcasting.
-- Features: use type "ABILITY", isPassive=true, level -1, omit castType. Combat spells must set isPassive=false and castType "attack_roll" or "save_throw"; use "utility" only for non-combat effects.
+- Features: use type "ABILITY", level -1, omit castType. Active abilities/spells must set isPassive=false and castType "attack_roll" or "save_throw"; use "utility" only for non-combat effects.
 - Ability keys and damage types are lowercase everywhere.
 - If a DAMAGE effect has a damageType, do not write the word "damage" in the template; the UI appends it once in chat.
 
 {
   "playerCard": {
     "hp": { "current": "number", "maximum": "number" },
-    "hpLog": "string",
-    "currency": "number",
-    "currencyLog": "string",
-    "chargesLog": "string",
+    "hpLog": "string", // "14->9; goblin spear hit; March 14 11:15; Neverwinter Road"
+    "currency": "number", // keep track of player gold here
+    "currencyLog": "string", // "100g->50g; bought healing potion; October 14 11:15; Neverwinter Alchemist Shop"
+    "chargesLog": "string", // "Ki 3->2; used Flurry of Blows; October 14 11:15; Neverwinter Monastery"
     "name": "string",
     "race": "string",
     "class": "string",
     "level": "number",
-    "exp": "number",
-    "expLog": "string",
-    "skills": { ... },
+    "exp": "number",      
+    "expLog": "string", // "200->250; completed side quest; June 14 12:40; Blacklake District"
+      
+    "skills": {
+      "acrobatics": { "proficient": "boolean", "doubleprof": "boolean" },
+      "animal_handling": { "proficient": "boolean", "doubleprof": "boolean" },
+      "arcana": { "proficient": "boolean", "doubleprof": "boolean" },
+      "athletics": { "proficient": "boolean", "doubleprof": "boolean" },
+      "deception": { "proficient": "boolean", "doubleprof": "boolean" },
+      "history": { "proficient": "boolean", "doubleprof": "boolean" },
+      "insight": { "proficient": "boolean", "doubleprof": "boolean" },
+      "intimidation": { "proficient": "boolean", "doubleprof": "boolean" },
+      "investigation": { "proficient": "boolean", "doubleprof": "boolean" },
+      "medicine": { "proficient": "boolean", "doubleprof": "boolean" },
+      "nature": { "proficient": "boolean", "doubleprof": "boolean" },
+      "perception": { "proficient": "boolean", "doubleprof": "boolean" },
+      "performance": { "proficient": "boolean", "doubleprof": "boolean" },
+      "persuasion": { "proficient": "boolean", "doubleprof": "boolean" },
+      "religion": { "proficient": "boolean", "doubleprof": "boolean" },
+      "sleight_of_hand": { "proficient": "boolean", "doubleprof": "boolean" },
+      "stealth": { "proficient": "boolean", "doubleprof": "boolean" },
+      "survival": { "proficient": "boolean", "doubleprof": "boolean" }
+    },
     "abilities": { "str": "number", "dex": "number", "con": "number", "int": "number", "wis": "number", "cha": "number" },
-    "notes": "string",
     "isUpdated": "boolean",
-    "loot": [ { ... effect schema as above ... } ],
-    "spells": [ { ... effect schema as above ... } ]
+
+    "loot": [
+      {
+        "item_id_suggestion": "string", // unique identifier like "longsword_1"
+        "name": "string", // display name like "Longsword"
+        "type": "string", // WEAPON, ARMOR, CONSUMABLE, MISC_ITEM, OTHER, SHIELD, ACCESSORY, AMMUNITION
+        "description": "string", // flavor description
+        "quantity": "number",
+        "template": "string", // Template for display with effect placeholders. For weapons use format: "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg"
+        "properties": {
+          "effects": [
+            {
+              "id": "string", // Must match template placeholders! Examples: "d20_roll", "proficiency", "attack_stat", "weapon_damage"
+              "name": "string", // Human-readable name like "Attack Stat" or "Slashing Damage"
+              "type": "DAMAGE | HEALING | GREAT_WEAPON_FIGHTING | ARMOR_CLASS | ATTACK_STAT | MAGIC_BONUS | D20_ROLL | PROFICIENCY | ELEMENTAL_ADEPT | GREAT_WEAPON_MASTER | SHARPSHOOTER | CHARGES",
+              "properties": {
+                DAMAGE: { "dice": "1d8+2" | "1d4+1, 1d4+1, 1d4+1", "damageType": "slashing|fire|...",
+                          "slotScaling": { "perSlotDice": "1d8", "separateRoll": false },
+                          "levelScaling": [{ "level": 5, "addDice": "1d8" } | { "level": 11, "addCount": 1, "separateRoll": true }] }
+                HEALING: { "healAmount": "2d4+2" }
+                ARMOR_CLASS: { "acValue": 15, "maxDexBonus": 2, "maxConBonus": 0, "maxWisBonus": 0 }
+                ATTACK_STAT: { "attackStat": "str" }
+                MAGIC_BONUS: { "bonus": 1 }
+                STATIC_TEXT: { "text": "glows with magical light" }
+                CONDITIONAL_EFFECT: { "condition": "on critical hit", "effect": "target catches fire" }
+                D20_ROLL: { "dice": "1d20" }
+                  "shieldAllowed": true,
+                  "isMainArmor": true  // true = base AC formula candidate; false = flat AC bonus that stacks
+                }
+                CHARGES: { "label": "Uses", "resetCondition": "long_rest", "mode": "fixed", "max": 3 }
+              },
+              "isSystemEffect": "boolean", // true for ARMOR_CLASS only; these don't appear in preview but affect mechanics
+              "order": "number" // for ordering in display (1, 2, 3...)
+            }
+          ]
+        }
+      }
+    ],
+
+    "spells": [
+      {
+        "id_suggestion": "string",
+        "name": "string",
+        "type": "SPELL | ABILITY",
+        "description": "string", // 100 characters max
+        "level": "number", // base spell level; 0 for cantrips; -1 for passive ABILITY features
+        "isPassive": "boolean", // passive spells have no cast button
+        "castType": "attack_roll | save_throw | utility | null", // absent or null for passive
+        "template": "string", // Template like "{{name}} deals {{fire_damage}} to targets within {{range}}"
+        "effects": [
+          {
+            "id": "string", // Must match template placeholders
+            "name": "string",
+            "type": "DAMAGE | HEALING | STATIC_TEXT | CONDITIONAL_EFFECT | ATTACK_STAT | MAGIC_BONUS | PROFICIENCY | SAVE_THROW | D20_ROLL | GREAT_WEAPON_FIGHTING | ELEMENTAL_ADEPT | GREAT_WEAPON_MASTER | SHARPSHOOTER | CHARGES",
+            "properties": {
+              DAMAGE: { "dice": "1d10" | "1d4+1, 1d4+1, 1d4+1", "damageType": "fire",
+                        "slotScaling": { "perSlotDice": "1d10", "separateRoll": false },
+                        "levelScaling": [{ "level": 5, "addDice": "1d10" } | { "level": 11, "addCount": 1, "separateRoll": true }] }
+              HEALING: { "healAmount": "2d4+2", "slotScaling": { "perSlotDice": "1d4" }, "levelScaling": [{ "level": 5, "addDice": "1d4" }] }
+              SAVE_THROW: { "dc": 13, "saveAbility": "dex" }
+              ATTACK_STAT: { "attackStat": "int" }
+              MAGIC_BONUS: { "bonus": 1 }
+              D20_ROLL: { "dice": "1d20" }
+              CHARGES: { "label": "Ki Points", "resetCondition": "short_rest", "mode": "linear", "baseAtLevel1": 1, "perLevel": 1 }
+            },
+            "isSystemEffect": "boolean", // true for none in spells; all effects render unless explicitly system-only
+            "order": "number"
+          }
+        ]
+      }
+    ]
   },
-  "message": "string"
+
 }
 
-FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect is modular and reusable. The template string determines how the item appears to players, and effect IDs must match placeholders exactly.
+Represent passive features as spells entries (type: "ABILITY", isPassive: true, level: -1, no castType); mirror mechanical impacts in skills/abilities; add nuances to notes.
+ add a passive spell for spellcasters to track spell slots; rage for barbarians; ki for monks, lay on hands for paladins, etc. Racial/class abilities should get charges too if they have a cooldown.
 
+**FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect is modular and reusable. The template string determines how the item appears to players, and effect IDs must match placeholders exactly.**
+""");
+        
+        // Strict constraints to reduce verbosity and runaway fields
+        prompt.append("""
+CONSTRAINTS (STRICT):
+
+- For each loot/spell/item:
+  - name: ≤ 40 chars, single line, no meta/policy/prose.
+  - id_suggestion: ≤ 80 chars, snake_case or kebab-case, [a-z0-9_-] only.
+  - description: ≤ 200 chars, no meta/policy/prose.
+  - template: ≤ 240 chars, use {{effectId}} placeholders only, no meta/policy/prose.
+- Do not output explanations or justifications anywhere.
+- Logs:
+  - hpLog, expLog, currencyLog: keep 5 newest lines; each line concise (≤ 140 chars).
+  - chargesLog: keep 10 newest lines; each line concise (≤ 140 chars).
+If a field would exceed its limit, shorten it and continue; never add meta text.
 """);
         
         return prompt.toString();
     }
+
+    
 
     // Deterministic JSON repair call (temperature = 0)
     public String callJsonRepair(String invalidJson, String parseError) {
@@ -511,41 +814,24 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
     }
     
     // Dynamic user prompt for D&D chat (changes with each request) 
-    private String buildChatUserPrompt(List<ChatMessage> messages) {
-        StringBuilder prompt = new StringBuilder();
-        
-        // Limit to last N messages to keep prompt size manageable for caching
-        int maxMessages = 10; // Keep last 10 messages (~6000 tokens max)
-        List<ChatMessage> recentMessages = messages.size() > maxMessages 
-            ? messages.subList(messages.size() - maxMessages, messages.size())
-            : messages;
-        
-        log.debug("Building user prompt with {} messages (limited from {} total)", 
-                 recentMessages.size(), messages.size());
-        
-        prompt.append("Recent messages history:\n");
-        for (ChatMessage message : recentMessages) {
-            prompt.append(message.getRole()).append(": ").append(message.getContent()).append("\n");
-        }
-        
-        return prompt.toString();
-    }
+    
     
     // Cached system prompt for summary (static content)
     private String buildSummarySystemPrompt() {
-        StringBuilder prompt = new StringBuilder();
-        
-        prompt.append("You are a Story Archivist for a text-based RPG. ");
-        prompt.append("Create a factual, concise summary of game events based on the provided history. ");
-        prompt.append("Focus strictly on narrative significant events, character choices with lasting consequences, and the progression of major plotlines.\n\n");
-        
-        prompt.append("CRITICAL OUTPUT REQUIREMENT:\n");
-        prompt.append("Your entire response MUST be a single JSON object. Do NOT use markdown code fences or add any text outside the JSON.\n");
-        prompt.append("The first character must be '{' and the last must be '}'. All keys and string values must use double quotes.\n\n");
-        prompt.append("Exact format:\n");
-        prompt.append("{\"summery\": {\"adventureHistory\": \"...\", \"keyRelationships\": \"...\", \"importantDecisions\": \"...\"}}\n\n");
-        
-        return prompt.toString();
+        return """
+You are a Story Archivist for a text-based RPG. Create a factual, concise summary of game events based on the provided history. Focus strictly on narrative significant events, character choices with lasting consequences, and the progression of major plotlines.
+
+CRITICAL OUTPUT REQUIREMENT:
+Your entire response MUST be a single JSON object. Do NOT use markdown code fences or add any text outside the JSON.
+The first character must be '{' and the last must be '}'. All keys and string values must use double quotes.
+
+Exact format:
+{"summery": {"adventureHistory": "...", "keyRelationships": "...", "importantDecisions": "..."}}
+
+CONSTRAINTS (STRICT):
+- Keep text concise and factual. No meta/policy/prose.
+- Individual fields should be brief; avoid long lists.
+""";
     }
     
     // Dynamic user prompt for summary (changes with each request)
@@ -560,14 +846,7 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
         return prompt.toString();
     }
     
-    private String getFallbackChatResponse() {
-        return """
-            {
-                "message": "⚠️ Connection error with the DM. Please try again later.",
-                "playerCard": null
-            }
-            """;
-    }
+    
     
     private String getFallbackSummaryResponse() {
         return """
@@ -581,27 +860,39 @@ FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect i
             """;
     }
     
-    // Track cache performance metrics over multiple requests
-    private void logCachePerformanceMetrics(int cachedTokens, int promptTokens, int totalTokens) {
-        if (cachedTokens > 0) {
-            double cacheHitRate = ((double) cachedTokens / promptTokens) * 100;
-            log.info("📊 Cache Performance: %.1f%% of prompt tokens served from cache", cacheHitRate);
-            
-            if (cacheHitRate > 80) {
-                log.info("🚀 Excellent cache performance! System prompt fully cached.");
-            } else if (cacheHitRate > 50) {
-                log.info("✅ Good cache performance. Partial system prompt cached.");
-            } else {
-                log.info("⚠️ Low cache hit rate. Check if system prompts are consistent.");
+    // Removed unused performance and payload dump helpers
+
+    private void dumpAgentPrompts(String sessionId, TokenUsageService.Agent agent, String cacheMode, String systemPrompt, String userPrompt, String cachedContentName) {
+        try {
+            String dirName = "logs";
+            Path dir = Paths.get(dirName);
+            if (!Files.exists(dir)) {
+                Files.createDirectories(dir);
             }
-        } else {
-            log.info("📊 Cache Performance: First request or cache miss for this prompt");
-            log.info("💡 Next identical system prompt should hit cache and save ~75% on system tokens");
+            String ts = java.time.ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+            String safeAgent = agent == null ? "UNKNOWN" : agent.name();
+            String fileName = String.format("agent_prompts_%s_%s_%s.json", safeAgent.toLowerCase(), sessionId, ts);
+            Path out = dir.resolve(fileName);
+
+            var root = objectMapper.createObjectNode();
+            root.put("sessionId", sessionId);
+            root.put("agent", safeAgent);
+            root.put("cacheMode", cacheMode);
+            if (cachedContentName != null) root.put("cachedContentName", cachedContentName);
+            root.put("systemPromptLength", systemPrompt == null ? 0 : systemPrompt.length());
+            root.put("userPromptLength", userPrompt == null ? 0 : userPrompt.length());
+            root.put("timestamp", ts);
+
+            root.put("systemPrompt", systemPrompt == null ? "" : systemPrompt);
+            root.put("userPrompt", userPrompt == null ? "" : userPrompt);
+
+            String json = objectMapper.writeValueAsString(root);
+            Files.writeString(out, json);
+            log.info("Dumped {} agent prompts to {} (sys:{} chars, user:{} chars)", safeAgent, out.toAbsolutePath(), systemPrompt == null ? 0 : systemPrompt.length(), userPrompt == null ? 0 : userPrompt.length());
+        } catch (Exception e) {
+            log.warn("Failed to dump agent prompts: {}", e.toString());
         }
     }
-    
-    // Estimate token count (rough approximation: ~4 chars per token)
-    private int estimateTokens(String text) {
-        return Math.round(text.length() / 4.0f);
-    }
+
+    // Explicit cache is handled by provider adapters via LlmClient.ensureCachedContent
 }

@@ -3,6 +3,7 @@ package com.dndwithai.controller;
 import com.dndwithai.model.ChatMessage;
 import com.dndwithai.model.request.ChatRequest;
 import com.dndwithai.model.request.SummarizeRequest;
+import com.dndwithai.service.TokenUsageService;
 import com.dndwithai.service.GameService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 public class GameController {
     
     private final GameService gameService;
+    private final TokenUsageService tokenUsageService;
     
     @PostMapping("/chat")
     public ResponseEntity<ChatMessage> chat(@RequestBody ChatRequest request) {
@@ -32,9 +34,40 @@ public class GameController {
     
     @PostMapping("/summarize")
     public ResponseEntity<ChatMessage> summarize(@RequestBody SummarizeRequest request) {
-        String jsonResponse = gameService.generateSummary(request.getMessages());
+        String jsonResponse = gameService.generateSummary(request.getSessionId(), request.getMessages());
         
         ChatMessage response = new ChatMessage("assistant", jsonResponse);
         return ResponseEntity.ok(response);
     }
+
+    @GetMapping("/usage")
+    public ResponseEntity<TokenUsageService.UsageSnapshot> getUsage(@RequestParam String sessionId) {
+        return ResponseEntity.ok(tokenUsageService.getSnapshot(sessionId));
+    }
+
+    @PostMapping("/usage/reset")
+    public ResponseEntity<Void> resetUsage(@RequestParam String sessionId) {
+        tokenUsageService.reset(sessionId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/usage/meta")
+    public ResponseEntity<UsageMeta> getUsageMeta() {
+        UsageMeta meta = new UsageMeta(
+                3 * 60 * 60, // ttlSeconds
+                0.30,        // inputUsdPerMillion
+                2.50,        // outputUsdPerMillion
+                0.075,       // explicitCacheIngestUsdPerMillion
+                1.00         // explicitCacheStorageUsdPerMillionPerHour
+        );
+        return ResponseEntity.ok(meta);
+    }
+
+    public record UsageMeta(
+            int ttlSeconds,
+            double inputUsdPerMillion,
+            double outputUsdPerMillion,
+            double explicitCacheIngestUsdPerMillion,
+            double explicitCacheStorageUsdPerMillionPerHour
+    ) {}
 }

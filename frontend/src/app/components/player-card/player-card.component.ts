@@ -321,8 +321,8 @@ export class PlayerCardComponent implements OnInit {
       return { ...s, effects: nextEffects };
     };
 
-    const nextLoot = card.loot === 'SAME' ? 'SAME' : (card.loot || []).map(resetItem);
-    const nextSpells = card.spells === 'SAME' ? 'SAME' : (card.spells || []).map(resetSpell);
+    const nextLoot = (Array.isArray(card.loot) ? card.loot : []).map(resetItem);
+    const nextSpells = (Array.isArray(card.spells) ? card.spells : []).map(resetSpell);
 
     return {
       ...card,
@@ -530,7 +530,7 @@ export class PlayerCardComponent implements OnInit {
         wis: playerStats?.abilities?.wis,
         cha: playerStats?.abilities?.cha,
       },
-      notes: playerStats?.notes ?? ''
+    
     };
 
     this.playerCardForm.patchValue(patch);

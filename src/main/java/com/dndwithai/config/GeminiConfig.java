@@ -20,6 +20,14 @@ public class GeminiConfig {
 
     private String url;
     
+    // Configurable maximum output tokens for Gemini responses
+    // Global legacy cap (used as absolute upper bound)
+    private Integer maxOutputTokens = 24000;
+
+    // Per use-case caps (configurable in code; can be overridden via properties if desired)
+    private Integer maxOutputTokensChat = 12000;
+    private Integer maxOutputTokensSummary = 8000;
+    
     @PostConstruct
     public void init() {
         log.info("=== GEMINI CONFIGURATION DEBUG ===");
@@ -27,15 +35,17 @@ public class GeminiConfig {
         log.info("Property gemini.api.key: {}", System.getProperty("gemini.api.key"));
         log.info("Config key field: {}", key != null && !key.isEmpty() && !key.equals("NOT_SET") ? "EXISTS (length: " + key.length() + ")" : "EMPTY (value: '" + key + "')");
         log.info("Gemini API URL: {}", url);
+        log.info("Gemini maxOutputTokens (legacy cap): {}", maxOutputTokens);
+        log.info("Gemini caps: chat={}, summary={}", maxOutputTokensChat, maxOutputTokensSummary);
         log.info("=== END DEBUG ===");
     }
     
     @Bean
     public OkHttpClient okHttpClient() {
         return new OkHttpClient.Builder()
-                .connectTimeout(Duration.ofSeconds(30))
-                .readTimeout(Duration.ofSeconds(60))
-                .writeTimeout(Duration.ofSeconds(30))
+                .connectTimeout(Duration.ofSeconds(10))
+                .readTimeout(Duration.ofSeconds(180))
+                .writeTimeout(Duration.ofSeconds(120))
                 .build();
     }
 }

@@ -1,0 +1,213 @@
+package com.dndwithai.service.llm.gemini;
+
+import com.dndwithai.config.GeminiConfig;
+import com.dndwithai.service.GeminiClient;
+import com.dndwithai.service.TokenUsageService;
+import com.dndwithai.service.llm.LlmClient;
+import com.dndwithai.service.llm.LlmRequest;
+import com.dndwithai.service.llm.LlmResponse;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class GeminiClientAdapter implements LlmClient {
+
+	private final GeminiConfig geminiConfig;
+	private final GeminiClient geminiClient;
+	private final ObjectMapper objectMapper;
+	private final TokenUsageService tokenUsageService;
+	private final GeminiExplicitCacheService explicitCacheService;
+
+	private String apiUrl() { return geminiConfig.getUrl() + "?key=" + geminiConfig.getKey(); }
+
+	@Override
+	public LlmResponse generate(LlmRequest req) throws Exception {
+		String requestBody;
+		if (req.getCachedContentName() != null && !req.getCachedContentName().isEmpty()) {
+			if (req.getResponseSchema() != null) {
+				requestBody = buildRequestWithCacheAndSchema(req.getCachedContentName(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens(), req.getResponseSchema());
+			} else if (req.isMimeJson()) {
+				requestBody = buildRequestWithCacheJson(req.getCachedContentName(), req.getUserPrompt(), coalesce(req.getTemperature(), 0.2), req.getMaxOutputTokens());
+			} else {
+				requestBody = buildRequestWithCacheJson(req.getCachedContentName(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens());
+			}
+		} else {
+			if (req.getResponseSchema() != null) {
+				requestBody = buildRequestWithSystemAndSchema(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens(), req.getResponseSchema());
+			} else if (req.isMimeJson()) {
+				requestBody = buildRequestWithSystemJson(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 0.5), req.getMaxOutputTokens());
+			} else {
+				requestBody = buildRequestWithSystem(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens());
+			}
+		}
+		String fullUrl = apiUrl();
+		String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
+		String text = extractContentFromGeminiResponse(responseBody, req.getSessionId(), req.getCachedContentName() != null && !req.getCachedContentName().isEmpty() ? TokenUsageService.CacheMode.EXPLICIT : TokenUsageService.CacheMode.IMPLICIT);
+		return LlmResponse.builder()
+				.text(text)
+				.rawBody(responseBody)
+				.cacheMode(req.getCachedContentName() != null && !req.getCachedContentName().isEmpty() ? TokenUsageService.CacheMode.EXPLICIT : TokenUsageService.CacheMode.IMPLICIT)
+				.build();
+	}
+
+	@Override
+	public String ensureCachedContent(String sessionId, String compositeText, int ttlSeconds) throws Exception {
+		return explicitCacheService.ensureGlobalCompositeCache(sessionId, compositeText, ttlSeconds);
+	}
+
+	@Override
+	public boolean supportsExplicitCache() { return true; }
+
+	@Override
+	public boolean prefersJsonMime() { return true; }
+
+	private double coalesce(Double val, double def) { return val == null ? def : val; }
+
+	// ===== Request body builders (provider-specific) =====
+	private ObjectNode createSystemInstructionNode(String text) {
+		ObjectNode systemInstruction = objectMapper.createObjectNode();
+		ArrayNode systemParts = objectMapper.createArrayNode();
+		ObjectNode systemPart = objectMapper.createObjectNode();
+		systemPart.put("text", text);
+		systemParts.add(systemPart);
+		systemInstruction.set("parts", systemParts);
+		return systemInstruction;
+	}
+
+	private ObjectNode createUserContentNode(String userPrompt) {
+		ObjectNode userContent = objectMapper.createObjectNode();
+		ArrayNode userParts = objectMapper.createArrayNode();
+		ObjectNode userPart = objectMapper.createObjectNode();
+		userPart.put("text", userPrompt);
+		userParts.add(userPart);
+		userContent.set("parts", userParts);
+		userContent.put("role", "user");
+		return userContent;
+	}
+
+	private ObjectNode createGenerationConfig(double temperature, int maxOutputTokens) {
+		ObjectNode generationConfig = objectMapper.createObjectNode();
+		generationConfig.put("temperature", temperature);
+		generationConfig.put("maxOutputTokens", maxOutputTokens);
+		return generationConfig;
+	}
+
+	private ObjectNode createGenerationConfigJson(double temperature, int maxOutputTokens) {
+		ObjectNode generationConfig = createGenerationConfig(temperature, maxOutputTokens);
+		generationConfig.put("response_mime_type", "application/json");
+		return generationConfig;
+	}
+
+	private ObjectNode createGenerationConfigJsonWithSchema(double temperature, int maxOutputTokens, JsonNode responseSchema) {
+		ObjectNode generationConfig = createGenerationConfigJson(temperature, maxOutputTokens);
+		generationConfig.set("response_schema", responseSchema);
+		return generationConfig;
+	}
+
+	private ObjectNode createRequestBodyWithSystemAndUser(String systemPrompt, String userPrompt) {
+		ObjectNode requestBody = objectMapper.createObjectNode();
+		ArrayNode contents = objectMapper.createArrayNode();
+		requestBody.set("systemInstruction", createSystemInstructionNode(systemPrompt));
+		contents.add(createUserContentNode(userPrompt));
+		requestBody.set("contents", contents);
+		return requestBody;
+	}
+
+	private ObjectNode createRequestBodyWithCachedContent(String cachedContentName, String userPrompt) {
+		ObjectNode requestBody = objectMapper.createObjectNode();
+		ArrayNode contents = objectMapper.createArrayNode();
+		requestBody.put("cachedContent", cachedContentName);
+		contents.add(createUserContentNode(userPrompt));
+		requestBody.set("contents", contents);
+		return requestBody;
+	}
+
+	private String buildRequestWithSystem(String systemPrompt, String userPrompt, double temperature, int maxOutputTokens) throws com.fasterxml.jackson.core.JsonProcessingException {
+		ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
+		ObjectNode generationConfig = createGenerationConfig(temperature, maxOutputTokens);
+		requestBody.set("generationConfig", generationConfig);
+		return objectMapper.writeValueAsString(requestBody);
+	}
+
+	private String buildRequestWithSystemJson(String systemPrompt, String userPrompt, double temperature, int maxOutputTokens) throws com.fasterxml.jackson.core.JsonProcessingException {
+		ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
+		ObjectNode generationConfig = createGenerationConfigJson(temperature, maxOutputTokens);
+		requestBody.set("generationConfig", generationConfig);
+		return objectMapper.writeValueAsString(requestBody);
+	}
+
+	private String buildRequestWithSystemAndSchema(String systemPrompt, String userPrompt, double temperature, int maxOutputTokens, JsonNode responseSchema) throws com.fasterxml.jackson.core.JsonProcessingException {
+		ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
+		ObjectNode generationConfig = createGenerationConfigJsonWithSchema(temperature, maxOutputTokens, responseSchema);
+		requestBody.set("generationConfig", generationConfig);
+		return objectMapper.writeValueAsString(requestBody);
+	}
+
+	private String buildRequestWithCacheJson(String cachedContentName, String userPrompt, double temperature, int maxOutputTokens) throws com.fasterxml.jackson.core.JsonProcessingException {
+		ObjectNode requestBody = createRequestBodyWithCachedContent(cachedContentName, userPrompt);
+		ObjectNode generationConfig = createGenerationConfigJson(temperature, maxOutputTokens);
+		requestBody.set("generationConfig", generationConfig);
+		return objectMapper.writeValueAsString(requestBody);
+	}
+
+	private String buildRequestWithCacheAndSchema(String cachedContentName, String userPrompt, double temperature, int maxOutputTokens, JsonNode responseSchema) throws com.fasterxml.jackson.core.JsonProcessingException {
+		ObjectNode requestBody = createRequestBodyWithCachedContent(cachedContentName, userPrompt);
+		ObjectNode generationConfig = createGenerationConfigJsonWithSchema(temperature, maxOutputTokens, responseSchema);
+		requestBody.set("generationConfig", generationConfig);
+		return objectMapper.writeValueAsString(requestBody);
+	}
+
+	// ===== Response extraction =====
+	private String extractContentFromGeminiResponse(String responseBody, String sessionId, TokenUsageService.CacheMode cacheMode) throws com.fasterxml.jackson.core.JsonProcessingException {
+		JsonNode responseJson = objectMapper.readTree(responseBody);
+		JsonNode usageMetadata = responseJson.get("usageMetadata");
+		if (usageMetadata != null) {
+			int promptTokenCount = usageMetadata.path("promptTokenCount").asInt(0);
+			int candidatesTokenCount = usageMetadata.path("candidatesTokenCount").asInt(0);
+			int totalTokenCount = usageMetadata.path("totalTokenCount").asInt(0);
+			int cachedContentTokenCount = usageMetadata.path("cachedContentTokenCount").asInt(0);
+			try {
+				tokenUsageService.record(sessionId, cacheMode, promptTokenCount, cachedContentTokenCount, candidatesTokenCount);
+			} catch (Exception ignored) {}
+		}
+		JsonNode candidates = responseJson.get("candidates");
+		if (candidates != null && candidates.isArray() && !candidates.isEmpty()) {
+			JsonNode firstCandidate = candidates.get(0);
+			String extractedText = null;
+			JsonNode content = firstCandidate.get("content");
+			if (content != null) {
+				JsonNode parts = content.get("parts");
+				if (parts != null && parts.isArray() && !parts.isEmpty()) {
+					JsonNode firstPart = parts.get(0);
+					JsonNode text = firstPart.get("text");
+					if (text != null) {
+						extractedText = text.asText().trim();
+					}
+				}
+			}
+			JsonNode finishReason = firstCandidate.get("finishReason");
+			if (finishReason != null) {
+				String reason = finishReason.asText();
+				if ("MAX_TOKENS".equals(reason)) {
+					if (extractedText != null && !extractedText.isEmpty()) {
+						return extractedText;
+					}
+					return null;
+				}
+			}
+			if (extractedText != null) {
+				return extractedText;
+			}
+		}
+		return null;
+	}
+}
+
+
