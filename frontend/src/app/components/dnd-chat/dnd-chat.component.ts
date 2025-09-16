@@ -76,12 +76,22 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // Debug switch to control console logging during investigation
   private debug: boolean = true;
 
+  // Onboarding state cache
+  private onboardingCompleteState: WritableSignal<boolean> = signal(true);
+
   @ViewChild('messagesArea') private messagesArea!: ElementRef<HTMLDivElement>;
 
   private pendingInlineRoll: { kind: 'skill'|'ability'; key: string } | null = null;
 
   ngOnInit(): void {
     this.checkCampaignHistory();
+    // Fetch onboarding status
+    try {
+      (this.chatService.getOnboardingStatus().pipe(takeUntilDestroyed(this.destroyRef))).subscribe(({ onboarding }) => {
+        // onboarding=true means creation completed; invert for our UI helper
+        this.onboardingCompleteState.set(!!onboarding);
+      });
+    } catch {}
   }
 
   ngAfterViewInit(): void {
@@ -578,6 +588,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private resolveGenerateSummeryObservble(count: number, result: ChatMessage): Observable<ChatMessage> {
+    // Suppress summarize during onboarding
+    if (!this.onboardingCompleted()) return of(result);
     return count !== 0 && (count - 1) % 10 === 0
       ? this.generateSummery(result)
       : of(result);
@@ -972,5 +984,76 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.userInput = this.userInput.trim()
       ? `${this.userInput.trim()} ${newRollMarker}`
       : newRollMarker;
+  }
+
+  // === Onboarding helpers ===
+  onboardingCompleted(): boolean {
+    return this.onboardingCompleteState();
+  }
+
+  private isMinimalComplete(): boolean {
+    const c = this.playerCard();
+    if (!c) return false;
+    const hasReq = !!c.name && !!c.race && !!(c as any).class && typeof c.level === 'number' && c.level >= 1;
+    const ab = (c as any).abilities || {};
+    const abOk = ['str','dex','con','int','wis','cha'].every(k => Number.isFinite((ab as any)[k]));
+    const bonus = !!(c as any).hp || Array.isArray((c as any).loot) && (c as any).loot.length > 0 || Array.isArray((c as any).spells) && (c as any).spells.length > 0 || this.hasAnySkillProficiency(c);
+    return hasReq && abOk && !!bonus;
+  }
+
+  private hasAnySkillProficiency(c: any): boolean {
+    const sk = c?.skills || {};
+    return Object.values(sk).some((v: any) => !!v?.proficient);
+  }
+
+  canCommitCharacter(): boolean {
+    return this.isMinimalComplete();
+  }
+
+  onCommitCharacter(): void {
+    if (!this.isMinimalComplete()) {
+      // do nothing; UI keeps button disabled
+      return;
+    }
+    const sure = confirm('Are you sure you want to keep this character and start the campaign? This will clear setup chat.');
+    if (!sure) return;
+    const name = String(this.playerCard()?.name || '').trim() || 'Unnamed';
+    this.chatService.commitOnboarding(name, false)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(res => {
+        if ((res as any)?.reason === 'name_exists') {
+          // Ask overwrite vs rename; default: prompt browser (simple)
+          const overwrite = confirm(`Character '${name}' exists. Overwrite? Click Cancel to choose a new name.`);
+          if (overwrite) {
+            this.chatService.commitOnboarding(name, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(r2 => this.afterCommitSuccess(r2));
+          } else {
+            const newName = prompt('Enter a new character name:', `${name}-1`) || name;
+            this.chatService.commitOnboarding(newName, false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(r3 => this.afterCommitSuccess(r3));
+          }
+          return;
+        }
+        this.afterCommitSuccess(res);
+      });
+  }
+
+  private afterCommitSuccess(res: any): void {
+    if (!(res && (res.success === true))) return;
+    // Mark onboarding complete locally
+    this.onboardingCompleteState.set(true);
+    // Clear message history locally
+    this.messages = [];
+    this.saveMessageToHistory(JSON.stringify(this.messages));
+    // Kick off first campaign turn automatically
+    const kickoff = 'Begin the adventure with my committed character.';
+    this.isLoading.set(true);
+    const kickoffMessages: ChatMessage[] = [ { role: 'user', content: kickoff } ];
+    const prefsPayload = this.preferencesService.consumeDirtyPayload();
+    this.chatService.sendMessage(kickoffMessages, prefsPayload || undefined)
+      .pipe(
+        tap(result => this.parseMessage(result)),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isLoading.set(false))
+      )
+      .subscribe();
   }
 }

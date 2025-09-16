@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import com.dndwithai.service.llm.LlmRouter;
+import com.dndwithai.service.OnboardingService;
 import com.dndwithai.service.llm.LlmClient;
 import com.dndwithai.service.llm.LlmRequest;
 import com.dndwithai.service.llm.LlmResponse;
@@ -69,9 +70,15 @@ public class AIService {
 
     // ===== New: Two-agent flow helpers =====
     
+    private final OnboardingService onboardingService;
+
     public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String summary) {
         try {
             String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences);
+            // Append Character Creation block while onboarding is NOT completed
+            if (!onboardingService.isOnboardingCompleted(sessionId)) {
+                systemPrompt = systemPrompt + "\n\n" + buildNewCampaignCreationBlock();
+            }
             String userPrompt = buildNarrativeUserPrompt(messages, summary);
 
             // Try EXPLICIT cache first (composite: DM guide + preferences)
@@ -425,6 +432,17 @@ public class AIService {
 
         prompt.append("Behavior: Ask only targeted follow-ups during character creation.\n");
         return prompt.toString();
+    }
+
+    // Short version of the FE TASK_NEW_CAMPAIGN block
+    private String buildNewCampaignCreationBlock() {
+        return """
+NEW CAMPAIGN / CHARACTER CREATION:
+- Ask the player if they want to provide their own character sheet; otherwise, guide character creation.
+- Collect: race, class, level, name, background choices, 2 skill proficiencies (plus background), starting inventory, and spells appropriate to class/background.
+- If any info is missing, propose sensible defaults. If player doesn't provide stats, use the standard array 15,14,13,12,10,8 and assign logically.
+- Keep questions targeted (3-4 per turn). When finished, ask for final approval.
+""";
     }
 
     private String buildNarrativeUserPrompt(List<ChatMessage> messages, String summary) {

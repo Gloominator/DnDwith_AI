@@ -21,6 +21,17 @@
         [campaignSummary]="campaignSummary()"
         (emitRollResults)="setDiceRollResult($event)"
       />
+      <button
+        *ngIf="!onboardingCompleted()"
+        pButton
+        type="button"
+        class="p-button-success keep-character-btn"
+        [ngClass]="{ glow: canCommitCharacter() }"
+        [disabled]="!canCommitCharacter()"
+        (click)="onCommitCharacter()"
+      >
+        Keep character (start campaign)
+      </button>
     </div>
     <div class="chat-container">
       <div class="messages-area" #messagesArea>
