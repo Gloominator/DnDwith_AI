@@ -923,22 +923,8 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     const level = this.playerCardStateService.playerCard$()?.level ?? 1;
     const abilityMods = this.abilityModifiers() || {};
     const pb = this.playerCardStateService.getProficiencyBonus(level);
-    const local = this.chargesService.computeMax(effect?.properties || {}, { level, abilityModifiers: abilityMods, proficiencyBonus: pb });
-    // Optimistic local value for immediate UI; background refresh from server preferred
-    this.chargesService
-      .computeMaxServer(effect?.properties || {}, { level, abilityModifiers: abilityMods, proficiencyBonus: pb })
-      .subscribe((server) => {
-        if (server !== local) {
-          // If server differs, update chargesUsed clamped to new max
-          const used = this.getChargesUsed(effect);
-          const max = server === 'unlimited' ? Number.MAX_SAFE_INTEGER : (server as number);
-          const clamped = server === 'unlimited' ? used : Math.max(0, Math.min(used, max));
-          if (clamped !== used) {
-            this.setChargesUsedOnItem(item, effect.id, clamped);
-          }
-        }
-      });
-    return local;
+    // Compute locally only; avoid side-effects during template evaluation
+    return this.chargesService.computeMax(effect?.properties || {}, { level, abilityModifiers: abilityMods, proficiencyBonus: pb });
   }
 
   getChargesUsed(effect: Effect): number {

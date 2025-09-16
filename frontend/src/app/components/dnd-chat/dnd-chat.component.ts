@@ -709,37 +709,39 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
         // 2) Upserts (replace if exists else add), preserving client-only fields
         const lootUpsert: any[] = Array.isArray(playerCardDelta.lootUpsert) ? playerCardDelta.lootUpsert : [];
+        // Work on a fresh copy to guarantee reference change for Angular inputs
+        let nextLoot: any[] = Array.isArray(finalUpdatedCard.loot) ? [...(finalUpdatedCard.loot as any[])] : [];
         for (const raw of lootUpsert) {
           if (!raw || typeof raw !== 'object') continue;
           const incoming = this.normalizeItemForState(raw);
           const incomingId = fold((incoming as any)?.item_id_suggestion);
           if (!incomingId) continue;
-          const list = (finalUpdatedCard.loot || []) as any[];
-          const idx = list.findIndex((it: any) => fold((it?.item_id_suggestion || it?.id_suggestion || '').toString()) === incomingId);
+          const idx = nextLoot.findIndex((it: any) => fold((it?.item_id_suggestion || it?.id_suggestion || '').toString()) === incomingId);
           if (idx >= 0) {
-            const preserved = this.preserveLootClientState(list[idx], incoming);
-            list[idx] = preserved as any;
+            const preserved = this.preserveLootClientState(nextLoot[idx], incoming);
+            nextLoot[idx] = preserved as any;
           } else {
-            list.push(incoming as any);
+            nextLoot = [...nextLoot, incoming as any];
           }
-          finalUpdatedCard.loot = list as any;
+          finalUpdatedCard.loot = nextLoot as any;
         }
 
         const spellsUpsert: any[] = Array.isArray(playerCardDelta.spellsUpsert) ? playerCardDelta.spellsUpsert : [];
+        // Fresh copy to ensure new reference for bindings
+        let nextSpells: any[] = Array.isArray(finalUpdatedCard.spells) ? [...(finalUpdatedCard.spells as any[])] : [];
         for (const raw of spellsUpsert) {
           if (!raw || typeof raw !== 'object') continue;
           const incoming = this.normalizeSpellForState(raw);
           const incomingId = fold((incoming as any)?.id_suggestion);
           if (!incomingId) continue;
-          const list = (finalUpdatedCard.spells || []) as any[];
-          const idx = list.findIndex((s: any) => fold((s?.id_suggestion || '').toString()) === incomingId);
+          const idx = nextSpells.findIndex((s: any) => fold((s?.id_suggestion || '').toString()) === incomingId);
           if (idx >= 0) {
-            const preserved = this.preserveSpellClientState(list[idx], incoming);
-            list[idx] = preserved as any;
+            const preserved = this.preserveSpellClientState(nextSpells[idx], incoming);
+            nextSpells[idx] = preserved as any;
           } else {
-            list.push(incoming as any);
+            nextSpells = [...nextSpells, incoming as any];
           }
-          finalUpdatedCard.spells = list as any;
+          finalUpdatedCard.spells = nextSpells as any;
         }
       }
 

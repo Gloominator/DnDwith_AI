@@ -154,7 +154,7 @@
             <ng-template pTemplate="content">
               <app-inventory-display
                 (emitRollResults)="setFromInventoryDiceRollResult($event)"
-                [inventoryItems]="playerCard()?.loot"
+                [inventoryItems]="stateCard()?.loot"
                 (itemAdded)="handleItemAdded($event)"
               />
             </ng-template>
