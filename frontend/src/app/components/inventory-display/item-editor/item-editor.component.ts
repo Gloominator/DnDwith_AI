@@ -38,6 +38,7 @@ export class ItemEditorComponent implements OnInit {
 
   ngOnInit(): void {
     this.item = this.config.data.item;
+    console.log('[ItemEditor] ngOnInit', { id: (this.item as any)?.item_id_suggestion || (this.item as any)?.id_suggestion, name: this.item?.name, hasEffects: Array.isArray((this.item as any)?.properties?.effects) });
     this.convertedItem = this.convertOldItemToNewFormat(this.item);
   }
 
@@ -190,6 +191,7 @@ export class ItemEditorComponent implements OnInit {
       return lootItemId === updatedOldItem.item_id_suggestion;
     });
 
+    console.log('[ItemEditor] save -> closing dialog', { isNew, id: updatedOldItem.item_id_suggestion, name: updatedOldItem.name });
     this.dialogRef.close({item: updatedOldItem, isNew: isNew});
   }
 
@@ -254,6 +256,7 @@ export class ItemEditorComponent implements OnInit {
     // Handle both property names for compatibility
     const itemId = (this.item as any).item_id_suggestion || (this.item as any).id_suggestion;
     if (itemId) {
+      console.log('[ItemEditor] delete -> removeItemFromInventory', { id: itemId, name: (this.item as any)?.name });
       this.playerCardStateService.removeItemFromInventory(itemId);
     }
     this.dialogRef.close({ deleted: true });

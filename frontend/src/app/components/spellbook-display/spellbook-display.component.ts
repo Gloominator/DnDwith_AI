@@ -918,7 +918,20 @@ export class SpellbookDisplayComponent implements OnInit {
     const level = this.playerCardStateService.playerCard$()?.level ?? 1;
     const abilityMods = this.abilityModifiers() || {};
     const pb = this.playerCardStateService.getProficiencyBonus(level);
-    return this.chargesService.computeMax(effect?.properties || {}, { level, abilityModifiers: abilityMods, proficiencyBonus: pb });
+    const local = this.chargesService.computeMax(effect?.properties || {}, { level, abilityModifiers: abilityMods, proficiencyBonus: pb });
+    this.chargesService
+      .computeMaxServer(effect?.properties || {}, { level, abilityModifiers: abilityMods, proficiencyBonus: pb })
+      .subscribe((server) => {
+        if (server !== local) {
+          const used = this.getChargesUsed(effect);
+          const max = server === 'unlimited' ? Number.MAX_SAFE_INTEGER : (server as number);
+          const clamped = server === 'unlimited' ? used : Math.max(0, Math.min(used, max));
+          if (clamped !== used) {
+            this.setChargesUsedOnSpell(spell, effect.id, clamped);
+          }
+        }
+      });
+    return local;
   }
 
   getChargesUsed(effect: Effect): number {

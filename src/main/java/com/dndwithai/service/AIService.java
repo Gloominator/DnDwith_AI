@@ -143,7 +143,8 @@ public class AIService {
                 if (cacheName != null && !cacheName.isEmpty()) {
                     // Log full prompt details (including cached composite) for Editor agent
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "EXPLICIT", systemPrompt, userPrompt, cacheName);
-                    return callGeminiAPIWithCacheEditor(sessionId, cacheName, userPrompt, buildEditorResponseSchema());
+                    // Use unstructured output (no response schema) to avoid provider OBJECT-properties constraint
+                    return callGeminiAPIWithCacheEditor(sessionId, cacheName, userPrompt, null);
                 }
                 log.warn("Editor explicit cache unavailable, falling back to implicit caching path");
             } catch (Exception ex) {
@@ -160,7 +161,8 @@ public class AIService {
                 .userPrompt(userPrompt)
                 .temperature(0.5)
                 .maxOutputTokens(8000)
-                .responseSchema(buildEditorResponseSchema())
+                // No response schema for editor; rely on prompt guardrails and JSON repair
+                .responseSchema(null)
                 .mimeJson(true)
                 .agent(TokenUsageService.Agent.EDITOR)
                 .build();
@@ -482,6 +484,11 @@ NEW CAMPAIGN / CHARACTER CREATION:
         prompt.append("- Unmentioned entries remain unchanged.\n");
         prompt.append("- Loot id: item_id_suggestion (required). Spell id: id_suggestion (required).\n");
         prompt.append("- All id matching is case-insensitive; trim whitespace.\n");
+        prompt.append("\nSTRICT OUTPUT HYGIENE:\n");
+        prompt.append("- Do NOT return empty JSON objects ({}). If there are no valid changes, return {\"playerCard\": null, \"playerCardDelta\": null}.\n");
+        prompt.append("- Only include \"playerCard\" if you set at least one concrete field (e.g., name, class, abilities, loot/spells arrays with entries).\n");
+        prompt.append("- Only include \"playerCardDelta\" if at least one array (lootUpsert, lootDeleteIds, spellsUpsert, spellsDeleteIds) is present and non-empty. Omit empty arrays entirely.\n");
+        prompt.append("- Never emit {} for either \"playerCard\" or \"playerCardDelta\". Use null when there are no changes.\n");
         prompt.append("\nExamples:\n");
         prompt.append("{\n  \"message\": \"You find a longsword.\",\n  \"playerCard\": null,\n  \"playerCardDelta\": {\n    \"lootUpsert\": [{ \"item_id_suggestion\": \"longsword_001\", \"name\": \"Longsword\", \"type\": \"WEAPON\", \"quantity\": 1, \"template\": \"{{name}} {{attack_stat}} deals {{damage_1}}.\", \"properties\": { \"effects\": [ { \"id\": \"attack_stat\", \"type\": \"ATTACK_STAT\", \"properties\": { \"attackStat\": \"str\" } }, { \"id\": \"damage_1\", \"type\": \"DAMAGE\", \"properties\": { \"dice\": \"1d8\", \"damageType\": \"slashing\" } } ] } }],\n    \"lootDeleteIds\": [],\n    \"spellsUpsert\": [],\n    \"spellsDeleteIds\": []\n  }\n}\n");
         prompt.append("{\n  \"message\": \"Drop the broken dagger.\",\n  \"playerCard\": null,\n  \"playerCardDelta\": { \"lootUpsert\": [], \"lootDeleteIds\": [\"broken_dagger\"], \"spellsUpsert\": [], \"spellsDeleteIds\": [] }\n}\n");
@@ -525,6 +532,8 @@ NEW CAMPAIGN / CHARACTER CREATION:
         sb.append("EDIT REQUEST (natural language):\n");
         sb.append(editRequestText == null ? "none" : editRequestText).append("\n");
         sb.append("Include concise descriptions, types, templates, and effects when relevant.\n");
+        sb.append("IMPORTANT: Avoid empty JSON objects. If there are no changes, return {\"playerCard\": null, \"playerCardDelta\": null}.\n");
+        sb.append("Only include \"playerCard\" or \"playerCardDelta\" if they contain at least one concrete field/entry; otherwise omit or set to null.\n");
         return sb.toString();
     }
 

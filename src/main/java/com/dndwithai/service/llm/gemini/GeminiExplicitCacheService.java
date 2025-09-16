@@ -70,7 +70,7 @@ public class GeminiExplicitCacheService {
 			log.info("Created/updated explicit cache {} for hash {} (expires ~{})", created.name, fingerprint.substring(0, 8), Instant.ofEpochMilli(expiresAt));
 			if (created.createdNew) {
 				try {
-					// Use the already computed estimate for recording usage
+					// Ucse the already computed estimate for recording usage
 					tokenUsageService.recordExplicitCacheCreation(sessionId, estimatedTokens);
 				} catch (Exception e) {
 					log.debug("Failed to record explicit cache creation tokens: {}", e.toString());

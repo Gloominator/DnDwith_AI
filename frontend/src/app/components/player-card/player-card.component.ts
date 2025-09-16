@@ -102,6 +102,8 @@ export class PlayerCardComponent implements OnInit {
   private messageService: MessageService = inject(MessageService);
   playerCard = input(null);
   readonly proficiencyBonus = computed(() => {
+    const server = this.playerCardStateService.serverMechanics$();
+    if (server && typeof server.proficiencyBonus === 'number') return server.proficiencyBonus;
     const level = this.playerCardForm.get('level').value ?? 1;
     return Math.ceil(level / 4) + 1;
   });
@@ -280,6 +282,8 @@ export class PlayerCardComponent implements OnInit {
       const pc = this.playerCard();
 
       if (!pc) { return; }
+      const lootLen = Array.isArray(pc?.loot) ? pc.loot.length : 0;
+      console.log('[PlayerCard] input playerCard changed', { lootLen });
       this.updateHeroForm(pc);
     });
   }
@@ -469,12 +473,13 @@ export class PlayerCardComponent implements OnInit {
       }
     });
 
+    const serverMods = this.playerCardStateService.serverMechanics$()?.abilityModifiers;
     Object.keys(baseAbilities).forEach(key => {
       const baseValue = baseAbilities[key] ?? 0;
       const itemBonus = itemBonuses[key] ?? 0;
       const totalValue = baseValue + itemBonus;
-
-      finalModifiers[key] = this.getAbilityModifier(totalValue);
+      const local = this.getAbilityModifier(totalValue);
+      finalModifiers[key] = typeof serverMods?.[key] === 'number' ? serverMods[key] : local;
     });
 
     return finalModifiers;
@@ -1056,6 +1061,7 @@ export class PlayerCardComponent implements OnInit {
   }
 
   handleItemAdded(newItem: InventoryItem): void {
+    console.log('[PlayerCard] handleItemAdded', { id: (newItem as any)?.item_id_suggestion || (newItem as any)?.id_suggestion, name: (newItem as any)?.name });
     this.playerCardStateService.addItemToInventory(newItem);
   }
 

@@ -29,6 +29,11 @@ public class GeminiClientAdapter implements LlmClient {
 
 	@Override
 	public LlmResponse generate(LlmRequest req) throws Exception {
+		// Never attach schema for EDITOR agent, regardless of caller
+		if (req.getAgent() == TokenUsageService.Agent.EDITOR) {
+			req.setResponseSchema(null);
+		}
+
 		String requestBody;
 		if (req.getCachedContentName() != null && !req.getCachedContentName().isEmpty()) {
 			if (req.getResponseSchema() != null) {
@@ -48,7 +53,28 @@ public class GeminiClientAdapter implements LlmClient {
 			}
 		}
 		String fullUrl = apiUrl();
-		String responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
+		String responseBody;
+		try {
+			responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
+		} catch (java.io.IOException ioe) {
+			String msg = ioe.getMessage() == null ? "" : ioe.getMessage();
+			boolean looksLikeSchema400 = msg.contains("Unexpected response code: 400") && (msg.contains("response_schema") || msg.contains("additionalProperties"));
+			if (req.getResponseSchema() != null && looksLikeSchema400) {
+				log.warn("Gemini rejected response_schema (400). Retrying without schema for agent {}.", req.getAgent());
+				// Retry once without schema
+				req.setResponseSchema(null);
+				if (req.getCachedContentName() != null && !req.getCachedContentName().isEmpty()) {
+					requestBody = buildRequestWithCacheJson(req.getCachedContentName(), req.getUserPrompt(), coalesce(req.getTemperature(), 0.2), req.getMaxOutputTokens());
+				} else if (req.isMimeJson()) {
+					requestBody = buildRequestWithSystemJson(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 0.5), req.getMaxOutputTokens());
+				} else {
+					requestBody = buildRequestWithSystem(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens());
+				}
+				responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
+			} else {
+				throw ioe;
+			}
+		}
 		String text = extractContentFromGeminiResponse(responseBody, req.getSessionId(), req.getCachedContentName() != null && !req.getCachedContentName().isEmpty() ? TokenUsageService.CacheMode.EXPLICIT : TokenUsageService.CacheMode.IMPLICIT);
 		return LlmResponse.builder()
 				.text(text)

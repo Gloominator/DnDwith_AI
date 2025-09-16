@@ -74,7 +74,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private confirmationService = inject(ConfirmationService);
   private rollBus = inject(RollRequestBusService);
   // Debug switch to control console logging during investigation
-  private debug: boolean = true;
+  private debug: boolean = false;
 
   // Onboarding state cache
   private onboardingCompleteState: WritableSignal<boolean> = signal(true);
@@ -537,7 +537,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
 
     out = out.replace(/\n|\\n/g, '<br>').replace(/\t/g, '    ');
-    if (this.debug) console.log('[Chat] formatMessageContent result', { originalLength: src.length, matches: matches.length, htmlLength: out.length });
+    // Removed verbose per-message logging to reduce console noise
     return out;
   }
 

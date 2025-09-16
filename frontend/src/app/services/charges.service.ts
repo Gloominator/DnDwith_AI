@@ -1,4 +1,8 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../environment/environment';
+import { Observable, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 
 export type Unlimited = 'unlimited';
 
@@ -10,6 +14,9 @@ export interface ChargesComputationInput {
 
 @Injectable({ providedIn: 'root' })
 export class ChargesService {
+	private http = inject(HttpClient);
+	private apiUrl = environment.apiUrl;
+
 	computeMax(props: any, input: ChargesComputationInput): number | Unlimited {
 		if (!props) return 0;
 		const mode = String(props.mode || 'fixed');
@@ -64,6 +71,22 @@ export class ChargesService {
 			default:
 				return 0;
 		}
+	}
+
+	computeMaxServer(props: any, input: ChargesComputationInput): Observable<number | Unlimited> {
+		const body = {
+			properties: props || {},
+			level: input.level,
+			abilityModifiers: input.abilityModifiers || {},
+			proficiencyBonus: input.proficiencyBonus ?? 0
+		};
+		return this.http.post<{ max: string }>(`${this.apiUrl}/charges/compute`, body).pipe(
+			map(res => {
+				if (!res || typeof res.max !== 'string') return this.computeMax(props, input);
+				return res.max === 'unlimited' ? 'unlimited' : Math.max(0, Math.floor(Number(res.max) || 0));
+			}),
+			catchError(() => of(this.computeMax(props, input)))
+		);
 	}
 
 	private toInt(value: any, fallback: number): number {

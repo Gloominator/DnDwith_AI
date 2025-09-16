@@ -1,4 +1,4 @@
-C:\Users\User\.jdks\ms-17.0.16\bin\java.exe -XX:TieredStopAtLevel=1 -Dspring.output.ansi.enabled=always -Dcom.sun.management.jmxremote -Dspring.jmx.enabled=true -Dspring.liveBeansView.mbeanDomain -Dspring.application.admin.enabled=true "-Dmanagement.endpoints.jmx.exposure.include=*" "-javaagent:E:\Program Files\JetBrains\IntelliJ IDEA 2025.2.1\lib\idea_rt.jar=52903" -Dfile.encoding=UTF-8 -classpath C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\target\classes;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-data-jpa\3.5.5\spring-boot-starter-data-jpa-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter\3.5.5\spring-boot-starter-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot\3.5.5\spring-boot-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-autoconfigure\3.5.5\spring-boot-autoconfigure-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-logging\3.5.5\spring-boot-starter-logging-3.5.5.jar;C:\Users\User\.m2\repository\ch\qos\logback\logback-classic\1.5.18\logback-classic-1.5.18.jar;C:\Users\User\.m2\repository\ch\qos\logback\logback-core\1.5.18\logback-core-1.5.18.jar;C:\Users\User\.m2\repository\org\apache\logging\log4j\log4j-to-slf4j\2.24.3\log4j-to-slf4j-2.24.3.jar;C:\Users\User\.m2\repository\org\apache\logging\log4j\log4j-api\2.24.3\log4j-api-2.24.3.jar;C:\Users\User\.m2\repository\org\slf4j\jul-to-slf4j\2.0.17\jul-to-slf4j-2.0.17.jar;C:\Users\User\.m2\repository\jakarta\annotation\jakarta.annotation-api\2.1.1\jakarta.annotation-api-2.1.1.jar;C:\Users\User\.m2\repository\org\yaml\snakeyaml\2.4\snakeyaml-2.4.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-jdbc\3.5.5\spring-boot-starter-jdbc-3.5.5.jar;C:\Users\User\.m2\repository\com\zaxxer\HikariCP\6.3.2\HikariCP-6.3.2.jar;C:\Users\User\.m2\repository\org\springframework\spring-jdbc\6.2.10\spring-jdbc-6.2.10.jar;C:\Users\User\.m2\repository\org\hibernate\orm\hibernate-core\6.6.26.Final\hibernate-core-6.6.26.Final.jar;C:\Users\User\.m2\repository\jakarta\persistence\jakarta.persistence-api\3.1.0\jakarta.persistence-api-3.1.0.jar;C:\Users\User\.m2\repository\jakarta\transaction\jakarta.transaction-api\2.0.1\jakarta.transaction-api-2.0.1.jar;C:\Users\User\.m2\repository\org\jboss\logging\jboss-logging\3.6.1.Final\jboss-logging-3.6.1.Final.jar;C:\Users\User\.m2\repository\org\hibernate\common\hibernate-commons-annotations\7.0.3.Final\hibernate-commons-annotations-7.0.3.Final.jar;C:\Users\User\.m2\repository\io\smallrye\jandex\3.2.0\jandex-3.2.0.jar;C:\Users\User\.m2\repository\com\fasterxml\classmate\1.7.0\classmate-1.7.0.jar;C:\Users\User\.m2\repository\net\bytebuddy\byte-buddy\1.17.7\byte-buddy-1.17.7.jar;C:\Users\User\.m2\repository\org\glassfish\jaxb\jaxb-runtime\4.0.5\jaxb-runtime-4.0.5.jar;C:\Users\User\.m2\repository\org\glassfish\jaxb\jaxb-core\4.0.5\jaxb-core-4.0.5.jar;C:\Users\User\.m2\repository\org\eclipse\angus\angus-activation\2.0.2\angus-activation-2.0.2.jar;C:\Users\User\.m2\repository\org\glassfish\jaxb\txw2\4.0.5\txw2-4.0.5.jar;C:\Users\User\.m2\repository\com\sun\istack\istack-commons-runtime\4.1.2\istack-commons-runtime-4.1.2.jar;C:\Users\User\.m2\repository\jakarta\inject\jakarta.inject-api\2.0.1\jakarta.inject-api-2.0.1.jar;C:\Users\User\.m2\repository\org\antlr\antlr4-runtime\4.13.0\antlr4-runtime-4.13.0.jar;C:\Users\User\.m2\repository\org\springframework\data\spring-data-jpa\3.5.3\spring-data-jpa-3.5.3.jar;C:\Users\User\.m2\repository\org\springframework\data\spring-data-commons\3.5.3\spring-data-commons-3.5.3.jar;C:\Users\User\.m2\repository\org\springframework\spring-orm\6.2.10\spring-orm-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-context\6.2.10\spring-context-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-aop\6.2.10\spring-aop-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-tx\6.2.10\spring-tx-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-beans\6.2.10\spring-beans-6.2.10.jar;C:\Users\User\.m2\repository\org\slf4j\slf4j-api\2.0.17\slf4j-api-2.0.17.jar;C:\Users\User\.m2\repository\org\springframework\spring-aspects\6.2.10\spring-aspects-6.2.10.jar;C:\Users\User\.m2\repository\org\aspectj\aspectjweaver\1.9.24\aspectjweaver-1.9.24.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-validation\3.5.5\spring-boot-starter-validation-3.5.5.jar;C:\Users\User\.m2\repository\org\apache\tomcat\embed\tomcat-embed-el\10.1.44\tomcat-embed-el-10.1.44.jar;C:\Users\User\.m2\repository\org\hibernate\validator\hibernate-validator\8.0.3.Final\hibernate-validator-8.0.3.Final.jar;C:\Users\User\.m2\repository\jakarta\validation\jakarta.validation-api\3.0.2\jakarta.validation-api-3.0.2.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-web\3.5.5\spring-boot-starter-web-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-json\3.5.5\spring-boot-starter-json-3.5.5.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\core\jackson-databind\2.19.2\jackson-databind-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\core\jackson-annotations\2.19.2\jackson-annotations-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\core\jackson-core\2.19.2\jackson-core-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\datatype\jackson-datatype-jdk8\2.19.2\jackson-datatype-jdk8-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\datatype\jackson-datatype-jsr310\2.19.2\jackson-datatype-jsr310-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\module\jackson-module-parameter-names\2.19.2\jackson-module-parameter-names-2.19.2.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-tomcat\3.5.5\spring-boot-starter-tomcat-3.5.5.jar;C:\Users\User\.m2\repository\org\apache\tomcat\embed\tomcat-embed-core\10.1.44\tomcat-embed-core-10.1.44.jar;C:\Users\User\.m2\repository\org\apache\tomcat\embed\tomcat-embed-websocket\10.1.44\tomcat-embed-websocket-10.1.44.jar;C:\Users\User\.m2\repository\org\springframework\spring-web\6.2.10\spring-web-6.2.10.jar;C:\Users\User\.m2\repository\io\micrometer\micrometer-observation\1.15.3\micrometer-observation-1.15.3.jar;C:\Users\User\.m2\repository\io\micrometer\micrometer-commons\1.15.3\micrometer-commons-1.15.3.jar;C:\Users\User\.m2\repository\org\springframework\spring-webmvc\6.2.10\spring-webmvc-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-expression\6.2.10\spring-expression-6.2.10.jar;C:\Users\User\.m2\repository\org\postgresql\postgresql\42.7.7\postgresql-42.7.7.jar;C:\Users\User\.m2\repository\org\checkerframework\checker-qual\3.49.3\checker-qual-3.49.3.jar;C:\Users\User\.m2\repository\com\h2database\h2\2.3.232\h2-2.3.232.jar;C:\Users\User\.m2\repository\org\projectlombok\lombok\1.18.38\lombok-1.18.38.jar;C:\Users\User\.m2\repository\jakarta\xml\bind\jakarta.xml.bind-api\4.0.2\jakarta.xml.bind-api-4.0.2.jar;C:\Users\User\.m2\repository\jakarta\activation\jakarta.activation-api\2.1.3\jakarta.activation-api-2.1.3.jar;C:\Users\User\.m2\repository\org\springframework\spring-core\6.2.10\spring-core-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-jcl\6.2.10\spring-jcl-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-webflux\3.5.5\spring-boot-starter-webflux-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-reactor-netty\3.5.5\spring-boot-starter-reactor-netty-3.5.5.jar;C:\Users\User\.m2\repository\io\projectreactor\netty\reactor-netty-http\1.2.9\reactor-netty-http-1.2.9.jar;C:\Users\User\.m2\repository\io\netty\netty-codec-http\4.1.124.Final\netty-codec-http-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-common\4.1.124.Final\netty-common-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-buffer\4.1.124.Final\netty-buffer-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-transport\4.1.124.Final\netty-transport-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-codec\4.1.124.Final\netty-codec-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-handler\4.1.124.Final\netty-handler-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-codec-http2\4.1.124.Final\netty-codec-http2-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-resolver-dns\4.1.124.Final\netty-resolver-dns-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-resolver\4.1.124.Final\netty-resolver-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-codec-dns\4.1.124.Final\netty-codec-dns-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-resolver-dns-native-macos\4.1.124.Final\netty-resolver-dns-native-macos-4.1.124.Final-osx-x86_64.jar;C:\Users\User\.m2\repository\io\netty\netty-resolver-dns-classes-macos\4.1.124.Final\netty-resolver-dns-classes-macos-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-transport-native-epoll\4.1.124.Final\netty-transport-native-epoll-4.1.124.Final-linux-x86_64.jar;C:\Users\User\.m2\repository\io\netty\netty-transport-native-unix-common\4.1.124.Final\netty-transport-native-unix-common-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-transport-classes-epoll\4.1.124.Final\netty-transport-classes-epoll-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\projectreactor\netty\reactor-netty-core\1.2.9\reactor-netty-core-1.2.9.jar;C:\Users\User\.m2\repository\io\netty\netty-handler-proxy\4.1.124.Final\netty-handler-proxy-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-codec-socks\4.1.124.Final\netty-codec-socks-4.1.124.Final.jar;C:\Users\User\.m2\repository\org\springframework\spring-webflux\6.2.10\spring-webflux-6.2.10.jar;C:\Users\User\.m2\repository\io\projectreactor\reactor-core\3.7.9\reactor-core-3.7.9.jar;C:\Users\User\.m2\repository\org\reactivestreams\reactive-streams\1.0.4\reactive-streams-1.0.4.jar;C:\Users\User\.m2\repository\com\squareup\okhttp3\okhttp\4.12.0\okhttp-4.12.0.jar;C:\Users\User\.m2\repository\com\squareup\okio\okio\3.6.0\okio-3.6.0.jar;C:\Users\User\.m2\repository\com\squareup\okio\okio-jvm\3.6.0\okio-jvm-3.6.0.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-common\1.9.25\kotlin-stdlib-common-1.9.25.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-jdk8\1.9.25\kotlin-stdlib-jdk8-1.9.25.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib\1.9.25\kotlin-stdlib-1.9.25.jar;C:\Users\User\.m2\repository\org\jetbrains\annotations\13.0\annotations-13.0.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-jdk7\1.9.25\kotlin-stdlib-jdk7-1.9.25.jar com.dndwithai.DnDWithAIApplication
+C:\Users\User\.jdks\ms-17.0.16\bin\java.exe -XX:TieredStopAtLevel=1 -Dspring.output.ansi.enabled=always -Dcom.sun.management.jmxremote -Dspring.jmx.enabled=true -Dspring.liveBeansView.mbeanDomain -Dspring.application.admin.enabled=true "-Dmanagement.endpoints.jmx.exposure.include=*" "-javaagent:E:\Program Files\JetBrains\IntelliJ IDEA 2025.2.1\lib\idea_rt.jar=58515" -Dfile.encoding=UTF-8 -classpath C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\target\classes;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-data-jpa\3.5.5\spring-boot-starter-data-jpa-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter\3.5.5\spring-boot-starter-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot\3.5.5\spring-boot-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-autoconfigure\3.5.5\spring-boot-autoconfigure-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-logging\3.5.5\spring-boot-starter-logging-3.5.5.jar;C:\Users\User\.m2\repository\ch\qos\logback\logback-classic\1.5.18\logback-classic-1.5.18.jar;C:\Users\User\.m2\repository\ch\qos\logback\logback-core\1.5.18\logback-core-1.5.18.jar;C:\Users\User\.m2\repository\org\apache\logging\log4j\log4j-to-slf4j\2.24.3\log4j-to-slf4j-2.24.3.jar;C:\Users\User\.m2\repository\org\apache\logging\log4j\log4j-api\2.24.3\log4j-api-2.24.3.jar;C:\Users\User\.m2\repository\org\slf4j\jul-to-slf4j\2.0.17\jul-to-slf4j-2.0.17.jar;C:\Users\User\.m2\repository\jakarta\annotation\jakarta.annotation-api\2.1.1\jakarta.annotation-api-2.1.1.jar;C:\Users\User\.m2\repository\org\yaml\snakeyaml\2.4\snakeyaml-2.4.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-jdbc\3.5.5\spring-boot-starter-jdbc-3.5.5.jar;C:\Users\User\.m2\repository\com\zaxxer\HikariCP\6.3.2\HikariCP-6.3.2.jar;C:\Users\User\.m2\repository\org\springframework\spring-jdbc\6.2.10\spring-jdbc-6.2.10.jar;C:\Users\User\.m2\repository\org\hibernate\orm\hibernate-core\6.6.26.Final\hibernate-core-6.6.26.Final.jar;C:\Users\User\.m2\repository\jakarta\persistence\jakarta.persistence-api\3.1.0\jakarta.persistence-api-3.1.0.jar;C:\Users\User\.m2\repository\jakarta\transaction\jakarta.transaction-api\2.0.1\jakarta.transaction-api-2.0.1.jar;C:\Users\User\.m2\repository\org\jboss\logging\jboss-logging\3.6.1.Final\jboss-logging-3.6.1.Final.jar;C:\Users\User\.m2\repository\org\hibernate\common\hibernate-commons-annotations\7.0.3.Final\hibernate-commons-annotations-7.0.3.Final.jar;C:\Users\User\.m2\repository\io\smallrye\jandex\3.2.0\jandex-3.2.0.jar;C:\Users\User\.m2\repository\com\fasterxml\classmate\1.7.0\classmate-1.7.0.jar;C:\Users\User\.m2\repository\net\bytebuddy\byte-buddy\1.17.7\byte-buddy-1.17.7.jar;C:\Users\User\.m2\repository\org\glassfish\jaxb\jaxb-runtime\4.0.5\jaxb-runtime-4.0.5.jar;C:\Users\User\.m2\repository\org\glassfish\jaxb\jaxb-core\4.0.5\jaxb-core-4.0.5.jar;C:\Users\User\.m2\repository\org\eclipse\angus\angus-activation\2.0.2\angus-activation-2.0.2.jar;C:\Users\User\.m2\repository\org\glassfish\jaxb\txw2\4.0.5\txw2-4.0.5.jar;C:\Users\User\.m2\repository\com\sun\istack\istack-commons-runtime\4.1.2\istack-commons-runtime-4.1.2.jar;C:\Users\User\.m2\repository\jakarta\inject\jakarta.inject-api\2.0.1\jakarta.inject-api-2.0.1.jar;C:\Users\User\.m2\repository\org\antlr\antlr4-runtime\4.13.0\antlr4-runtime-4.13.0.jar;C:\Users\User\.m2\repository\org\springframework\data\spring-data-jpa\3.5.3\spring-data-jpa-3.5.3.jar;C:\Users\User\.m2\repository\org\springframework\data\spring-data-commons\3.5.3\spring-data-commons-3.5.3.jar;C:\Users\User\.m2\repository\org\springframework\spring-orm\6.2.10\spring-orm-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-context\6.2.10\spring-context-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-aop\6.2.10\spring-aop-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-tx\6.2.10\spring-tx-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-beans\6.2.10\spring-beans-6.2.10.jar;C:\Users\User\.m2\repository\org\slf4j\slf4j-api\2.0.17\slf4j-api-2.0.17.jar;C:\Users\User\.m2\repository\org\springframework\spring-aspects\6.2.10\spring-aspects-6.2.10.jar;C:\Users\User\.m2\repository\org\aspectj\aspectjweaver\1.9.24\aspectjweaver-1.9.24.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-validation\3.5.5\spring-boot-starter-validation-3.5.5.jar;C:\Users\User\.m2\repository\org\apache\tomcat\embed\tomcat-embed-el\10.1.44\tomcat-embed-el-10.1.44.jar;C:\Users\User\.m2\repository\org\hibernate\validator\hibernate-validator\8.0.3.Final\hibernate-validator-8.0.3.Final.jar;C:\Users\User\.m2\repository\jakarta\validation\jakarta.validation-api\3.0.2\jakarta.validation-api-3.0.2.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-web\3.5.5\spring-boot-starter-web-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-json\3.5.5\spring-boot-starter-json-3.5.5.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\core\jackson-databind\2.19.2\jackson-databind-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\core\jackson-annotations\2.19.2\jackson-annotations-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\core\jackson-core\2.19.2\jackson-core-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\datatype\jackson-datatype-jdk8\2.19.2\jackson-datatype-jdk8-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\datatype\jackson-datatype-jsr310\2.19.2\jackson-datatype-jsr310-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\module\jackson-module-parameter-names\2.19.2\jackson-module-parameter-names-2.19.2.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-tomcat\3.5.5\spring-boot-starter-tomcat-3.5.5.jar;C:\Users\User\.m2\repository\org\apache\tomcat\embed\tomcat-embed-core\10.1.44\tomcat-embed-core-10.1.44.jar;C:\Users\User\.m2\repository\org\apache\tomcat\embed\tomcat-embed-websocket\10.1.44\tomcat-embed-websocket-10.1.44.jar;C:\Users\User\.m2\repository\org\springframework\spring-web\6.2.10\spring-web-6.2.10.jar;C:\Users\User\.m2\repository\io\micrometer\micrometer-observation\1.15.3\micrometer-observation-1.15.3.jar;C:\Users\User\.m2\repository\io\micrometer\micrometer-commons\1.15.3\micrometer-commons-1.15.3.jar;C:\Users\User\.m2\repository\org\springframework\spring-webmvc\6.2.10\spring-webmvc-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-expression\6.2.10\spring-expression-6.2.10.jar;C:\Users\User\.m2\repository\org\postgresql\postgresql\42.7.7\postgresql-42.7.7.jar;C:\Users\User\.m2\repository\org\checkerframework\checker-qual\3.49.3\checker-qual-3.49.3.jar;C:\Users\User\.m2\repository\com\h2database\h2\2.3.232\h2-2.3.232.jar;C:\Users\User\.m2\repository\org\projectlombok\lombok\1.18.38\lombok-1.18.38.jar;C:\Users\User\.m2\repository\jakarta\xml\bind\jakarta.xml.bind-api\4.0.2\jakarta.xml.bind-api-4.0.2.jar;C:\Users\User\.m2\repository\jakarta\activation\jakarta.activation-api\2.1.3\jakarta.activation-api-2.1.3.jar;C:\Users\User\.m2\repository\org\springframework\spring-core\6.2.10\spring-core-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-jcl\6.2.10\spring-jcl-6.2.10.jar;C:\Users\User\.m2\repository\com\squareup\okhttp3\okhttp\4.12.0\okhttp-4.12.0.jar;C:\Users\User\.m2\repository\com\squareup\okio\okio\3.6.0\okio-3.6.0.jar;C:\Users\User\.m2\repository\com\squareup\okio\okio-jvm\3.6.0\okio-jvm-3.6.0.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-common\1.9.25\kotlin-stdlib-common-1.9.25.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-jdk8\1.9.25\kotlin-stdlib-jdk8-1.9.25.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib\1.9.25\kotlin-stdlib-1.9.25.jar;C:\Users\User\.m2\repository\org\jetbrains\annotations\13.0\annotations-13.0.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-jdk7\1.9.25\kotlin-stdlib-jdk7-1.9.25.jar com.dndwithai.DnDWithAIApplication
 
   .   ____          _            __ _ _
  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
@@ -9,25 +9,25 @@ C:\Users\User\.jdks\ms-17.0.16\bin\java.exe -XX:TieredStopAtLevel=1 -Dspring.out
 
  :: Spring Boot ::                (v3.5.5)
 
-2025-09-16T11:04:08.074+03:00  INFO 15480 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Starting DnDWithAIApplication using Java 17.0.16 with PID 15480 (C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\target\classes started by User in C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI)
-2025-09-16T11:04:08.077+03:00 DEBUG 15480 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Running with Spring Boot v3.5.5, Spring v6.2.10
-2025-09-16T11:04:08.079+03:00  INFO 15480 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : No active profile set, falling back to 1 default profile: "default"
-2025-09-16T11:04:09.135+03:00  INFO 15480 --- [DnDWithAI] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
-2025-09-16T11:04:09.166+03:00  INFO 15480 --- [DnDWithAI] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 17 ms. Found 0 JPA repository interfaces.
-2025-09-16T11:04:09.795+03:00  INFO 15480 --- [DnDWithAI] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 3000 (http)
-2025-09-16T11:04:09.807+03:00  INFO 15480 --- [DnDWithAI] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
-2025-09-16T11:04:09.808+03:00  INFO 15480 --- [DnDWithAI] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.44]
-2025-09-16T11:04:09.871+03:00  INFO 15480 --- [DnDWithAI] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
-2025-09-16T11:04:09.872+03:00  INFO 15480 --- [DnDWithAI] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1723 ms
-2025-09-16T11:04:10.128+03:00  INFO 15480 --- [DnDWithAI] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
-2025-09-16T11:04:10.225+03:00  INFO 15480 --- [DnDWithAI] [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.6.26.Final
-2025-09-16T11:04:10.262+03:00  INFO 15480 --- [DnDWithAI] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
-2025-09-16T11:04:10.536+03:00  INFO 15480 --- [DnDWithAI] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
-2025-09-16T11:04:10.566+03:00  INFO 15480 --- [DnDWithAI] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
-2025-09-16T11:04:10.733+03:00  INFO 15480 --- [DnDWithAI] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:testdb user=SA
-2025-09-16T11:04:10.734+03:00  INFO 15480 --- [DnDWithAI] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
-2025-09-16T11:04:10.760+03:00  WARN 15480 --- [DnDWithAI] [           main] org.hibernate.orm.deprecation            : HHH90000025: H2Dialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
-2025-09-16T11:04:10.782+03:00  INFO 15480 --- [DnDWithAI] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+2025-09-16T17:28:02.497+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Starting DnDWithAIApplication using Java 17.0.16 with PID 11112 (C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\target\classes started by User in C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI)
+2025-09-16T17:28:02.499+03:00 DEBUG 11112 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Running with Spring Boot v3.5.5, Spring v6.2.10
+2025-09-16T17:28:02.500+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : No active profile set, falling back to 1 default profile: "default"
+2025-09-16T17:28:04.305+03:00  INFO 11112 --- [DnDWithAI] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2025-09-16T17:28:04.332+03:00  INFO 11112 --- [DnDWithAI] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 17 ms. Found 0 JPA repository interfaces.
+2025-09-16T17:28:04.869+03:00  INFO 11112 --- [DnDWithAI] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 3000 (http)
+2025-09-16T17:28:04.883+03:00  INFO 11112 --- [DnDWithAI] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2025-09-16T17:28:04.883+03:00  INFO 11112 --- [DnDWithAI] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.44]
+2025-09-16T17:28:04.942+03:00  INFO 11112 --- [DnDWithAI] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2025-09-16T17:28:04.942+03:00  INFO 11112 --- [DnDWithAI] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 2386 ms
+2025-09-16T17:28:05.119+03:00  INFO 11112 --- [DnDWithAI] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2025-09-16T17:28:05.201+03:00  INFO 11112 --- [DnDWithAI] [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.6.26.Final
+2025-09-16T17:28:05.245+03:00  INFO 11112 --- [DnDWithAI] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2025-09-16T17:28:05.584+03:00  INFO 11112 --- [DnDWithAI] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2025-09-16T17:28:05.618+03:00  INFO 11112 --- [DnDWithAI] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2025-09-16T17:28:05.849+03:00  INFO 11112 --- [DnDWithAI] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:testdb user=SA
+2025-09-16T17:28:05.851+03:00  INFO 11112 --- [DnDWithAI] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2025-09-16T17:28:05.883+03:00  WARN 11112 --- [DnDWithAI] [           main] org.hibernate.orm.deprecation            : HHH90000025: H2Dialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2025-09-16T17:28:05.907+03:00  INFO 11112 --- [DnDWithAI] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
 	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-1)']
 	Database driver: undefined/unknown
 	Database version: 2.3.232
@@ -35,26 +35,25 @@ C:\Users\User\.jdks\ms-17.0.16\bin\java.exe -XX:TieredStopAtLevel=1 -Dspring.out
 	Isolation level: undefined/unknown
 	Minimum pool size: undefined/unknown
 	Maximum pool size: undefined/unknown
-2025-09-16T11:04:11.119+03:00  INFO 15480 --- [DnDWithAI] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
-2025-09-16T11:04:11.125+03:00  INFO 15480 --- [DnDWithAI] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
-2025-09-16T11:04:11.134+03:00  INFO 15480 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : === GEMINI CONFIGURATION DEBUG ===
-2025-09-16T11:04:11.134+03:00  INFO 15480 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Environment GEMINI_API_KEY: EXISTS (length: 39)
-2025-09-16T11:04:11.134+03:00  INFO 15480 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Property gemini.api.key: null
-2025-09-16T11:04:11.134+03:00  INFO 15480 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Config key field: EXISTS (length: 39)
-2025-09-16T11:04:11.134+03:00  INFO 15480 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini API URL: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
-2025-09-16T11:04:11.134+03:00  INFO 15480 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini maxOutputTokens (legacy cap): 12000
-2025-09-16T11:04:11.134+03:00  INFO 15480 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini caps: chat=12000, summary=8000
-2025-09-16T11:04:11.134+03:00  INFO 15480 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : === END DEBUG ===
-2025-09-16T11:04:11.419+03:00  WARN 15480 --- [DnDWithAI] [           main] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
-2025-09-16T11:04:11.684+03:00  INFO 15480 --- [DnDWithAI] [           main] o.s.b.a.h2.H2ConsoleAutoConfiguration    : H2 console available at '/h2-console'. Database available at 'jdbc:h2:mem:testdb'
-2025-09-16T11:04:11.827+03:00  INFO 15480 --- [DnDWithAI] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 3000 (http) with context path '/'
-2025-09-16T11:04:11.837+03:00  INFO 15480 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Started DnDWithAIApplication in 4.473 seconds (process running for 5.291)
-2025-09-16T11:04:40.388+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
-2025-09-16T11:04:40.389+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
-2025-09-16T11:04:40.390+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
-2025-09-16T11:04:51.020+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] c.dndwithai.controller.GameController    : Received chat request for session: mfm9p5ee
-2025-09-16T11:04:51.020+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] com.dndwithai.service.GameService        : Processing game chat for session: mfm9p5ee
-2025-09-16T11:04:51.020+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] com.dndwithai.service.GameService        : [Prefs] Updated cached preferences for session mfm9p5ee:
+2025-09-16T17:28:06.297+03:00  INFO 11112 --- [DnDWithAI] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2025-09-16T17:28:06.302+03:00  INFO 11112 --- [DnDWithAI] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2025-09-16T17:28:06.315+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : === GEMINI CONFIGURATION DEBUG ===
+2025-09-16T17:28:06.315+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Environment GEMINI_API_KEY: EXISTS (length: 39)
+2025-09-16T17:28:06.315+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Property gemini.api.key: null
+2025-09-16T17:28:06.316+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Config key field: EXISTS (length: 39)
+2025-09-16T17:28:06.316+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini API URL: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
+2025-09-16T17:28:06.316+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini maxOutputTokens (legacy cap): 12000
+2025-09-16T17:28:06.316+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini caps: chat=12000, summary=8000
+2025-09-16T17:28:06.316+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : === END DEBUG ===
+2025-09-16T17:28:07.088+03:00  INFO 11112 --- [DnDWithAI] [           main] o.s.b.a.h2.H2ConsoleAutoConfiguration    : H2 console available at '/h2-console'. Database available at 'jdbc:h2:mem:testdb'
+2025-09-16T17:28:07.172+03:00  INFO 11112 --- [DnDWithAI] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 3000 (http) with context path '/'
+2025-09-16T17:28:07.182+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Started DnDWithAIApplication in 5.224 seconds (process running for 9.664)
+2025-09-16T17:29:25.643+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-09-16T17:29:25.643+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2025-09-16T17:29:25.644+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2025-09-16T17:29:47.685+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-8] c.dndwithai.controller.GameController    : Received chat request for session: mfmng6xn
+2025-09-16T17:29:47.685+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.GameService        : Processing game chat for session: mfmng6xn
+2025-09-16T17:29:47.685+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.GameService        : [Prefs] Updated cached preferences for session mfmng6xn:
 Make sure to make NPC names unique by giving them a name that fits their personality and the race of the NPC. Avoid names for new NPCs that are already listed in my notes. 
 
 FORBIDDEN NPC NAMES:
@@ -69,359 +68,268 @@ Timestamp Interactions
 - Dialogue: NPCs can reference the time of day, upcoming events, etc.
 - Travel: Account for travel time
 - Sleep: Account for sleep time. Elves trance for 4 hours a day
-2025-09-16T11:04:51.022+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] c.d.s.l.g.GeminiExplicitCacheService     : cachedContents create attempt 1/5 for displayName=dm-cache-68242ba7 ttl=1800s parts=1 textLength=2071
-2025-09-16T11:04:52.060+03:00 ERROR 15480 --- [DnDWithAI] [nio-3000-exec-3] c.d.s.l.g.GeminiExplicitCacheService     : Failed to create cachedContent (400): {
-  "error": {
-    "code": 400,
-    "message": "Cached content is too small. total_token_count=524, min_total_token_count=1024",
-    "status": "INVALID_ARGUMENT"
-  }
+2025-09-16T17:29:47.686+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-8] c.d.s.l.g.GeminiExplicitCacheService     : Skipping explicit cache: estimatedTokens=617 below minimum 1024
+2025-09-16T17:29:47.687+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
+2025-09-16T17:29:47.691+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfmng6xn_20250916_172947_687.json (sys:2467 chars, user:151 chars)
+2025-09-16T17:29:56.339+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.GameService        : Narrative response: {
+  "message": "A fascinating concept, the Tin Woodman! To bring him into D&D 5th Edition, we'll need to make a few choices. For a character made of metal, a Warforged is an excellent race, granting natural armor and resistance to poison. Does playing a Warforged sound good to you, or would you prefer to explore other options? Also, what name, beyond 'Tin Woodman,' would you like your character to have?",
+  "editRequest": ""
 }
+2025-09-16T17:29:56.343+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfmng6xn_20250916_172956_341.json (422 chars)
+2025-09-16T17:29:56.343+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-8] c.dndwithai.controller.GameController    : GameService returned response length: 422
+2025-09-16T17:29:56.343+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-8] c.dndwithai.controller.GameController    : Response starts with error message: false
+2025-09-16T17:29:56.343+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-8] c.dndwithai.controller.GameController    : Returning chat response for session: mfmng6xn
+2025-09-16T17:30:30.689+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] c.dndwithai.controller.GameController    : Received chat request for session: mfmng6xn
+2025-09-16T17:30:30.689+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.GameService        : Processing game chat for session: mfmng6xn
+2025-09-16T17:30:30.689+03:00 DEBUG 11112 --- [DnDWithAI] [io-3000-exec-10] c.d.s.l.g.GeminiExplicitCacheService     : Skipping explicit cache: estimatedTokens=617 below minimum 1024
+2025-09-16T17:30:30.689+03:00  WARN 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
+2025-09-16T17:30:30.691+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfmng6xn_20250916_173030_690.json (sys:2467 chars, user:1988 chars)
+2025-09-16T17:30:55.522+03:00 DEBUG 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.GameService        : Narrative response: {
+  "message": "[11:00 AM] | Monday, October 26, 1492 | Character Creation\nAlright, Tin Woodman, the Warforged Fighter! A formidable choice for a being made of metal. Given your battle-ready nature and your giant axe, the Soldier background seems most fitting, granting you valuable combat experience. You'll begin your journey at level 1. I've assigned your abilities and starting gear, ensuring you're well-equipped for any challenge. Take a look at the proposed character sheet. Does this sound good to you?",
+  "editRequest": "Set race to Warforged. Set class to Fighter. Set name to Tin Woodman. Set background to Soldier. Set level to 1. Set abilities: STR 16, DEX 13, CON 16, INT 10, WIS 12, CHA 8. Set maximum HP to 13. Set current HP to 13. Set skill proficiencies for Athletics, Intimidation, Perception, Survival. Add Chain Mail, Greataxe, two Handaxes, a Dungeoneer's Pack, an Insignia of Rank, a bent sword (trophy), a set of bone dice, a set of common clothes, and 10 gp to inventory. Set currency to 10. Log +10g: Starting currency from Soldier background."
+}
+2025-09-16T17:30:55.523+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.GameService        : Dumped editor request to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_request_mfmng6xn_20250916_173055_522.txt (540 chars)
+2025-09-16T17:30:55.527+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] c.d.s.l.g.GeminiExplicitCacheService     : cachedContents create attempt 1/5 for displayName=dm-cache-6efed55e ttl=1800s parts=3 textLength=19322
+2025-09-16T17:30:56.933+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] c.d.s.l.g.GeminiExplicitCacheService     : cachedContents create attempt 1/5 succeeded with HTTP 200
+2025-09-16T17:30:56.933+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] c.d.s.l.g.GeminiExplicitCacheService     : Created/updated explicit cache cachedContents/89mtgto7vnin26m4nnzlvpwv1maq8sukesgal27i for hash 6efed55e (expires ~2025-09-16T14:50:55.526Z)
+2025-09-16T17:30:56.938+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfmng6xn_20250916_173056_934.json (sys:19322 chars, user:4170 chars)
+2025-09-16T17:31:15.706+03:00 ERROR 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.AIService          : Failed to use explicit cache for editor, falling back to implicit path
 
-2025-09-16T11:04:52.060+03:00  WARN 15480 --- [DnDWithAI] [nio-3000-exec-3] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
-2025-09-16T11:04:52.064+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfm9p5ee_20250916_110452_061.json (sys:2071 chars, user:157 chars)
-2025-09-16T11:05:02.914+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-3] com.dndwithai.service.GameService        : Narrative response: {
-  "message": "[08:00 AM] | Sunday, October 27, 1935 | Kansas Farmland\n\nExcellent! \"Dorothy the Ranger\" for a Wizard of Oz campaign sounds like a wonderful adventure. We'll build her character sheet to get you started. For race, I propose Human, which aligns well with the classic story. As this is a new journey, we'll start her at Level 1. \n\nWhat background feels right for Dorothy? Perhaps a 'Folk Hero' for her humble beginnings, or an 'Outlander' reflecting her connection to nature on the farm? And of course, we must discuss her most faithful companion – would you like to start with Toto as an animal companion?",
-  "editRequest": "Set character name to Dorothy. Set race to Human. Set class to Ranger. Set level to 1. "
-}
-2025-09-16T11:05:02.917+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] com.dndwithai.service.GameService        : Dumped editor request to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_request_mfm9p5ee_20250916_110502_916.txt (87 chars)
-2025-09-16T11:05:02.922+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] c.d.s.l.g.GeminiExplicitCacheService     : cachedContents create attempt 1/5 for displayName=dm-cache-4db60fee ttl=1800s parts=3 textLength=18710
-2025-09-16T11:05:04.861+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] c.d.s.l.g.GeminiExplicitCacheService     : cachedContents create attempt 1/5 succeeded with HTTP 200
-2025-09-16T11:05:04.862+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] c.d.s.l.g.GeminiExplicitCacheService     : Created/updated explicit cache cachedContents/uamcizhzju30qf8bljowxno103eolbb5jgnpfa72 for hash 4db60fee (expires ~2025-09-16T08:25:02.922Z)
-2025-09-16T11:05:04.867+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfm9p5ee_20250916_110504_862.json (sys:18710 chars, user:1641 chars)
-2025-09-16T11:05:06.738+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-3] com.dndwithai.service.GameService        : Editor response: {"playerCard": {"name": "Dorothy", "race": "Human", "class": "Ranger", "level": 1}}
-2025-09-16T11:05:06.739+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] com.dndwithai.service.GameService        : Dumped editor response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_response_mfm9p5ee_20250916_110506_739.json (83 chars)
-2025-09-16T11:05:06.742+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfm9p5ee_20250916_110506_741.json (714 chars)
-2025-09-16T11:05:06.742+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-3] c.dndwithai.controller.GameController    : GameService returned response length: 714
-2025-09-16T11:05:06.742+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-3] c.dndwithai.controller.GameController    : Response starts with error message: false
-2025-09-16T11:05:06.743+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-3] c.dndwithai.controller.GameController    : Returning chat response for session: mfm9p5ee
-2025-09-16T11:05:47.392+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-2] c.dndwithai.controller.GameController    : Received chat request for session: mfm9p5ee
-2025-09-16T11:05:47.392+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-2] com.dndwithai.service.GameService        : Processing game chat for session: mfm9p5ee
-2025-09-16T11:05:47.392+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-2] c.d.s.l.g.GeminiExplicitCacheService     : cachedContents create attempt 1/5 for displayName=dm-cache-68242ba7 ttl=1800s parts=1 textLength=2071
-2025-09-16T11:05:47.533+03:00 ERROR 15480 --- [DnDWithAI] [nio-3000-exec-2] c.d.s.l.g.GeminiExplicitCacheService     : Failed to create cachedContent (400): {
-  "error": {
-    "code": 400,
-    "message": "Cached content is too small. total_token_count=524, min_total_token_count=1024",
-    "status": "INVALID_ARGUMENT"
-  }
-}
+java.io.IOException: java.io.IOException: Retries exhausted for POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyBAuN23TvqwPt2yEHbJWCDISF0PTEbgkXY
+	at com.dndwithai.service.AIService.callGeminiAPIWithCacheEditor(AIService.java:283) ~[classes/:na]
+	at com.dndwithai.service.AIService.callCharacterEditorAI(AIService.java:147) ~[classes/:na]
+	at com.dndwithai.service.GameService.processGameChat(GameService.java:116) ~[classes/:na]
+	at com.dndwithai.controller.GameController.chat(GameController.java:24) ~[classes/:na]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method) ~[na:na]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77) ~[na:na]
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569) ~[na:na]
+	at org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:258) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.method.support.InvocableHandlerMethod.invokeForRequest(InvocableHandlerMethod.java:191) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHandlerMethod.invokeAndHandle(ServletInvocableHandlerMethod.java:118) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.invokeHandlerMethod(RequestMappingHandlerAdapter.java:991) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.handleInternal(RequestMappingHandlerAdapter.java:896) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.AbstractHandlerMethodAdapter.handle(AbstractHandlerMethodAdapter.java:87) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.DispatcherServlet.doService(DispatcherServlet.java:979) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1014) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.FrameworkServlet.doPost(FrameworkServlet.java:914) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:590) ~[tomcat-embed-core-10.1.44.jar:6.0]
+	at org.springframework.web.servlet.FrameworkServlet.service(FrameworkServlet.java:885) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:658) ~[tomcat-embed-core-10.1.44.jar:6.0]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:195) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51) ~[tomcat-embed-websocket-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:167) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:90) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:483) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:116) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:93) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:74) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:344) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:398) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:903) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1769) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1189) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:658) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:63) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at java.base/java.lang.Thread.run(Thread.java:840) ~[na:na]
+Caused by: java.io.IOException: Retries exhausted for POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyBAuN23TvqwPt2yEHbJWCDISF0PTEbgkXY
+	at com.dndwithai.service.GeminiClient.postJsonWithRetries(GeminiClient.java:71) ~[classes/:na]
+	at com.dndwithai.service.llm.gemini.GeminiClientAdapter.generate(GeminiClientAdapter.java:58) ~[classes/:na]
+	at com.dndwithai.service.AIService.callGeminiAPIWithCacheEditor(AIService.java:281) ~[classes/:na]
+	... 53 common frames omitted
 
-2025-09-16T11:05:47.533+03:00  WARN 15480 --- [DnDWithAI] [nio-3000-exec-2] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
-2025-09-16T11:05:47.535+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-2] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfm9p5ee_20250916_110547_534.json (sys:2071 chars, user:2244 chars)
-2025-09-16T11:06:10.703+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-2] com.dndwithai.service.GameService        : Narrative response: {"message":"[08:00 AM] | Sunday, October 27, 1935 | Kansas Farmland Excellent choices! Dorothy is shaping up to be a resilient Ranger. As an Outlander, she's certainly prepared for the wilds beyond Kansas. Her Human racial bonus, combined with a Ranger's keen senses, makes her truly capable. With your choices, Dorothy's abilities are set, and she's equipped with her gear, including the crossbow you requested. Toto, your faithful wolf companion, will be a formidable ally, ready to protect you with his powerful bite. You're now fully ready to begin your adventure!","editRequest":"Set background to 'Outlander'. Set abilities: Str 11, Dex 16, Con 14, Int 13, Wis 15, Cha 9. Set HP to 12. (+4hp: Level 1 Ranger calculation) Add skill proficiencies: Athletics, Survival, Animal Handling, Perception, Stealth. Add to inventory: Leather Armor, Longbow, Quiver (20 Arrows), 2 Shortswords, Explorer's Pack, Light Crossbow, Case (20 Bolts), Staff, Hunting Trap, A Trophy from an Animal, Traveler's Clothes, Belt Pouch. Add 10 gp. (+10gp: Outlander starting wealth) Add 'Toto's Bite' to spellbook (Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (2d4 + 2) piercing damage. Target must succeed on DC 11 Str save or be knocked prone). Editor's Note: The user requested Toto's bite be added to the spellbook."}
-2025-09-16T11:06:10.705+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-2] com.dndwithai.service.GameService        : Dumped editor request to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_request_mfm9p5ee_20250916_110610_704.txt (732 chars)
-2025-09-16T11:06:10.948+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-2] c.d.s.l.g.GeminiExplicitCacheService     : Reusing explicit cache by hash: 4db60fee -> cachedContents/uamcizhzju30qf8bljowxno103eolbb5jgnpfa72
-2025-09-16T11:06:10.952+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-2] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfm9p5ee_20250916_110610_948.json (sys:18710 chars, user:4391 chars)
-2025-09-16T11:07:03.522+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-2] com.dndwithai.service.GameService        : Editor response: {
+2025-09-16T17:31:15.715+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfmng6xn_20250916_173115_713.json (sys:19322 chars, user:4170 chars)
+2025-09-16T17:31:34.662+03:00 ERROR 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.AIService          : Error calling character editor AI
+
+java.io.IOException: java.io.IOException: Retries exhausted for POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyBAuN23TvqwPt2yEHbJWCDISF0PTEbgkXY
+	at com.dndwithai.service.AIService.callCharacterEditorAI(AIService.java:173) ~[classes/:na]
+	at com.dndwithai.service.GameService.processGameChat(GameService.java:116) ~[classes/:na]
+	at com.dndwithai.controller.GameController.chat(GameController.java:24) ~[classes/:na]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method) ~[na:na]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77) ~[na:na]
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569) ~[na:na]
+	at org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:258) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.method.support.InvocableHandlerMethod.invokeForRequest(InvocableHandlerMethod.java:191) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHandlerMethod.invokeAndHandle(ServletInvocableHandlerMethod.java:118) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.invokeHandlerMethod(RequestMappingHandlerAdapter.java:991) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.handleInternal(RequestMappingHandlerAdapter.java:896) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.AbstractHandlerMethodAdapter.handle(AbstractHandlerMethodAdapter.java:87) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.DispatcherServlet.doService(DispatcherServlet.java:979) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1014) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.FrameworkServlet.doPost(FrameworkServlet.java:914) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:590) ~[tomcat-embed-core-10.1.44.jar:6.0]
+	at org.springframework.web.servlet.FrameworkServlet.service(FrameworkServlet.java:885) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:658) ~[tomcat-embed-core-10.1.44.jar:6.0]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:195) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51) ~[tomcat-embed-websocket-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:167) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:90) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:483) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:116) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:93) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:74) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:344) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:398) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:903) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1769) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1189) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:658) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:63) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at java.base/java.lang.Thread.run(Thread.java:840) ~[na:na]
+Caused by: java.io.IOException: Retries exhausted for POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyBAuN23TvqwPt2yEHbJWCDISF0PTEbgkXY
+	at com.dndwithai.service.GeminiClient.postJsonWithRetries(GeminiClient.java:71) ~[classes/:na]
+	at com.dndwithai.service.llm.gemini.GeminiClientAdapter.generate(GeminiClientAdapter.java:58) ~[classes/:na]
+	at com.dndwithai.service.AIService.callCharacterEditorAI(AIService.java:171) ~[classes/:na]
+	... 52 common frames omitted
+
+2025-09-16T17:31:34.663+03:00 DEBUG 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.GameService        : Editor response: {
+  "playerCard": null
+}
+2025-09-16T17:31:34.664+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.GameService        : Dumped editor response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_response_mfmng6xn_20250916_173134_663.json (24 chars)
+2025-09-16T17:31:34.665+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfmng6xn_20250916_173134_664.json (549 chars)
+2025-09-16T17:31:34.665+03:00 DEBUG 11112 --- [DnDWithAI] [io-3000-exec-10] c.dndwithai.controller.GameController    : GameService returned response length: 549
+2025-09-16T17:31:34.665+03:00 DEBUG 11112 --- [DnDWithAI] [io-3000-exec-10] c.dndwithai.controller.GameController    : Response starts with error message: false
+2025-09-16T17:31:34.665+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] c.dndwithai.controller.GameController    : Returning chat response for session: mfmng6xn
+2025-09-16T17:39:48.468+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] c.dndwithai.controller.GameController    : Received chat request for session: mfmng6xn
+2025-09-16T17:39:48.468+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Processing game chat for session: mfmng6xn
+2025-09-16T17:39:48.469+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-5] c.d.s.l.g.GeminiExplicitCacheService     : Skipping explicit cache: estimatedTokens=617 below minimum 1024
+2025-09-16T17:39:48.469+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
+2025-09-16T17:39:48.470+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfmng6xn_20250916_173948_469.json (sys:2467 chars, user:2578 chars)
+2025-09-16T17:40:17.810+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Narrative response: {
+  "message": "[11:00 AM] | Monday, October 26, 1492 | Character Creation Alright, Tin Woodman, let's get you properly set up! As a Warforged Fighter with a giant axe, your path is clear. I've assigned your abilities, ensuring you're a powerful presence on the battlefield, and given you the Soldier background, reflecting your combat readiness. You'll start at level 1, fully equipped for adventure. Please review your character's details below and let me know if this sounds good.",
+  "editRequest": "Set name to Tin Woodman. Set race to Warforged. Set class to Fighter. Set level to 1. Set exp to 0. Set hp maximum to 13. Set hp current to 13. Set str to 16. Set dex to 13. Set con to 16. Set int to 10. Set wis to 12. Set cha to 8. Set skills athletics, intimidation, perception, stealth, and survival to proficient. Add a Greataxe, two Handaxes, Chain Mail, an Explorer's Pack, an Insignia of Rank, a Trophy, a Set of Bone Dice, and a Set of Common Clothes to inventory. Set currency to 10 gp. Add proficiency in Smith's Tools and Land Vehicles."
+}
+2025-09-16T17:40:17.812+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Dumped editor request to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_request_mfmng6xn_20250916_174017_810.txt (547 chars)
+2025-09-16T17:40:19.150+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] c.d.s.l.g.GeminiExplicitCacheService     : Reusing explicit cache by hash: 6efed55e -> cachedContents/89mtgto7vnin26m4nnzlvpwv1maq8sukesgal27i
+2025-09-16T17:40:19.152+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfmng6xn_20250916_174019_150.json (sys:19322 chars, user:4767 chars)
+2025-09-16T17:41:44.910+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Editor response: {
   "playerCard": {
-    "background": "Outlander",
-    "hp": {
-      "current": 12,
-      "maximum": 12
-    },
-    "hpLog": "8->12; Level 1 Ranger calculation; October 27 08:00; Kansas Farmland",
+    "name": "Tin Woodman",
+    "race": "Warforged",
+    "class": "Fighter",
+    "background": "Soldier",
+    "hp": { "current": 13, "maximum": 13 },
+    "hpLog": "8->13; Initial HP set; Oct 26 11:00; Character Creation",
     "currency": 10,
-    "currencyLog": "0g->10g; Outlander starting wealth; October 27 08:00; Kansas Farmland",
+    "currencyLog": "0g->10g; Starting gold; Oct 26 11:00; Character Creation",
     "abilities": {
-      "str": 11,
-      "dex": 16,
-      "con": 14,
-      "int": 13,
-      "wis": 15,
-      "cha": 9
+      "str": 16,
+      "dex": 13,
+      "con": 16,
+      "int": 10,
+      "wis": 12,
+      "cha": 8
     },
     "skills": {
-      "acrobatics": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "animal_handling": {
-        "proficient": true,
-        "doubleprof": false
-      },
-      "arcana": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "athletics": {
-        "proficient": true,
-        "doubleprof": false
-      },
-      "deception": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "history": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "insight": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "intimidation": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "investigation": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "medicine": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "nature": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "perception": {
-        "proficient": true,
-        "doubleprof": false
-      },
-      "performance": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "persuasion": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "religion": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "sleight_of_hand": {
-        "proficient": false,
-        "doubleprof": false
-      },
-      "stealth": {
-        "proficient": true,
-        "doubleprof": false
-      },
-      "survival": {
-        "proficient": true,
-        "doubleprof": false
-      }
+      "athletics": { "proficient": true, "doubleprof": false },
+      "intimidation": { "proficient": true, "doubleprof": false },
+      "perception": { "proficient": true, "doubleprof": false },
+      "stealth": { "proficient": true, "doubleprof": false },
+      "survival": { "proficient": true, "doubleprof": false }
     }
   },
   "playerCardDelta": {
     "lootUpsert": [
       {
-        "item_id_suggestion": "leather_armor",
-        "name": "Leather Armor",
-        "type": "ARMOR",
-        "description": "Flexible and light, made from hardened leather.",
-        "quantity": 1,
-        "template": "{{name}}: AC {{ac_value}}.",
-        "properties": {
-          "effects": [
-            {
-              "id": "ac_value",
-              "name": "Armor Class",
-              "type": "ARMOR_CLASS",
-              "properties": {
-                "acValue": 11,
-                "maxDexBonus": 99,
-                "isMainArmor": true
-              },
-              "isSystemEffect": true,
-              "order": 1
-            }
-          ]
-        }
-      },
-      {
-        "item_id_suggestion": "longbow",
-        "name": "Longbow",
+        "item_id_suggestion": "greataxe_001",
+        "name": "Greataxe",
         "type": "WEAPON",
-        "description": "A powerful ranged weapon.",
+        "description": "A heavy two-handed axe.",
         "quantity": 1,
         "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg",
         "properties": {
           "effects": [
-            {
-              "id": "d20_roll",
-              "name": "D20 Roll",
-              "type": "D20_ROLL",
-              "properties": {
-                "dice": "1d20"
-              },
-              "isSystemEffect": false,
-              "order": 1
-            },
-            {
-              "id": "proficiency",
-              "name": "Proficiency",
-              "type": "PROFICIENCY",
-              "properties": {},
-              "isSystemEffect": false,
-              "order": 2
-            },
-            {
-              "id": "attack_stat",
-              "name": "Attack Stat",
-              "type": "ATTACK_STAT",
-              "properties": {
-                "attackStat": "dex"
-              },
-              "isSystemEffect": false,
-              "order": 3
-            },
-            {
-              "id": "weapon_damage",
-              "name": "Piercing Damage",
-              "type": "DAMAGE",
-              "properties": {
-                "dice": "1d8",
-                "damageType": "piercing"
-              },
-              "isSystemEffect": false,
-              "order": 4
-            }
+            { "id": "d20_roll", "name": "D20 Roll", "type": "D20_ROLL", "properties": { "dice": "1d20" }, "isSystemEffect": false, "order": 1 },
+            { "id": "proficiency", "name": "Proficiency", "type": "PROFICIENCY", "properties": {}, "isSystemEffect": false, "order": 2 },
+            { "id": "attack_stat", "name": "Attack Stat", "type": "ATTACK_STAT", "properties": { "attackStat": "str" }, "isSystemEffect": false, "order": 3 },
+            { "id": "weapon_damage", "name": "Slashing Damage", "type": "DAMAGE", "properties": { "dice": "1d12", "damageType": "slashing" }, "isSystemEffect": false, "order": 4 }
           ]
         }
       },
       {
-        "item_id_suggestion": "quiver_arrows",
-        "name": "Quiver (20 Arrows)",
-        "type": "AMMUNITION",
-        "description": "Contains 20 arrows for a bow.",
-        "quantity": 1,
-        "template": "{{name}}",
-        "properties": {
-          "effects": []
-        }
-      },
-      {
-        "item_id_suggestion": "shortsword_001",
-        "name": "Shortsword",
+        "item_id_suggestion": "handaxe_001",
+        "name": "Handaxe",
         "type": "WEAPON",
-        "description": "A light, versatile blade.",
+        "description": "A light, versatile axe.",
         "quantity": 2,
-        "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg",
-        "properties": {
-          "effects": [
-            {
-              "id": "d20_roll",
-              "name": "D20 Roll",
-              "type": "D20_ROLL",
-              "properties": {
-                "dice": "1d20"
-              },
-              "isSystemEffect": false,
-              "order": 1
-            },
-            {
-              "id": "proficiency",
-              "name": "Proficiency",
-              "type": "PROFICIENCY",
-              "properties": {},
-              "isSystemEffect": false,
-              "order": 2
-            },
-            {
-              "id": "attack_stat",
-              "name": "Attack Stat",
-              "type": "ATTACK_STAT",
-              "properties": {
-                "attackStat": "dex"
-              },
-              "isSystemEffect": false,
-              "order": 3
-            },
-            {
-              "id": "weapon_damage",
-              "name": "Piercing Damage",
-              "type": "DAMAGE",
-              "properties": {
-                "dice": "1d6",
-                "damageType": "piercing"
-              },
-              "isSystemEffect": false,
-              "order": 4
-            }
-          ]
-        }
-      },
+        "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon
+2025-09-16T17:41:44.911+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Dumped editor response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_response_mfmng6xn_20250916_174144_910.json (2132 chars)
+2025-09-16T17:41:44.912+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : JSON has structural issues, attempting repair: Unexpected end-of-input: was expecting closing quote for a string value
+ at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 51, column: 93]
+2025-09-16T17:41:44.912+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Added missing closing bracket
+2025-09-16T17:41:44.912+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Added missing closing brace
+2025-09-16T17:41:44.913+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Added missing closing brace
+2025-09-16T17:41:44.913+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Added missing closing brace
+2025-09-16T17:41:44.913+03:00 ERROR 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Could not repair JSON structural issues, falling back to truncation repair
+2025-09-16T17:41:44.913+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : JSON appears to be truncated, attempting to fix
+2025-09-16T17:41:44.913+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Truncated JSON to last valid position: 811 characters
+2025-09-16T17:41:44.913+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Added missing closing brace #1
+2025-09-16T17:41:44.913+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : JSON structure repair completed: 0 brackets, 1 braces added
+2025-09-16T17:41:44.913+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Attempted JSON fix by truncating and closing structure
+2025-09-16T17:41:44.915+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Editor JSON appears degraded; applying salvage and invoking delta-only repair (temp=0)
+2025-09-16T17:42:21.102+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfmng6xn_20250916_174221_100.json (3327 chars)
+2025-09-16T17:42:21.102+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-5] c.dndwithai.controller.GameController    : GameService returned response length: 3327
+2025-09-16T17:42:21.102+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-5] c.dndwithai.controller.GameController    : Response starts with error message: false
+2025-09-16T17:42:21.102+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] c.dndwithai.controller.GameController    : Returning chat response for session: mfmng6xn
+2025-09-16T17:44:42.867+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : Received chat request for session: mfmng6xn
+2025-09-16T17:44:42.868+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Processing game chat for session: mfmng6xn
+2025-09-16T17:44:42.868+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-4] c.d.s.l.g.GeminiExplicitCacheService     : Skipping explicit cache: estimatedTokens=617 below minimum 1024
+2025-09-16T17:44:42.868+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
+2025-09-16T17:44:42.869+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfmng6xn_20250916_174442_868.json (sys:2467 chars, user:5644 chars)
+2025-09-16T17:45:55.342+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Narrative response: {
+  "message": "[01:00 PM] | Thursday, October 26, 1492 | Character Creation Understood, Tin Woodman! Let's get these changes implemented to perfectly reflect your unique nature. Your inventory has been streamlined to just your formidable Greataxe. Additionally, your body now provides a custom natural armor, calculated by your Constitution, reflecting your metallic, unyielding form. This allows you to stand strong without needing external armor. Please review the updated sheet and let me know if these adjustments meet your vision.",
+  "editRequest": "Remove all inventory items. Add one Greataxe. Set AC to 14, reflecting your custom natural armor (10 + Constitution modifier + Warforged racial bonus)."
+}
+2025-09-16T17:45:55.344+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Dumped editor request to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_request_mfmng6xn_20250916_174555_343.txt (151 chars)
+2025-09-16T17:45:55.665+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] c.d.s.l.g.GeminiExplicitCacheService     : Reusing explicit cache by hash: 6efed55e -> cachedContents/89mtgto7vnin26m4nnzlvpwv1maq8sukesgal27i
+2025-09-16T17:45:55.667+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfmng6xn_20250916_174555_666.json (sys:19322 chars, user:9772 chars)
+2025-09-16T17:46:43.755+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Editor response: {
+  "message": "All previous inventory items have been removed. A Greataxe has been added. Your AC is now 14, reflecting your Warforged Natural Armor (11 + Constitution modifier).",
+  "playerCard": null,
+  "playerCardDelta": {
+    "lootUpsert": [
       {
-        "item_id_suggestion": "explorers_pack",
-        "name": "Explorer's Pack",
-        "type": "MISC_ITEM",
-        "description": "Contains a backpack, a bedroll, a mess kit, a tinderbox, 10 torches, 10 days of rations, and a waterskin, and 50 feet of hempen rope.",
-        "quantity": 1,
-        "template": "{{name}}",
-        "properties": {
-          "effects": []
-        }
-      },
-      {
-        "item_id_suggestion": "light_crossbow",
-        "name": "Light Crossbow",
+        "item_id_suggestion": "greataxe_001",
+        "name": "Greataxe",
         "type": "WEAPON",
-        "description": "A simple, effective ranged weapon.",
-        "quantity": 1,
-        "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg",
-        "properties": {
-          "effects": [
-            {
-              "id": "d20_roll",
-              "name": "D20 Roll",
-              "type": "D20_ROLL",
-              "properties": {
-                "dice": "1d20"
-              },
-              "isSystemEffect": false,
-              "order": 1
-            },
-            {
-              "id": "proficiency",
-              "name": "Proficiency",
-              "type": "PROFICIENCY",
-              "properties": {},
-              "isSystemEffect": false,
-              "order": 2
-            },
-            {
-              "id": "attack_stat",
-              "name": "Attack Stat",
-              "type": "ATTACK_STAT",
-              "properties": {
-                "attackStat": "dex"
-              },
-              "isSystemEffect": false,
-              "order": 3
-            },
-            {
-              "id": "weapon_damage",
-              "name": "Piercing Damage",
-              "type": "DAMAGE",
-              "properties": {
-                "dice": "1d8",
-                "damageType": "piercing"
-              },
-              "isSystemEffect": false,
-              "order": 4
-            }
-          ]
-        }
-      },
-      {
-        "item_id_suggestion": "case_bolts",
-        "name": "Case (20 Bolts)",
-        "type": "AMMUNITION",
-        "description": "Contains 20 bolts for a crossbow.",
-        "quantity": 1,
-        "template": "{{name}}",
-        "properties": {
-          "effects": []
-        }
-      },
-      {
-        "item_id_suggestion": "staff",
-        "name": "Staff",
-        "type": "WEAPON",
-        "description": "A simple wooden staff, useful as a walking stick or weapon.",
+        "description": "A heavy, two-handed axe.",
         "quantity": 1,
         "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg",
         "properties": {
@@ -456,116 +364,51 @@ Timestamp Interactions
             },
             {
               "id": "weapon_damage",
-              "name": "Bludgeoning Damage",
+              "name": "Slashing Damage",
               "type": "DAMAGE",
               "properties": {
-                "dice": "1d6",
-                "damageType": "bludgeoning"
+                "dice": "1d12",
+                "damageType": "slashing"
               },
               "isSystemEffect": false,
               "order": 4
             }
           ]
         }
-      },
-      {
-        "item_id_suggestion": "hunting_trap",
-        "name": "Hunting Trap",
-        "type": "MISC_ITEM",
-        "description": "A metal trap that can ensnare small to medium creatures.",
-        "quantity": 1,
-        "template": "{{name}}",
-        "properties": {
-          "effects": []
-        }
-      },
-      {
-        "item_id_suggestion": "animal_trophy",
-        "name": "Animal Trophy",
-        "type": "MISC_ITEM",
-        "description": "A memento from a hunt, perhaps a claw or a tuft of fur.",
-        "quantity": 1,
-        "template": "{{name}}",
-        "properties": {
-          "effects": []
-        }
-      },
-      {
-        "item_id_suggestion": "travelers_clothes",
-        "name": "Traveler's Clothes",
-        "type": "OTHER",
-        "description": "Practical and durable clothing for long journeys.",
-        "quantity": 1,
-        "template": "{{name}}",
-        "properties": {
-          "effects": []
-        }
-      },
-      {
-        "item_id_suggestion": "belt_pouch",
-        "name": "Belt Pouch",
-        "type": "MISC_ITEM",
-        "description": "A small pouch, often used for carrying coins or small items.",
-        "quantity": 1,
-        "template": "{{name}}",
-        "properties": {
-          "effects": []
-        }
       }
     ],
-    "lootDeleteIds": [],
+    "lootDeleteIds": [
+      "handaxe_001",
+      "chain_mail_001",
+      "explorers_pack_001",
+      "insignia_of_rank_001",
+      "trophy_001",
+      "set_of_bone_dice_001",
+      "set_of_common_clothes_001"
+    ],
     "spellsUpsert": [
       {
-        "id_suggestion": "totos_bite",
-        "name": "Toto's Bite",
+        "id_suggestion": "warforged_natural_armor",
+        "name": "Warforged Natural Armor",
         "type": "ABILITY",
-        "description": "Toto's natural weapon attack.",
+        "description": "Your metallic body provides natural protection.",
         "level": -1,
-        "isPassive": false,
-        "castType": "attack_roll",
-        "template": "{{name}}: {{d20_roll}}+{{attack_bonus}} to hit. {{bite_damage}} piercing. {{prone_save}}",
+        "isPassive": true,
+        "castType": null,
+        "template": "{{name}}: Your AC is {{ac_value}}.",
         "effects": [
           {
-            "id": "d20_roll",
-            "name": "D20 Roll",
-            "type": "D20_ROLL",
+            "id": "ac_value",
+            "name": "AC Value",
+            "type": "ARMOR_CLASS",
             "properties": {
-              "dice": "1d20"
+              "acValue": 11,
+              "maxConBonus": 99,
+              "maxDexBonus": 0,
+              "isMainArmor": true
             },
-            "isSystemEffect": false,
+            "isSystemEffect": true,
             "order": 1
-          },
-          {
-            "id": "attack_bonus",
-            "name": "Attack Bonus",
-            "type": "MAGIC_BONUS",
-            "properties": {
-              "bonus": 4
-            },
-            "isSystemEffect": false,
-            "order": 2
-          },
-          {
-            "id": "bite_damage",
-            "name": "Bite Damage",
-            "type": "DAMAGE",
-            "properties": {
-              "dice": "2d4+2",
-              "damageType": "piercing"
-            },
-            "isSystemEffect": false,
-            "order": 3
-          },
-          {
-            "id": "prone_save",
-            "name": "Prone Save",
-            "type": "SAVE_THROW",
-            "properties": {
-              "dc": 11,
-              "saveAbility": "str"
-            },
-            "isSystemEffect": false,
-            "order": 4
           }
         ]
       }
@@ -573,95 +416,65 @@ Timestamp Interactions
     "spellsDeleteIds": []
   }
 }
-2025-09-16T11:07:03.524+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-2] com.dndwithai.service.GameService        : Dumped editor response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_response_mfm9p5ee_20250916_110703_523.json (12647 chars)
-2025-09-16T11:07:03.533+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-2] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfm9p5ee_20250916_110703_532.json (7805 chars)
-2025-09-16T11:07:03.533+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-2] c.dndwithai.controller.GameController    : GameService returned response length: 7805
-2025-09-16T11:07:03.533+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-2] c.dndwithai.controller.GameController    : Response starts with error message: false
-2025-09-16T11:07:03.533+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-2] c.dndwithai.controller.GameController    : Returning chat response for session: mfm9p5ee
-2025-09-16T11:07:45.727+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-5] c.dndwithai.controller.GameController    : Received chat request for session: mfm9p5ee
-2025-09-16T11:07:45.727+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Processing game chat for session: mfm9p5ee
-2025-09-16T11:07:45.727+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-5] c.d.s.l.g.GeminiExplicitCacheService     : cachedContents create attempt 1/5 for displayName=dm-cache-68242ba7 ttl=1800s parts=1 textLength=2071
-2025-09-16T11:07:45.852+03:00 ERROR 15480 --- [DnDWithAI] [nio-3000-exec-5] c.d.s.l.g.GeminiExplicitCacheService     : Failed to create cachedContent (400): {
-  "error": {
-    "code": 400,
-    "message": "Cached content is too small. total_token_count=524, min_total_token_count=1024",
-    "status": "INVALID_ARGUMENT"
-  }
+2025-09-16T17:46:43.756+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Dumped editor response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_response_mfmng6xn_20250916_174643_755.json (2752 chars)
+2025-09-16T17:46:43.758+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfmng6xn_20250916_174643_757.json (1988 chars)
+2025-09-16T17:46:43.758+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : GameService returned response length: 1988
+2025-09-16T17:46:43.758+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : Response starts with error message: false
+2025-09-16T17:46:43.758+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : Returning chat response for session: mfmng6xn
+2025-09-16T17:47:57.452+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] c.dndwithai.controller.GameController    : Received chat request for session: mfmng6xn
+2025-09-16T17:47:57.452+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.GameService        : Processing game chat for session: mfmng6xn
+2025-09-16T17:47:57.452+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-7] c.d.s.l.g.GeminiExplicitCacheService     : Skipping explicit cache: estimatedTokens=617 below minimum 1024
+2025-09-16T17:47:57.452+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
+2025-09-16T17:47:57.452+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfmng6xn_20250916_174757_452.json (sys:2467 chars, user:5287 chars)
+2025-09-16T17:49:11.181+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.GameService        : Narrative response: {
+  "message": "[01:00 PM] | Thursday, October 26, 1492 | Character Creation Excellent, Tin Woodman! Your character is becoming truly unique. I've now added Second Wind, a crucial ability for any Fighter, allowing you to recover in the heat of battle. Furthermore, I've incorporated the full suite of Warforged racial abilities, including Constructed Resilience and Sentry's Rest, emphasizing your mechanical nature. Your custom natural armor has also been adjusted to correctly factor in your Constitution, providing a formidable defense. Please review these updates for your final approval.",
+  "editRequest": "Add ability Second Wind with template '{{name}}: {{bonus_action_use}}, Regain {{healing_dice}}+{{fighter_level_healing}} HP. Recharge after {{short_rest_recharge}}' and description 'As a bonus action, you can regain 1d10 + your fighter level in hit points. Once you use this feature, you must finish a short or long rest before you can use it again.'. Add ability Constructed Resilience with description 'You have advantage on saving throws against poison, and you have resistance to poison damage. You are immune to disease. You don't need to eat, drink, or breathe. You don't suffer the effects of exhaustion from lack of sleep.'. Add ability Sentry's Rest with description 'You don't need to sleep and magic can't put you to sleep. You can finish a long rest in 6 hours if you spend all that time in an inactive, motionless state, even if you remain conscious.'. Update ability Warforged Natural Armor: Set its description to 'Your AC is 11 + your Constitution modifier.' and its template to '{{name}}: Your AC is 11 + your Constitution modifier.'. Update the 'ac_value' effect within Warforged Natural Armor to set base AC to 11 and dynamically add your Constitution modifier as the main armor."
 }
-
-2025-09-16T11:07:45.852+03:00  WARN 15480 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
-2025-09-16T11:07:45.854+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfm9p5ee_20250916_110745_852.json (sys:2071 chars, user:8979 chars)
-2025-09-16T11:08:06.831+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Narrative response: {"message":"[08:00 AM] | Sunday, October 27, 1935 | Kansas Farmland Dorothy, your keen senses as a Ranger are now fully accounted for! Beyond your impressive skill proficiencies and starting gear, you also possess the innate abilities of a true wilderness expert. You've gained 'Favored Enemy (Beasts),' giving you an edge against the creatures you track. Additionally, your 'Natural Explorer (Grassland)' feature ensures you're never truly lost in your familiar prairie home, granting you a profound connection to the land.","editRequest":"Add the following abilities to the character sheet: {'id_suggestion':'favored_enemy_beasts','name':'Favored Enemy (Beasts)','type':'ABILITY','description':'You have advantage on Wisdom (Survival) checks to track beasts, and you learn their language if they have one.','level':1,'isPassive':true,'castType':'passive','template':'{{name}}','properties':{}}, {'id_suggestion':'natural_explorer_grassland','name':'Natural Explorer (Grassland)','type':'ABILITY','description':'Difficult terrain doesn\\'t slow your group in grasslands. Your group can\\'t become lost there except by magical means. You remain alert to danger even while traveling. You find twice as much food when foraging.','level':1,'isPassive':true,'castType':'passive','template':'{{name}}','properties':{}}"}
-2025-09-16T11:08:06.831+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Fixed JSON ending: removed extra quote and brace after double closing
-2025-09-16T11:08:06.831+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : JSON ending fixed: 'ies':{}}"}' -> 'rties':{}}'
-2025-09-16T11:08:06.832+03:00  WARN 15480 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : JSON has structural issues, attempting repair: Unexpected end-of-input: was expecting closing quote for a string value
- at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1314]
-2025-09-16T11:08:06.832+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Added missing closing brace
-2025-09-16T11:08:06.832+03:00 ERROR 15480 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Could not repair JSON structural issues, falling back to truncation repair
-2025-09-16T11:08:06.832+03:00  WARN 15480 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Could not repair JSON, using fallback response
-2025-09-16T11:08:06.833+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfm9p5ee_20250916_110806_832.json (80 chars)
-2025-09-16T11:08:06.833+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-5] c.dndwithai.controller.GameController    : GameService returned response length: 80
-2025-09-16T11:08:06.833+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-5] c.dndwithai.controller.GameController    : Response starts with error message: false
-2025-09-16T11:08:06.833+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-5] c.dndwithai.controller.GameController    : Returning chat response for session: mfm9p5ee
-2025-09-16T11:08:12.032+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-8] c.dndwithai.controller.GameController    : Received chat request for session: mfm9p5ee
-2025-09-16T11:08:12.032+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.GameService        : Processing game chat for session: mfm9p5ee
-2025-09-16T11:08:12.032+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-8] c.d.s.l.g.GeminiExplicitCacheService     : cachedContents create attempt 1/5 for displayName=dm-cache-68242ba7 ttl=1800s parts=1 textLength=2071
-2025-09-16T11:08:12.528+03:00 ERROR 15480 --- [DnDWithAI] [nio-3000-exec-8] c.d.s.l.g.GeminiExplicitCacheService     : Failed to create cachedContent (400): {
-  "error": {
-    "code": 400,
-    "message": "Cached content is too small. total_token_count=524, min_total_token_count=1024",
-    "status": "INVALID_ARGUMENT"
-  }
-}
-
-2025-09-16T11:08:12.529+03:00  WARN 15480 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
-2025-09-16T11:08:12.530+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfm9p5ee_20250916_110812_529.json (sys:2071 chars, user:9101 chars)
-2025-09-16T11:08:35.692+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.GameService        : Narrative response: {
-  "message": "[08:00 AM] | Sunday, October 27, 1935 | Kansas Farmland Dorothy already has her core Ranger skills (Animal Handling, Perception, Stealth) and Outlander background skills (Athletics, Survival) proficient. To complete her character, as a Human, she can gain one additional skill proficiency. Additionally, as an Outlander, she can choose proficiency with one musical instrument or artisan's tool. Finally, for her Ranger class, she needs to choose a Favored Enemy and a Favored Terrain for her Natural Explorer feature. What would you like these to be?",
-  "editRequest": ""
-}
-2025-09-16T11:08:35.694+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfm9p5ee_20250916_110835_693.json (582 chars)
-2025-09-16T11:08:35.694+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-8] c.dndwithai.controller.GameController    : GameService returned response length: 582
-2025-09-16T11:08:35.694+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-8] c.dndwithai.controller.GameController    : Response starts with error message: false
-2025-09-16T11:08:35.694+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-8] c.dndwithai.controller.GameController    : Returning chat response for session: mfm9p5ee
-2025-09-16T11:08:55.231+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-9] c.dndwithai.controller.GameController    : Received chat request for session: mfm9p5ee
-2025-09-16T11:08:55.231+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-9] com.dndwithai.service.GameService        : Processing game chat for session: mfm9p5ee
-2025-09-16T11:08:55.231+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-9] c.d.s.l.g.GeminiExplicitCacheService     : cachedContents create attempt 1/5 for displayName=dm-cache-68242ba7 ttl=1800s parts=1 textLength=2071
-2025-09-16T11:08:55.609+03:00 ERROR 15480 --- [DnDWithAI] [nio-3000-exec-9] c.d.s.l.g.GeminiExplicitCacheService     : Failed to create cachedContent (400): {
-  "error": {
-    "code": 400,
-    "message": "Cached content is too small. total_token_count=524, min_total_token_count=1024",
-    "status": "INVALID_ARGUMENT"
-  }
-}
-
-2025-09-16T11:08:55.609+03:00  WARN 15480 --- [DnDWithAI] [nio-3000-exec-9] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
-2025-09-16T11:08:55.611+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-9] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfm9p5ee_20250916_110855_609.json (sys:2071 chars, user:9740 chars)
-2025-09-16T11:09:05.055+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-9] com.dndwithai.service.GameService        : Narrative response: {
-  "message": "[08:00 AM] | Sunday, October 27, 1935 | Kansas Farmland Considering Dorothy's background and class, I've made some sensible additions to her sheet. As a Human, she gains proficiency in Acrobatics, perfect for navigating various terrains. For her Outlander tool proficiency, I've chosen the flute, allowing her to soothe animals or signal from afar. Finally, as a Ranger, her Favored Enemy will be Beasts, and her Favored Terrain, the expansive Grasslands, reflecting her roots in Kansas. With these final touches, Dorothy's character is now fully complete, and her adventure is truly ready to begin!",
-  "editRequest": "Set Acrobatics skill to proficient. Add proficiency in Flute. Add a note: 'Favored Enemy: Beasts'. Add a note: 'Favored Terrain: Grassland'."
-}
-2025-09-16T11:09:05.056+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-9] com.dndwithai.service.GameService        : Dumped editor request to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_request_mfm9p5ee_20250916_110905_055.txt (140 chars)
-2025-09-16T11:09:05.347+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-9] c.d.s.l.g.GeminiExplicitCacheService     : Reusing explicit cache by hash: 4db60fee -> cachedContents/uamcizhzju30qf8bljowxno103eolbb5jgnpfa72
-2025-09-16T11:09:05.349+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-9] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfm9p5ee_20250916_110905_348.json (sys:18710 chars, user:17333 chars)
-2025-09-16T11:09:13.693+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-9] com.dndwithai.service.GameService        : Editor response: {
-  "playerCard": {
-    "skills": {
-      "acrobatics": {
-        "proficient": true,
-        "doubleprof": false
-      }
-    }
-  },
+2025-09-16T17:49:11.182+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.GameService        : Dumped editor request to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_request_mfmng6xn_20250916_174911_181.txt (1198 chars)
+2025-09-16T17:49:11.400+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] c.d.s.l.g.GeminiExplicitCacheService     : Reusing explicit cache by hash: 6efed55e -> cachedContents/89mtgto7vnin26m4nnzlvpwv1maq8sukesgal27i
+2025-09-16T17:49:11.402+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfmng6xn_20250916_174911_400.json (sys:19322 chars, user:9456 chars)
+2025-09-16T17:50:37.379+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.GameService        : Editor response: {
+  "playerCard": null,
   "playerCardDelta": {
-    "lootUpsert": [],
-    "lootDeleteIds": [],
     "spellsUpsert": [
       {
-        "id_suggestion": "flute_proficiency",
-        "name": "Flute Proficiency",
+        "id_suggestion": "second_wind",
+        "name": "Second Wind",
         "type": "ABILITY",
-        "description": "Proficient with the flute.",
+        "description": "As a bonus action, you can regain 1d10 + your fighter level in hit points. Once you use this feature, you must finish a short or long rest before you can use it again.",
+        "level": -1,
+        "isPassive": false,
+        "castType": "utility",
+        "template": "{{name}}: {{action_type}}, Regain {{healing_dice}} + Fighter Level HP. {{charges_info}}",
+        "effects": [
+          {
+            "id": "action_type",
+            "name": "Action Type",
+            "type": "STATIC_TEXT",
+            "properties": { "text": "Bonus Action" },
+            "order": 1
+          },
+          {
+            "id": "healing_dice",
+            "name": "Healing",
+            "type": "HEALING",
+            "properties": { "healAmount": "1d10" },
+            "order": 2
+          },
+          {
+            "id": "charges_info",
+            "name": "Uses",
+            "type": "CHARGES",
+            "properties": { "label": "Uses", "resetCondition": "short_rest", "mode": "fixed", "max": 1, "chargesUsed": 0 },
+            "order": 3
+          }
+        ]
+      },
+      {
+        "id_suggestion": "constructed_resilience",
+        "name": "Constructed Resilience",
+        "type": "ABILITY",
+        "description": "You have advantage on saving throws against poison, and resistance to poison damage. Immune to disease. You don't need to eat, drink, or breathe, and don't suffer exhaustion from lack of sleep.",
         "level": -1,
         "isPassive": true,
         "castType": null,
@@ -669,10 +482,10 @@ Timestamp Interactions
         "effects": []
       },
       {
-        "id_suggestion": "favored_enemy_beasts",
-        "name": "Favored Enemy: Beasts",
+        "id_suggestion": "sentrys_rest",
+        "name": "Sentry's Rest",
         "type": "ABILITY",
-        "description": "You have advantage on Wisdom (Survival) checks to track beasts, and on Intelligence checks to recall information about them.",
+        "description": "You don't need to sleep and magic can't put you to sleep. You can finish a long rest in 6 hours if you spend all that time in an inactive, motionless state, even if you remain conscious.",
         "level": -1,
         "isPassive": true,
         "castType": null,
@@ -680,44 +493,30 @@ Timestamp Interactions
         "effects": []
       },
       {
-        "id_suggestion": "favored_terrain_grassland",
-        "name": "Favored Terrain: Grassland",
+        "id_suggestion": "warforged_natural_armor",
+        "name": "Warforged Natural Armor",
         "type": "ABILITY",
-        "description": "You gain benefits when traveling through grassland, such as easier navigation and stealth.",
+        "description": "Your AC is 11 + your Constitution modifier.",
         "level": -1,
         "isPassive": true,
         "castType": null,
-        "template": "{{name}}",
-        "effects": []
+        "template": "{{name}}: Your AC is 11 + your Constitution modifier.",
+        "effects": [
+          {
+            "id": "ac_value",
+            "name": "AC Value",
+            "type": "ARMOR_CLASS",
+            "properties": { "acValue": 11, "maxConBonus": 99, "maxDexBonus": 0, "isMainArmor": true },
+            "isSystemEffect": true,
+            "order": 1
+          }
+        ]
       }
-    ],
-    "spellsDeleteIds": []
+    ]
   }
 }
-2025-09-16T11:09:13.695+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-9] com.dndwithai.service.GameService        : Dumped editor response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_response_mfm9p5ee_20250916_110913_694.json (1372 chars)
-2025-09-16T11:09:13.697+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-9] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfm9p5ee_20250916_110913_696.json (1582 chars)
-2025-09-16T11:09:13.698+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-9] c.dndwithai.controller.GameController    : GameService returned response length: 1582
-2025-09-16T11:09:13.698+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-9] c.dndwithai.controller.GameController    : Response starts with error message: false
-2025-09-16T11:09:13.698+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-9] c.dndwithai.controller.GameController    : Returning chat response for session: mfm9p5ee
-2025-09-16T11:10:05.710+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-2] c.dndwithai.service.OnboardingService    : Saved character 'Dorothy' for session mfm9p5ee to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\characters\mfm9p5ee\dorothy.json
-2025-09-16T11:10:05.728+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : Received chat request for session: mfm9p5ee
-2025-09-16T11:10:05.728+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Processing game chat for session: mfm9p5ee
-2025-09-16T11:10:05.728+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-4] c.d.s.l.g.GeminiExplicitCacheService     : cachedContents create attempt 1/5 for displayName=dm-cache-356a2fb2 ttl=1800s parts=1 textLength=1538
-2025-09-16T11:10:05.906+03:00 ERROR 15480 --- [DnDWithAI] [nio-3000-exec-4] c.d.s.l.g.GeminiExplicitCacheService     : Failed to create cachedContent (400): {
-  "error": {
-    "code": 400,
-    "message": "Cached content is too small. total_token_count=393, min_total_token_count=1024",
-    "status": "INVALID_ARGUMENT"
-  }
-}
-
-2025-09-16T11:10:05.907+03:00  WARN 15480 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
-2025-09-16T11:10:05.908+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfm9p5ee_20250916_111005_907.json (sys:1538 chars, user:72 chars)
-2025-09-16T11:10:13.761+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Narrative response: {
-  "message": "[08:00 AM] | Monday, October 23, 1492 | Oakhaven\nThe soft morning light filters through the grimy window of your room at the Rusty Flagon, casting a dusty glow on the well-worn wooden floor. A cacophony of sounds drifts up from downstairs: the clatter of pots, the low murmur of voices, and the distinct aroma of roasted meat and stale ale. You stretch, feeling the stiffness of the cheap straw mattress, before sitting up. Today marks the beginning of something new. Perhaps Bartholomew 'Barty' Stoutheart, the portly innkeeper, has a lead on some work, or maybe the town's notice board holds a promising task. The day is yours to seize.",
-  "editRequest": ""
-}
-2025-09-16T11:10:13.764+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfm9p5ee_20250916_111013_763.json (670 chars)
-2025-09-16T11:10:13.764+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : GameService returned response length: 670
-2025-09-16T11:10:13.764+03:00 DEBUG 15480 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : Response starts with error message: false
-2025-09-16T11:10:13.764+03:00  INFO 15480 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : Returning chat response for session: mfm9p5ee
+2025-09-16T17:50:37.381+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.GameService        : Dumped editor response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_response_mfmng6xn_20250916_175037_380.json (2893 chars)
+2025-09-16T17:50:37.382+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfmng6xn_20250916_175037_381.json (2617 chars)
+2025-09-16T17:50:37.382+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-7] c.dndwithai.controller.GameController    : GameService returned response length: 2617
+2025-09-16T17:50:37.382+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-7] c.dndwithai.controller.GameController    : Response starts with error message: false
+2025-09-16T17:50:37.382+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] c.dndwithai.controller.GameController    : Returning chat response for session: mfmng6xn
