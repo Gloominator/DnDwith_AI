@@ -541,11 +541,12 @@ export class PlayerCardComponent implements OnInit {
     this.editMode.set(false);
   }
 
-  setDiceRollResult($event: number): void {
-    this.emitRollResults.emit({
-      type: `FREE_DICE_ROLL`,
-      description: String($event)
-    });
+  setDiceRollResult($event: { [key: string]: string } | number): void {
+    if (typeof $event === 'number') {
+      this.emitRollResults.emit({ type: 'FREE_DICE_ROLL', description: String($event) });
+      return;
+    }
+    this.emitRollResults.emit($event as any);
   }
 
   setFromInventoryDiceRollResult($event:  { [key: string]: string }): void {

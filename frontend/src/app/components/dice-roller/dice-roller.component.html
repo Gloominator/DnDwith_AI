@@ -4,15 +4,16 @@
     icon="pi pi-dice"
     [styleClass]="styleClass()"
     (onClick)="roll()"
+    (contextmenu)="callModeDialog($event)"
     [disabled]="disabled()"
     [model]="menuItems"/>
 
-  <div class="dice-controls">
-    <button pButton type="button" class="p-button-text" (click)="rollAdv()" [disabled]="disabled()">Adv</button>
-    <button pButton type="button" class="p-button-text" (click)="rollDis()" [disabled]="disabled()">Dis</button>
-  </div>
-
-  <div class="dice-result" *ngIf="breakdown() as bd">
-    <span>{{ bd }}</span>
-  </div>
+  <p-confirmpopup>
+    <ng-template #content let-message>
+      <app-roll-options-panel
+        [includeNormal]="false"
+        (rollEmit)="onRollPanelEmit($event)">
+      </app-roll-options-panel>
+    </ng-template>
+  </p-confirmpopup>
 </div>
