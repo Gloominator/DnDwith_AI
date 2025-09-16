@@ -100,6 +100,6 @@ export class ChatService {
       errorMessage = `Error Code: ${error.status}\nMessage: ${error.error?.error || error.message}`;
     }
     console.error(errorMessage);
-    return throwError(() => ({ role: 'assistant', content: `Sorry, an error occurred: ${errorMessage}` } as ChatMessage));
+    return throwError(() => ({ role: 'assistant', content: `⚠️ Sorry, an error occurred: ${errorMessage}` } as ChatMessage));
   }
 }

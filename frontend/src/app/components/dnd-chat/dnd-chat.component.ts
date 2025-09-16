@@ -844,7 +844,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       console.error('Raw content that failed to parse:', rawContent);
       console.error('Result object:', result);
       this.messages.push({
-        content: "Unfortunately, an error occurred. Please, repeat your answer.",
+        content: "⚠️ Unfortunately, an error occurred. Please, repeat your answer.",
         role: result.role
       });
     }

@@ -114,20 +114,13 @@ export class PlayerCardComponent implements OnInit {
       console.warn('[PlayerCard] No skills found on playerCard; disabling Skills tab.', { playerCard: this.playerCard() });
       return true;
     }
-
-    const values = Object.values(skills as any);
-    const hasProficiency = values.some((entry: any) => {
-      // Accept both legacy boolean format and object format { proficient: boolean }
-      if (typeof entry === 'boolean') return entry === true;
-      return !!entry?.proficient;
-    });
-
-    if (!hasProficiency) {
-      const sample = values.length ? values[0] : undefined;
-      console.warn('[PlayerCard] Skills detected but none proficient; Skills tab disabled. Sample value shape:', sample);
+    const keys = Object.keys(skills as any);
+    if (!keys.length) {
+      console.warn('[PlayerCard] Skills object is empty; disabling Skills tab.');
+      return true;
     }
-
-    return !hasProficiency;
+    // Enable skills even if all proficiencies are false
+    return false;
   });
   readonly equipmentBonuses: Signal<CalculatedBonuses> = computed(() => {
     if(!this.playerCard()) return;

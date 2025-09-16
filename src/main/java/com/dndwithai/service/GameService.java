@@ -326,13 +326,25 @@ public class GameService {
     
     private String createErrorResponse(String errorMessage) {
         // Create a minimal valid game response for errors that doesn't override player data
-        String errorJson = """
-            {
-                "message": "%s",
-                "playerCard": null
-            }
-            """;
-        return String.format(errorJson, errorMessage);
+        // Ensure a visible warning prefix and proper JSON string escaping
+        String safe = errorMessage == null ? "" : errorMessage.trim();
+        if (!safe.startsWith("⚠️")) {
+            safe = "⚠️ " + safe;
+        }
+        try {
+            String messageJson = objectMapper.writeValueAsString(safe);
+            return String.format("{\n    \"message\": %s,\n    \"playerCard\": null\n}\n", messageJson);
+        } catch (Exception e) {
+            // Fallback simple escaping
+            String escaped = safe.replace("\\", "\\\\").replace("\"", "\\\"");
+            String errorJson = """
+                {
+                    "message": "%s",
+                    "playerCard": null
+                }
+                """;
+            return String.format(errorJson, escaped);
+        }
     }
     
     private String createSummaryErrorResponse() {
