@@ -79,6 +79,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // Onboarding state cache
   private onboardingCompleteState: WritableSignal<boolean> = signal(true);
 
+  // Load JSON dialog state
+  private showLoadJsonState: WritableSignal<boolean> = signal(false);
+  loadJsonText: string = '';
+  loadJsonError: string = '';
+
   @ViewChild('messagesArea') private messagesArea!: ElementRef<HTMLDivElement>;
 
   private pendingInlineRoll: { kind: 'skill'|'ability'; key: string } | null = null;
@@ -98,6 +103,110 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.scrollToBottom();
     if (this.debug) console.log('[Chat] AfterViewInit: setting up inline roll handlers');
     this.setupInlineRollHandlers();
+  }
+
+  // === Load Character JSON ===
+  showLoadJson(): boolean { return this.showLoadJsonState(); }
+  openLoadJson(): void {
+    this.loadJsonText = '';
+    this.loadJsonError = '';
+    this.showLoadJsonState.set(true);
+  }
+  closeLoadJson(): void {
+    this.showLoadJsonState.set(false);
+    this.loadJsonText = '';
+    this.loadJsonError = '';
+  }
+
+  private coerceNumber(value: any, fallback: number): number {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  private ensureSkills(raw: any): any {
+    const keys = [
+      'acrobatics','animal_handling','arcana','athletics','deception','history','insight','intimidation',
+      'investigation','medicine','nature','perception','performance','persuasion','religion','sleight_of_hand','stealth','survival'
+    ];
+    const out: any = {};
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    for (const k of keys) {
+      const v = src[k];
+      if (typeof v === 'object' && v !== null) {
+        out[k] = { proficient: !!v.proficient, doubleprof: !!v.doubleprof };
+      } else if (typeof v === 'boolean') {
+        out[k] = { proficient: v };
+      } else {
+        out[k] = { proficient: false };
+      }
+    }
+    return out;
+  }
+
+  private ensureAbilities(raw: any): any {
+    const keys = ['str','dex','con','int','wis','cha'];
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    const out: any = {};
+    for (const k of keys) out[k] = this.coerceNumber(src[k], 8);
+    return out;
+  }
+
+  private normalizePlayerCard(input: any): PlayerCard {
+    const current = this.playerCard() as any;
+    const base: any = current && typeof current === 'object' ? { ...current } : {};
+
+    const cardSrc: any = (input && typeof input === 'object') ? input : {};
+
+    const hp = cardSrc.hp && typeof cardSrc.hp === 'object' ? cardSrc.hp : {};
+    const maxHp = this.coerceNumber(hp.maximum, 8);
+    const curHp = this.coerceNumber(hp.current, Math.min(8, maxHp));
+
+    const spellsRaw = Array.isArray(cardSrc.spells) ? cardSrc.spells : [];
+    const spells = spellsRaw.map(s => this.normalizeSpellForState(s));
+
+    const lootRaw = Array.isArray(cardSrc.loot) ? cardSrc.loot : [];
+    const loot = lootRaw.map(i => this.normalizeItemForState(i));
+
+    const normalized: PlayerCard = {
+      name: typeof cardSrc.name === 'string' ? cardSrc.name : (base.name || ''),
+      race: typeof cardSrc.race === 'string' ? cardSrc.race : (base.race || ''),
+      class: typeof cardSrc.class === 'string' ? cardSrc.class : (base.class || ''),
+      background: typeof cardSrc.background === 'string' ? cardSrc.background : (base.background || ''),
+      level: this.coerceNumber(cardSrc.level, 1),
+      exp: this.coerceNumber(cardSrc.exp, 0),
+      hp: { current: curHp, maximum: maxHp },
+      hpLog: typeof cardSrc.hpLog === 'string' ? cardSrc.hpLog : (base.hpLog || ''),
+      currency: this.coerceNumber(cardSrc.currency, (typeof base.currency === 'number' ? base.currency : 0)),
+      currencyLog: typeof cardSrc.currencyLog === 'string' ? cardSrc.currencyLog : (base.currencyLog || ''),
+      chargesLog: typeof cardSrc.chargesLog === 'string' ? cardSrc.chargesLog : (base.chargesLog || ''),
+      abilities: this.ensureAbilities(cardSrc.abilities),
+      skills: this.ensureSkills(cardSrc.skills),
+      loot: loot as any,
+      spells: spells as any,
+      expLog: typeof cardSrc.expLog === 'string' ? cardSrc.expLog : (base.expLog || ''),
+      isUpdated: typeof cardSrc.isUpdated === 'boolean' ? cardSrc.isUpdated : true
+    };
+
+    return normalized;
+  }
+
+  confirmLoadJson(): void {
+    this.loadJsonError = '';
+    const text = (this.loadJsonText || '').trim();
+    if (!text) { this.loadJsonError = 'Please paste JSON.'; return; }
+    try {
+      const unwrapped = this.stripMarkdownJson(text);
+      const candidateStr = this.extractFirstJsonObject(unwrapped) ?? unwrapped;
+      const parsed: any = JSON.parse(candidateStr);
+      const cardPayload = (parsed && typeof parsed === 'object' && parsed.playerCard) ? parsed.playerCard : parsed;
+      const normalized = this.normalizePlayerCard(cardPayload);
+      this.playerCardStateService.updatePlayerCard(normalized);
+      this.closeLoadJson();
+      // Force change detection in case inputs are memoized
+      queueMicrotask(() => { try { this.cdRef.detectChanges(); } catch {} });
+    } catch (e: any) {
+      this.loadJsonError = 'Invalid JSON. ' + (e?.message || '');
+    }
   }
 
   private setupInlineRollHandlers(): void {
