@@ -55,7 +55,7 @@ public class GameService {
             log.debug("Narrative response: {}", narrativeJson);
 
             // Fix/sanitize narrative JSON, then parse
-            String narrativeFixed = attemptJsonFix(narrativeJson);
+            String narrativeFixed = attemptJsonFix(normalizeQuotesAndBackticks(narrativeJson));
             objectMapper.readTree(narrativeFixed); // validate
 
             String messageOut;
@@ -71,6 +71,8 @@ public class GameService {
                 return createErrorResponse("Unable to parse DM response");
             }
 
+            // Sanitize edit request to prevent accidental structured payloads breaking downstream prompts
+            editRequestText = sanitizeEditRequestForEditor(editRequestText);
             boolean hasEdit = editRequestText != null && !editRequestText.trim().isEmpty() && !"none".equalsIgnoreCase(editRequestText.trim());
 
             // Only call the Editor when a non-empty, non-"none" edit request exists
@@ -474,6 +476,33 @@ public class GameService {
                 return createErrorResponse("Response was truncated and could not be repaired");
             }
         }
+    }
+
+    private String normalizeQuotesAndBackticks(String json) {
+        if (json == null) return null;
+        String s = json.trim();
+        // Remove outer single backticks if present
+        if ((s.startsWith("`") && !s.startsWith("```")) || s.endsWith("`")) {
+            int start = 0; while (start < s.length() && s.charAt(start) == '`') start++;
+            int end = s.length() - 1; while (end >= start && s.charAt(end) == '`') end--;
+            if (end >= start) s = s.substring(start, end + 1).trim();
+        }
+        return s;
+    }
+
+    private String sanitizeEditRequestForEditor(String edit) {
+        if (edit == null) return null;
+        String out = edit;
+        // Replace smart quotes with plain quotes
+        out = out.replace('\u201C', '"').replace('\u201D', '"').replace('\u2018', '\'').replace('\u2019', '\'');
+        // If the string appears to contain a JSON or object literal, strip braces/brackets to plain text cues
+        if (out.contains("{") || out.contains("[") || out.contains("}") || out.contains("]")) {
+            // Replace braces/brackets with parentheses to avoid breaking JSON contexts downstream
+            out = out.replace('{', '(').replace('}', ')').replace('[', '(').replace(']', ')');
+        }
+        // Collapse multiple spaces
+        out = out.replaceAll("\\s+", " ").trim();
+        return out;
     }
     
     private int findLastValidJsonPosition(String json) {

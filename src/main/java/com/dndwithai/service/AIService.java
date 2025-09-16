@@ -143,7 +143,7 @@ public class AIService {
                 if (cacheName != null && !cacheName.isEmpty()) {
                     // Log full prompt details (including cached composite) for Editor agent
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "EXPLICIT", systemPrompt, userPrompt, cacheName);
-                    return callGeminiAPIWithCacheEditor(sessionId, cacheName, userPrompt);
+                    return callGeminiAPIWithCacheEditor(sessionId, cacheName, userPrompt, buildEditorResponseSchema());
                 }
                 log.warn("Editor explicit cache unavailable, falling back to implicit caching path");
             } catch (Exception ex) {
@@ -160,6 +160,7 @@ public class AIService {
                 .userPrompt(userPrompt)
                 .temperature(0.5)
                 .maxOutputTokens(8000)
+                .responseSchema(buildEditorResponseSchema())
                 .mimeJson(true)
                 .agent(TokenUsageService.Agent.EDITOR)
                 .build();
@@ -261,13 +262,14 @@ public class AIService {
     
 
     // Editor-specific explicit cache call with capped maxOutputTokens=8000
-    private String callGeminiAPIWithCacheEditor(String sessionId, String cachedContentName, String userPrompt) throws IOException {
+    private String callGeminiAPIWithCacheEditor(String sessionId, String cachedContentName, String userPrompt, JsonNode responseSchema) throws IOException {
         LlmClient client = llmRouter.resolve(null, null);
         var req = LlmRequest.builder()
             .sessionId(sessionId)
             .userPrompt(userPrompt)
             .temperature(0.2)
             .maxOutputTokens(8000)
+            .responseSchema(responseSchema)
             .cachedContentName(cachedContentName)
             .mimeJson(true)
             .agent(TokenUsageService.Agent.EDITOR)
@@ -421,6 +423,8 @@ public class AIService {
         prompt.append("- If your request is unusual, add details in edit request - the editor doesn't have the context that you have\n");
         prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
         prompt.append("- If you described any mechanical change (hp/exp/currency updates, skill/ability proficiency changes, inventory or spellbook changes, charges used), you MUST include an 'editRequest' that exactly lists those changes.\n");
+        prompt.append("- DO NOT include JSON, braces {}, brackets [], or quoted object literals inside 'editRequest'. Use plain sentences only.\n");
+        prompt.append("- Avoid using quotes. If you must mention a name/title, write it without quotes.\n");
         
 
         
@@ -439,9 +443,12 @@ public class AIService {
         return """
 NEW CAMPAIGN / CHARACTER CREATION:
 - Ask the player if they want to provide their own character sheet; otherwise, guide character creation.
+
 - Collect: race, class, level, name, background choices, 2 skill proficiencies (plus background), starting inventory, and spells appropriate to class/background.
 - If any info is missing, propose sensible defaults. If player doesn't provide stats, use the standard array 15,14,13,12,10,8 and assign logically.
 - Keep questions targeted (3-4 per turn). When finished, ask for final approval.
+- DO NOT start the actual game; you are only creating a character now.
+- When the user approves the character, ask them to press the "Keep character (start campaign)" button to start the game.
 """;
     }
 
@@ -466,6 +473,7 @@ NEW CAMPAIGN / CHARACTER CREATION:
         prompt.append("Your task is to apply the EDIT REQUEST to the current playerCard.\n");
         prompt.append("Carefully read JSON schema and current player card, look at recent chat history and see if we applied the recent changes in chat. \n");
         prompt.append("Apply the EDIT REQUEST and/or unapplied changes or if no valid changes, return {\"playerCard\": null}.\n");
+        prompt.append("Respond with JSON only — no prose, no markdown, no code fences.\n");
         prompt.append("\nCRITICAL: INVENTORY AND SPELLBOOK CHANGES MUST USE DELTAS\n");
         prompt.append("- Unless adding a new object, Do NOT return full arrays for playerCard.loot or playerCard.spells.\n");
         prompt.append("- Instead, use top-level 'playerCardDelta' with: lootUpsert[], lootDeleteIds[], spellsUpsert[], spellsDeleteIds[].\n");
@@ -487,6 +495,24 @@ NEW CAMPAIGN / CHARACTER CREATION:
             }
         } catch (Exception ignored) {}
         return prompt.toString();
+    }
+
+    private JsonNode buildEditorResponseSchema() {
+        var schema = objectMapper.createObjectNode();
+        schema.put("type", "OBJECT");
+
+        var properties = objectMapper.createObjectNode();
+
+        var playerCard = objectMapper.createObjectNode();
+        playerCard.put("type", "OBJECT");
+        properties.set("playerCard", playerCard);
+
+        var playerCardDelta = objectMapper.createObjectNode();
+        playerCardDelta.put("type", "OBJECT");
+        properties.set("playerCardDelta", playerCardDelta);
+
+        schema.set("properties", properties);
+        return schema;
     }
 
     private String buildEditorUserPrompt(String currentPlayerCardJson, String editRequestText, String summary) {

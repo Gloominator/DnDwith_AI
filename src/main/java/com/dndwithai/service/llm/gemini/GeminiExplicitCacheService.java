@@ -40,6 +40,13 @@ public class GeminiExplicitCacheService {
 	private static final long SAFETY_MARGIN_MILLIS = 10 * 60 * 1000; // 10m
 
 	public String ensureGlobalCompositeCache(String sessionId, String compositeText, int ttlSeconds) throws IOException, NoSuchAlgorithmException {
+		// Provider requires a minimum total token count for cached contents (observed 1024)
+		// Skip explicit caching to avoid 400 INVALID_ARGUMENT on small prompts
+		int estimatedTokens = estimateTokens(compositeText);
+		if (estimatedTokens < 1024) {
+			log.debug("Skipping explicit cache: estimatedTokens={} below minimum 1024", estimatedTokens);
+			return null;
+		}
 		String fingerprint = sha256Hex(compositeText);
 		long now = System.currentTimeMillis();
 		CachedEntry entry = globalCacheByHash.get(fingerprint);
@@ -63,7 +70,7 @@ public class GeminiExplicitCacheService {
 			log.info("Created/updated explicit cache {} for hash {} (expires ~{})", created.name, fingerprint.substring(0, 8), Instant.ofEpochMilli(expiresAt));
 			if (created.createdNew) {
 				try {
-					int estimatedTokens = estimateTokens(compositeText);
+					// Use the already computed estimate for recording usage
 					tokenUsageService.recordExplicitCacheCreation(sessionId, estimatedTokens);
 				} catch (Exception e) {
 					log.debug("Failed to record explicit cache creation tokens: {}", e.toString());
