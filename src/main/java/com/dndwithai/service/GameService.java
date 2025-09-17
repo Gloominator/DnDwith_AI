@@ -25,6 +25,7 @@ public class GameService {
     private final AIService aiService;
     private final ObjectMapper objectMapper;
     private final ResponseSanitizer responseSanitizer;
+    private final OnboardingService onboardingService;
     private static final int MAX_PREFERENCES_LEN = 120_000; // ~30k tokens
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
     
@@ -54,7 +55,7 @@ public class GameService {
             log.debug("Narrative response: {}", narrativeJson);
 
             // Fix/sanitize narrative JSON, then parse
-            String narrativeFixed = attemptJsonFix(narrativeJson);
+            String narrativeFixed = attemptJsonFix(normalizeQuotesAndBackticks(narrativeJson));
             objectMapper.readTree(narrativeFixed); // validate
 
             String messageOut;
@@ -70,6 +71,8 @@ public class GameService {
                 return createErrorResponse("Unable to parse DM response");
             }
 
+            // Sanitize edit request to prevent accidental structured payloads breaking downstream prompts
+            editRequestText = sanitizeEditRequestForEditor(editRequestText);
             boolean hasEdit = editRequestText != null && !editRequestText.trim().isEmpty() && !"none".equalsIgnoreCase(editRequestText.trim());
 
             // Only call the Editor when a non-empty, non-"none" edit request exists
@@ -323,13 +326,25 @@ public class GameService {
     
     private String createErrorResponse(String errorMessage) {
         // Create a minimal valid game response for errors that doesn't override player data
-        String errorJson = """
-            {
-                "message": "%s",
-                "playerCard": null
-            }
-            """;
-        return String.format(errorJson, errorMessage);
+        // Ensure a visible warning prefix and proper JSON string escaping
+        String safe = errorMessage == null ? "" : errorMessage.trim();
+        if (!safe.startsWith("⚠️")) {
+            safe = "⚠️ " + safe;
+        }
+        try {
+            String messageJson = objectMapper.writeValueAsString(safe);
+            return String.format("{\n    \"message\": %s,\n    \"playerCard\": null\n}\n", messageJson);
+        } catch (Exception e) {
+            // Fallback simple escaping
+            String escaped = safe.replace("\\", "\\\\").replace("\"", "\\\"");
+            String errorJson = """
+                {
+                    "message": "%s",
+                    "playerCard": null
+                }
+                """;
+            return String.format(errorJson, escaped);
+        }
     }
     
     private String createSummaryErrorResponse() {
@@ -473,6 +488,33 @@ public class GameService {
                 return createErrorResponse("Response was truncated and could not be repaired");
             }
         }
+    }
+
+    private String normalizeQuotesAndBackticks(String json) {
+        if (json == null) return null;
+        String s = json.trim();
+        // Remove outer single backticks if present
+        if ((s.startsWith("`") && !s.startsWith("```")) || s.endsWith("`")) {
+            int start = 0; while (start < s.length() && s.charAt(start) == '`') start++;
+            int end = s.length() - 1; while (end >= start && s.charAt(end) == '`') end--;
+            if (end >= start) s = s.substring(start, end + 1).trim();
+        }
+        return s;
+    }
+
+    private String sanitizeEditRequestForEditor(String edit) {
+        if (edit == null) return null;
+        String out = edit;
+        // Replace smart quotes with plain quotes
+        out = out.replace('\u201C', '"').replace('\u201D', '"').replace('\u2018', '\'').replace('\u2019', '\'');
+        // If the string appears to contain a JSON or object literal, strip braces/brackets to plain text cues
+        if (out.contains("{") || out.contains("[") || out.contains("}") || out.contains("]")) {
+            // Replace braces/brackets with parentheses to avoid breaking JSON contexts downstream
+            out = out.replace('{', '(').replace('}', ')').replace('[', '(').replace(']', ')');
+        }
+        // Collapse multiple spaces
+        out = out.replaceAll("\\s+", " ").trim();
+        return out;
     }
     
     private int findLastValidJsonPosition(String json) {

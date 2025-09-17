@@ -1,7 +1,19 @@
-<p-splitbutton
-  [label]="selectedDie()"
-  icon="pi pi-dice"
-  [styleClass]="styleClass()"
-  (onClick)="roll()"
-  [disabled]="disabled()"
-  [model]="menuItems"/>
+<div class="dice-roller">
+  <p-splitbutton
+    [label]="selectedDie()"
+    icon="pi pi-dice"
+    [styleClass]="styleClass()"
+    (onClick)="roll()"
+    (contextmenu)="callModeDialog($event)"
+    [disabled]="disabled()"
+    [model]="menuItems"/>
+
+  <p-confirmpopup>
+    <ng-template #content let-message>
+      <app-roll-options-panel
+        [includeNormal]="false"
+        (rollEmit)="onRollPanelEmit($event)">
+      </app-roll-options-panel>
+    </ng-template>
+  </p-confirmpopup>
+</div>

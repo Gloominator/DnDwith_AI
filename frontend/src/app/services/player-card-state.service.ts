@@ -1,9 +1,11 @@
-import { Injectable, signal, WritableSignal, computed } from '@angular/core';
+import { Injectable, signal, WritableSignal, computed, inject } from '@angular/core';
 import { PlayerCard } from '../shared/interfaces/player-card.interface';
 import { SessionStorageService } from './session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 import { InventoryItem } from '../shared/interfaces/inventory.interface';
 import { AdventureSummary } from '../shared/interfaces/sammery';
+import { MechanicsService } from '../api/mechanics.service';
+import { take } from 'rxjs/operators';
 
 @Injectable({
   providedIn: 'root'
@@ -23,7 +25,9 @@ export class PlayerCardStateService {
     }
     return modifiers;
   });
+  public readonly serverMechanics$: WritableSignal<{ abilityModifiers: { [k: string]: number }; proficiencyBonus: number; maxSlotLevel: number; armorClass: number } | null> = signal(null);
 
+  private mechanics = inject(MechanicsService);
   constructor(private sessionStorageService: SessionStorageService) {
     this.loadFromSession();
   }
@@ -35,6 +39,7 @@ export class PlayerCardStateService {
     if (storedCard) {
       try {
         const parsedCard = JSON.parse(storedCard);
+        console.log('[State] loadFromSession: parsed HERO from session', { lootLen: Array.isArray(parsedCard?.loot) ? parsedCard.loot.length : 'n/a' });
         // One-time, idempotent spell normalization to new model
         if (parsedCard && Array.isArray(parsedCard.spells)) {
           parsedCard.spells = parsedCard.spells.map((s: any) => {
@@ -58,15 +63,18 @@ export class PlayerCardStateService {
           });
         }
         this.playerCardState.set(parsedCard);
+        this.refreshServerMechanics(parsedCard.level, parsedCard.abilities);
       } catch (error) {
         const def = this.createDefaultPlayerCard();
         this.playerCardState.set(def);
         this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(def));
+        this.refreshServerMechanics(def.level, def.abilities);
       }
     } else {
       const def = this.createDefaultPlayerCard();
       this.playerCardState.set(def);
       this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(def));
+      this.refreshServerMechanics(def.level, def.abilities);
     }
 
     const storedSummary = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SUMMERY);
@@ -100,12 +108,26 @@ export class PlayerCardStateService {
   }
 
   updatePlayerCard(updatedCard: PlayerCard): void {
-    if (Array.isArray(updatedCard.loot) && updatedCard.loot.length > 0) {
-      if (updatedCard.loot[0].properties) {
-      }
-    }
+    const lootLen = Array.isArray(updatedCard?.loot) ? updatedCard.loot.length : 0;
+    console.log('[State] updatePlayerCard', { lootLen, name: (updatedCard as any)?.name, ts: Date.now() });
     this.playerCardState.set(updatedCard);
     this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(updatedCard));
+    try { this.refreshServerMechanics(updatedCard.level, (updatedCard as any).abilities || {}); } catch {}
+  }
+
+  private refreshServerMechanics(level: number, abilities: any): void {
+    const plain: { [k: string]: number } = {
+      str: Number(abilities?.str ?? 0),
+      dex: Number(abilities?.dex ?? 0),
+      con: Number(abilities?.con ?? 0),
+      int: Number(abilities?.int ?? 0),
+      wis: Number(abilities?.wis ?? 0),
+      cha: Number(abilities?.cha ?? 0)
+    };
+    this.mechanics.compute(level ?? 1, plain).pipe(take(1)).subscribe({
+      next: res => this.serverMechanics$.set(res),
+      error: () => this.serverMechanics$.set(null)
+    });
   }
 
   // Equip/Unequip helpers
@@ -187,6 +209,7 @@ export class PlayerCardStateService {
     if (currentCard) {
       const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
       const updatedLoot = [...currentLoot, newItem];
+      console.log('[State] addItemToInventory', { before: currentLoot.length, after: updatedLoot.length, id: (newItem as any)?.item_id_suggestion || (newItem as any)?.id_suggestion, name: (newItem as any)?.name });
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
     }
   }
@@ -202,7 +225,7 @@ export class PlayerCardStateService {
         const currentItemId = (item as any).item_id_suggestion || (item as any).id_suggestion;
         return currentItemId === updatedItemId ? updatedItem : item;
       });
-
+      console.log('[State] updateItemInInventory', { id: updatedItemId, before: currentLoot.length, after: updatedLoot.length });
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
     }
   }
@@ -211,7 +234,8 @@ export class PlayerCardStateService {
     const currentCard = this.playerCardState();
     if (currentCard) {
       const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
-      const updatedLoot = currentLoot.filter(item => item.item_id_suggestion !== itemId);
+      const updatedLoot = currentLoot.filter(item => ((item as any).item_id_suggestion || (item as any).id_suggestion) !== itemId);
+      console.log('[State] removeItemFromInventory', { id: itemId, before: currentLoot.length, after: updatedLoot.length });
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
     }
   }

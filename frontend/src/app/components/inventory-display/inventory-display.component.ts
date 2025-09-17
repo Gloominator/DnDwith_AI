@@ -140,6 +140,9 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
   itemAddOptions: MenuItem[];
 
   ngOnInit(): void {
+    console.log('[InventoryDisplay] ngOnInit', {
+      inputLength: Array.isArray(this.inventoryItems) ? this.inventoryItems.length : 'n/a'
+    });
     this.categorizeItems();
     this.itemAddOptions = [
       {
@@ -161,7 +164,11 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['inventoryItems'] && this.inventoryItems) {
+    if (changes['inventoryItems']) {
+      const prevLen = (changes['inventoryItems'].previousValue || [])?.length || 0;
+      const currLen = (changes['inventoryItems'].currentValue || [])?.length || 0;
+      console.log('[InventoryDisplay] ngOnChanges inventoryItems', { prevLen, currLen, firstChange: changes['inventoryItems'].firstChange });
+      if (this.inventoryItems) {
       this.inventoryItems.forEach(item => {
         if (!item.properties) {
           item.properties = { effects: [] };
@@ -170,6 +177,7 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       this.categorizeItems();
       this.damageRollResults = {};
       this.actionResults = {};
+      }
     }
   }
 
@@ -190,6 +198,11 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       }
       this.categorizedItems[categoryName].push(item);
     });
+    try {
+      const counts: any = {};
+      Object.keys(this.categorizedItems).forEach(k => counts[k] = this.categorizedItems[k]?.length || 0);
+      console.log('[InventoryDisplay] categorizeItems', { total: this.inventoryItems.length, byCategory: counts });
+    } catch {}
   }
 
   private rollD20(): number {
@@ -910,6 +923,7 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     const level = this.playerCardStateService.playerCard$()?.level ?? 1;
     const abilityMods = this.abilityModifiers() || {};
     const pb = this.playerCardStateService.getProficiencyBonus(level);
+    // Compute locally only; avoid side-effects during template evaluation
     return this.chargesService.computeMax(effect?.properties || {}, { level, abilityModifiers: abilityMods, proficiencyBonus: pb });
   }
 
@@ -1021,11 +1035,13 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       };
     }
 
+    console.log('[InventoryDisplay] addNewItem -> emit itemAdded', { id: (newItem as any).item_id_suggestion, type: itemType });
     this.itemAdded.emit(newItem);
     this.openEditModal(newItem, true);
   }
 
   openEditModal(item: InventoryItem, isNew: boolean = false): void {
+    console.log('[InventoryDisplay] openEditModal', { isNew, id: (item as any)?.item_id_suggestion || (item as any)?.id_suggestion, name: item?.name });
     const ref = this.dialogService.open(ItemEditorComponent, {
       header: `Edit Item: ${item.name || 'New Item'}`,
       width: '50vw',
@@ -1035,6 +1051,7 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     });
 
     ref.onClose.subscribe((result: {item: InventoryItem, isNew: boolean} | undefined) => {
+      console.log('[InventoryDisplay] editor closed', { resultPresent: !!result, isNew: result?.isNew });
       if (result) {
         if(result.isNew) {
           this.playerCardStateService.addItemToInventory(result.item);

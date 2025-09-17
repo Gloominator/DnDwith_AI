@@ -918,6 +918,7 @@ export class SpellbookDisplayComponent implements OnInit {
     const level = this.playerCardStateService.playerCard$()?.level ?? 1;
     const abilityMods = this.abilityModifiers() || {};
     const pb = this.playerCardStateService.getProficiencyBonus(level);
+    // Compute locally only; avoid side-effects during template evaluation
     return this.chargesService.computeMax(effect?.properties || {}, { level, abilityModifiers: abilityMods, proficiencyBonus: pb });
   }
 

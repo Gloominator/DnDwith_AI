@@ -20,14 +20,7 @@ import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerCardComponent } from '../player-card/player-card.component';
 import { ButtonDirective, ButtonIcon, ButtonLabel } from 'primeng/button';
-import {
-  CORE_DM_BEHAVIOR,
-  // FORMAT_JSON_RESPONSE, // commented out: moved to backend system prompt
-  RULES_DICE_AND_CHECKS,
-  TASK_CONTINUE_GAMEPLAY,
-  TASK_NEW_CAMPAIGN,
-  TASK_SUMMARIZE_HISTORY
-} from '../../shared/prompts/prompts';
+// Frontend prompt constants removed: backend is authoritative for system prompts
 import { Observable, of } from 'rxjs';
 import { PlayerCard } from '../../shared/interfaces/player-card.interface';
 import { Tooltip } from 'primeng/tooltip';
@@ -81,7 +74,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private confirmationService = inject(ConfirmationService);
   private rollBus = inject(RollRequestBusService);
   // Debug switch to control console logging during investigation
-  private debug: boolean = true;
+  private debug: boolean = false;
+
+  // Onboarding state cache
+  private onboardingCompleteState: WritableSignal<boolean> = signal(true);
+
+  // Load JSON dialog state
+  private showLoadJsonState: WritableSignal<boolean> = signal(false);
+  loadJsonText: string = '';
+  loadJsonError: string = '';
 
   @ViewChild('messagesArea') private messagesArea!: ElementRef<HTMLDivElement>;
 
@@ -89,12 +90,123 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   ngOnInit(): void {
     this.checkCampaignHistory();
+    // Fetch onboarding status
+    try {
+      (this.chatService.getOnboardingStatus().pipe(takeUntilDestroyed(this.destroyRef))).subscribe(({ onboarding }) => {
+        // onboarding=true means creation completed; invert for our UI helper
+        this.onboardingCompleteState.set(!!onboarding);
+      });
+    } catch {}
   }
 
   ngAfterViewInit(): void {
     this.scrollToBottom();
     if (this.debug) console.log('[Chat] AfterViewInit: setting up inline roll handlers');
     this.setupInlineRollHandlers();
+  }
+
+  // === Load Character JSON ===
+  showLoadJson(): boolean { return this.showLoadJsonState(); }
+  openLoadJson(): void {
+    this.loadJsonText = '';
+    this.loadJsonError = '';
+    this.showLoadJsonState.set(true);
+  }
+  closeLoadJson(): void {
+    this.showLoadJsonState.set(false);
+    this.loadJsonText = '';
+    this.loadJsonError = '';
+  }
+
+  private coerceNumber(value: any, fallback: number): number {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  private ensureSkills(raw: any): any {
+    const keys = [
+      'acrobatics','animal_handling','arcana','athletics','deception','history','insight','intimidation',
+      'investigation','medicine','nature','perception','performance','persuasion','religion','sleight_of_hand','stealth','survival'
+    ];
+    const out: any = {};
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    for (const k of keys) {
+      const v = src[k];
+      if (typeof v === 'object' && v !== null) {
+        out[k] = { proficient: !!v.proficient, doubleprof: !!v.doubleprof };
+      } else if (typeof v === 'boolean') {
+        out[k] = { proficient: v };
+      } else {
+        out[k] = { proficient: false };
+      }
+    }
+    return out;
+  }
+
+  private ensureAbilities(raw: any): any {
+    const keys = ['str','dex','con','int','wis','cha'];
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    const out: any = {};
+    for (const k of keys) out[k] = this.coerceNumber(src[k], 8);
+    return out;
+  }
+
+  private normalizePlayerCard(input: any): PlayerCard {
+    const current = this.playerCard() as any;
+    const base: any = current && typeof current === 'object' ? { ...current } : {};
+
+    const cardSrc: any = (input && typeof input === 'object') ? input : {};
+
+    const hp = cardSrc.hp && typeof cardSrc.hp === 'object' ? cardSrc.hp : {};
+    const maxHp = this.coerceNumber(hp.maximum, 8);
+    const curHp = this.coerceNumber(hp.current, Math.min(8, maxHp));
+
+    const spellsRaw = Array.isArray(cardSrc.spells) ? cardSrc.spells : [];
+    const spells = spellsRaw.map(s => this.normalizeSpellForState(s));
+
+    const lootRaw = Array.isArray(cardSrc.loot) ? cardSrc.loot : [];
+    const loot = lootRaw.map(i => this.normalizeItemForState(i));
+
+    const normalized: PlayerCard = {
+      name: typeof cardSrc.name === 'string' ? cardSrc.name : (base.name || ''),
+      race: typeof cardSrc.race === 'string' ? cardSrc.race : (base.race || ''),
+      class: typeof cardSrc.class === 'string' ? cardSrc.class : (base.class || ''),
+      background: typeof cardSrc.background === 'string' ? cardSrc.background : (base.background || ''),
+      level: this.coerceNumber(cardSrc.level, 1),
+      exp: this.coerceNumber(cardSrc.exp, 0),
+      hp: { current: curHp, maximum: maxHp },
+      hpLog: typeof cardSrc.hpLog === 'string' ? cardSrc.hpLog : (base.hpLog || ''),
+      currency: this.coerceNumber(cardSrc.currency, (typeof base.currency === 'number' ? base.currency : 0)),
+      currencyLog: typeof cardSrc.currencyLog === 'string' ? cardSrc.currencyLog : (base.currencyLog || ''),
+      chargesLog: typeof cardSrc.chargesLog === 'string' ? cardSrc.chargesLog : (base.chargesLog || ''),
+      abilities: this.ensureAbilities(cardSrc.abilities),
+      skills: this.ensureSkills(cardSrc.skills),
+      loot: loot as any,
+      spells: spells as any,
+      expLog: typeof cardSrc.expLog === 'string' ? cardSrc.expLog : (base.expLog || ''),
+      isUpdated: typeof cardSrc.isUpdated === 'boolean' ? cardSrc.isUpdated : true
+    };
+
+    return normalized;
+  }
+
+  confirmLoadJson(): void {
+    this.loadJsonError = '';
+    const text = (this.loadJsonText || '').trim();
+    if (!text) { this.loadJsonError = 'Please paste JSON.'; return; }
+    try {
+      const unwrapped = this.stripMarkdownJson(text);
+      const candidateStr = this.extractFirstJsonObject(unwrapped) ?? unwrapped;
+      const parsed: any = JSON.parse(candidateStr);
+      const cardPayload = (parsed && typeof parsed === 'object' && parsed.playerCard) ? parsed.playerCard : parsed;
+      const normalized = this.normalizePlayerCard(cardPayload);
+      this.playerCardStateService.updatePlayerCard(normalized);
+      this.closeLoadJson();
+      // Force change detection in case inputs are memoized
+      queueMicrotask(() => { try { this.cdRef.detectChanges(); } catch {} });
+    } catch (e: any) {
+      this.loadJsonError = 'Invalid JSON. ' + (e?.message || '');
+    }
   }
 
   private setupInlineRollHandlers(): void {
@@ -266,27 +378,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return null;
   }
 
-  private getGameStartPrompts(): string {
-    return `
-      ${CORE_DM_BEHAVIOR}
-      ---
-      ${TASK_NEW_CAMPAIGN}
-      ---
-      // JSON rules are now sent from backend system prompt
-    `
-  }
+  private getGameStartPrompts(): string { return ''; }
 
   private sendInstructionsAndStart(): void {
-    const initialSystem = `
-    ${CORE_DM_BEHAVIOR}
-    ---
-    ${TASK_NEW_CAMPAIGN}
-    ---
-    // JSON rules are now sent from backend system prompt
-
-    IMPORTANT: The JSON schema and output format rules are absolute and must never be violated.
-    Narrative style and content choices should follow Player Preferences where they conflict with other guidance.
-  `;
+    const initialSystem = '';
 
     const preferences = (this.preferencesService.getPreferences() || '').slice(0, 120000).trim();
 
@@ -296,7 +391,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   `;
 
     const messages: ChatMessage[] = [
-      { role: 'system', content: initialSystem },
       { role: 'user', content: userPrompt }
     ];
 
@@ -552,21 +646,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
 
     out = out.replace(/\n|\\n/g, '<br>').replace(/\t/g, '    ');
-    if (this.debug) console.log('[Chat] formatMessageContent result', { originalLength: src.length, matches: matches.length, htmlLength: out.length });
+    // Removed verbose per-message logging to reduce console noise
     return out;
   }
 
-  private getBasePrompt(): string {
-    return `
-      ${CORE_DM_BEHAVIOR}
-      ---
-      ${RULES_DICE_AND_CHECKS}
-      ---
-      ${TASK_CONTINUE_GAMEPLAY}
-      ---
-      // JSON rules are now sent from backend system prompt
-    `
-  }
+  private getBasePrompt(): string { return ''; }
 
   sendMessage(): void {
     if (!this.userInput.trim()) return;
@@ -596,9 +680,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const messages: ChatMessage[] = [];
     messages.push({ role: 'user', content: userPrompt });
 
-    if(this.messages?.length < 20) {
-      messages.push({ role: 'system', content: TASK_NEW_CAMPAIGN });
-    }
+    // Backend handles all system prompts; no system message sent from FE
 
     const prefsPayload = this.preferencesService.consumeDirtyPayload();
     this.chatService.sendMessage(messages, prefsPayload || undefined)
@@ -615,6 +697,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private resolveGenerateSummeryObservble(count: number, result: ChatMessage): Observable<ChatMessage> {
+    // Suppress summarize during onboarding
+    if (!this.onboardingCompleted()) return of(result);
     return count !== 0 && (count - 1) % 10 === 0
       ? this.generateSummery(result)
       : of(result);
@@ -734,37 +818,39 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
         // 2) Upserts (replace if exists else add), preserving client-only fields
         const lootUpsert: any[] = Array.isArray(playerCardDelta.lootUpsert) ? playerCardDelta.lootUpsert : [];
+        // Work on a fresh copy to guarantee reference change for Angular inputs
+        let nextLoot: any[] = Array.isArray(finalUpdatedCard.loot) ? [...(finalUpdatedCard.loot as any[])] : [];
         for (const raw of lootUpsert) {
           if (!raw || typeof raw !== 'object') continue;
           const incoming = this.normalizeItemForState(raw);
           const incomingId = fold((incoming as any)?.item_id_suggestion);
           if (!incomingId) continue;
-          const list = (finalUpdatedCard.loot || []) as any[];
-          const idx = list.findIndex((it: any) => fold((it?.item_id_suggestion || it?.id_suggestion || '').toString()) === incomingId);
+          const idx = nextLoot.findIndex((it: any) => fold((it?.item_id_suggestion || it?.id_suggestion || '').toString()) === incomingId);
           if (idx >= 0) {
-            const preserved = this.preserveLootClientState(list[idx], incoming);
-            list[idx] = preserved as any;
+            const preserved = this.preserveLootClientState(nextLoot[idx], incoming);
+            nextLoot[idx] = preserved as any;
           } else {
-            list.push(incoming as any);
+            nextLoot = [...nextLoot, incoming as any];
           }
-          finalUpdatedCard.loot = list as any;
+          finalUpdatedCard.loot = nextLoot as any;
         }
 
         const spellsUpsert: any[] = Array.isArray(playerCardDelta.spellsUpsert) ? playerCardDelta.spellsUpsert : [];
+        // Fresh copy to ensure new reference for bindings
+        let nextSpells: any[] = Array.isArray(finalUpdatedCard.spells) ? [...(finalUpdatedCard.spells as any[])] : [];
         for (const raw of spellsUpsert) {
           if (!raw || typeof raw !== 'object') continue;
           const incoming = this.normalizeSpellForState(raw);
           const incomingId = fold((incoming as any)?.id_suggestion);
           if (!incomingId) continue;
-          const list = (finalUpdatedCard.spells || []) as any[];
-          const idx = list.findIndex((s: any) => fold((s?.id_suggestion || '').toString()) === incomingId);
+          const idx = nextSpells.findIndex((s: any) => fold((s?.id_suggestion || '').toString()) === incomingId);
           if (idx >= 0) {
-            const preserved = this.preserveSpellClientState(list[idx], incoming);
-            list[idx] = preserved as any;
+            const preserved = this.preserveSpellClientState(nextSpells[idx], incoming);
+            nextSpells[idx] = preserved as any;
           } else {
-            list.push(incoming as any);
+            nextSpells = [...nextSpells, incoming as any];
           }
-          finalUpdatedCard.spells = list as any;
+          finalUpdatedCard.spells = nextSpells as any;
         }
       }
 
@@ -869,7 +955,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       console.error('Raw content that failed to parse:', rawContent);
       console.error('Result object:', result);
       this.messages.push({
-        content: "Unfortunately, an error occurred. Please, repeat your answer.",
+        content: "⚠️ Unfortunately, an error occurred. Please, repeat your answer.",
         role: result.role
       });
     }
@@ -977,16 +1063,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const existingSummary = this.campaignSummary() ?? '';
     this.isLoading.set(false);
 
-    const summarizationPrompt = `
-    ${TASK_SUMMARIZE_HISTORY}
-    ---
-    ${JSON.stringify(this.messages)}
-    ---
-    **Data for Summarization:**
-
-    Previous Summary
-    ${existingSummary || 'No previous summary.'}
-  `;
+    const summarizationPrompt = JSON.stringify({
+      messages: this.messages,
+      previousSummary: existingSummary || ''
+    });
 
     return this.chatService.getSummarize([{ role: 'user', content: summarizationPrompt }])
       .pipe(
@@ -1015,5 +1095,76 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.userInput = this.userInput.trim()
       ? `${this.userInput.trim()} ${newRollMarker}`
       : newRollMarker;
+  }
+
+  // === Onboarding helpers ===
+  onboardingCompleted(): boolean {
+    return this.onboardingCompleteState();
+  }
+
+  private isMinimalComplete(): boolean {
+    const c = this.playerCard();
+    if (!c) return false;
+    const hasReq = !!c.name && !!c.race && !!(c as any).class && typeof c.level === 'number' && c.level >= 1;
+    const ab = (c as any).abilities || {};
+    const abOk = ['str','dex','con','int','wis','cha'].every(k => Number.isFinite((ab as any)[k]));
+    const bonus = !!(c as any).hp || Array.isArray((c as any).loot) && (c as any).loot.length > 0 || Array.isArray((c as any).spells) && (c as any).spells.length > 0 || this.hasAnySkillProficiency(c);
+    return hasReq && abOk && !!bonus;
+  }
+
+  private hasAnySkillProficiency(c: any): boolean {
+    const sk = c?.skills || {};
+    return Object.values(sk).some((v: any) => !!v?.proficient);
+  }
+
+  canCommitCharacter(): boolean {
+    return this.isMinimalComplete();
+  }
+
+  onCommitCharacter(): void {
+    if (!this.isMinimalComplete()) {
+      // do nothing; UI keeps button disabled
+      return;
+    }
+    const sure = confirm('Are you sure you want to keep this character and start the campaign? This will clear setup chat.');
+    if (!sure) return;
+    const name = String(this.playerCard()?.name || '').trim() || 'Unnamed';
+    this.chatService.commitOnboarding(name, false)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(res => {
+        if ((res as any)?.reason === 'name_exists') {
+          // Ask overwrite vs rename; default: prompt browser (simple)
+          const overwrite = confirm(`Character '${name}' exists. Overwrite? Click Cancel to choose a new name.`);
+          if (overwrite) {
+            this.chatService.commitOnboarding(name, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(r2 => this.afterCommitSuccess(r2));
+          } else {
+            const newName = prompt('Enter a new character name:', `${name}-1`) || name;
+            this.chatService.commitOnboarding(newName, false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(r3 => this.afterCommitSuccess(r3));
+          }
+          return;
+        }
+        this.afterCommitSuccess(res);
+      });
+  }
+
+  private afterCommitSuccess(res: any): void {
+    if (!(res && (res.success === true))) return;
+    // Mark onboarding complete locally
+    this.onboardingCompleteState.set(true);
+    // Clear message history locally
+    this.messages = [];
+    this.saveMessageToHistory(JSON.stringify(this.messages));
+    // Kick off first campaign turn automatically
+    const kickoff = 'Begin the adventure with my committed character.';
+    this.isLoading.set(true);
+    const kickoffMessages: ChatMessage[] = [ { role: 'user', content: kickoff } ];
+    const prefsPayload = this.preferencesService.consumeDirtyPayload();
+    this.chatService.sendMessage(kickoffMessages, prefsPayload || undefined)
+      .pipe(
+        tap(result => this.parseMessage(result)),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isLoading.set(false))
+      )
+      .subscribe();
   }
 }

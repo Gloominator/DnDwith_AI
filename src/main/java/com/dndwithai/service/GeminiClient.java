@@ -49,10 +49,17 @@ public class GeminiClient {
 					continue;
 				}
 				// For 4xx errors (e.g., schema issues), dump both request and response for debugging
+				// But avoid repeated large dumps for common schema 400s to reduce I/O churn
 				try {
+					String lower = body == null ? "" : body.toLowerCase();
+					boolean isSchema400 = code == 400 && (lower.contains("response_schema") || lower.contains("additionalproperties"));
 					String tag = "HTTP_" + code;
-					dumpRequestBodyForDebug(jsonBody, tag);
-					dumpResponseBodyForDebug(body, tag);
+					if (!isSchema400) {
+						dumpRequestBodyForDebug(jsonBody, tag);
+						dumpResponseBodyForDebug(body, tag);
+					} else {
+						log.warn("Suppressing large request/response dump for known schema 400 to reduce log churn");
+					}
 				} catch (Exception ignored) {}
 				throw new IOException("Unexpected response code: " + code + " body=" + body);
 			} catch (IOException ioe) {
@@ -61,7 +68,20 @@ public class GeminiClient {
 				sleepSilently(backoff);
 			}
 		}
-		throw new IOException("Retries exhausted for POST " + url);
+		throw new IOException("Retries exhausted for POST " + maskApiKey(url));
+	}
+
+	/**
+	 * Masks API keys embedded as "?key=..." or "&key=..." query params in URLs to avoid leaking secrets in logs/errors.
+	 */
+	private String maskApiKey(String originalUrl) {
+		if (originalUrl == null) return null;
+		try {
+			// Replace value of key= with *** (preserve presence of the param)
+			return originalUrl.replaceAll("([?&]key=)([^&#]+)", "$1***");
+		} catch (Exception ignored) {
+			return originalUrl;
+		}
 	}
 
 	private long parseRetryAfterMillis(Response response) {

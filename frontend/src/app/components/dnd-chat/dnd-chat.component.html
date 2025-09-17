@@ -21,6 +21,27 @@
         [campaignSummary]="campaignSummary()"
         (emitRollResults)="setDiceRollResult($event)"
       />
+      <div class="card-actions">
+        <button
+          pButton
+          type="button"
+          class="p-button-secondary p-button-sm"
+          (click)="openLoadJson()"
+          pTooltip="Paste character JSON to replace current"
+          tooltipPosition="right"
+        >Load character JSON</button>
+      </div>
+      <button
+        *ngIf="!onboardingCompleted()"
+        pButton
+        type="button"
+        class="p-button-success keep-character-btn"
+        [ngClass]="{ glow: canCommitCharacter() }"
+        [disabled]="!canCommitCharacter()"
+        (click)="onCommitCharacter()"
+      >
+        Keep character (start campaign)
+      </button>
     </div>
     <div class="chat-container">
       <div class="messages-area" #messagesArea>
@@ -86,6 +107,27 @@
           </div>
         }
       </div>
+      
+      <!-- Load Character JSON Dialog -->
+      @if(showLoadJson()) {
+        <div class="load-json-backdrop" (click)="closeLoadJson()"></div>
+        <div class="load-json-dialog" role="dialog" aria-modal="true">
+          <h3>Replace character from JSON</h3>
+          <textarea
+            [(ngModel)]="loadJsonText"
+            placeholder="Paste your character JSON here"
+            rows="12"
+          ></textarea>
+          <div class="dialog-actions">
+            <button pButton type="button" class="p-button-text" (click)="closeLoadJson()">Cancel</button>
+            <button pButton type="button" class="p-button-danger" (click)="confirmLoadJson()" [disabled]="!loadJsonText.trim()">Replace</button>
+          </div>
+          @if(loadJsonError) {
+            <div class="error-text">{{ loadJsonError }}</div>
+          }
+        </div>
+      }
+
       <p-confirmpopup>
         <ng-template #content let-message>
           <app-roll-options-panel (rollEmit)="onInlineRollPanelEmit($event)"/>

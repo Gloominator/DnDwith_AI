@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import com.dndwithai.service.llm.LlmRouter;
+import com.dndwithai.service.OnboardingService;
 import com.dndwithai.service.llm.LlmClient;
 import com.dndwithai.service.llm.LlmRequest;
 import com.dndwithai.service.llm.LlmResponse;
@@ -69,9 +70,15 @@ public class AIService {
 
     // ===== New: Two-agent flow helpers =====
     
+    private final OnboardingService onboardingService;
+
     public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String summary) {
         try {
             String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences);
+            // Append Character Creation block while onboarding is NOT completed
+            if (!onboardingService.isOnboardingCompleted(sessionId)) {
+                systemPrompt = systemPrompt + "\n\n" + buildNewCampaignCreationBlock();
+            }
             String userPrompt = buildNarrativeUserPrompt(messages, summary);
 
             // Try EXPLICIT cache first (composite: DM guide + preferences)
@@ -136,7 +143,8 @@ public class AIService {
                 if (cacheName != null && !cacheName.isEmpty()) {
                     // Log full prompt details (including cached composite) for Editor agent
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "EXPLICIT", systemPrompt, userPrompt, cacheName);
-                    return callGeminiAPIWithCacheEditor(sessionId, cacheName, userPrompt);
+                    // Use unstructured output (no response schema) to avoid provider OBJECT-properties constraint
+                    return callGeminiAPIWithCacheEditor(sessionId, cacheName, userPrompt, null);
                 }
                 log.warn("Editor explicit cache unavailable, falling back to implicit caching path");
             } catch (Exception ex) {
@@ -153,6 +161,8 @@ public class AIService {
                 .userPrompt(userPrompt)
                 .temperature(0.5)
                 .maxOutputTokens(8000)
+                // No response schema for editor; rely on prompt guardrails and JSON repair
+                .responseSchema(null)
                 .mimeJson(true)
                 .agent(TokenUsageService.Agent.EDITOR)
                 .build();
@@ -254,13 +264,14 @@ public class AIService {
     
 
     // Editor-specific explicit cache call with capped maxOutputTokens=8000
-    private String callGeminiAPIWithCacheEditor(String sessionId, String cachedContentName, String userPrompt) throws IOException {
+    private String callGeminiAPIWithCacheEditor(String sessionId, String cachedContentName, String userPrompt, JsonNode responseSchema) throws IOException {
         LlmClient client = llmRouter.resolve(null, null);
         var req = LlmRequest.builder()
             .sessionId(sessionId)
             .userPrompt(userPrompt)
             .temperature(0.2)
             .maxOutputTokens(8000)
+            .responseSchema(responseSchema)
             .cachedContentName(cachedContentName)
             .mimeJson(true)
             .agent(TokenUsageService.Agent.EDITOR)
@@ -414,6 +425,8 @@ public class AIService {
         prompt.append("- If your request is unusual, add details in edit request - the editor doesn't have the context that you have\n");
         prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
         prompt.append("- If you described any mechanical change (hp/exp/currency updates, skill/ability proficiency changes, inventory or spellbook changes, charges used), you MUST include an 'editRequest' that exactly lists those changes.\n");
+        prompt.append("- DO NOT include JSON, braces {}, brackets [], or quoted object literals inside 'editRequest'. Use plain sentences only.\n");
+        prompt.append("- Avoid using quotes. If you must mention a name/title, write it without quotes.\n");
         
 
         
@@ -425,6 +438,20 @@ public class AIService {
 
         prompt.append("Behavior: Ask only targeted follow-ups during character creation.\n");
         return prompt.toString();
+    }
+
+    // Short version of the FE TASK_NEW_CAMPAIGN block
+    private String buildNewCampaignCreationBlock() {
+        return """
+NEW CAMPAIGN / CHARACTER CREATION:
+- Ask the player if they want to provide their own character sheet; otherwise, guide character creation.
+
+- Collect: race, class, level, name, background choices, 2 skill proficiencies (plus background), starting inventory, and spells appropriate to class/background.
+- If any info is missing, propose sensible defaults. If player doesn't provide stats, use the standard array 15,14,13,12,10,8 and assign logically.
+- Keep questions targeted (3-4 per turn). When finished, ask for final approval.
+- DO NOT start the actual game; you are only creating a character now.
+- When the user approves the character, ask them to press the "Keep character (start campaign)" button to start the game.
+""";
     }
 
     private String buildNarrativeUserPrompt(List<ChatMessage> messages, String summary) {
@@ -448,6 +475,7 @@ public class AIService {
         prompt.append("Your task is to apply the EDIT REQUEST to the current playerCard.\n");
         prompt.append("Carefully read JSON schema and current player card, look at recent chat history and see if we applied the recent changes in chat. \n");
         prompt.append("Apply the EDIT REQUEST and/or unapplied changes or if no valid changes, return {\"playerCard\": null}.\n");
+        prompt.append("Respond with JSON only — no prose, no markdown, no code fences.\n");
         prompt.append("\nCRITICAL: INVENTORY AND SPELLBOOK CHANGES MUST USE DELTAS\n");
         prompt.append("- Unless adding a new object, Do NOT return full arrays for playerCard.loot or playerCard.spells.\n");
         prompt.append("- Instead, use top-level 'playerCardDelta' with: lootUpsert[], lootDeleteIds[], spellsUpsert[], spellsDeleteIds[].\n");
@@ -456,6 +484,11 @@ public class AIService {
         prompt.append("- Unmentioned entries remain unchanged.\n");
         prompt.append("- Loot id: item_id_suggestion (required). Spell id: id_suggestion (required).\n");
         prompt.append("- All id matching is case-insensitive; trim whitespace.\n");
+        prompt.append("\nSTRICT OUTPUT HYGIENE:\n");
+        prompt.append("- Do NOT return empty JSON objects ({}). If there are no valid changes, return {\"playerCard\": null, \"playerCardDelta\": null}.\n");
+        prompt.append("- Only include \"playerCard\" if you set at least one concrete field (e.g., name, class, abilities, loot/spells arrays with entries).\n");
+        prompt.append("- Only include \"playerCardDelta\" if at least one array (lootUpsert, lootDeleteIds, spellsUpsert, spellsDeleteIds) is present and non-empty. Omit empty arrays entirely.\n");
+        prompt.append("- Never emit {} for either \"playerCard\" or \"playerCardDelta\". Use null when there are no changes.\n");
         prompt.append("\nExamples:\n");
         prompt.append("{\n  \"message\": \"You find a longsword.\",\n  \"playerCard\": null,\n  \"playerCardDelta\": {\n    \"lootUpsert\": [{ \"item_id_suggestion\": \"longsword_001\", \"name\": \"Longsword\", \"type\": \"WEAPON\", \"quantity\": 1, \"template\": \"{{name}} {{attack_stat}} deals {{damage_1}}.\", \"properties\": { \"effects\": [ { \"id\": \"attack_stat\", \"type\": \"ATTACK_STAT\", \"properties\": { \"attackStat\": \"str\" } }, { \"id\": \"damage_1\", \"type\": \"DAMAGE\", \"properties\": { \"dice\": \"1d8\", \"damageType\": \"slashing\" } } ] } }],\n    \"lootDeleteIds\": [],\n    \"spellsUpsert\": [],\n    \"spellsDeleteIds\": []\n  }\n}\n");
         prompt.append("{\n  \"message\": \"Drop the broken dagger.\",\n  \"playerCard\": null,\n  \"playerCardDelta\": { \"lootUpsert\": [], \"lootDeleteIds\": [\"broken_dagger\"], \"spellsUpsert\": [], \"spellsDeleteIds\": [] }\n}\n");
@@ -471,6 +504,24 @@ public class AIService {
         return prompt.toString();
     }
 
+    private JsonNode buildEditorResponseSchema() {
+        var schema = objectMapper.createObjectNode();
+        schema.put("type", "OBJECT");
+
+        var properties = objectMapper.createObjectNode();
+
+        var playerCard = objectMapper.createObjectNode();
+        playerCard.put("type", "OBJECT");
+        properties.set("playerCard", playerCard);
+
+        var playerCardDelta = objectMapper.createObjectNode();
+        playerCardDelta.put("type", "OBJECT");
+        properties.set("playerCardDelta", playerCardDelta);
+
+        schema.set("properties", properties);
+        return schema;
+    }
+
     private String buildEditorUserPrompt(String currentPlayerCardJson, String editRequestText, String summary) {
         StringBuilder sb = new StringBuilder();
         if (summary != null && !summary.isEmpty()) {
@@ -481,6 +532,8 @@ public class AIService {
         sb.append("EDIT REQUEST (natural language):\n");
         sb.append(editRequestText == null ? "none" : editRequestText).append("\n");
         sb.append("Include concise descriptions, types, templates, and effects when relevant.\n");
+        sb.append("IMPORTANT: Avoid empty JSON objects. If there are no changes, return {\"playerCard\": null, \"playerCardDelta\": null}.\n");
+        sb.append("Only include \"playerCard\" or \"playerCardDelta\" if they contain at least one concrete field/entry; otherwise omit or set to null.\n");
         return sb.toString();
     }
 

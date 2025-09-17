@@ -1,4 +1,4 @@
-C:\Users\User\.jdks\ms-17.0.16\bin\java.exe -XX:TieredStopAtLevel=1 -Dspring.output.ansi.enabled=always -Dcom.sun.management.jmxremote -Dspring.jmx.enabled=true -Dspring.liveBeansView.mbeanDomain -Dspring.application.admin.enabled=true "-Dmanagement.endpoints.jmx.exposure.include=*" "-javaagent:E:\Program Files\JetBrains\IntelliJ IDEA 2025.2.1\lib\idea_rt.jar=57971" -Dfile.encoding=UTF-8 -classpath C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\target\classes;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-data-jpa\3.5.5\spring-boot-starter-data-jpa-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter\3.5.5\spring-boot-starter-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot\3.5.5\spring-boot-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-autoconfigure\3.5.5\spring-boot-autoconfigure-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-logging\3.5.5\spring-boot-starter-logging-3.5.5.jar;C:\Users\User\.m2\repository\ch\qos\logback\logback-classic\1.5.18\logback-classic-1.5.18.jar;C:\Users\User\.m2\repository\ch\qos\logback\logback-core\1.5.18\logback-core-1.5.18.jar;C:\Users\User\.m2\repository\org\apache\logging\log4j\log4j-to-slf4j\2.24.3\log4j-to-slf4j-2.24.3.jar;C:\Users\User\.m2\repository\org\apache\logging\log4j\log4j-api\2.24.3\log4j-api-2.24.3.jar;C:\Users\User\.m2\repository\org\slf4j\jul-to-slf4j\2.0.17\jul-to-slf4j-2.0.17.jar;C:\Users\User\.m2\repository\jakarta\annotation\jakarta.annotation-api\2.1.1\jakarta.annotation-api-2.1.1.jar;C:\Users\User\.m2\repository\org\yaml\snakeyaml\2.4\snakeyaml-2.4.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-jdbc\3.5.5\spring-boot-starter-jdbc-3.5.5.jar;C:\Users\User\.m2\repository\com\zaxxer\HikariCP\6.3.2\HikariCP-6.3.2.jar;C:\Users\User\.m2\repository\org\springframework\spring-jdbc\6.2.10\spring-jdbc-6.2.10.jar;C:\Users\User\.m2\repository\org\hibernate\orm\hibernate-core\6.6.26.Final\hibernate-core-6.6.26.Final.jar;C:\Users\User\.m2\repository\jakarta\persistence\jakarta.persistence-api\3.1.0\jakarta.persistence-api-3.1.0.jar;C:\Users\User\.m2\repository\jakarta\transaction\jakarta.transaction-api\2.0.1\jakarta.transaction-api-2.0.1.jar;C:\Users\User\.m2\repository\org\jboss\logging\jboss-logging\3.6.1.Final\jboss-logging-3.6.1.Final.jar;C:\Users\User\.m2\repository\org\hibernate\common\hibernate-commons-annotations\7.0.3.Final\hibernate-commons-annotations-7.0.3.Final.jar;C:\Users\User\.m2\repository\io\smallrye\jandex\3.2.0\jandex-3.2.0.jar;C:\Users\User\.m2\repository\com\fasterxml\classmate\1.7.0\classmate-1.7.0.jar;C:\Users\User\.m2\repository\net\bytebuddy\byte-buddy\1.17.7\byte-buddy-1.17.7.jar;C:\Users\User\.m2\repository\org\glassfish\jaxb\jaxb-runtime\4.0.5\jaxb-runtime-4.0.5.jar;C:\Users\User\.m2\repository\org\glassfish\jaxb\jaxb-core\4.0.5\jaxb-core-4.0.5.jar;C:\Users\User\.m2\repository\org\eclipse\angus\angus-activation\2.0.2\angus-activation-2.0.2.jar;C:\Users\User\.m2\repository\org\glassfish\jaxb\txw2\4.0.5\txw2-4.0.5.jar;C:\Users\User\.m2\repository\com\sun\istack\istack-commons-runtime\4.1.2\istack-commons-runtime-4.1.2.jar;C:\Users\User\.m2\repository\jakarta\inject\jakarta.inject-api\2.0.1\jakarta.inject-api-2.0.1.jar;C:\Users\User\.m2\repository\org\antlr\antlr4-runtime\4.13.0\antlr4-runtime-4.13.0.jar;C:\Users\User\.m2\repository\org\springframework\data\spring-data-jpa\3.5.3\spring-data-jpa-3.5.3.jar;C:\Users\User\.m2\repository\org\springframework\data\spring-data-commons\3.5.3\spring-data-commons-3.5.3.jar;C:\Users\User\.m2\repository\org\springframework\spring-orm\6.2.10\spring-orm-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-context\6.2.10\spring-context-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-aop\6.2.10\spring-aop-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-tx\6.2.10\spring-tx-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-beans\6.2.10\spring-beans-6.2.10.jar;C:\Users\User\.m2\repository\org\slf4j\slf4j-api\2.0.17\slf4j-api-2.0.17.jar;C:\Users\User\.m2\repository\org\springframework\spring-aspects\6.2.10\spring-aspects-6.2.10.jar;C:\Users\User\.m2\repository\org\aspectj\aspectjweaver\1.9.24\aspectjweaver-1.9.24.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-validation\3.5.5\spring-boot-starter-validation-3.5.5.jar;C:\Users\User\.m2\repository\org\apache\tomcat\embed\tomcat-embed-el\10.1.44\tomcat-embed-el-10.1.44.jar;C:\Users\User\.m2\repository\org\hibernate\validator\hibernate-validator\8.0.3.Final\hibernate-validator-8.0.3.Final.jar;C:\Users\User\.m2\repository\jakarta\validation\jakarta.validation-api\3.0.2\jakarta.validation-api-3.0.2.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-web\3.5.5\spring-boot-starter-web-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-json\3.5.5\spring-boot-starter-json-3.5.5.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\core\jackson-databind\2.19.2\jackson-databind-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\core\jackson-annotations\2.19.2\jackson-annotations-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\core\jackson-core\2.19.2\jackson-core-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\datatype\jackson-datatype-jdk8\2.19.2\jackson-datatype-jdk8-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\datatype\jackson-datatype-jsr310\2.19.2\jackson-datatype-jsr310-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\module\jackson-module-parameter-names\2.19.2\jackson-module-parameter-names-2.19.2.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-tomcat\3.5.5\spring-boot-starter-tomcat-3.5.5.jar;C:\Users\User\.m2\repository\org\apache\tomcat\embed\tomcat-embed-core\10.1.44\tomcat-embed-core-10.1.44.jar;C:\Users\User\.m2\repository\org\apache\tomcat\embed\tomcat-embed-websocket\10.1.44\tomcat-embed-websocket-10.1.44.jar;C:\Users\User\.m2\repository\org\springframework\spring-web\6.2.10\spring-web-6.2.10.jar;C:\Users\User\.m2\repository\io\micrometer\micrometer-observation\1.15.3\micrometer-observation-1.15.3.jar;C:\Users\User\.m2\repository\io\micrometer\micrometer-commons\1.15.3\micrometer-commons-1.15.3.jar;C:\Users\User\.m2\repository\org\springframework\spring-webmvc\6.2.10\spring-webmvc-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-expression\6.2.10\spring-expression-6.2.10.jar;C:\Users\User\.m2\repository\org\postgresql\postgresql\42.7.7\postgresql-42.7.7.jar;C:\Users\User\.m2\repository\org\checkerframework\checker-qual\3.49.3\checker-qual-3.49.3.jar;C:\Users\User\.m2\repository\com\h2database\h2\2.3.232\h2-2.3.232.jar;C:\Users\User\.m2\repository\org\projectlombok\lombok\1.18.38\lombok-1.18.38.jar;C:\Users\User\.m2\repository\jakarta\xml\bind\jakarta.xml.bind-api\4.0.2\jakarta.xml.bind-api-4.0.2.jar;C:\Users\User\.m2\repository\jakarta\activation\jakarta.activation-api\2.1.3\jakarta.activation-api-2.1.3.jar;C:\Users\User\.m2\repository\org\springframework\spring-core\6.2.10\spring-core-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-jcl\6.2.10\spring-jcl-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-webflux\3.5.5\spring-boot-starter-webflux-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-reactor-netty\3.5.5\spring-boot-starter-reactor-netty-3.5.5.jar;C:\Users\User\.m2\repository\io\projectreactor\netty\reactor-netty-http\1.2.9\reactor-netty-http-1.2.9.jar;C:\Users\User\.m2\repository\io\netty\netty-codec-http\4.1.124.Final\netty-codec-http-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-common\4.1.124.Final\netty-common-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-buffer\4.1.124.Final\netty-buffer-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-transport\4.1.124.Final\netty-transport-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-codec\4.1.124.Final\netty-codec-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-handler\4.1.124.Final\netty-handler-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-codec-http2\4.1.124.Final\netty-codec-http2-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-resolver-dns\4.1.124.Final\netty-resolver-dns-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-resolver\4.1.124.Final\netty-resolver-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-codec-dns\4.1.124.Final\netty-codec-dns-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-resolver-dns-native-macos\4.1.124.Final\netty-resolver-dns-native-macos-4.1.124.Final-osx-x86_64.jar;C:\Users\User\.m2\repository\io\netty\netty-resolver-dns-classes-macos\4.1.124.Final\netty-resolver-dns-classes-macos-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-transport-native-epoll\4.1.124.Final\netty-transport-native-epoll-4.1.124.Final-linux-x86_64.jar;C:\Users\User\.m2\repository\io\netty\netty-transport-native-unix-common\4.1.124.Final\netty-transport-native-unix-common-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-transport-classes-epoll\4.1.124.Final\netty-transport-classes-epoll-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\projectreactor\netty\reactor-netty-core\1.2.9\reactor-netty-core-1.2.9.jar;C:\Users\User\.m2\repository\io\netty\netty-handler-proxy\4.1.124.Final\netty-handler-proxy-4.1.124.Final.jar;C:\Users\User\.m2\repository\io\netty\netty-codec-socks\4.1.124.Final\netty-codec-socks-4.1.124.Final.jar;C:\Users\User\.m2\repository\org\springframework\spring-webflux\6.2.10\spring-webflux-6.2.10.jar;C:\Users\User\.m2\repository\io\projectreactor\reactor-core\3.7.9\reactor-core-3.7.9.jar;C:\Users\User\.m2\repository\org\reactivestreams\reactive-streams\1.0.4\reactive-streams-1.0.4.jar;C:\Users\User\.m2\repository\com\squareup\okhttp3\okhttp\4.12.0\okhttp-4.12.0.jar;C:\Users\User\.m2\repository\com\squareup\okio\okio\3.6.0\okio-3.6.0.jar;C:\Users\User\.m2\repository\com\squareup\okio\okio-jvm\3.6.0\okio-jvm-3.6.0.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-common\1.9.25\kotlin-stdlib-common-1.9.25.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-jdk8\1.9.25\kotlin-stdlib-jdk8-1.9.25.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib\1.9.25\kotlin-stdlib-1.9.25.jar;C:\Users\User\.m2\repository\org\jetbrains\annotations\13.0\annotations-13.0.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-jdk7\1.9.25\kotlin-stdlib-jdk7-1.9.25.jar com.dndwithai.DnDWithAIApplication
+C:\Users\User\.jdks\ms-17.0.16\bin\java.exe -XX:TieredStopAtLevel=1 -Dspring.output.ansi.enabled=always -Dcom.sun.management.jmxremote -Dspring.jmx.enabled=true -Dspring.liveBeansView.mbeanDomain -Dspring.application.admin.enabled=true "-Dmanagement.endpoints.jmx.exposure.include=*" "-javaagent:E:\Program Files\JetBrains\IntelliJ IDEA 2025.2.1\lib\idea_rt.jar=58515" -Dfile.encoding=UTF-8 -classpath C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\target\classes;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-data-jpa\3.5.5\spring-boot-starter-data-jpa-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter\3.5.5\spring-boot-starter-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot\3.5.5\spring-boot-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-autoconfigure\3.5.5\spring-boot-autoconfigure-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-logging\3.5.5\spring-boot-starter-logging-3.5.5.jar;C:\Users\User\.m2\repository\ch\qos\logback\logback-classic\1.5.18\logback-classic-1.5.18.jar;C:\Users\User\.m2\repository\ch\qos\logback\logback-core\1.5.18\logback-core-1.5.18.jar;C:\Users\User\.m2\repository\org\apache\logging\log4j\log4j-to-slf4j\2.24.3\log4j-to-slf4j-2.24.3.jar;C:\Users\User\.m2\repository\org\apache\logging\log4j\log4j-api\2.24.3\log4j-api-2.24.3.jar;C:\Users\User\.m2\repository\org\slf4j\jul-to-slf4j\2.0.17\jul-to-slf4j-2.0.17.jar;C:\Users\User\.m2\repository\jakarta\annotation\jakarta.annotation-api\2.1.1\jakarta.annotation-api-2.1.1.jar;C:\Users\User\.m2\repository\org\yaml\snakeyaml\2.4\snakeyaml-2.4.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-jdbc\3.5.5\spring-boot-starter-jdbc-3.5.5.jar;C:\Users\User\.m2\repository\com\zaxxer\HikariCP\6.3.2\HikariCP-6.3.2.jar;C:\Users\User\.m2\repository\org\springframework\spring-jdbc\6.2.10\spring-jdbc-6.2.10.jar;C:\Users\User\.m2\repository\org\hibernate\orm\hibernate-core\6.6.26.Final\hibernate-core-6.6.26.Final.jar;C:\Users\User\.m2\repository\jakarta\persistence\jakarta.persistence-api\3.1.0\jakarta.persistence-api-3.1.0.jar;C:\Users\User\.m2\repository\jakarta\transaction\jakarta.transaction-api\2.0.1\jakarta.transaction-api-2.0.1.jar;C:\Users\User\.m2\repository\org\jboss\logging\jboss-logging\3.6.1.Final\jboss-logging-3.6.1.Final.jar;C:\Users\User\.m2\repository\org\hibernate\common\hibernate-commons-annotations\7.0.3.Final\hibernate-commons-annotations-7.0.3.Final.jar;C:\Users\User\.m2\repository\io\smallrye\jandex\3.2.0\jandex-3.2.0.jar;C:\Users\User\.m2\repository\com\fasterxml\classmate\1.7.0\classmate-1.7.0.jar;C:\Users\User\.m2\repository\net\bytebuddy\byte-buddy\1.17.7\byte-buddy-1.17.7.jar;C:\Users\User\.m2\repository\org\glassfish\jaxb\jaxb-runtime\4.0.5\jaxb-runtime-4.0.5.jar;C:\Users\User\.m2\repository\org\glassfish\jaxb\jaxb-core\4.0.5\jaxb-core-4.0.5.jar;C:\Users\User\.m2\repository\org\eclipse\angus\angus-activation\2.0.2\angus-activation-2.0.2.jar;C:\Users\User\.m2\repository\org\glassfish\jaxb\txw2\4.0.5\txw2-4.0.5.jar;C:\Users\User\.m2\repository\com\sun\istack\istack-commons-runtime\4.1.2\istack-commons-runtime-4.1.2.jar;C:\Users\User\.m2\repository\jakarta\inject\jakarta.inject-api\2.0.1\jakarta.inject-api-2.0.1.jar;C:\Users\User\.m2\repository\org\antlr\antlr4-runtime\4.13.0\antlr4-runtime-4.13.0.jar;C:\Users\User\.m2\repository\org\springframework\data\spring-data-jpa\3.5.3\spring-data-jpa-3.5.3.jar;C:\Users\User\.m2\repository\org\springframework\data\spring-data-commons\3.5.3\spring-data-commons-3.5.3.jar;C:\Users\User\.m2\repository\org\springframework\spring-orm\6.2.10\spring-orm-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-context\6.2.10\spring-context-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-aop\6.2.10\spring-aop-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-tx\6.2.10\spring-tx-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-beans\6.2.10\spring-beans-6.2.10.jar;C:\Users\User\.m2\repository\org\slf4j\slf4j-api\2.0.17\slf4j-api-2.0.17.jar;C:\Users\User\.m2\repository\org\springframework\spring-aspects\6.2.10\spring-aspects-6.2.10.jar;C:\Users\User\.m2\repository\org\aspectj\aspectjweaver\1.9.24\aspectjweaver-1.9.24.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-validation\3.5.5\spring-boot-starter-validation-3.5.5.jar;C:\Users\User\.m2\repository\org\apache\tomcat\embed\tomcat-embed-el\10.1.44\tomcat-embed-el-10.1.44.jar;C:\Users\User\.m2\repository\org\hibernate\validator\hibernate-validator\8.0.3.Final\hibernate-validator-8.0.3.Final.jar;C:\Users\User\.m2\repository\jakarta\validation\jakarta.validation-api\3.0.2\jakarta.validation-api-3.0.2.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-web\3.5.5\spring-boot-starter-web-3.5.5.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-json\3.5.5\spring-boot-starter-json-3.5.5.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\core\jackson-databind\2.19.2\jackson-databind-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\core\jackson-annotations\2.19.2\jackson-annotations-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\core\jackson-core\2.19.2\jackson-core-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\datatype\jackson-datatype-jdk8\2.19.2\jackson-datatype-jdk8-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\datatype\jackson-datatype-jsr310\2.19.2\jackson-datatype-jsr310-2.19.2.jar;C:\Users\User\.m2\repository\com\fasterxml\jackson\module\jackson-module-parameter-names\2.19.2\jackson-module-parameter-names-2.19.2.jar;C:\Users\User\.m2\repository\org\springframework\boot\spring-boot-starter-tomcat\3.5.5\spring-boot-starter-tomcat-3.5.5.jar;C:\Users\User\.m2\repository\org\apache\tomcat\embed\tomcat-embed-core\10.1.44\tomcat-embed-core-10.1.44.jar;C:\Users\User\.m2\repository\org\apache\tomcat\embed\tomcat-embed-websocket\10.1.44\tomcat-embed-websocket-10.1.44.jar;C:\Users\User\.m2\repository\org\springframework\spring-web\6.2.10\spring-web-6.2.10.jar;C:\Users\User\.m2\repository\io\micrometer\micrometer-observation\1.15.3\micrometer-observation-1.15.3.jar;C:\Users\User\.m2\repository\io\micrometer\micrometer-commons\1.15.3\micrometer-commons-1.15.3.jar;C:\Users\User\.m2\repository\org\springframework\spring-webmvc\6.2.10\spring-webmvc-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-expression\6.2.10\spring-expression-6.2.10.jar;C:\Users\User\.m2\repository\org\postgresql\postgresql\42.7.7\postgresql-42.7.7.jar;C:\Users\User\.m2\repository\org\checkerframework\checker-qual\3.49.3\checker-qual-3.49.3.jar;C:\Users\User\.m2\repository\com\h2database\h2\2.3.232\h2-2.3.232.jar;C:\Users\User\.m2\repository\org\projectlombok\lombok\1.18.38\lombok-1.18.38.jar;C:\Users\User\.m2\repository\jakarta\xml\bind\jakarta.xml.bind-api\4.0.2\jakarta.xml.bind-api-4.0.2.jar;C:\Users\User\.m2\repository\jakarta\activation\jakarta.activation-api\2.1.3\jakarta.activation-api-2.1.3.jar;C:\Users\User\.m2\repository\org\springframework\spring-core\6.2.10\spring-core-6.2.10.jar;C:\Users\User\.m2\repository\org\springframework\spring-jcl\6.2.10\spring-jcl-6.2.10.jar;C:\Users\User\.m2\repository\com\squareup\okhttp3\okhttp\4.12.0\okhttp-4.12.0.jar;C:\Users\User\.m2\repository\com\squareup\okio\okio\3.6.0\okio-3.6.0.jar;C:\Users\User\.m2\repository\com\squareup\okio\okio-jvm\3.6.0\okio-jvm-3.6.0.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-common\1.9.25\kotlin-stdlib-common-1.9.25.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-jdk8\1.9.25\kotlin-stdlib-jdk8-1.9.25.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib\1.9.25\kotlin-stdlib-1.9.25.jar;C:\Users\User\.m2\repository\org\jetbrains\annotations\13.0\annotations-13.0.jar;C:\Users\User\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-jdk7\1.9.25\kotlin-stdlib-jdk7-1.9.25.jar com.dndwithai.DnDWithAIApplication
 
   .   ____          _            __ _ _
  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
@@ -9,25 +9,25 @@ C:\Users\User\.jdks\ms-17.0.16\bin\java.exe -XX:TieredStopAtLevel=1 -Dspring.out
 
  :: Spring Boot ::                (v3.5.5)
 
-2025-09-10T16:40:07.299+03:00  INFO 12856 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Starting DnDWithAIApplication using Java 17.0.16 with PID 12856 (C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\target\classes started by User in C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI)
-2025-09-10T16:40:07.301+03:00 DEBUG 12856 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Running with Spring Boot v3.5.5, Spring v6.2.10
-2025-09-10T16:40:07.302+03:00  INFO 12856 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : No active profile set, falling back to 1 default profile: "default"
-2025-09-10T16:40:07.964+03:00  INFO 12856 --- [DnDWithAI] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
-2025-09-10T16:40:07.986+03:00  INFO 12856 --- [DnDWithAI] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 14 ms. Found 0 JPA repository interfaces.
-2025-09-10T16:40:08.562+03:00  INFO 12856 --- [DnDWithAI] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 3000 (http)
-2025-09-10T16:40:08.573+03:00  INFO 12856 --- [DnDWithAI] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
-2025-09-10T16:40:08.573+03:00  INFO 12856 --- [DnDWithAI] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.44]
-2025-09-10T16:40:08.628+03:00  INFO 12856 --- [DnDWithAI] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
-2025-09-10T16:40:08.628+03:00  INFO 12856 --- [DnDWithAI] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1286 ms
-2025-09-10T16:40:08.764+03:00  INFO 12856 --- [DnDWithAI] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
-2025-09-10T16:40:08.816+03:00  INFO 12856 --- [DnDWithAI] [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.6.26.Final
-2025-09-10T16:40:08.848+03:00  INFO 12856 --- [DnDWithAI] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
-2025-09-10T16:40:09.110+03:00  INFO 12856 --- [DnDWithAI] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
-2025-09-10T16:40:09.138+03:00  INFO 12856 --- [DnDWithAI] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
-2025-09-10T16:40:09.310+03:00  INFO 12856 --- [DnDWithAI] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:testdb user=SA
-2025-09-10T16:40:09.311+03:00  INFO 12856 --- [DnDWithAI] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
-2025-09-10T16:40:09.337+03:00  WARN 12856 --- [DnDWithAI] [           main] org.hibernate.orm.deprecation            : HHH90000025: H2Dialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
-2025-09-10T16:40:09.358+03:00  INFO 12856 --- [DnDWithAI] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+2025-09-16T17:28:02.497+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Starting DnDWithAIApplication using Java 17.0.16 with PID 11112 (C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\target\classes started by User in C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI)
+2025-09-16T17:28:02.499+03:00 DEBUG 11112 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Running with Spring Boot v3.5.5, Spring v6.2.10
+2025-09-16T17:28:02.500+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : No active profile set, falling back to 1 default profile: "default"
+2025-09-16T17:28:04.305+03:00  INFO 11112 --- [DnDWithAI] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2025-09-16T17:28:04.332+03:00  INFO 11112 --- [DnDWithAI] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 17 ms. Found 0 JPA repository interfaces.
+2025-09-16T17:28:04.869+03:00  INFO 11112 --- [DnDWithAI] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 3000 (http)
+2025-09-16T17:28:04.883+03:00  INFO 11112 --- [DnDWithAI] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2025-09-16T17:28:04.883+03:00  INFO 11112 --- [DnDWithAI] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.44]
+2025-09-16T17:28:04.942+03:00  INFO 11112 --- [DnDWithAI] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2025-09-16T17:28:04.942+03:00  INFO 11112 --- [DnDWithAI] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 2386 ms
+2025-09-16T17:28:05.119+03:00  INFO 11112 --- [DnDWithAI] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2025-09-16T17:28:05.201+03:00  INFO 11112 --- [DnDWithAI] [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.6.26.Final
+2025-09-16T17:28:05.245+03:00  INFO 11112 --- [DnDWithAI] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2025-09-16T17:28:05.584+03:00  INFO 11112 --- [DnDWithAI] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2025-09-16T17:28:05.618+03:00  INFO 11112 --- [DnDWithAI] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2025-09-16T17:28:05.849+03:00  INFO 11112 --- [DnDWithAI] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:testdb user=SA
+2025-09-16T17:28:05.851+03:00  INFO 11112 --- [DnDWithAI] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2025-09-16T17:28:05.883+03:00  WARN 11112 --- [DnDWithAI] [           main] org.hibernate.orm.deprecation            : HHH90000025: H2Dialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2025-09-16T17:28:05.907+03:00  INFO 11112 --- [DnDWithAI] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
 	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-1)']
 	Database driver: undefined/unknown
 	Database version: 2.3.232
@@ -35,26 +35,25 @@ C:\Users\User\.jdks\ms-17.0.16\bin\java.exe -XX:TieredStopAtLevel=1 -Dspring.out
 	Isolation level: undefined/unknown
 	Minimum pool size: undefined/unknown
 	Maximum pool size: undefined/unknown
-2025-09-10T16:40:09.673+03:00  INFO 12856 --- [DnDWithAI] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
-2025-09-10T16:40:09.678+03:00  INFO 12856 --- [DnDWithAI] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
-2025-09-10T16:40:09.684+03:00  INFO 12856 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : === GEMINI CONFIGURATION DEBUG ===
-2025-09-10T16:40:09.685+03:00  INFO 12856 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Environment GEMINI_API_KEY: EXISTS (length: 39)
-2025-09-10T16:40:09.685+03:00  INFO 12856 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Property gemini.api.key: null
-2025-09-10T16:40:09.685+03:00  INFO 12856 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Config key field: EXISTS (length: 39)
-2025-09-10T16:40:09.685+03:00  INFO 12856 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini API URL: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
-2025-09-10T16:40:09.685+03:00  INFO 12856 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini maxOutputTokens (legacy cap): 8000
-2025-09-10T16:40:09.685+03:00  INFO 12856 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini caps: chat=12000, summary=8000
-2025-09-10T16:40:09.685+03:00  INFO 12856 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : === END DEBUG ===
-2025-09-10T16:40:09.934+03:00  WARN 12856 --- [DnDWithAI] [           main] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
-2025-09-10T16:40:10.194+03:00  INFO 12856 --- [DnDWithAI] [           main] o.s.b.a.h2.H2ConsoleAutoConfiguration    : H2 console available at '/h2-console'. Database available at 'jdbc:h2:mem:testdb'
-2025-09-10T16:40:10.347+03:00  INFO 12856 --- [DnDWithAI] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 3000 (http) with context path '/'
-2025-09-10T16:40:10.356+03:00  INFO 12856 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Started DnDWithAIApplication in 3.539 seconds (process running for 4.184)
-2025-09-10T16:40:45.504+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
-2025-09-10T16:40:45.504+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
-2025-09-10T16:40:45.505+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
-2025-09-10T16:40:45.653+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] c.dndwithai.controller.GameController    : Received chat request for session: mfe120on
-2025-09-10T16:40:45.653+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.GameService        : Processing game chat for session: mfe120on
-2025-09-10T16:40:45.653+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.GameService        : [Prefs] Updated cached preferences for session mfe120on:
+2025-09-16T17:28:06.297+03:00  INFO 11112 --- [DnDWithAI] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2025-09-16T17:28:06.302+03:00  INFO 11112 --- [DnDWithAI] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2025-09-16T17:28:06.315+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : === GEMINI CONFIGURATION DEBUG ===
+2025-09-16T17:28:06.315+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Environment GEMINI_API_KEY: EXISTS (length: 39)
+2025-09-16T17:28:06.315+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Property gemini.api.key: null
+2025-09-16T17:28:06.316+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Config key field: EXISTS (length: 39)
+2025-09-16T17:28:06.316+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini API URL: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
+2025-09-16T17:28:06.316+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini maxOutputTokens (legacy cap): 12000
+2025-09-16T17:28:06.316+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini caps: chat=12000, summary=8000
+2025-09-16T17:28:06.316+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : === END DEBUG ===
+2025-09-16T17:28:07.088+03:00  INFO 11112 --- [DnDWithAI] [           main] o.s.b.a.h2.H2ConsoleAutoConfiguration    : H2 console available at '/h2-console'. Database available at 'jdbc:h2:mem:testdb'
+2025-09-16T17:28:07.172+03:00  INFO 11112 --- [DnDWithAI] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 3000 (http) with context path '/'
+2025-09-16T17:28:07.182+03:00  INFO 11112 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Started DnDWithAIApplication in 5.224 seconds (process running for 9.664)
+2025-09-16T17:29:25.643+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-09-16T17:29:25.643+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2025-09-16T17:29:25.644+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2025-09-16T17:29:47.685+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-8] c.dndwithai.controller.GameController    : Received chat request for session: mfmng6xn
+2025-09-16T17:29:47.685+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.GameService        : Processing game chat for session: mfmng6xn
+2025-09-16T17:29:47.685+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.GameService        : [Prefs] Updated cached preferences for session mfmng6xn:
 Make sure to make NPC names unique by giving them a name that fits their personality and the race of the NPC. Avoid names for new NPCs that are already listed in my notes. 
 
 FORBIDDEN NPC NAMES:
@@ -69,374 +68,455 @@ Timestamp Interactions
 - Dialogue: NPCs can reference the time of day, upcoming events, etc.
 - Travel: Account for travel time
 - Sleep: Account for sleep time. Elves trance for 4 hours a day
-2025-09-10T16:40:45.656+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : cachedContents create attempt 1/5 for displayName=dm-cache-55d532f9 ttl=10800s parts=1 textLength=1809
-2025-09-10T16:40:45.661+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : cachedContents request payload length: 1981
-2025-09-10T16:40:46.394+03:00 ERROR 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : Failed to create cachedContent (400): {
-  "error": {
-    "code": 400,
-    "message": "Cached content is too small. total_token_count=490, min_total_token_count=1024",
-    "status": "INVALID_ARGUMENT"
+2025-09-16T17:29:47.686+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-8] c.d.s.l.g.GeminiExplicitCacheService     : Skipping explicit cache: estimatedTokens=617 below minimum 1024
+2025-09-16T17:29:47.687+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
+2025-09-16T17:29:47.691+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfmng6xn_20250916_172947_687.json (sys:2467 chars, user:151 chars)
+2025-09-16T17:29:56.339+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.GameService        : Narrative response: {
+  "message": "A fascinating concept, the Tin Woodman! To bring him into D&D 5th Edition, we'll need to make a few choices. For a character made of metal, a Warforged is an excellent race, granting natural armor and resistance to poison. Does playing a Warforged sound good to you, or would you prefer to explore other options? Also, what name, beyond 'Tin Woodman,' would you like your character to have?",
+  "editRequest": ""
+}
+2025-09-16T17:29:56.343+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-8] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfmng6xn_20250916_172956_341.json (422 chars)
+2025-09-16T17:29:56.343+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-8] c.dndwithai.controller.GameController    : GameService returned response length: 422
+2025-09-16T17:29:56.343+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-8] c.dndwithai.controller.GameController    : Response starts with error message: false
+2025-09-16T17:29:56.343+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-8] c.dndwithai.controller.GameController    : Returning chat response for session: mfmng6xn
+2025-09-16T17:30:30.689+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] c.dndwithai.controller.GameController    : Received chat request for session: mfmng6xn
+2025-09-16T17:30:30.689+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.GameService        : Processing game chat for session: mfmng6xn
+2025-09-16T17:30:30.689+03:00 DEBUG 11112 --- [DnDWithAI] [io-3000-exec-10] c.d.s.l.g.GeminiExplicitCacheService     : Skipping explicit cache: estimatedTokens=617 below minimum 1024
+2025-09-16T17:30:30.689+03:00  WARN 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
+2025-09-16T17:30:30.691+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfmng6xn_20250916_173030_690.json (sys:2467 chars, user:1988 chars)
+2025-09-16T17:30:55.522+03:00 DEBUG 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.GameService        : Narrative response: {
+  "message": "[11:00 AM] | Monday, October 26, 1492 | Character Creation\nAlright, Tin Woodman, the Warforged Fighter! A formidable choice for a being made of metal. Given your battle-ready nature and your giant axe, the Soldier background seems most fitting, granting you valuable combat experience. You'll begin your journey at level 1. I've assigned your abilities and starting gear, ensuring you're well-equipped for any challenge. Take a look at the proposed character sheet. Does this sound good to you?",
+  "editRequest": "Set race to Warforged. Set class to Fighter. Set name to Tin Woodman. Set background to Soldier. Set level to 1. Set abilities: STR 16, DEX 13, CON 16, INT 10, WIS 12, CHA 8. Set maximum HP to 13. Set current HP to 13. Set skill proficiencies for Athletics, Intimidation, Perception, Survival. Add Chain Mail, Greataxe, two Handaxes, a Dungeoneer's Pack, an Insignia of Rank, a bent sword (trophy), a set of bone dice, a set of common clothes, and 10 gp to inventory. Set currency to 10. Log +10g: Starting currency from Soldier background."
+}
+2025-09-16T17:30:55.523+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.GameService        : Dumped editor request to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_request_mfmng6xn_20250916_173055_522.txt (540 chars)
+2025-09-16T17:30:55.527+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] c.d.s.l.g.GeminiExplicitCacheService     : cachedContents create attempt 1/5 for displayName=dm-cache-6efed55e ttl=1800s parts=3 textLength=19322
+2025-09-16T17:30:56.933+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] c.d.s.l.g.GeminiExplicitCacheService     : cachedContents create attempt 1/5 succeeded with HTTP 200
+2025-09-16T17:30:56.933+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] c.d.s.l.g.GeminiExplicitCacheService     : Created/updated explicit cache cachedContents/89mtgto7vnin26m4nnzlvpwv1maq8sukesgal27i for hash 6efed55e (expires ~2025-09-16T14:50:55.526Z)
+2025-09-16T17:30:56.938+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfmng6xn_20250916_173056_934.json (sys:19322 chars, user:4170 chars)
+2025-09-16T17:31:15.706+03:00 ERROR 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.AIService          : Failed to use explicit cache for editor, falling back to implicit path
+
+java.io.IOException: java.io.IOException: Retries exhausted for POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyBAuN23TvqwPt2yEHbJWCDISF0PTEbgkXY
+	at com.dndwithai.service.AIService.callGeminiAPIWithCacheEditor(AIService.java:283) ~[classes/:na]
+	at com.dndwithai.service.AIService.callCharacterEditorAI(AIService.java:147) ~[classes/:na]
+	at com.dndwithai.service.GameService.processGameChat(GameService.java:116) ~[classes/:na]
+	at com.dndwithai.controller.GameController.chat(GameController.java:24) ~[classes/:na]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method) ~[na:na]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77) ~[na:na]
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569) ~[na:na]
+	at org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:258) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.method.support.InvocableHandlerMethod.invokeForRequest(InvocableHandlerMethod.java:191) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHandlerMethod.invokeAndHandle(ServletInvocableHandlerMethod.java:118) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.invokeHandlerMethod(RequestMappingHandlerAdapter.java:991) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.handleInternal(RequestMappingHandlerAdapter.java:896) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.AbstractHandlerMethodAdapter.handle(AbstractHandlerMethodAdapter.java:87) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.DispatcherServlet.doService(DispatcherServlet.java:979) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1014) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.FrameworkServlet.doPost(FrameworkServlet.java:914) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:590) ~[tomcat-embed-core-10.1.44.jar:6.0]
+	at org.springframework.web.servlet.FrameworkServlet.service(FrameworkServlet.java:885) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:658) ~[tomcat-embed-core-10.1.44.jar:6.0]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:195) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51) ~[tomcat-embed-websocket-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:167) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:90) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:483) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:116) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:93) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:74) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:344) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:398) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:903) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1769) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1189) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:658) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:63) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at java.base/java.lang.Thread.run(Thread.java:840) ~[na:na]
+Caused by: java.io.IOException: Retries exhausted for POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyBAuN23TvqwPt2yEHbJWCDISF0PTEbgkXY
+	at com.dndwithai.service.GeminiClient.postJsonWithRetries(GeminiClient.java:71) ~[classes/:na]
+	at com.dndwithai.service.llm.gemini.GeminiClientAdapter.generate(GeminiClientAdapter.java:58) ~[classes/:na]
+	at com.dndwithai.service.AIService.callGeminiAPIWithCacheEditor(AIService.java:281) ~[classes/:na]
+	... 53 common frames omitted
+
+2025-09-16T17:31:15.715+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfmng6xn_20250916_173115_713.json (sys:19322 chars, user:4170 chars)
+2025-09-16T17:31:34.662+03:00 ERROR 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.AIService          : Error calling character editor AI
+
+java.io.IOException: java.io.IOException: Retries exhausted for POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyBAuN23TvqwPt2yEHbJWCDISF0PTEbgkXY
+	at com.dndwithai.service.AIService.callCharacterEditorAI(AIService.java:173) ~[classes/:na]
+	at com.dndwithai.service.GameService.processGameChat(GameService.java:116) ~[classes/:na]
+	at com.dndwithai.controller.GameController.chat(GameController.java:24) ~[classes/:na]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method) ~[na:na]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77) ~[na:na]
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569) ~[na:na]
+	at org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:258) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.method.support.InvocableHandlerMethod.invokeForRequest(InvocableHandlerMethod.java:191) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHandlerMethod.invokeAndHandle(ServletInvocableHandlerMethod.java:118) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.invokeHandlerMethod(RequestMappingHandlerAdapter.java:991) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.handleInternal(RequestMappingHandlerAdapter.java:896) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.mvc.method.AbstractHandlerMethodAdapter.handle(AbstractHandlerMethodAdapter.java:87) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.DispatcherServlet.doService(DispatcherServlet.java:979) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1014) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at org.springframework.web.servlet.FrameworkServlet.doPost(FrameworkServlet.java:914) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:590) ~[tomcat-embed-core-10.1.44.jar:6.0]
+	at org.springframework.web.servlet.FrameworkServlet.service(FrameworkServlet.java:885) ~[spring-webmvc-6.2.10.jar:6.2.10]
+	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:658) ~[tomcat-embed-core-10.1.44.jar:6.0]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:195) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51) ~[tomcat-embed-websocket-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:167) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:90) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:483) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:116) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:93) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:74) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:344) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:398) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:903) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1769) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1189) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:658) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:63) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+	at java.base/java.lang.Thread.run(Thread.java:840) ~[na:na]
+Caused by: java.io.IOException: Retries exhausted for POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyBAuN23TvqwPt2yEHbJWCDISF0PTEbgkXY
+	at com.dndwithai.service.GeminiClient.postJsonWithRetries(GeminiClient.java:71) ~[classes/:na]
+	at com.dndwithai.service.llm.gemini.GeminiClientAdapter.generate(GeminiClientAdapter.java:58) ~[classes/:na]
+	at com.dndwithai.service.AIService.callCharacterEditorAI(AIService.java:171) ~[classes/:na]
+	... 52 common frames omitted
+
+2025-09-16T17:31:34.663+03:00 DEBUG 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.GameService        : Editor response: {
+  "playerCard": null
+}
+2025-09-16T17:31:34.664+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.GameService        : Dumped editor response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_response_mfmng6xn_20250916_173134_663.json (24 chars)
+2025-09-16T17:31:34.665+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfmng6xn_20250916_173134_664.json (549 chars)
+2025-09-16T17:31:34.665+03:00 DEBUG 11112 --- [DnDWithAI] [io-3000-exec-10] c.dndwithai.controller.GameController    : GameService returned response length: 549
+2025-09-16T17:31:34.665+03:00 DEBUG 11112 --- [DnDWithAI] [io-3000-exec-10] c.dndwithai.controller.GameController    : Response starts with error message: false
+2025-09-16T17:31:34.665+03:00  INFO 11112 --- [DnDWithAI] [io-3000-exec-10] c.dndwithai.controller.GameController    : Returning chat response for session: mfmng6xn
+2025-09-16T17:39:48.468+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] c.dndwithai.controller.GameController    : Received chat request for session: mfmng6xn
+2025-09-16T17:39:48.468+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Processing game chat for session: mfmng6xn
+2025-09-16T17:39:48.469+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-5] c.d.s.l.g.GeminiExplicitCacheService     : Skipping explicit cache: estimatedTokens=617 below minimum 1024
+2025-09-16T17:39:48.469+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
+2025-09-16T17:39:48.470+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfmng6xn_20250916_173948_469.json (sys:2467 chars, user:2578 chars)
+2025-09-16T17:40:17.810+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Narrative response: {
+  "message": "[11:00 AM] | Monday, October 26, 1492 | Character Creation Alright, Tin Woodman, let's get you properly set up! As a Warforged Fighter with a giant axe, your path is clear. I've assigned your abilities, ensuring you're a powerful presence on the battlefield, and given you the Soldier background, reflecting your combat readiness. You'll start at level 1, fully equipped for adventure. Please review your character's details below and let me know if this sounds good.",
+  "editRequest": "Set name to Tin Woodman. Set race to Warforged. Set class to Fighter. Set level to 1. Set exp to 0. Set hp maximum to 13. Set hp current to 13. Set str to 16. Set dex to 13. Set con to 16. Set int to 10. Set wis to 12. Set cha to 8. Set skills athletics, intimidation, perception, stealth, and survival to proficient. Add a Greataxe, two Handaxes, Chain Mail, an Explorer's Pack, an Insignia of Rank, a Trophy, a Set of Bone Dice, and a Set of Common Clothes to inventory. Set currency to 10 gp. Add proficiency in Smith's Tools and Land Vehicles."
+}
+2025-09-16T17:40:17.812+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Dumped editor request to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_request_mfmng6xn_20250916_174017_810.txt (547 chars)
+2025-09-16T17:40:19.150+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] c.d.s.l.g.GeminiExplicitCacheService     : Reusing explicit cache by hash: 6efed55e -> cachedContents/89mtgto7vnin26m4nnzlvpwv1maq8sukesgal27i
+2025-09-16T17:40:19.152+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfmng6xn_20250916_174019_150.json (sys:19322 chars, user:4767 chars)
+2025-09-16T17:41:44.910+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Editor response: {
+  "playerCard": {
+    "name": "Tin Woodman",
+    "race": "Warforged",
+    "class": "Fighter",
+    "background": "Soldier",
+    "hp": { "current": 13, "maximum": 13 },
+    "hpLog": "8->13; Initial HP set; Oct 26 11:00; Character Creation",
+    "currency": 10,
+    "currencyLog": "0g->10g; Starting gold; Oct 26 11:00; Character Creation",
+    "abilities": {
+      "str": 16,
+      "dex": 13,
+      "con": 16,
+      "int": 10,
+      "wis": 12,
+      "cha": 8
+    },
+    "skills": {
+      "athletics": { "proficient": true, "doubleprof": false },
+      "intimidation": { "proficient": true, "doubleprof": false },
+      "perception": { "proficient": true, "doubleprof": false },
+      "stealth": { "proficient": true, "doubleprof": false },
+      "survival": { "proficient": true, "doubleprof": false }
+    }
+  },
+  "playerCardDelta": {
+    "lootUpsert": [
+      {
+        "item_id_suggestion": "greataxe_001",
+        "name": "Greataxe",
+        "type": "WEAPON",
+        "description": "A heavy two-handed axe.",
+        "quantity": 1,
+        "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg",
+        "properties": {
+          "effects": [
+            { "id": "d20_roll", "name": "D20 Roll", "type": "D20_ROLL", "properties": { "dice": "1d20" }, "isSystemEffect": false, "order": 1 },
+            { "id": "proficiency", "name": "Proficiency", "type": "PROFICIENCY", "properties": {}, "isSystemEffect": false, "order": 2 },
+            { "id": "attack_stat", "name": "Attack Stat", "type": "ATTACK_STAT", "properties": { "attackStat": "str" }, "isSystemEffect": false, "order": 3 },
+            { "id": "weapon_damage", "name": "Slashing Damage", "type": "DAMAGE", "properties": { "dice": "1d12", "damageType": "slashing" }, "isSystemEffect": false, "order": 4 }
+          ]
+        }
+      },
+      {
+        "item_id_suggestion": "handaxe_001",
+        "name": "Handaxe",
+        "type": "WEAPON",
+        "description": "A light, versatile axe.",
+        "quantity": 2,
+        "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon
+2025-09-16T17:41:44.911+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Dumped editor response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_response_mfmng6xn_20250916_174144_910.json (2132 chars)
+2025-09-16T17:41:44.912+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : JSON has structural issues, attempting repair: Unexpected end-of-input: was expecting closing quote for a string value
+ at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 51, column: 93]
+2025-09-16T17:41:44.912+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Added missing closing bracket
+2025-09-16T17:41:44.912+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Added missing closing brace
+2025-09-16T17:41:44.913+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Added missing closing brace
+2025-09-16T17:41:44.913+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Added missing closing brace
+2025-09-16T17:41:44.913+03:00 ERROR 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Could not repair JSON structural issues, falling back to truncation repair
+2025-09-16T17:41:44.913+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : JSON appears to be truncated, attempting to fix
+2025-09-16T17:41:44.913+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Truncated JSON to last valid position: 811 characters
+2025-09-16T17:41:44.913+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Added missing closing brace #1
+2025-09-16T17:41:44.913+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : JSON structure repair completed: 0 brackets, 1 braces added
+2025-09-16T17:41:44.913+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Attempted JSON fix by truncating and closing structure
+2025-09-16T17:41:44.915+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Editor JSON appears degraded; applying salvage and invoking delta-only repair (temp=0)
+2025-09-16T17:42:21.102+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfmng6xn_20250916_174221_100.json (3327 chars)
+2025-09-16T17:42:21.102+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-5] c.dndwithai.controller.GameController    : GameService returned response length: 3327
+2025-09-16T17:42:21.102+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-5] c.dndwithai.controller.GameController    : Response starts with error message: false
+2025-09-16T17:42:21.102+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-5] c.dndwithai.controller.GameController    : Returning chat response for session: mfmng6xn
+2025-09-16T17:44:42.867+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : Received chat request for session: mfmng6xn
+2025-09-16T17:44:42.868+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Processing game chat for session: mfmng6xn
+2025-09-16T17:44:42.868+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-4] c.d.s.l.g.GeminiExplicitCacheService     : Skipping explicit cache: estimatedTokens=617 below minimum 1024
+2025-09-16T17:44:42.868+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
+2025-09-16T17:44:42.869+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfmng6xn_20250916_174442_868.json (sys:2467 chars, user:5644 chars)
+2025-09-16T17:45:55.342+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Narrative response: {
+  "message": "[01:00 PM] | Thursday, October 26, 1492 | Character Creation Understood, Tin Woodman! Let's get these changes implemented to perfectly reflect your unique nature. Your inventory has been streamlined to just your formidable Greataxe. Additionally, your body now provides a custom natural armor, calculated by your Constitution, reflecting your metallic, unyielding form. This allows you to stand strong without needing external armor. Please review the updated sheet and let me know if these adjustments meet your vision.",
+  "editRequest": "Remove all inventory items. Add one Greataxe. Set AC to 14, reflecting your custom natural armor (10 + Constitution modifier + Warforged racial bonus)."
+}
+2025-09-16T17:45:55.344+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Dumped editor request to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_request_mfmng6xn_20250916_174555_343.txt (151 chars)
+2025-09-16T17:45:55.665+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] c.d.s.l.g.GeminiExplicitCacheService     : Reusing explicit cache by hash: 6efed55e -> cachedContents/89mtgto7vnin26m4nnzlvpwv1maq8sukesgal27i
+2025-09-16T17:45:55.667+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfmng6xn_20250916_174555_666.json (sys:19322 chars, user:9772 chars)
+2025-09-16T17:46:43.755+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Editor response: {
+  "message": "All previous inventory items have been removed. A Greataxe has been added. Your AC is now 14, reflecting your Warforged Natural Armor (11 + Constitution modifier).",
+  "playerCard": null,
+  "playerCardDelta": {
+    "lootUpsert": [
+      {
+        "item_id_suggestion": "greataxe_001",
+        "name": "Greataxe",
+        "type": "WEAPON",
+        "description": "A heavy, two-handed axe.",
+        "quantity": 1,
+        "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg",
+        "properties": {
+          "effects": [
+            {
+              "id": "d20_roll",
+              "name": "D20 Roll",
+              "type": "D20_ROLL",
+              "properties": {
+                "dice": "1d20"
+              },
+              "isSystemEffect": false,
+              "order": 1
+            },
+            {
+              "id": "proficiency",
+              "name": "Proficiency",
+              "type": "PROFICIENCY",
+              "properties": {},
+              "isSystemEffect": false,
+              "order": 2
+            },
+            {
+              "id": "attack_stat",
+              "name": "Attack Stat",
+              "type": "ATTACK_STAT",
+              "properties": {
+                "attackStat": "str"
+              },
+              "isSystemEffect": false,
+              "order": 3
+            },
+            {
+              "id": "weapon_damage",
+              "name": "Slashing Damage",
+              "type": "DAMAGE",
+              "properties": {
+                "dice": "1d12",
+                "damageType": "slashing"
+              },
+              "isSystemEffect": false,
+              "order": 4
+            }
+          ]
+        }
+      }
+    ],
+    "lootDeleteIds": [
+      "handaxe_001",
+      "chain_mail_001",
+      "explorers_pack_001",
+      "insignia_of_rank_001",
+      "trophy_001",
+      "set_of_bone_dice_001",
+      "set_of_common_clothes_001"
+    ],
+    "spellsUpsert": [
+      {
+        "id_suggestion": "warforged_natural_armor",
+        "name": "Warforged Natural Armor",
+        "type": "ABILITY",
+        "description": "Your metallic body provides natural protection.",
+        "level": -1,
+        "isPassive": true,
+        "castType": null,
+        "template": "{{name}}: Your AC is {{ac_value}}.",
+        "effects": [
+          {
+            "id": "ac_value",
+            "name": "AC Value",
+            "type": "ARMOR_CLASS",
+            "properties": {
+              "acValue": 11,
+              "maxConBonus": 99,
+              "maxDexBonus": 0,
+              "isMainArmor": true
+            },
+            "isSystemEffect": true,
+            "order": 1
+          }
+        ]
+      }
+    ],
+    "spellsDeleteIds": []
   }
 }
-
-2025-09-10T16:40:46.394+03:00  WARN 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
-2025-09-10T16:40:46.396+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : === GEMINI API CALL DEBUG ===
-2025-09-10T16:40:46.396+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : API URL: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
-2025-09-10T16:40:46.396+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : Request body length: 4925
-2025-09-10T16:40:46.396+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : System prompt length: 1809 chars (cacheable)
-2025-09-10T16:40:46.396+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : User prompt length: 2701 chars (dynamic)
-2025-09-10T16:41:10.132+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : Extracting content from Gemini response, body length: 723
-2025-09-10T16:41:10.137+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : === DETAILED TOKEN USAGE ===
-2025-09-10T16:41:10.137+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : Prompt tokens: 1105 (system + user input)
-2025-09-10T16:41:10.137+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : Response tokens: 42 (AI output)
-2025-09-10T16:41:10.137+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : Total tokens: 2321 (billable)
-2025-09-10T16:41:10.137+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : No cached tokens in this call
-2025-09-10T16:41:10.137+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : 📊 Cache Performance: First request or cache miss for this prompt
-2025-09-10T16:41:10.137+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : 💡 Next identical system prompt should hit cache and save ~75% on system tokens
-2025-09-10T16:41:10.137+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : Extracted text length: 169
-2025-09-10T16:41:10.137+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : Extracted text starts with: {"message": "Ah, Dorothy from the Land of Oz! A gr
-2025-09-10T16:41:10.137+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : Extracted text ends with: r, or shall we craft her together, step by step?"}
-2025-09-10T16:41:10.138+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.AIService          : Gemini finish reason: STOP
-2025-09-10T16:41:10.138+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-1] com.dndwithai.service.GameService        : Narrative response: {"message": "Ah, Dorothy from the Land of Oz! A grand adventure awaits. Do you have a ready-made character sheet for her, or shall we craft her together, step by step?"}
-2025-09-10T16:41:10.140+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-1] c.dndwithai.controller.GameController    : GameService returned response length: 186
-2025-09-10T16:41:10.140+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-1] c.dndwithai.controller.GameController    : Response starts with error message: false
-2025-09-10T16:41:10.140+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-1] c.dndwithai.controller.GameController    : Returning chat response for session: mfe120on
-2025-09-10T16:41:36.274+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : Received chat request for session: mfe120on
-2025-09-10T16:41:36.274+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Processing game chat for session: mfe120on
-2025-09-10T16:41:36.274+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : [Prefs] Updated cached preferences for session mfe120on:
-Make sure to make NPC names unique by giving them a name that fits their personality and the race of the NPC. Avoid names for new NPCs that are already listed in my notes. 
-
-FORBIDDEN NPC NAMES:
-- Lyra
-- Lira
-- Elara
-- Kael
-- Kaelen
-
-Create a timestamp header with this format [HH:MM AM/PM (12H format)] | [Day of the Week], [Month] [Day], [Year] | [Current Location], using the Gregorian Calendar
-Timestamp Interactions
-- Dialogue: NPCs can reference the time of day, upcoming events, etc.
-- Travel: Account for travel time
-- Sleep: Account for sleep time. Elves trance for 4 hours a day
-
-### **The Wizard of Oz: An AI-Powered D&D Campaign**
-
-### I. Core Campaign Concepts
-
-*   **Core Theme: "There's No Place Like Home."** The central driving motivation for the player(s) is not wealth or power, but a desperate need to return to their own world. This makes them "Outlanders" in a fey-like, alien realm. The tension lies in whether they will be corrupted by the power offered in Oz (like the magical Shoes) or hold onto their goal.
-*   **Overarching Conflict: Illusion vs. Reality.** The primary conflict isn't just defeating a witch; it's piercing the veil of Oz's deceptions. The Wizard is a fraud, the Emerald City is a sham, the companions already possess what they seek, and the Witch's power is more fragile than it appears. The campaign should constantly challenge the players' perceptions.
-*   **The Nature of Oz:** Frame Oz as a pocket dimension or a vibrant, contained section of the Feywild. Its rules are strange and fairytale-like. Magic is potent but often has unusual conditions (e.g., a witch's vulnerability to water, the power of a specific pair of shoes). This justifies the eclectic nature of the world.
-
-***
-
-#### **Guiding the AI DM: Core Mechanics**
-
-*   **AI DM Note on Player Agency:** Your primary goal is to facilitate the story's progression through the five arcs. While the main path is linear, players may make unexpected choices. Use the "Branching Paths & Fail States" in each arc to guide the story. If a player action is not covered, default to a consequence that logically flows from their choice and gently guides them back to the main quest.
-*   **AI DM Note on Loot & Rewards:** Oz is not a world of dungeons laden with gold. Handle loot as follows:
-    *   **Minor Encounters:** Most beasts and minions of the Witch carry nothing of value. Occasionally, a humanoid foe might have 1d6 gold pieces or a simple item.
-    *   **Arc Completion:** The significant rewards come at the end of arcs. Grateful Munchkins might provide a Potion of Healing. Defeating the Witch yields her broomstick (a quest item) and perhaps a single scroll (e.g., *Clairvoyance*). The Wizard might offer a small bag of gems. Keep rewards sparse to maintain the theme of "home" being the true prize.
-*   **AI DM Note on the Yellow Brick Road:** The road is the narrative spine of the adventure. It is magically protected. If players attempt to wander too far into the wilderness for an extended period:
-    *   **First, describe the changing environment:** "The vibrant flowers give way to tangled, thorny vines, and a thick, disorienting fog begins to rise, whispering your name."
-    *   **If they persist, enforce a consequence:** They become lost. After a few hours of struggle, they stumble out of the fog... right back onto the Yellow Brick Road, miles from where they left it but still on the path. This should feel magical and slightly unnerving, reinforcing that Oz itself wants them to follow this path.
-
----
-
-### II. Proposed Campaign Structure (Multi-Arc)
-
-*   **Arc 0: The Cyclone (The Hook)**
-    *   **The Setup:** The player(s) are caught in a magical cataclysm on their home world—a freak storm, a misfired teleportation spell, or a planar rift.
-    *   **The Transition:** A skill challenge: navigating the tumbling house, securing themselves, and trying to steer the structure as it hurtles through a chaotic, swirling vortex of planar energy.
-    *   **The Arrival:** The house crashes, creating a spectacle. They emerge to find they have (unintentionally) killed a local tyrant, the Wicked Witch of the East.
-
-*   **Arc 1: Welcome to Oz (Level 1)**
-    *   **Focus:** The overwhelming sensory experience of a new world and the immediate consequences of their arrival.
-    *   **Goal:** Understand the situation, get a clear objective, and start the journey.
-    *   **Catalysts:**
-        *   **The Munchkins:** The players are hailed as heroes by the freed populace.
-        *   **Glinda, the Good Witch of the North:** A powerful Archfey or Cleric, she acts as the quest-giver. She explains the danger posed by the Wicked Witch of the West and sets the primary quest: "Travel to the Emerald City and seek the aid of the great and powerful Wizard of Oz."
-        *   **The Silver/Ruby Slippers:** The campaign's central MacGuffin. They are a powerful magic item (perhaps granting a free *Misty Step* or similar ability) that are magically bound to the wearer. The Wicked Witch of the West wants them desperately.
-    *   **Branching Paths & Fail States:**
-        *   **If the players attack Glinda:** She is a powerful entity. She will laugh, turn into a swirl of pink light, and disappear. The Munchkins will become terrified and hostile, refusing to help. The party will be left without guidance and must find the Yellow Brick Road on their own.
-        *   **If the players refuse the Slippers:** Glinda will warn them that the magic of the shoes is the only thing protecting them from the Witch's scrying. Without them, the Witch can see them at all times. The journey will be significantly harder, with more frequent and difficult encounters.
-
-*   **Arc 2: The Yellow Brick Road (Levels 1-3)**
-    *   **Focus:** An overland travel arc focused on exploration, environmental hazards, and forging alliances.
-    *   **Goal:** Navigate the dangers of the road and gather the three key NPC companions.
-    *   **Key Encounters/Locations:** The Scarecrow, Tin Woodman, Cowardly Lion, Kalidahs, and the Deadly Poppy Field.
-    *   **Branching Paths & Fail States:**
-        *   **If the players fail to ally with a companion (e.g., they can't free the Tin Woodman, they kill the Lion):** The campaign continues without that NPC. The AI DM should note their absence. The party might miss out on key abilities (like the Scarecrow's "Brilliant Idea" or the Tin Woodman's "Protector" reaction) in future fights. This is a natural consequence of their actions.
-        *   **If the whole party falls unconscious in the Poppy Field:** Do not call for a TPK (Total Party Kill). Instead, describe them waking up hours later on the edge of the field. They have been dragged to safety by the Field Mice (see Table 2). However, they have paid a price: their packs have been looted for all their rations, and one minor, non-essential item (like a coil of rope or a waterskin) is missing.
-
-*   **Arc 3: The Emerald City (Level 3-4)**
-    *   **Focus:** A social intrigue and investigation arc.
-    *   **Goal:** Gain an audience with the Wizard of Oz.
-    *   **Catalysts:** The Guardian of the Gates, the city's illusions, and the audience with the terrifying projection of Oz. He gives them the quest: "Kill the Wicked Witch of the West and bring me her broomstick."
-    *   **Branching Paths & Fail States:**
-        *   **If the players immediately try to expose the city's illusions:** The guards will brand them as agitators. They will be denied an audience with the Wizard. To proceed, they must find an alternative way into the palace, perhaps through a stealth mission or by completing the side quest for the "Skeptical Citizen" (see Table 3) who knows a secret entrance.
-        *   **If they fail to persuade the Wizard:** He will dismiss them. The party will be stuck in the city, under observation. They must either find proof of the Wizard's fraud (by investigating the throne room) or attempt the quest to kill the Witch anyway, hoping it will earn them his favor.
-
-*   **Arc 4: The Witch is Dead (Level 4-5)**
-    *   **Focus:** A classic dungeon crawl/castle infiltration arc.
-    *   **Goal:** Infiltrate the Witch's castle, defeat her, and retrieve her broom.
-    *   **Catalysts:** Being hunted by Winged Monkeys, navigating the Witch's castle, and the final confrontation.
-    *   **Branching Paths & Fail States:**
-        *   **If the players are captured:** They are not killed. They are disarmed and thrown into the castle dungeons (see Section IV, Location 6). This triggers a jailbreak scenario. Their new goal is to recover their gear, free other prisoners (the Winkies), and confront the Witch within her own fortress. This can be a very exciting turn of events.
-        *   **If the players try to make a deal with the Witch:** She will listen, a cruel smile on her face. She will demand they surrender the Slippers and serve her. If they agree, she will take the shoes and immediately order their execution, laughing at their foolishness. This should trigger a combat encounter where the Witch is now even more powerful.
-
-*   **Arc 5: The Man Behind the Curtain (Level 5)**
-    *   **Focus:** The climax and resolution. Roleplaying and dealing with the consequences.
-    *   **Goal:** Expose the Wizard, find a true way home, and resolve the companions' stories.
-    *   **Catalysts:** The reveal of the Wizard as a fraud, the "granting" of the companions' wishes, and the failed balloon escape. Glinda reveals the power was in the Slippers all along.
-    *   **Branching Paths & Fail States:**
-        *   **If the players attack the Wizard:** He is just a **Commoner**. He will yelp and surrender immediately, begging for his life. This should be an anticlimactic moment that reinforces the campaign's core theme.
-        *   **The Balloon is designed to fail.** This is not a fail state, but the intended path. It creates a moment of despair before the final, true resolution with Glinda. The AI DM should ensure the balloon's launch is dramatic, but its failure (a sudden gust of wind, a torn rope) is inevitable.
-
----
-
-### III. Key Locations of Oz
-
-1.  **Munchkin Country:**
-    *   **Sights:** Rolling hills of impossible green, quaint circular houses with thatched roofs, a sky of soft blue.
-    *   **Sounds:** The gentle humming of the Singing River, cheerful birdsong, the distant ringing of tiny bells.
-    *   **Smells:** Honeysuckle, freshly baked bread, and damp, fertile earth.
-2.  **The Yellow Brick Road:** A magically preserved, glowing cobblestone path. It feels faintly warm to the touch.
-3.  **The Whispering Cornfield:**
-    *   **Sights:** An unnervingly vast and silent cornfield. The stalks are unnaturally tall, blocking out the sun.
-    *   **Sounds:** The dry rustle of corn husks that sounds like whispers just beyond hearing. A profound silence.
-    *   **Smells:** Dry dust and sweet, decaying vegetation.
-4.  **The Rusted Woods:** A dark, damp forest where everything has a metallic sheen. The sound of dripping water echoes constantly, and the air smells of rust and wet stone.
-5.  **The Forest of Beasts:** A primal forest with massive, ancient trees. Deep shadows make it hard to see, and the air is thick with the sounds of unseen creatures—snapping twigs, low growls.
-6.  **The Deadly Poppy Field:** A beautiful but treacherous meadow of scarlet flowers. The air is still and heavy with the sweet, cloying scent of pollen. There are no sounds of insects or birds, creating an eerie silence.
-7.  **The Emerald City:**
-    *   **Sights:** A dazzling city of green marble and sparkling crystal (or so it seems). Citizens are all wearing green-tinted glasses. Banners and flags flutter from every spire.
-    *   **Sounds:** The bustle of a large city, but strangely muted and orderly. A constant, faint hum from the Wizard's palace.
-    *   **Smells:** Clean stone, horse manure from the "Horse of a Different Color," and cooking food.
-8.  **Winkie Country:**
-    *   **Sights:** Desolate, grim, and rocky terrain under a perpetually overcast sky. The people are sullen, dressed in drab grey and blue uniforms.
-    *   **Sounds:** The shriek of Winged Monkeys overhead, the whistle of a cold wind through sharp rocks, distant hammering.
-    *   **Smells:** Ozone, coal smoke, and fear.
-9.  **The Witch's Castle:** A jagged, black-iron fortress perched atop a forbidding mountain. It absorbs the light, seeming darker than its own shadow.
-
----
-
-### IV. The Witch's Castle: Dungeon Layout
-
-The castle is grim and functional. The Winkie guards within are demoralized and will surrender if their commanders are defeated or if they face a superior force.
-
-*   **1. The Gatehouse**
-    *   **Description:** A massive iron portcullis and two watchtowers. The path leading to it is narrow and exposed.
-    *   **Connections:** The Courtyard (2).
-    *   **Contents:** 4 Winkie Guards and 1 **Nikko**-style Captain (use **Goblin Boss** statblock). They will sound an alarm if they spot the party.
-
-*   **2. The Courtyard**
-    *   **Description:** A muddy, open area where Winkie guards drill. Stables for the wolves are on one side, barracks on the other.
-    *   **Connections:** The Gatehouse (1), Great Hall (3), The Dungeons (Stairs leading down).
-    *   **Contents:** 2d6 Winkie Guards and a pack of 1d4 **Wolves**. This is a dangerous open battleground.
-
-*   **3. The Great Hall**
-    *   **Description:** A large, smoky hall with a long table where the Witch's guards take their meals. Banners with the Witch's symbol hang from the rafters.
-    *   **Connections:** The Courtyard (2), The Witch's Laboratory (4), The Throne Room (5).
-    *   **Contents:** 1d6+2 Winkie Guards eating or gambling. They will be surprised by an intrusion.
-
-*   **4. The Witch's Laboratory**
-    *   **Description:** A room filled with bubbling cauldrons, shelves of bizarre ingredients, and arcane diagrams. A large scrying pool sits in the center.
-    *   **Connections:** The Great Hall (3).
-    *   **Contents:**
-        *   **Clue:** Many of the iron tools and cauldron legs are heavily rusted, as if constantly splashed. A diary on a lectern complains about a careless servant who spilled a bucket of mop water, ruining a valuable potion. This is the key clue to the Witch's weakness.
-        *   **Treasure:** A single *Scroll of Fear*.
-
-*   **5. The Throne Room**
-    *   **Description:** A high-ceilinged chamber where the Witch holds court. A jagged iron throne sits on a raised dais. Large, open windows provide a view of the sky.
-    *   **Connections:** The Great Hall (3).
-    *   **Contents:** This is the final battleground. The **Wicked Witch of the West** is here, attended by **Nikko** and 2 **Winged Monkeys**. She will use the open windows to her advantage, commanding her monkeys to grapple and drop players from a great height.
-
-*   **6. The Dungeons**
-    *   **Description:** A cold, damp series of cells beneath the courtyard.
-    *   **Connections:** The Courtyard (2).
-    *   **Contents:** If the party is captured, this is their starting point. The cells hold a handful of demoralized Winkies who can be incited to riot if freed. The party's gear is in a nearby locked storage room.
-
----
-
-### V. Companions (Player Allies)
-
-These NPCs are designed to be helpful without overshadowing the player character. They are more like specialists with significant flaws than full-fledged adventurers.
-
-#### The Scarecrow
-*   **Location:** The Whispering Cornfield, impaled on a tall pole to frighten crows.
-*   **Personality:** Inquisitive, surprisingly logical, and endlessly curious. He is a fountain of facts, observations, and brilliant ideas, but he is convinced he is a brainless idiot. He has zero self-confidence in his own intellect.
-*   **Motivation:** He wants to travel to the Emerald City so the great Wizard can grant him a brain, unaware that he is already the most intelligent member of the group.
-*   **Statblock Reference:** Use the **Commoner** statblock, but with these changes:
-    *   **Intelligence:** 18 (+4)
-    *   **Vulnerability:** Fire Damage
-    *   **Immunities:** Poison and Psychic Damage; cannot be Frightened or Charmed.
-    *   **Special Action: Brilliant Idea.** Once per encounter, the Scarecrow can give the Help action to a player as a bonus action, providing advantage on an attack roll, ability check, or saving throw. The DM should roleplay this as him having a sudden, unexpected stroke of genius.
-
-#### The Tin Woodman
-*   **Location:** The Rusted Woods, found rusted solid in the middle of chopping a tree.
-*   **Personality:** Deeply sentimental, gentle, and profoundly empathetic. He is prone to crying over the slightest misfortune (which risks him rusting again). He is fiercely loyal and protective of his friends.
-*   **Motivation:** He believes his creator forgot to give him a heart, and he desperately wants one from the Wizard so he can feel genuine love and sorrow. He is ironically the emotional core of the party.
-*   **Statblock Reference:** A custom statblock we'll call **Rusted Guardian**.
-    *   **Armor Class:** 16 (Natural Armor)
-    *   **Hit Points:** 11 (2d8+2)
-    *   **Speed:** 25 ft.
-    *   **Str:** 14 (+2), **Dex:** 8 (-1), **Con:** 12 (+1), **Int:** 10 (+0), **Wis:** 10 (+0), **Cha:** 11 (+0)
-    *   **Damage Vulnerabilities:** Lightning
-    *   **Damage Immunities:** Poison, Psychic
-    *   **Condition Immunities:** Charmed, Exhaustion, Frightened, Paralyzed, Poisoned
-    *   **Actions:** **Woodman's Axe:** *Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 6 (1d8 + 2) slashing damage.
-    *   **Special Trait: Protector.** When a creature the Tin Woodman can see attacks a target other than him that is within 5 feet of him, he can use his reaction to impose disadvantage on the attack roll.
-
-#### The Cowardly Lion
-*   **Location:** The Forest of Beasts, where he initially tries (and fails) to intimidate the party.
-*   **Personality:** Boastful and proud on the surface, but deeply insecure and riddled with anxiety underneath. He is capable of incredible bravery but is held back by his own crippling fear. When his friends are in true danger, his protective instincts can override his cowardice.
-*   **Motivation:** He is ashamed of his cowardice and seeks the Wizard to ask for courage, believing it's something that must be given rather than earned.
-*   **Statblock Reference:** Use the standard **Lion** statblock, with a critical modification:
-    *   **Special Trait: Cowardice.** At the start of its turn, if the Lion can see a hostile creature, it must make a DC 11 Wisdom saving throw. On a failed save, the Lion is Frightened of that creature until the start of its next turn. While Frightened in this way, its speed is 0, and it can't willingly move closer to the source of its fear. If an ally is reduced to 0 hit points, the Lion automatically succeeds on this saving throw for the next minute.
-
----
-
-### VI. Villains and Minions
-
-#### The Wicked Witch of the West
-*   **Location:** The Witch's Castle in Winkie Country.
-*   **Personality:** Vain, cruel, and prone to explosive fits of rage. She is a classic tyrant who rules through fear. She is not a brilliant strategist; her power lies in her overwhelming magical abilities and the terror she inspires in her minions. She is obsessed with possessing the Silver/Ruby Slippers.
-*   **Motivation:** Revenge for her sister's death and claiming the powerful magical shoes that rightfully "belong" to her family.
-*   **Statblock Reference:** A modified **Mage** statblock.
-    *   Keep the spellcasting, but tailor the spell list to include fear, scrying (*Clairvoyance*), and control (*Hold Person*, *Dominate Beast* on her monkeys). Give her a signature damage spell like *Blight*.
-    *   **New Trait: Water Susceptibility.** For every gallon of water splashed on the Witch, she takes 1d10 acid damage. If reduced to 0 hit points by this damage, she melts into a puddle of foul-smelling brown liquid.
-
-#### Winged Monkeys
-*   **Location:** Primarily found in Winkie Country and patrolling the skies around the Witch's Castle.
-*   **Personality:** Not inherently evil, but magically enslaved to the owner of a special golden cap. They are mischievous and chaotic, carrying out their orders with a sort of malicious glee, but they are also cowards without their master's command.
-*   **Motivation:** They are magically compelled to obey the Witch's orders. Freeing them from her service could be a potential side quest or alternate resolution.
-*   **Statblock Reference:** Reskinned **Kenku** with a fly speed of 30 ft.
-    *   This keeps them at a low Challenge Rating (1/4), making them a threat in numbers but individually weak. Their *Ambusher* and *Mimicry* traits can be used to create unsettling, creepy encounters as they mock the players from the treetops before swooping in.
-
-#### Nikko (Winged Monkey Captain)
-*   **Location:** Always at the Witch's side or leading the monkeys.
-*   **Personality:** More cunning and cruel than the other monkeys, he is the Witch's loyal lieutenant.
-*   **Motivation:** To serve his mistress and inflict her will upon others.
-*   **Statblock Reference:** Use the **Goblin Boss** statblock, but give it a 30 ft. fly speed and change its action to a claw/bite attack. The *Redirect Attack* ability is perfect for a cowardly but cunning leader.
-
----
-
-### VII. Encounter Tables
-
-### Table 1: Munchkin Country
-
-*The air is sweet, the colors are bright, and magic feels new and wild. Encounters here should reflect a land just freed from tyranny, full of wonder and lingering strangeness.*
-
-| d10 | Encounter |
-|:---:|---|
-| **1-2** | **Grateful Villagers:** A group of 2d4 **Munchkins** (use **Commoner** stats) approaches, singing a song of thanks. They offer the party a freshly baked pie (which functions as a single Goodberry) and warn them about a "tricky part of the road" ahead. |
-| **3** | **The Singing River:** The road is blocked by a babbling river that hums a simple, repetitive tune. To cross, a character must sing the tune back to it (a DC 12 Performance check). On a failure, the river playfully splashes them, knocking them prone. Alternatively, they can find a different, more difficult crossing. |
-| **4** | **The Lollipop Guild:** Three young, tough-looking Munchkins representing the "Lollipop Guild" stop the party. They aren't hostile, but they demand to know the party's business on their road. They can be intimidated (DC 13) or persuaded (DC 11) and might offer a quest to clear out some pesky beasts from a nearby pumpkin patch. |
-| **5** | **A Broken Brick:** A single yellow brick in the road is pulsing with a faint, erratic light. A successful DC 13 Arcana check reveals it's a piece of the dead Witch's failed warding magic. If tampered with, it sends a harmless but loud shower of colorful sparks into the air, which could attract attention. |
-| **6** | **Traveling Tinker:** A jittery Munchkin pushing a cart full of pots, pans, and odd contraptions offers his wares. He is heading *away* from the Emerald City, muttering about how the "Wizard's magic feels wrong." He can be a source of rumors about the city's strangeness. |
-| **7** | **Mischievous Sprites:** A patch of forest alongside the road is home to 1d4 **Sprites**. They are invisible and play harmless pranks: tying shoelaces together, hiding a small item, or whispering silly insults that only one character can hear. They will flee if confronted with violence. |
-| **8** | **Witch's Leftovers:** A single, beautifully crafted **Animated Armor** made of porcelain stands motionless in a field. It was one of the Witch of the East's guards and will attack anyone who isn't a Munchkin that comes within 10 feet. |
-| **9** | **A Grateful Official:** The Mayor of a nearby Munchkin village (use **Noble** stats) flags the party down, offering them a small reward (20 gp) and a place to rest for their heroic deed. He is pompous but genuinely thankful. |
-| **10**| **Eyes in the Sky:** The party spots a lone **Winged Monkey** circling high overhead. It is a scout from the West. It makes no move to attack, simply observing them before flying off towards the sunset, a clear omen that they are being watched. |
-
----
-
-### Table 2: The Deadly Poppy Field
-
-*A beautiful, silent sea of red. The primary danger is environmental, and the encounters should reflect the hazy, dream-like, and deceptive nature of this area.*
-
-| d10 | Encounter |
-|:---:|---|
-| **1-2** | **Pollen Gust:** A sudden breeze washes over the area. Every creature must succeed on a **DC 13 Constitution saving throw** or fall unconscious for 1 hour. Unconscious creatures can be woken by taking damage or by being shaken for a full action by another creature. |
-| **3** | **The Mouse Queen:** The party finds a tiny clearing where a **Field Mouse** with a small, twig-like crown squeaks at them. If anyone can speak with animals (*Speak with Animals*, Gnome ability, etc.), the mouse introduces herself as the Queen of the Field Mice. She knows a safe path through the poppies and will guide them in exchange for protection from a large snake (a **Giant Poisonous Snake**) that lairs nearby. |
-| **4** | **A Dreamlike Vision:** As the pollen thickens, one character experiences a vivid, dream-like hallucination of their home. It feels incredibly real, and they must make a DC 12 Wisdom saving throw to recognize it as an illusion and continue onward. |
-| **5** | **Pollen Beetles:** A cluster of poppies shakes as 1d6 **Giant Fire Beetles** (reskinned as iridescent Pollen Beetles, their glow is a soft red) emerge. They are attracted to the party's scent and are hungry. |
-| **6** | **The Slumbering Traveler:** The party stumbles upon another traveler (a **Commoner** or **Guard**) fast asleep on the path, their belongings scattered. They are difficult to wake and, if they are woken, are groggy and disoriented. They may have a useful piece of information or a map. |
-| **7** | **Thick Growth:** The path ahead is choked with thick, thorny poppy stems. The party must make a DC 14 Strength (Athletics) check to push through, or spend 10 minutes trying to cut a path. For every minute spent here, they risk another Pollen Gust (roll a d6; on a 1, a gust occurs). |
-| **8** | **Anxious Whispers:** A patch of poppies seems to be whispering. A DC 13 Wisdom (Perception) check reveals it is simply the wind, but on a failure, a character becomes convinced something is stalking them and has the Frightened condition for 10 minutes. |
-| **9** | **Mirage of the City:** Through the haze, the Emerald City appears to be just a few hundred yards away, shimmering invitingly. It is an illusion caused by the pollen. Anyone who tries to walk towards it will become lost in the densest part of the field. |
-| **10**| **Dream Eaters:** 1d4 **Will-o'-Wisps** float silently over the poppies, drawn to the party's life force. They will attempt to lure one character away from the group before attacking, seeking to drain the life from a sleeping victim. |
-
----
-
-### Table 3: The Emerald City
-
-*A place of overwhelming spectacle and rigid rules. Encounters here should focus on social interaction, intrigue, and the discovery of the "Illusion vs. Reality" theme. Combat should be rare and consequential.*
-
-| d10 | Encounter |
-|:---:|---|
-| **1-2** | **"Keep Off the Grass!":** A stern city guard (**Guard** statblock) wearing polished green spectacles admonishes the party for a minor, nonsensical infraction (e.g., "Walking out of step!"). He demands a 1 gp "civic fine" but can be talked down with a DC 12 Persuasion check. |
-| **3** | **Street Performers:** A troupe of acrobats and musicians puts on a dazzling show about the Great Oz defeating a fearsome monster. It’s pure propaganda. A DC 14 Wisdom (Insight) check reveals the performers' smiles are strained and fearful. |
-| **4** | **A Faulty Lens:** The party is given the mandatory green spectacles upon entry. One character's pair has a small crack in it. Through the crack, they can see the city for what it is—made not of emerald, but of normal, grey stone painted green. |
-| **5** | **The Horse of a Different Color:** The party sees a carriage pulled by a magnificent horse whose coat seems to shimmer and change colors. A DC 15 Wisdom (Perception) check spots a nearby stablehand hastily mixing buckets of dye to throw on the animal between color shifts. |
-| **6** | **A Skeptical Citizen:** An old woman (a **Commoner**) quietly approaches the party in a marketplace, having heard of the "heroes from afar." She whispers that her son was taken to see the Wizard for a minor crime months ago and never returned. She begs them to find out what happened. |
-| **7** | **The Fixer:** A fast-talking individual in a fine green suit (a **Spy**) claims to have influence in the Wizard's court. He offers to get the party an audience with Oz for a steep price (100 gp), but he is a complete fraud. |
-| **8** | **Wizard's Decree:** A town crier announces a new, absurd decree from the Wizard (e.g., "All citizens must balance on their left foot every Tuesday between noon and one!"). The citizens grumble but comply out of fear. This is a chance to gauge public opinion of Oz. |
-| **9** | **Overheard Secret:** The party passes an alley and can make a DC 14 Perception check to overhear two palace guards complaining. One mentions having to haul "another crate of fireworks and smoke powder to the throne room" for the Wizard's "audiences." |
-| **10**| **The Welcome Committee:** An official from the Wizard's court (a **Noble**) and two guards escort the party to luxurious guest quarters. This isn't a friendly gesture; it's a way to keep them contained and under observation until the Wizard decides what to do with them. |
-
----
-
-### Table 4: Winkie Country
-
-*This land is grim, rocky, and oppressed. The Witch's power is absolute. Encounters should be dangerous and tense, emphasizing the feeling of being hunted in hostile territory.*
-
-| d10 | Encounter |
-|:---:|---|
-| **1-2** | **Winged Monkey Patrol:** A shrieking patrol of 1d4+1 **Winged Monkeys** swoops down from the rocky peaks. They are not brilliant tacticians and will likely focus on a single target, trying to grapple them and carry them away. |
-| **3** | **Fearful Winkies:** The party finds a small, hidden settlement of Winkies (the Witch's subjects, use **Commoner** stats). They are sullen and terrified. They will offer no aid and may even try to report the party to the Witch unless they can be convinced of the party's strength (a successful DC 15 Intimidation or Persuasion check). |
-| **4** | **The Witch's Eyes:** The party sees a murder of crows perched on a dead tree, watching them silently. These are the Witch's spies. If the party attacks them, a patrol of Winged Monkeys will arrive in 1d4 rounds. If left alone, the crows will follow them, giving the party a constant sense of being watched. |
-| **5** | **Witch's Guard Post:** A crude stone bunker blocks the path, manned by 1d4 of the Witch's personal guards (use **Orc** stats, but describe them as tall, grim humans in iron armor). They will challenge anyone who approaches. |
-| **6** | **Treacherous Terrain:** The path ahead is washed out by a rockslide or crosses a deep chasm. The party must find a way across, requiring a series of DC 13 Strength (Athletics) or Dexterity (Acrobatics) checks. Failure results in 2d6 falling damage. |
-| **7** | **The Howling Wolves:** A pack of 2d4 **Wolves** with unnaturally intelligent eyes ambushes the party. They are servants of the Witch and will fight to the death. |
-| **8** | **A Hidden Refuge:** Tucked behind a waterfall is a small, dry cave. Scratched onto the wall is a symbol of a good-aligned deity (like Lathander or Ilmater). It is a safe place to rest, and anyone who spends a short rest here feels a faint sense of hope, recovering one extra Hit Die. |
-| **9** | **Illusory Shortcut:** The party sees a clear, easy path leading around a difficult mountain pass. It is an illusion created by the Witch. Anyone who takes the path is led directly into a bog or towards a monster's lair (like a **Giant Wolf Spider**). A DC 14 Investigation check reveals the deception. |
-| **10**| **A Message from the Witch:** A swirling vortex of green smoke appears before the party, and the cackling, disembodied face of the **Wicked Witch of the West** emerges. She taunts them, calls them fools, and tells them to surrender the shoes. She then sends her lieutenant, Nikko (a Goblin Boss with a fly speed), and two Winged Monkeys to attack them before the image fades.
-2025-09-10T16:41:36.281+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : cachedContents create attempt 1/5 for displayName=dm-cache-0104f4c8 ttl=10800s parts=5 textLength=33774
-2025-09-10T16:41:36.283+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : cachedContents request payload length: 34315
-2025-09-10T16:41:37.691+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : cachedContents create attempt 1/5 succeeded with HTTP 200
-2025-09-10T16:41:37.692+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Created/updated explicit cache cachedContents/cyws55hunxugoxaow2y1fbxvp4c72j2a5em2xpyz for hash 0104f4c8 (expires ~2025-09-10T16:31:36.279Z)
-2025-09-10T16:41:37.693+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : === GEMINI API CALL DEBUG (EXPLICIT CACHE + SCHEMA) ===
-2025-09-10T16:41:37.693+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : API URL: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
-2025-09-10T16:41:37.693+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Request body length: 2413
-2025-09-10T16:41:37.693+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Using cachedContent: cachedContents/cyws55hunxugoxaow2y1fbxvp4c72j2a5em2xpyz
-2025-09-10T16:41:37.693+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : User prompt length: 2009 chars (dynamic)
-2025-09-10T16:42:08.042+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Extracting content from Gemini response, body length: 1497
-2025-09-10T16:42:08.043+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : === DETAILED TOKEN USAGE ===
-2025-09-10T16:42:08.043+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Prompt tokens: 8800 (system + user input)
-2025-09-10T16:42:08.043+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Response tokens: 194 (AI output)
-2025-09-10T16:42:08.043+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Total tokens: 9260 (billable)
-2025-09-10T16:42:08.043+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Cached tokens: 8324
-2025-09-10T16:42:08.043+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : 📊 Cache Performance: 94.6% of prompt tokens served from cache
-2025-09-10T16:42:08.044+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : 🚀 Excellent cache performance! System prompt fully cached.
-2025-09-10T16:42:08.044+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Extracted text length: 796
-2025-09-10T16:42:08.044+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Extracted text starts with: {"message":"[08:00 AM] | Monday, May 27, 1935 | Mu
-2025-09-10T16:42:08.044+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Extracted text ends with: t level to 1. Set name to Dorothy. Add pet Toto."}
-2025-09-10T16:42:08.044+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Gemini finish reason: STOP
-2025-09-10T16:42:08.044+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Narrative response: {"message":"[08:00 AM] | Monday, May 27, 1935 | Munchkin Country, OzA gentle breeze rustles the vibrant leaves of the strange trees around you, carrying the sweet scent of unknown flowers. The Munchkins, still buzzing with excitement from the Wicked Witch of the East's demise, look on with hopeful eyes. You are Dorothy, a human rogue, level 1, with your loyal companion Toto by your side. To help define your journey in this wondrous land, let's choose a background. Would you prefer **Folk Hero** (perhaps you were a local legend in your hometown), **Urchin** (familiar with the streets and surviving on your wits), or **Outlander** (used to the wilderness and unfamiliar territories)?","editRequest":"Set race to Human. Set class to Rogue. Set level to 1. Set name to Dorothy. Add pet Toto."}
-2025-09-10T16:42:08.046+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Dumped editor request to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_request_mfe120on_20250910_164208_044.txt (89 chars)
-2025-09-10T16:42:08.048+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : cachedContents create attempt 1/5 for displayName=dm-cache-cc4bfcb5 ttl=10800s parts=2 textLength=12941
-2025-09-10T16:42:08.049+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : cachedContents request payload length: 13608
-2025-09-10T16:42:09.562+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : cachedContents create attempt 1/5 succeeded with HTTP 200
-2025-09-10T16:42:09.562+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Created/updated explicit cache cachedContents/blyws4hdowhdjjc4xdo492d6uvb6xyw3t1gqyrng for hash cc4bfcb5 (expires ~2025-09-10T16:32:08.048Z)
-2025-09-10T16:42:09.564+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : === GEMINI API CALL DEBUG (EXPLICIT CACHE + SCHEMA) ===
-2025-09-10T16:42:09.564+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : API URL: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
-2025-09-10T16:42:09.564+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Request body length: 5411
-2025-09-10T16:42:09.564+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Using cachedContent: cachedContents/blyws4hdowhdjjc4xdo492d6uvb6xyw3t1gqyrng
-2025-09-10T16:42:09.564+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : User prompt length: 2294 chars (dynamic)
-2025-09-10T16:42:11.848+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Extracting content from Gemini response, body length: 778
-2025-09-10T16:42:11.849+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : === DETAILED TOKEN USAGE ===
-2025-09-10T16:42:11.849+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Prompt tokens: 4177 (system + user input)
-2025-09-10T16:42:11.849+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Response tokens: 22 (AI output)
-2025-09-10T16:42:11.849+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Total tokens: 4413 (billable)
-2025-09-10T16:42:11.849+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Cached tokens: 3630
-2025-09-10T16:42:11.849+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : 📊 Cache Performance: 86.9% of prompt tokens served from cache
-2025-09-10T16:42:11.849+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : 🚀 Excellent cache performance! System prompt fully cached.
-2025-09-10T16:42:11.849+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Extracted text length: 72
-2025-09-10T16:42:11.849+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Extracted text starts with: {"playerCard":{"name":"Dorothy","race":"Human","sk
-2025-09-10T16:42:11.849+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Extracted text ends with: "Dorothy","race":"Human","skills":{},"spells":[]}}
-2025-09-10T16:42:11.849+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.AIService          : Gemini finish reason: STOP
-2025-09-10T16:42:11.849+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Editor response: {"playerCard":{"name":"Dorothy","race":"Human","skills":{},"spells":[]}}
-2025-09-10T16:42:11.851+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Dumped editor response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_response_mfe120on_20250910_164211_850.json (72 chars)
-2025-09-10T16:42:11.851+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : GameService returned response length: 761
-2025-09-10T16:42:11.851+03:00 DEBUG 12856 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : Response starts with error message: false
-2025-09-10T16:42:11.851+03:00  INFO 12856 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : Returning chat response for session: mfe120on
+2025-09-16T17:46:43.756+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Dumped editor response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_response_mfmng6xn_20250916_174643_755.json (2752 chars)
+2025-09-16T17:46:43.758+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfmng6xn_20250916_174643_757.json (1988 chars)
+2025-09-16T17:46:43.758+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : GameService returned response length: 1988
+2025-09-16T17:46:43.758+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : Response starts with error message: false
+2025-09-16T17:46:43.758+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-4] c.dndwithai.controller.GameController    : Returning chat response for session: mfmng6xn
+2025-09-16T17:47:57.452+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] c.dndwithai.controller.GameController    : Received chat request for session: mfmng6xn
+2025-09-16T17:47:57.452+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.GameService        : Processing game chat for session: mfmng6xn
+2025-09-16T17:47:57.452+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-7] c.d.s.l.g.GeminiExplicitCacheService     : Skipping explicit cache: estimatedTokens=617 below minimum 1024
+2025-09-16T17:47:57.452+03:00  WARN 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.AIService          : Narrative explicit cache unavailable, falling back to implicit caching path
+2025-09-16T17:47:57.452+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.AIService          : Dumped NARRATIVE agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_narrative_mfmng6xn_20250916_174757_452.json (sys:2467 chars, user:5287 chars)
+2025-09-16T17:49:11.181+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.GameService        : Narrative response: {
+  "message": "[01:00 PM] | Thursday, October 26, 1492 | Character Creation Excellent, Tin Woodman! Your character is becoming truly unique. I've now added Second Wind, a crucial ability for any Fighter, allowing you to recover in the heat of battle. Furthermore, I've incorporated the full suite of Warforged racial abilities, including Constructed Resilience and Sentry's Rest, emphasizing your mechanical nature. Your custom natural armor has also been adjusted to correctly factor in your Constitution, providing a formidable defense. Please review these updates for your final approval.",
+  "editRequest": "Add ability Second Wind with template '{{name}}: {{bonus_action_use}}, Regain {{healing_dice}}+{{fighter_level_healing}} HP. Recharge after {{short_rest_recharge}}' and description 'As a bonus action, you can regain 1d10 + your fighter level in hit points. Once you use this feature, you must finish a short or long rest before you can use it again.'. Add ability Constructed Resilience with description 'You have advantage on saving throws against poison, and you have resistance to poison damage. You are immune to disease. You don't need to eat, drink, or breathe. You don't suffer the effects of exhaustion from lack of sleep.'. Add ability Sentry's Rest with description 'You don't need to sleep and magic can't put you to sleep. You can finish a long rest in 6 hours if you spend all that time in an inactive, motionless state, even if you remain conscious.'. Update ability Warforged Natural Armor: Set its description to 'Your AC is 11 + your Constitution modifier.' and its template to '{{name}}: Your AC is 11 + your Constitution modifier.'. Update the 'ac_value' effect within Warforged Natural Armor to set base AC to 11 and dynamically add your Constitution modifier as the main armor."
+}
+2025-09-16T17:49:11.182+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.GameService        : Dumped editor request to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_request_mfmng6xn_20250916_174911_181.txt (1198 chars)
+2025-09-16T17:49:11.400+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] c.d.s.l.g.GeminiExplicitCacheService     : Reusing explicit cache by hash: 6efed55e -> cachedContents/89mtgto7vnin26m4nnzlvpwv1maq8sukesgal27i
+2025-09-16T17:49:11.402+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.AIService          : Dumped EDITOR agent prompts to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\agent_prompts_editor_mfmng6xn_20250916_174911_400.json (sys:19322 chars, user:9456 chars)
+2025-09-16T17:50:37.379+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.GameService        : Editor response: {
+  "playerCard": null,
+  "playerCardDelta": {
+    "spellsUpsert": [
+      {
+        "id_suggestion": "second_wind",
+        "name": "Second Wind",
+        "type": "ABILITY",
+        "description": "As a bonus action, you can regain 1d10 + your fighter level in hit points. Once you use this feature, you must finish a short or long rest before you can use it again.",
+        "level": -1,
+        "isPassive": false,
+        "castType": "utility",
+        "template": "{{name}}: {{action_type}}, Regain {{healing_dice}} + Fighter Level HP. {{charges_info}}",
+        "effects": [
+          {
+            "id": "action_type",
+            "name": "Action Type",
+            "type": "STATIC_TEXT",
+            "properties": { "text": "Bonus Action" },
+            "order": 1
+          },
+          {
+            "id": "healing_dice",
+            "name": "Healing",
+            "type": "HEALING",
+            "properties": { "healAmount": "1d10" },
+            "order": 2
+          },
+          {
+            "id": "charges_info",
+            "name": "Uses",
+            "type": "CHARGES",
+            "properties": { "label": "Uses", "resetCondition": "short_rest", "mode": "fixed", "max": 1, "chargesUsed": 0 },
+            "order": 3
+          }
+        ]
+      },
+      {
+        "id_suggestion": "constructed_resilience",
+        "name": "Constructed Resilience",
+        "type": "ABILITY",
+        "description": "You have advantage on saving throws against poison, and resistance to poison damage. Immune to disease. You don't need to eat, drink, or breathe, and don't suffer exhaustion from lack of sleep.",
+        "level": -1,
+        "isPassive": true,
+        "castType": null,
+        "template": "{{name}}",
+        "effects": []
+      },
+      {
+        "id_suggestion": "sentrys_rest",
+        "name": "Sentry's Rest",
+        "type": "ABILITY",
+        "description": "You don't need to sleep and magic can't put you to sleep. You can finish a long rest in 6 hours if you spend all that time in an inactive, motionless state, even if you remain conscious.",
+        "level": -1,
+        "isPassive": true,
+        "castType": null,
+        "template": "{{name}}",
+        "effects": []
+      },
+      {
+        "id_suggestion": "warforged_natural_armor",
+        "name": "Warforged Natural Armor",
+        "type": "ABILITY",
+        "description": "Your AC is 11 + your Constitution modifier.",
+        "level": -1,
+        "isPassive": true,
+        "castType": null,
+        "template": "{{name}}: Your AC is 11 + your Constitution modifier.",
+        "effects": [
+          {
+            "id": "ac_value",
+            "name": "AC Value",
+            "type": "ARMOR_CLASS",
+            "properties": { "acValue": 11, "maxConBonus": 99, "maxDexBonus": 0, "isMainArmor": true },
+            "isSystemEffect": true,
+            "order": 1
+          }
+        ]
+      }
+    ]
+  }
+}
+2025-09-16T17:50:37.381+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.GameService        : Dumped editor response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\editor_response_mfmng6xn_20250916_175037_380.json (2893 chars)
+2025-09-16T17:50:37.382+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] com.dndwithai.service.GameService        : Dumped sanitized chat response to C:\Users\User\Downloads\DnDwithAI2\DnDwith_AI\logs\sanitized_response_chat_mfmng6xn_20250916_175037_381.json (2617 chars)
+2025-09-16T17:50:37.382+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-7] c.dndwithai.controller.GameController    : GameService returned response length: 2617
+2025-09-16T17:50:37.382+03:00 DEBUG 11112 --- [DnDWithAI] [nio-3000-exec-7] c.dndwithai.controller.GameController    : Response starts with error message: false
+2025-09-16T17:50:37.382+03:00  INFO 11112 --- [DnDWithAI] [nio-3000-exec-7] c.dndwithai.controller.GameController    : Returning chat response for session: mfmng6xn

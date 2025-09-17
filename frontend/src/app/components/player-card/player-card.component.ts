@@ -102,6 +102,8 @@ export class PlayerCardComponent implements OnInit {
   private messageService: MessageService = inject(MessageService);
   playerCard = input(null);
   readonly proficiencyBonus = computed(() => {
+    const server = this.playerCardStateService.serverMechanics$();
+    if (server && typeof server.proficiencyBonus === 'number') return server.proficiencyBonus;
     const level = this.playerCardForm.get('level').value ?? 1;
     return Math.ceil(level / 4) + 1;
   });
@@ -114,20 +116,13 @@ export class PlayerCardComponent implements OnInit {
       console.warn('[PlayerCard] No skills found on playerCard; disabling Skills tab.', { playerCard: this.playerCard() });
       return true;
     }
-
-    const values = Object.values(skills as any);
-    const hasProficiency = values.some((entry: any) => {
-      // Accept both legacy boolean format and object format { proficient: boolean }
-      if (typeof entry === 'boolean') return entry === true;
-      return !!entry?.proficient;
-    });
-
-    if (!hasProficiency) {
-      const sample = values.length ? values[0] : undefined;
-      console.warn('[PlayerCard] Skills detected but none proficient; Skills tab disabled. Sample value shape:', sample);
+    const keys = Object.keys(skills as any);
+    if (!keys.length) {
+      console.warn('[PlayerCard] Skills object is empty; disabling Skills tab.');
+      return true;
     }
-
-    return !hasProficiency;
+    // Enable skills even if all proficiencies are false
+    return false;
   });
   readonly equipmentBonuses: Signal<CalculatedBonuses> = computed(() => {
     if(!this.playerCard()) return;
@@ -287,6 +282,8 @@ export class PlayerCardComponent implements OnInit {
       const pc = this.playerCard();
 
       if (!pc) { return; }
+      const lootLen = Array.isArray(pc?.loot) ? pc.loot.length : 0;
+      console.log('[PlayerCard] input playerCard changed', { lootLen });
       this.updateHeroForm(pc);
     });
   }
@@ -476,12 +473,13 @@ export class PlayerCardComponent implements OnInit {
       }
     });
 
+    const serverMods = this.playerCardStateService.serverMechanics$()?.abilityModifiers;
     Object.keys(baseAbilities).forEach(key => {
       const baseValue = baseAbilities[key] ?? 0;
       const itemBonus = itemBonuses[key] ?? 0;
       const totalValue = baseValue + itemBonus;
-
-      finalModifiers[key] = this.getAbilityModifier(totalValue);
+      const local = this.getAbilityModifier(totalValue);
+      finalModifiers[key] = typeof serverMods?.[key] === 'number' ? serverMods[key] : local;
     });
 
     return finalModifiers;
@@ -541,11 +539,12 @@ export class PlayerCardComponent implements OnInit {
     this.editMode.set(false);
   }
 
-  setDiceRollResult($event: number): void {
-    this.emitRollResults.emit({
-      type: `FREE_DICE_ROLL`,
-      description: String($event)
-    });
+  setDiceRollResult($event: { [key: string]: string } | number): void {
+    if (typeof $event === 'number') {
+      this.emitRollResults.emit({ type: 'FREE_DICE_ROLL', description: String($event) });
+      return;
+    }
+    this.emitRollResults.emit($event as any);
   }
 
   setFromInventoryDiceRollResult($event:  { [key: string]: string }): void {
@@ -1062,6 +1061,7 @@ export class PlayerCardComponent implements OnInit {
   }
 
   handleItemAdded(newItem: InventoryItem): void {
+    console.log('[PlayerCard] handleItemAdded', { id: (newItem as any)?.item_id_suggestion || (newItem as any)?.id_suggestion, name: (newItem as any)?.name });
     this.playerCardStateService.addItemToInventory(newItem);
   }
 

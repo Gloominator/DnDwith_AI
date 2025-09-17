@@ -78,6 +78,20 @@ export class ChatService {
     return this.http.post<void>(`${this.apiUrl}/usage/reset`, null, { params: { sessionId } });
   }
 
+  // Onboarding status: returns { onboarding: boolean } where true means character creation is completed
+  getOnboardingStatus(): Observable<{ onboarding: boolean }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    return this.http.get<{ onboarding: boolean }>(`${this.apiUrl}/onboarding`, { params: { sessionId } });
+  }
+
+  // Commit onboarding: persist character by name and flip onboarding flag
+  commitOnboarding(characterName: string, overwrite: boolean = false): Observable<{ success?: boolean; missing?: string[]; reason?: string; error?: string; } > {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    const card = this.playerState.playerCard$();
+    const body: any = { sessionId, characterName, overwrite, playerCard: card };
+    return this.http.post<{ success?: boolean; missing?: string[]; reason?: string; error?: string; }>(`${this.apiUrl}/onboarding/commit`, body);
+  }
+
   private handleError(error: HttpErrorResponse) {
     let errorMessage = 'An unknown error occurred!';
     if (error.error instanceof ErrorEvent) {
@@ -86,6 +100,6 @@ export class ChatService {
       errorMessage = `Error Code: ${error.status}\nMessage: ${error.error?.error || error.message}`;
     }
     console.error(errorMessage);
-    return throwError(() => ({ role: 'assistant', content: `Sorry, an error occurred: ${errorMessage}` } as ChatMessage));
+    return throwError(() => ({ role: 'assistant', content: `⚠️ Sorry, an error occurred: ${errorMessage}` } as ChatMessage));
   }
 }

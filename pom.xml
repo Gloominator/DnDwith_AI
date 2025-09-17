@@ -63,10 +63,7 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webflux</artifactId>
-        </dependency>
+        <!-- Removed WebFlux to avoid classpath conflicts and unused reactive stack -->
         <!-- For Google Gemini API integration -->
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
