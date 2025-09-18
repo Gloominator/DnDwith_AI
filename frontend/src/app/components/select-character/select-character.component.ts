@@ -1,0 +1,168 @@
+import { Component, OnInit, inject, Signal, signal, WritableSignal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
+import { ButtonDirective, ButtonLabel } from 'primeng/button';
+import { ChatService } from '../../api/chat.service';
+import { SessionStorageService } from '../../services/session-storage.service';
+import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
+import { PlayerCardStateService } from '../../services/player-card-state.service';
+import { RouteNames } from '../../shared/const/route-names';
+
+type CharacterMeta = { sessionId: string; id: string; name: string; cls: string; lvl: number; updatedAt: string };
+
+@Component({
+  selector: 'app-select-character',
+  standalone: true,
+  imports: [CommonModule, ButtonDirective, ButtonLabel],
+  templateUrl: './select-character.component.html',
+  styleUrls: ['./select-character.component.scss']
+})
+export class SelectCharacterComponent implements OnInit {
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private chat = inject(ChatService);
+  private session = inject(SessionStorageService);
+  private playerState = inject(PlayerCardStateService);
+
+  loading: WritableSignal<boolean> = signal(false);
+  items: WritableSignal<CharacterMeta[]> = signal([]);
+  premades: WritableSignal<any[]> = signal([]);
+  selectedId: WritableSignal<string | null> = signal(null);
+  preview: WritableSignal<any | null> = signal(null);
+  adventureSlug: string | null = null;
+
+  ngOnInit(): void {
+    // Ensure session id
+    let sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sessionId) {
+      sessionId = Date.now().toString(36);
+      this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, sessionId);
+    }
+    this.route.queryParamMap.subscribe(params => {
+      this.adventureSlug = (params.get('adventure') || '').trim() || null;
+      console.log('[SelectCharacter] adventureSlug:', this.adventureSlug);
+      this.load(sessionId);
+      this.loadPremades();
+    });
+  }
+
+  private load(sessionId: string): void {
+    this.loading.set(true);
+    // Load across all sessions so legacy characters are visible
+    this.chat.listAllCharacters().subscribe({
+      next: res => {
+        console.log('[SelectCharacter] player-made characters:', res?.items?.length || 0, res?.items);
+        const sorted = (res?.items || []).slice().sort((a, b) => (new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
+        this.items.set(sorted);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false)
+    });
+  }
+
+  private loadPremades(): void {
+    this.premades.set([]);
+    const slug = this.adventureSlug;
+    if (!slug) return;
+    const path = encodeURI(`assets/adventures/${slug}/characters/index.json`);
+    console.log('[SelectCharacter] fetching premades from', path);
+    fetch(path)
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then((data: any) => {
+        const list = Array.isArray((data as any)?.premades) ? (data as any).premades : [];
+        console.log('[SelectCharacter] premades loaded:', list.length, list);
+        this.premades.set(list);
+      })
+      .catch((e) => { console.warn('[SelectCharacter] premades failed to load', e); this.premades.set([]); });
+  }
+
+  onSelectPremade(p: any): void {
+    const slug = this.adventureSlug;
+    if (!slug) return;
+    const file = (p?.file || '').trim();
+    if (!file) return;
+    const path = encodeURI(`assets/adventures/${slug}/characters/${file}`);
+    console.log('[SelectCharacter] fetch premade card', path);
+    this.selectedId.set(`premade:${slug}:${p.id || file}`);
+    fetch(path)
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then((card: any) => {
+        console.log('[SelectCharacter] premade card loaded:', (card as any)?.name || '(no name)');
+        this.preview.set(this.buildPreview(card as any));
+        // Temporarily stash full card for keepCharacter
+        try { (window as any).__premadeCard = card; } catch {}
+      })
+      .catch((e) => { console.warn('[SelectCharacter] premade card failed', e); this.preview.set(null); });
+  }
+
+  onSelect(meta: CharacterMeta): void {
+    this.selectedId.set(meta.id);
+    console.log('[SelectCharacter] select player-made', meta);
+    this.chat.readCharacter(meta.sessionId, meta.id).subscribe({
+      next: res => {
+        try {
+          const parsed = JSON.parse(res.playerCard || '{}');
+          console.log('[SelectCharacter] player-made card loaded:', parsed?.name || '(no name)');
+          this.preview.set(this.buildPreview(parsed));
+        } catch {
+          this.preview.set(null);
+        }
+      },
+      error: () => this.preview.set(null)
+    });
+  }
+
+  private buildPreview(card: any): any {
+    const inv = Array.isArray(card?.loot) ? card.loot.map((i: any) => i?.name || i?.id_suggestion || 'Unknown').slice(0, 5) : [];
+    const spells = Array.isArray(card?.spells) ? card.spells.map((s: any) => s?.name || s?.id_suggestion || 'Unknown').slice(0, 5) : [];
+    return {
+      name: card?.name || '-',
+      race: card?.race || '-',
+      class: card?.class || '-',
+      level: card?.level || 1,
+      inventory: inv,
+      spells
+    };
+  }
+
+  keepCharacter(): void {
+    const id = this.selectedId();
+    if (!id) return;
+    if (id.startsWith('premade:')) {
+      const card = (window as any).__premadeCard;
+      if (card) {
+        try { this.playerState.updatePlayerCard(card); } catch {}
+      }
+      void this.router.navigate([RouteNames.campaign]);
+      return;
+    }
+    const meta = (this.items() || []).find(m => m.id === id);
+    const sessionId = meta?.sessionId || (this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string);
+    this.loading.set(true);
+    this.chat.readCharacter(sessionId, id).subscribe({
+      next: res => {
+        try {
+          const parsed = JSON.parse(res.playerCard || '{}');
+          this.playerState.updatePlayerCard(parsed);
+        } catch {}
+        this.loading.set(false);
+        void this.router.navigate([RouteNames.campaign]);
+      },
+      error: () => {
+        this.loading.set(false);
+      }
+    });
+  }
+
+  createNew(): void {
+    this.playerState.updatePlayerCard({
+      name: '', race: '', class: '', background: '', level: 1, exp: 0,
+      hp: { current: 8, maximum: 8 }, hpLog: '', currency: 0, currencyLog: '', chargesLog: '',
+      abilities: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 },
+      skills: {}, loot: [], spells: [], expLog: '', isUpdated: false
+    } as any);
+    void this.router.navigate([RouteNames.campaign]);
+  }
+}
+
+

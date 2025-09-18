@@ -1,20 +1,4 @@
-@if(isNewCampaign()) {
-  <h3>Instructions</h3>
-  <div class="input-area">
-      <textarea
-        [(ngModel)]="instructions"
-        (keyup.enter)="sendMessage()"
-        placeholder="Here you can provide instruction for your master"
-        rows="3"
-      ></textarea>
-    <button
-      (click)="prepareInstructions()"
-      [disabled]="isLoading() || !instructions.trim()">
-      Send instructions and start
-    </button>
-  </div>
-} @else {
-  <div class="layout">
+<div class="layout">
     <div class="card-container">
       <app-player-card
         [playerCard]="playerCard()"
@@ -149,4 +133,3 @@
       </div>
     </div>
   </div>
-}

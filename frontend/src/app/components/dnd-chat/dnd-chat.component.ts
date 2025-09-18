@@ -92,6 +92,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   ngOnInit(): void {
     this.checkCampaignHistory();
+    // Ensure a session id exists for backend calls when arriving directly from adventure selection
+    try {
+      const existing = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+      if (!existing) {
+        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, this.makeCompactId());
+      }
+    } catch {}
     // Fetch onboarding status
     try {
       (this.chatService.getOnboardingStatus().pipe(takeUntilDestroyed(this.destroyRef))).subscribe(({ onboarding }) => {

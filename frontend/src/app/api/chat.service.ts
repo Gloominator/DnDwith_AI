@@ -77,6 +77,19 @@ export class ChatService {
     return this.http.get<{ ttlSeconds: number; inputUsdPerMillion: number; outputUsdPerMillion: number; explicitCacheIngestUsdPerMillion: number; explicitCacheStorageUsdPerMillionPerHour: number; }>(`${this.apiUrl}/usage/meta`);
   }
 
+  // Characters API
+  listCharacters(sessionId: string): Observable<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }> {
+    return this.http.get<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }>(`${this.apiUrl}/characters`, { params: { sessionId } });
+  }
+
+  listAllCharacters(): Observable<{ items: Array<{ sessionId: string; id: string; name: string; cls: string; lvl: number; updatedAt: string }> }> {
+    return this.http.get<{ items: Array<{ sessionId: string; id: string; name: string; cls: string; lvl: number; updatedAt: string }> }>(`${this.apiUrl}/characters/all`);
+  }
+
+  readCharacter(sessionId: string, id: string): Observable<{ id: string; sessionId: string; playerCard: string }> {
+    return this.http.get<{ id: string; sessionId: string; playerCard: string }>(`${this.apiUrl}/characters/read`, { params: { sessionId, id } });
+  }
+
   resetUsage(): Observable<void> {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
     return this.http.post<void>(`${this.apiUrl}/usage/reset`, null, { params: { sessionId } });

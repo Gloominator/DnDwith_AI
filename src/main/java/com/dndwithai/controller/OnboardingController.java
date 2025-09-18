@@ -83,6 +83,19 @@ public class OnboardingController {
         List<OnboardingService.CharacterMeta> list = onboardingService.listCharacters(sessionId);
         return Map.of("items", list);
     }
+
+    @GetMapping("/characters/all")
+    public Map<String, Object> listAll() {
+        List<OnboardingService.GlobalCharacterMeta> list = onboardingService.listAllCharacters();
+        return Map.of("items", list);
+    }
+
+    @GetMapping("/characters/read")
+    public ResponseEntity<?> read(@RequestParam String sessionId, @RequestParam String id) {
+        return onboardingService.readCharacter(sessionId, id)
+            .<ResponseEntity<?>>map(json -> ResponseEntity.ok(Map.of("id", id, "sessionId", sessionId, "playerCard", json)))
+            .orElseGet(() -> ResponseEntity.notFound().build());
+    }
 }
 
 

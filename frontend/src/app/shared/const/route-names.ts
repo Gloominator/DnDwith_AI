@@ -1,4 +1,5 @@
 export enum RouteNames {
   campaign = 'campaign',
-  startJourney = 'start-journey'
+  startJourney = 'start-journey',
+  selectCharacter = 'select-character'
 }

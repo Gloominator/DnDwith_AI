@@ -47,6 +47,7 @@ public class OnboardingService {
     }
 
     public record CharacterMeta(String id, String name, String cls, int lvl, String updatedAt) {}
+    public record GlobalCharacterMeta(String sessionId, String id, String name, String cls, int lvl, String updatedAt) {}
 
     public List<CharacterMeta> listCharacters(String sessionId) {
         try {
@@ -71,6 +72,51 @@ public class OnboardingService {
         } catch (IOException e) {
             log.warn("Failed to list characters: {}", e.toString());
             return Collections.emptyList();
+        }
+    }
+
+    /**
+     * List characters across all session folders under logs/characters, sorted by last modified desc.
+     */
+    public List<GlobalCharacterMeta> listAllCharacters() {
+        try {
+            Path base = Paths.get("logs/characters");
+            if (!Files.exists(base)) return Collections.emptyList();
+            List<GlobalCharacterMeta> out = new ArrayList<>();
+            try (var sessions = Files.list(base)) {
+                sessions.filter(Files::isDirectory).forEach(sessDir -> {
+                    String sessionId = sessDir.getFileName().toString();
+                    try (var files = Files.list(sessDir)) {
+                        files.filter(p -> p.getFileName().toString().endsWith(".json")).forEach(p -> {
+                            try {
+                                var node = objectMapper.readTree(Files.readString(p));
+                                String id = p.getFileName().toString().replaceFirst("\\.json$", "");
+                                String name = Optional.ofNullable(node.path("name").asText(null)).orElse(id);
+                                String cls = node.path("class").asText("");
+                                int lvl = node.path("level").asInt(0);
+                                String updatedAt = Files.getLastModifiedTime(p).toString();
+                                out.add(new GlobalCharacterMeta(sessionId, id, name, cls, lvl, updatedAt));
+                            } catch (Exception ignored) {}
+                        });
+                    } catch (IOException ignored) {}
+                });
+            }
+            out.sort(Comparator.comparing((GlobalCharacterMeta m) -> m.updatedAt).reversed());
+            return out;
+        } catch (IOException e) {
+            log.warn("Failed to list all characters: {}", e.toString());
+            return Collections.emptyList();
+        }
+    }
+
+    public Optional<String> readCharacter(String sessionId, String id) {
+        try {
+            Path dir = sessionDir(sessionId);
+            Path file = dir.resolve((id == null ? "" : id.trim()) + ".json");
+            if (!Files.exists(file)) return Optional.empty();
+            return Optional.of(Files.readString(file));
+        } catch (IOException e) {
+            return Optional.empty();
         }
     }
 
