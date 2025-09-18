@@ -401,6 +401,24 @@
 	resize: vertical;
 }
 
+.spoiler-guard {
+	border: 1px dashed #f39c12;
+	padding: 12px;
+	background: #fffaf0;
+	border-radius: 6px;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.spoiler-label {
+	background: #f39c12;
+	color: #fff;
+	font-weight: 600;
+	padding: 2px 6px;
+	border-radius: 4px;
+}
+
 .char-counter {
 	text-align: right;
 	font-size: 12px;

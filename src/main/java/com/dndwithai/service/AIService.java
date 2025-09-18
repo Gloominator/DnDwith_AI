@@ -72,14 +72,14 @@ public class AIService {
     
     private final OnboardingService onboardingService;
 
-    public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String summary) {
+    public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis) {
         try {
-            String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences);
+            String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences, synopsis);
             // Append Character Creation block while onboarding is NOT completed
             if (!onboardingService.isOnboardingCompleted(sessionId)) {
                 systemPrompt = systemPrompt + "\n\n" + buildNewCampaignCreationBlock();
             }
-            String userPrompt = buildNarrativeUserPrompt(messages, summary);
+            String userPrompt = buildNarrativeUserPrompt(messages, synopsis);
 
             // Try EXPLICIT cache first (composite: DM guide + preferences)
             try {
@@ -411,7 +411,7 @@ public class AIService {
         return schema;
     }
 
-    private String buildNarrativeSystemPrompt(String cachedPreferences) {
+    private String buildNarrativeSystemPrompt(String cachedPreferences, String synopsis) {
         StringBuilder prompt = new StringBuilder();
 
         prompt.append("You are a Dungeon Master (DM). Produce narrative and a character sheet editRequest.\n\n");
@@ -436,6 +436,11 @@ public class AIService {
             prompt.append(cachedPreferences).append("\n\n");
         }
 
+        if (synopsis != null && !synopsis.isEmpty()) {
+            prompt.append("ADVENTURE SYNOPSIS (SPOILER):\n");
+            prompt.append(synopsis).append("\n\n");
+        }
+
         prompt.append("Behavior: Ask only targeted follow-ups during character creation.\n");
         return prompt.toString();
     }
@@ -454,11 +459,11 @@ NEW CAMPAIGN / CHARACTER CREATION:
 """;
     }
 
-    private String buildNarrativeUserPrompt(List<ChatMessage> messages, String summary) {
+    private String buildNarrativeUserPrompt(List<ChatMessage> messages, String synopsis) {
         StringBuilder sb = new StringBuilder();
-        if (summary != null && !summary.isEmpty()) {
-            sb.append("Session summary:\n");
-            sb.append(summary).append("\n---\n");
+        if (synopsis != null && !synopsis.isEmpty()) {
+            sb.append("Adventure Synopsis (SPOILER):\n");
+            sb.append(synopsis).append("\n---\n");
         }
         sb.append("Recent messages:\n");
         int maxMessages = 8;

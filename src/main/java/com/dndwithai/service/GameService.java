@@ -26,8 +26,10 @@ public class GameService {
     private final ObjectMapper objectMapper;
     private final ResponseSanitizer responseSanitizer;
     private final OnboardingService onboardingService;
-    private static final int MAX_PREFERENCES_LEN = 120_000; // ~30k tokens
+    private static final int MAX_PREFERENCES_LEN = 60_000; // shared cap per tab
+    private static final int MAX_SYNOPSIS_LEN = 60_000; // shared cap per tab
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
+    private final Map<String, String> synopsisCache = new ConcurrentHashMap<>();
     
     public String processGameChat(ChatRequest request) {
         try {
@@ -48,10 +50,24 @@ public class GameService {
                 }
             }
 
+            // Handle synopsis update/clear (narrative-only context)
+            if (Boolean.TRUE.equals(request.getSynopsisUpdated())) {
+                String incoming = request.getSynopsis() == null ? "" : request.getSynopsis();
+                String normalized = normalizeSynopsis(incoming);
+                if (normalized.isEmpty()) {
+                    synopsisCache.remove(sessionId);
+                    log.info("[Synopsis] Cleared cached synopsis for session {}", sessionId);
+                } else {
+                    synopsisCache.put(sessionId, normalized);
+                    log.info("[Synopsis] Updated cached synopsis for session {} ({} chars)", sessionId, normalized.length());
+                }
+            }
+
             String cachedPreferences = preferencesCache.get(sessionId);
+            String cachedSynopsis = synopsisCache.get(sessionId);
             
             // DM agent (schema-enforced)
-            String narrativeJson = aiService.callNarrativeAI(sessionId, messages, cachedPreferences, null);
+            String narrativeJson = aiService.callNarrativeAI(sessionId, messages, cachedPreferences, cachedSynopsis);
             log.debug("Narrative response: {}", narrativeJson);
 
             // Fix/sanitize narrative JSON, then parse
@@ -364,6 +380,15 @@ public class GameService {
         String trimmed = text.trim();
         if (trimmed.length() > MAX_PREFERENCES_LEN) {
             return trimmed.substring(0, MAX_PREFERENCES_LEN);
+        }
+        return trimmed;
+    }
+
+    private String normalizeSynopsis(String text) {
+        if (text == null) return "";
+        String trimmed = text.trim();
+        if (trimmed.length() > MAX_SYNOPSIS_LEN) {
+            return trimmed.substring(0, MAX_SYNOPSIS_LEN);
         }
         return trimmed;
     }

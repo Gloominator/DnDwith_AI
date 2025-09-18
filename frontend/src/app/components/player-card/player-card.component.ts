@@ -44,6 +44,8 @@ import { PlayerCardStateService } from '../../services/player-card-state.service
 import { ToastModule } from 'primeng/toast';
 import { StatBonusPipe } from '../../shared/stat-bonus.pipe';
 import { AdventureSummaryComponent } from '../campaign-sammary/adventure-summary.component';
+import { TabsModule } from 'primeng/tabs';
+import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
 import { PendingStatsService } from '../../services/pending-stats.service';
 import { PlayerPreferencesService } from '../../services/player-preferences.service';
 import { PlayerNotesService } from '../../services/player-notes.service';
@@ -89,7 +91,8 @@ interface CharacterBase {
     SkillsDisplayComponent,
     ToastModule,
     StatBonusPipe,
-    AdventureSummaryComponent
+    AdventureSummaryComponent,
+    TabsModule
   ],
   providers: [
     ConfirmationService,
@@ -209,18 +212,46 @@ export class PlayerCardComponent implements OnInit {
   private selectedMode: WritableSignal<string> = signal(RollStateEnum.NORMAL);
   private pendingStats = inject(PendingStatsService);
   private readonly preferencesService = inject(PlayerPreferencesService);
+  private readonly synopsisService = inject(AdventureSynopsisService);
   private readonly notesService = inject(PlayerNotesService);
   private rollBus = inject(RollRequestBusService);
   private destroyRef = inject(DestroyRef);
 
   // Preferences bindings
   readonly playerPreferences = this.preferencesService.preferences$();
+  // Synopsis bindings
+  readonly adventureSynopsis = this.synopsisService.synopsis$();
+
+  private readonly COMBINED_MAX = 60000;
   preferencesLength = () => (this.playerPreferences()?.length || 0);
+  synopsisLength = () => (this.adventureSynopsis()?.length || 0);
+  combinedLength = () => this.preferencesLength() + this.synopsisLength();
+  private clampForPreferences(input: string): string {
+    const other = this.synopsisLength();
+    const allowed = Math.max(0, this.COMBINED_MAX - other);
+    return (input || '').slice(0, allowed);
+  }
+  private clampForSynopsis(input: string): string {
+    const other = this.preferencesLength();
+    const allowed = Math.max(0, this.COMBINED_MAX - other);
+    return (input || '').slice(0, allowed);
+  }
   onPreferencesChange = (value: string) => {
-    // Hard truncate on paste or overflow
-    const next = (value || '').slice(0, 120000);
+    const next = this.clampForPreferences(value || '');
     this.preferencesService.setPreferences(next);
   }
+  onSynopsisChange = (value: string) => {
+    const next = this.clampForSynopsis(value || '');
+    this.synopsisService.setSynopsis(next);
+  }
+
+  // UI state: preferences/synopsis tabs and spoiler reveal
+  preferencesTabsSelected = signal<string>('preferences');
+  onPrefTabChange = (value: string | number) => {
+    this.preferencesTabsSelected.set(String(value));
+  }
+  synopsisRevealed = signal<boolean>(false);
+  revealSynopsis = () => this.synopsisRevealed.set(true);
 
   // Notes bindings
   readonly playerNotes = this.notesService.notes$();

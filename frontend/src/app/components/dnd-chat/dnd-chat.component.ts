@@ -29,6 +29,7 @@ import { PlayerCardStateService } from '../../services/player-card-state.service
 import { AdventureSummary } from '../../shared/interfaces/sammery';
 import { PendingStatsService, PendingChangesState } from '../../services/pending-stats.service';
 import { PlayerPreferencesService } from '../../services/player-preferences.service';
+import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
 import { ConfirmPopup, ConfirmPopupModule } from 'primeng/confirmpopup';
 import { ConfirmationService } from 'primeng/api';
 import { RollOptionsPanelComponent, RollState } from '../../shared/components/roll-options-panel/roll-options-panel.component';
@@ -71,6 +72,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   playerCard: Signal<PlayerCard | null> = this.playerCardStateService.playerCard$;
   campaignSummary: Signal<AdventureSummary | null> = this.playerCardStateService.campaignSummary$;
   private preferencesService = inject(PlayerPreferencesService);
+  private synopsisService = inject(AdventureSynopsisService);
   private confirmationService = inject(ConfirmationService);
   private rollBus = inject(RollRequestBusService);
   // Debug switch to control console logging during investigation
@@ -383,7 +385,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private sendInstructionsAndStart(): void {
     const initialSystem = '';
 
-    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 120000).trim();
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 60000).trim();
+    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 60000).trim();
 
     const userPrompt = `
     **Game Context:**
@@ -395,8 +398,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     ];
 
     // Send preferences to backend on first call so they are injected into systemInstruction (cacheable)
-    const firstTurnPrefs = { preferencesUpdated: true, preferences } as const;
-    this.chatService.sendMessage(messages, firstTurnPrefs)
+    const firstTurnPayload: any = { preferencesUpdated: true, preferences };
+    if (synopsis) {
+      firstTurnPayload.synopsisUpdated = true;
+      firstTurnPayload.synopsis = synopsis;
+    }
+    this.chatService.sendMessage(messages, firstTurnPayload)
       .pipe(
         tap(result => this.parseMessage(result)),
         takeUntilDestroyed(this.destroyRef),
@@ -683,7 +690,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // Backend handles all system prompts; no system message sent from FE
 
     const prefsPayload = this.preferencesService.consumeDirtyPayload();
-    this.chatService.sendMessage(messages, prefsPayload || undefined)
+    const synopsisPayload = this.synopsisService.consumeDirtyPayload();
+    const merged: any = { };
+    if (prefsPayload) Object.assign(merged, prefsPayload);
+    if (synopsisPayload) Object.assign(merged, synopsisPayload);
+    this.chatService.sendMessage(messages, (Object.keys(merged).length ? merged : undefined))
       .pipe(
         tap(result => this.parseMessage(result)),
         switchMap(result => {
@@ -1159,7 +1170,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.isLoading.set(true);
     const kickoffMessages: ChatMessage[] = [ { role: 'user', content: kickoff } ];
     const prefsPayload = this.preferencesService.consumeDirtyPayload();
-    this.chatService.sendMessage(kickoffMessages, prefsPayload || undefined)
+    const synopsisPayload = this.synopsisService.consumeDirtyPayload();
+    const merged: any = { };
+    if (prefsPayload) Object.assign(merged, prefsPayload);
+    if (synopsisPayload) Object.assign(merged, synopsisPayload);
+    this.chatService.sendMessage(kickoffMessages, (Object.keys(merged).length ? merged : undefined))
       .pipe(
         tap(result => this.parseMessage(result)),
         takeUntilDestroyed(this.destroyRef),

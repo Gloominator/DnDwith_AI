@@ -3,7 +3,7 @@ import { Injectable, signal, WritableSignal } from '@angular/core';
 @Injectable({ providedIn: 'root' })
 export class PlayerPreferencesService {
 	private readonly STORAGE_KEY = 'PLAYER_PREFERENCES';
-	private readonly MAX_LEN = 120000; // ~30k tokens
+    private readonly MAX_LEN = 60000; // shared cap with synopsis at UI level
 
 	private readonly defaultTemplate = [
 		'Make sure to make NPC names unique by giving them a name that fits their personality and the race of the NPC. Avoid names for new NPCs that are already listed in my notes. ',

@@ -24,7 +24,7 @@ export class ChatService {
   private sessionService = inject(SessionStorageService);
   private playerState = inject(PlayerCardStateService);
 
-  sendMessage(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string }): Observable<ChatMessage> {
+  sendMessage(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string }): Observable<ChatMessage> {
     const body: any = {
       messages,
       sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
@@ -39,6 +39,10 @@ export class ChatService {
     if (options?.preferencesUpdated === true) {
       body.preferencesUpdated = true;
       body.preferences = options.preferences ?? '';
+    }
+    if (options?.synopsisUpdated === true) {
+      body.synopsisUpdated = true;
+      body.synopsis = options.synopsis ?? '';
     }
     return this.http.post<ChatMessage>(`${this.apiUrl}/chat`, body).pipe(
       map(response => {
