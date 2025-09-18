@@ -133,7 +133,7 @@ export class SelectCharacterComponent implements OnInit {
       if (card) {
         try { this.playerState.updatePlayerCard(card); } catch {}
       }
-      void this.router.navigate([RouteNames.campaign]);
+      void this.router.navigate([RouteNames.sessionZeroQuiz]);
       return;
     }
     const meta = (this.items() || []).find(m => m.id === id);
@@ -146,7 +146,7 @@ export class SelectCharacterComponent implements OnInit {
           this.playerState.updatePlayerCard(parsed);
         } catch {}
         this.loading.set(false);
-        void this.router.navigate([RouteNames.campaign]);
+        void this.router.navigate([RouteNames.sessionZeroQuiz]);
       },
       error: () => {
         this.loading.set(false);

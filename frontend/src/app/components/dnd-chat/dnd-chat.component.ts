@@ -35,6 +35,8 @@ import { ConfirmationService } from 'primeng/api';
 import { RollOptionsPanelComponent, RollState } from '../../shared/components/roll-options-panel/roll-options-panel.component';
 import { RollRequestBusService, RollMode } from '../../services/roll-request-bus.service';
 import { skillsDictionary } from '../../shared/const/skills';
+import { Router } from '@angular/router';
+import { RouteNames } from '../../shared/const/route-names';
 
 @Component({
   selector: 'app-dnd-chat',
@@ -63,6 +65,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private sessionStorageService = inject(SessionStorageService);
   private pendingStats = inject(PendingStatsService);
   private cdRef: ChangeDetectorRef = inject(ChangeDetectorRef);
+  private router = inject(Router);
   messages: ChatMessage[] = [];
   userInput: string = '';
   isLoading: WritableSignal<boolean> = signal(false);
@@ -1172,21 +1175,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // Clear message history locally
     this.messages = [];
     this.saveMessageToHistory(JSON.stringify(this.messages));
-    // Kick off first campaign turn automatically
-    const kickoff = 'Begin the adventure with my committed character.';
-    this.isLoading.set(true);
-    const kickoffMessages: ChatMessage[] = [ { role: 'user', content: kickoff } ];
-    const prefsPayload = this.preferencesService.consumeDirtyPayload();
-    const synopsisPayload = this.synopsisService.consumeDirtyPayload();
-    const merged: any = { };
-    if (prefsPayload) Object.assign(merged, prefsPayload);
-    if (synopsisPayload) Object.assign(merged, synopsisPayload);
-    this.chatService.sendMessage(kickoffMessages, (Object.keys(merged).length ? merged : undefined))
-      .pipe(
-        tap(result => this.parseMessage(result)),
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isLoading.set(false))
-      )
-      .subscribe();
+    // Navigate to Session 0 Quiz next
+    void this.router.navigate([RouteNames.sessionZeroQuiz]);
   }
 }

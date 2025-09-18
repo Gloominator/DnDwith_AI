@@ -18,6 +18,11 @@ export const routes: Routes = [
       .then(m => m.DndChatComponent)
   },
   {
+    path: RouteNames.sessionZeroQuiz,
+    loadComponent: () => import('./components/session-zero-quiz/session-zero-quiz.component')
+      .then(m => m.SessionZeroQuizComponent)
+  },
+  {
     path: RouteNames.selectCharacter,
     loadComponent: () => import('./components/select-character/select-character.component')
       .then(m => m.SelectCharacterComponent)
