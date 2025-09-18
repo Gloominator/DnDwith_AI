@@ -35,7 +35,7 @@ import { ConfirmationService } from 'primeng/api';
 import { RollOptionsPanelComponent, RollState } from '../../shared/components/roll-options-panel/roll-options-panel.component';
 import { RollRequestBusService, RollMode } from '../../services/roll-request-bus.service';
 import { skillsDictionary } from '../../shared/const/skills';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { RouteNames } from '../../shared/const/route-names';
 
 @Component({
@@ -66,6 +66,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private pendingStats = inject(PendingStatsService);
   private cdRef: ChangeDetectorRef = inject(ChangeDetectorRef);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   messages: ChatMessage[] = [];
   userInput: string = '';
   isLoading: WritableSignal<boolean> = signal(false);
@@ -83,6 +84,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   // Onboarding state cache
   private onboardingCompleteState: WritableSignal<boolean> = signal(true);
+  private sessionZeroMode: WritableSignal<boolean> = signal(false);
 
   // Load JSON dialog state
   private showLoadJsonState: WritableSignal<boolean> = signal(false);
@@ -94,6 +96,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private pendingInlineRoll: { kind: 'skill'|'ability'; key: string } | null = null;
 
   ngOnInit(): void {
+    // Determine Session 0 mode based on URL path
+    try {
+      const pathname = (window && window.location && typeof window.location.pathname === 'string') ? window.location.pathname : '';
+      if (pathname.includes('/session-zero/chat')) {
+        this.sessionZeroMode.set(true);
+      }
+    } catch {}
     this.checkCampaignHistory();
     // Ensure a session id exists for backend calls when arriving directly from adventure selection
     try {
@@ -109,6 +118,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         this.onboardingCompleteState.set(!!onboarding);
       });
     } catch {}
+    // If Session 0 mode and empty history, inject first turn message automatically
+    if (this.sessionZeroMode() && this.messages.length === 0) {
+      this.injectSessionZeroFirstTurn();
+    }
   }
 
   ngAfterViewInit(): void {
@@ -315,15 +328,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private buildOutgoingHistory(): ChatMessage[] {
+    if (this.sessionZeroMode()) {
+      // No summary injection during Session 0
+      return this.wipeMessagesIds();
+    }
     if (!this.campaignSummary()) {
-      return this.wipeMessagesIds()
+      return this.wipeMessagesIds();
     }
     const stringifySummery = JSON.stringify(this.campaignSummary());
-
     const preparedMessages = this.wipeMessagesIds();
     const unsummarised = preparedMessages.length % 10 || 10;
     const tail = preparedMessages.slice(-unsummarised);
-
     return [
       { role: 'system', content: stringifySummery },
       ...tail
@@ -426,11 +441,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
    * Save messages to session storage
    */
   private saveMessageToHistory(messages: string): void {
-    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.MESSAGES_HISTORY, messages);
+    const key = this.sessionZeroMode() ? sessionStorageKeys.SESSION0_HISTORY : sessionStorageKeys.MESSAGES_HISTORY;
+    this.sessionStorageService.saveItemToSessionStorage(key, messages);
   }
 
   private getCampaignMessages(): string | null {
-    return this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.MESSAGES_HISTORY);
+    const key = this.sessionZeroMode() ? sessionStorageKeys.SESSION0_HISTORY : sessionStorageKeys.MESSAGES_HISTORY;
+    return this.sessionStorageService.getItemFromSessionStorage(key);
   }
 
   private escapeHtml(text: string): string {
@@ -704,7 +721,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const merged: any = { };
     if (prefsPayload) Object.assign(merged, prefsPayload);
     if (synopsisPayload) Object.assign(merged, synopsisPayload);
-    this.chatService.sendMessage(messages, (Object.keys(merged).length ? merged : undefined))
+    const send$ = this.sessionZeroMode()
+      ? this.chatService.sendSessionZero(messages)
+      : this.chatService.sendMessage(messages, (Object.keys(merged).length ? merged : undefined));
+
+    send$
       .pipe(
         tap(result => this.parseMessage(result)),
         switchMap(result => {
@@ -718,8 +739,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private resolveGenerateSummeryObservble(count: number, result: ChatMessage): Observable<ChatMessage> {
-    // Suppress summarize during onboarding
-    if (!this.onboardingCompleted()) return of(result);
+    // Suppress summarize during onboarding and Session 0
+    if (!this.onboardingCompleted() || this.sessionZeroMode()) return of(result);
     return count !== 0 && (count - 1) % 10 === 0
       ? this.generateSummery(result)
       : of(result);
@@ -1177,5 +1198,47 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.saveMessageToHistory(JSON.stringify(this.messages));
     // Navigate to Session 0 Quiz next
     void this.router.navigate([RouteNames.sessionZeroQuiz]);
+  }
+
+  // === Session 0 helpers ===
+  sessionZeroActive(): boolean { return this.sessionZeroMode(); }
+
+  private injectSessionZeroFirstTurn(): void {
+    try {
+      const key = sessionStorageKeys.SESSION0_QUIZ_BLOCK as any;
+      let quizBlock = '';
+      try { quizBlock = sessionStorage.getItem('SESSION0_QUIZ_BLOCK') || ''; } catch {}
+      const intro = 'Player selected these preferences for the campaign:';
+      const content = `${intro}\n\n${quizBlock}`.trim();
+      this.pushMessage({ role: 'user', content });
+      this.saveMessageToHistory(JSON.stringify(this.messages));
+      const messages: ChatMessage[] = [{ role: 'user', content }];
+      this.isLoading.set(true);
+    // On first Session 0 turn, also send any dirty preferences/synopsis
+    const prefsPayload = this.preferencesService.consumeDirtyPayload();
+    const synopsisPayload = this.synopsisService.consumeDirtyPayload();
+    const merged: any = { };
+    if (prefsPayload) Object.assign(merged, prefsPayload);
+    if (synopsisPayload) Object.assign(merged, synopsisPayload);
+    this.chatService.sendSessionZero(messages, (Object.keys(merged).length ? merged : undefined))
+        .pipe(
+          tap(result => this.parseMessage(result)),
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => this.isLoading.set(false))
+        )
+        .subscribe();
+    } catch {}
+  }
+
+  startGameFromSessionZero(): void {
+    const sure = confirm('Are you sure you want to start the game now? You can still ask questions later, but Session 0 chat will be cleared.');
+    if (!sure) return;
+    this.chatService.completeSessionZero()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.messages = [];
+        try { this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION0_HISTORY, JSON.stringify(this.messages)); } catch {}
+        void this.router.navigate([RouteNames.campaign]);
+      });
   }
 }

@@ -30,6 +30,7 @@ public class GameService {
     private static final int MAX_SYNOPSIS_LEN = 60_000; // shared cap per tab
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
     private final Map<String, String> synopsisCache = new ConcurrentHashMap<>();
+    private final Map<String, Boolean> sessionZeroCompleted = new ConcurrentHashMap<>();
     
     public String processGameChat(ChatRequest request) {
         try {
@@ -66,8 +67,11 @@ public class GameService {
             String cachedPreferences = preferencesCache.get(sessionId);
             String cachedSynopsis = synopsisCache.get(sessionId);
             
-            // DM agent (schema-enforced)
-            String narrativeJson = aiService.callNarrativeAI(sessionId, messages, cachedPreferences, cachedSynopsis);
+            boolean isSessionZero = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
+            // DM agent (schema-enforced) or Session 0 agent
+            String narrativeJson = isSessionZero
+                    ? aiService.callSessionZeroAI(sessionId, messages, cachedPreferences, cachedSynopsis)
+                    : aiService.callNarrativeAI(sessionId, messages, cachedPreferences, cachedSynopsis);
             log.debug("Narrative response: {}", narrativeJson);
 
             // Fix/sanitize narrative JSON, then parse
@@ -99,7 +103,8 @@ public class GameService {
                 String combined = objectMapper.writeValueAsString(result);
                 String sanitized = responseSanitizer.sanitize(combined, sessionId);
                 objectMapper.readTree(sanitized);
-                dumpSanitizedResponse(sessionId, "chat", sanitized);
+                boolean isSessionZeroLocal = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
+                dumpSanitizedResponse(sessionId, isSessionZeroLocal ? "session0" : "chat", sanitized);
                 return sanitized;
             }
 
@@ -177,18 +182,21 @@ public class GameService {
                         String finalCombined = objectMapper.writeValueAsString(merged);
                         String finalSanitized = responseSanitizer.sanitize(finalCombined, sessionId);
                         objectMapper.readTree(finalSanitized);
-                        dumpSanitizedResponse(sessionId, "chat", finalSanitized);
+                        boolean isSessionZeroLocal = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
+                        dumpSanitizedResponse(sessionId, isSessionZeroLocal ? "session0" : "chat", finalSanitized);
                         return finalSanitized;
                     } catch (JsonProcessingException ignore) {
                         log.error("Repair agent returned invalid JSON; salvaging deltas and warning");
                         // Attempt to salvage from repaired string as delta-only, else just warn
                         String salvaged = trySalvageDeltaAndWarn(messageOut, baseResult, repaired, sessionId);
-                        dumpSanitizedResponse(sessionId, "chat", salvaged);
+                        boolean isSessionZeroLocal2 = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
+                        dumpSanitizedResponse(sessionId, isSessionZeroLocal2 ? "session0" : "chat", salvaged);
                         return salvaged;
                     }
                 }
 
-                dumpSanitizedResponse(sessionId, "chat", baseSanitized);
+                boolean isSessionZeroLocal3 = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
+                dumpSanitizedResponse(sessionId, isSessionZeroLocal3 ? "session0" : "chat", baseSanitized);
                 return baseSanitized;
             } catch (JsonProcessingException jsonEx) {
                 log.error("Editor JSON validation failed", jsonEx);
@@ -217,7 +225,8 @@ public class GameService {
                     String sanitized = responseSanitizer.sanitize(combined, sessionId);
                     objectMapper.readTree(sanitized);
                     log.info("Editor JSON successfully repaired by AI repair pass");
-                    dumpSanitizedResponse(sessionId, "chat", sanitized);
+                    boolean isSessionZeroLocal4 = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
+                    dumpSanitizedResponse(sessionId, isSessionZeroLocal4 ? "session0" : "chat", sanitized);
                     return sanitized;
                 } catch (JsonProcessingException secondEx) {
                     log.error("AI repair pass failed to produce valid editor JSON", secondEx);
@@ -273,6 +282,17 @@ public class GameService {
         }
     }
     
+    public void markSessionZeroCompleted(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) return;
+        sessionZeroCompleted.put(sessionId, true);
+        log.info("Marked Session 0 as completed for session {}", sessionId);
+    }
+
+    private String callSessionZeroAgent(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis) {
+        // Deprecated: replaced by AIService.callSessionZeroAI; keep for compatibility if referenced
+        return aiService.callSessionZeroAI(sessionId, messages, cachedPreferences, synopsis);
+    }
+
     private void dumpSanitizedResponse(String sessionId, String kind, String json) {
         try {
             String dirName = "logs";

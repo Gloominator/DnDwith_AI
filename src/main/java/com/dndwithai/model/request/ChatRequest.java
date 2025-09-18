@@ -9,6 +9,8 @@ import java.util.List;
 public class ChatRequest {
     private List<ChatMessage> messages;
     private String sessionId;
+    // Session 0 mode flag
+    private Boolean sessionZero;
     // New optional fields for player preferences caching flow
     private Boolean preferencesUpdated;
     private String preferences;

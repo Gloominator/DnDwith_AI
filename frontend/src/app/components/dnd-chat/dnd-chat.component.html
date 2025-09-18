@@ -1,5 +1,6 @@
-<div class="layout">
+  <div class="layout">
     <div class="card-container">
+      <h4 *ngIf="sessionZeroActive()">Session 0</h4>
       <app-player-card
         [playerCard]="playerCard()"
         [campaignSummary]="campaignSummary()"
@@ -16,7 +17,7 @@
         >Load character JSON</button>
       </div>
       <button
-        *ngIf="!onboardingCompleted()"
+        *ngIf="!sessionZeroActive() && !onboardingCompleted()"
         pButton
         type="button"
         class="p-button-success keep-character-btn"
@@ -25,6 +26,16 @@
         (click)="onCommitCharacter()"
       >
         Keep character (start campaign)
+      </button>
+
+      <button
+        *ngIf="sessionZeroActive()"
+        pButton
+        type="button"
+        class="p-button-success keep-character-btn"
+        (click)="startGameFromSessionZero()"
+      >
+        Start Game
       </button>
     </div>
     <div class="chat-container">

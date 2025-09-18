@@ -10,6 +10,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequiredArgsConstructor
 @Slf4j
@@ -30,6 +32,22 @@ public class GameController {
         log.info("Returning chat response for session: {}", request.getSessionId());
         
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/session0/chat")
+    public ResponseEntity<ChatMessage> sessionZeroChat(@RequestBody ChatRequest request) {
+        log.info("Received Session 0 chat request for session: {}", request.getSessionId());
+        request.setSessionZero(Boolean.TRUE);
+        String jsonResponse = gameService.processGameChat(request);
+        ChatMessage response = new ChatMessage("assistant", jsonResponse);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/session0/complete")
+    public ResponseEntity<?> completeSessionZero(@RequestBody Map<String, String> body) {
+        String sessionId = body == null ? null : body.get("sessionId");
+        gameService.markSessionZeroCompleted(sessionId);
+        return ResponseEntity.ok(Map.of("success", true));
     }
     
     @PostMapping("/summarize")

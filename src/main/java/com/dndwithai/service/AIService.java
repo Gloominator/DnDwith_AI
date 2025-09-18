@@ -129,6 +129,56 @@ public class AIService {
         }
     }
 
+    public String callSessionZeroAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis) {
+        try {
+            String systemPrompt = buildSessionZeroSystemPrompt(cachedPreferences, synopsis);
+            String userPrompt = buildNarrativeUserPrompt(messages, synopsis);
+
+            // Try EXPLICIT cache first (composite: Session 0 guide + preferences)
+            try {
+                LlmClient client = llmRouter.resolve(null, null);
+                String cacheName = client.supportsExplicitCache()
+                        ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
+                        : null;
+                if (cacheName != null && !cacheName.isEmpty()) {
+                    dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "EXPLICIT", systemPrompt, userPrompt, cacheName);
+                    return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.0, buildNarrativeResponseSchema(), TokenUsageService.Agent.NARRATIVE);
+                }
+                log.warn("Session 0 explicit cache unavailable, falling back to implicit caching path");
+            } catch (Exception ex) {
+                log.error("Failed to use explicit cache for Session 0, falling back to implicit path", ex);
+            }
+
+            // Implicit path with systemInstruction
+            dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT", systemPrompt, userPrompt, null);
+            LlmClient client = llmRouter.resolve(null, null);
+            var req = LlmRequest.builder()
+                .sessionId(sessionId)
+                .systemPrompt(systemPrompt)
+                .userPrompt(userPrompt)
+                .temperature(0.3)
+                .maxOutputTokens(safeMaxOutputTokensForChat())
+                .responseSchema(buildNarrativeResponseSchema())
+                .mimeJson(true)
+                .agent(TokenUsageService.Agent.NARRATIVE)
+                .build();
+            LlmResponse llmResp;
+            try {
+                llmResp = client.generate(req);
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            String extractedContent = llmResp.getText();
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini response was truncated or empty");
+            }
+            return extractedContent;
+        } catch (Exception e) {
+            log.error("Error calling Session 0 AI", e);
+            return "{\n  \"message\": \"⚠️ Connection error with the DM (Session 0). Please try again later.\"\n}";
+        }
+    }
+
     public String callCharacterEditorAI(String sessionId, String currentPlayerCardJson, String editRequestText, String summary) {
         try {
             String systemPrompt = buildEditorSystemPrompt();
@@ -442,6 +492,33 @@ public class AIService {
         }
 
         prompt.append("Behavior: Ask only targeted follow-ups during character creation.\n");
+        return prompt.toString();
+    }
+
+    private String buildSessionZeroSystemPrompt(String cachedPreferences, String synopsis) {
+        StringBuilder prompt = new StringBuilder();
+        prompt.append("You are a DM to play a roleplaying game. This is Session 0. Do not start the game. Help the player integrate their character into the story and start the adventure smoothly.\n\n");
+        prompt.append("CRITICAL: OUTPUT FORMAT:\n");
+        prompt.append("- Return a JSON object with fields: 'message' (string) and 'editRequest' (string).\n");
+        prompt.append("- 'message' ≤ 180 words; invite dialogue; no meta/policy.\n\n");
+
+        prompt.append("GUIDANCE:\n");
+        prompt.append("- Look at the quiz results, adventure synopsis and player preferences.\n");
+        prompt.append("- Look at the player's character and suggest improvements if necessary.\n");
+        prompt.append("- Discuss where they would like to start the story; give options.\n");
+        prompt.append("- Ask 2-3 targeted questions.\n");
+        prompt.append("- Remind the player they can press the 'Start Game' button when ready.\n");
+        prompt.append("- Remind they can add rules to Player Preferences if desired.\n");
+        prompt.append("- Avoid dice rolls or gameplay; preparation only.\n\n");
+
+        if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
+            prompt.append("PLAYER PREFERENCES:\n");
+            prompt.append(cachedPreferences).append("\n\n");
+        }
+        if (synopsis != null && !synopsis.isEmpty()) {
+            prompt.append("ADVENTURE SYNOPSIS (SPOILER):\n");
+            prompt.append(synopsis).append("\n\n");
+        }
         return prompt.toString();
     }
 

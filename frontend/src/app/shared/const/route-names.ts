@@ -2,5 +2,6 @@ export enum RouteNames {
   campaign = 'campaign',
   startJourney = 'start-journey',
   selectCharacter = 'select-character',
-  sessionZeroQuiz = 'session-zero/quiz'
+  sessionZeroQuiz = 'session-zero/quiz',
+  sessionZeroChat = 'session-zero/chat'
 }

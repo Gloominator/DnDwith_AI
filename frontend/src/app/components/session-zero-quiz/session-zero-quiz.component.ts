@@ -205,8 +205,9 @@ export class SessionZeroQuizComponent {
     const current = this.prefs.getPreferences() || '';
     const updated = this.replaceOrAppendBlock(current, block);
     this.prefs.setPreferences(updated);
-    // Navigate to character creation/chat
-    void this.router.navigate([RouteNames.campaign]);
+    try { sessionStorage.setItem('SESSION0_QUIZ_BLOCK', block); } catch {}
+    // Navigate to Session 0 chat
+    void this.router.navigate([RouteNames.sessionZeroChat]);
   }
 
   skipAll(): void {
@@ -215,7 +216,8 @@ export class SessionZeroQuizComponent {
     const current = this.prefs.getPreferences() || '';
     const updated = this.replaceOrAppendBlock(current, block);
     this.prefs.setPreferences(updated);
-    void this.router.navigate([RouteNames.campaign]);
+    try { sessionStorage.setItem('SESSION0_QUIZ_BLOCK', block); } catch {}
+    void this.router.navigate([RouteNames.sessionZeroChat]);
   }
 
   private buildPreferencesBlock(skip: boolean = false): string {

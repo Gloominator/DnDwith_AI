@@ -55,6 +55,35 @@ export class ChatService {
     );
   }
 
+  // Session 0 chat API
+  sendSessionZero(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string }): Observable<ChatMessage> {
+    const body: any = {
+      messages,
+      sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
+    };
+    const currentCard = this.playerState.playerCard$();
+    if (currentCard) {
+      try { body.currentPlayerCard = JSON.stringify(currentCard); } catch {}
+    }
+    if (options?.preferencesUpdated === true) {
+      body.preferencesUpdated = true;
+      body.preferences = options.preferences ?? '';
+    }
+    if (options?.synopsisUpdated === true) {
+      body.synopsisUpdated = true;
+      body.synopsis = options.synopsis ?? '';
+    }
+    return this.http.post<ChatMessage>(`${this.apiUrl}/session0/chat`, body).pipe(
+      map(response => ({ ...response, role: response.role || 'assistant' })),
+      catchError(this.handleError)
+    );
+  }
+
+  completeSessionZero(): Observable<{ success?: boolean }>{
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    return this.http.post<{ success?: boolean }>(`${this.apiUrl}/session0/complete`, { sessionId });
+  }
+
   getSummarize(messages: ChatMessage[]): Observable<ChatMessage> {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
     return this.http.post<ChatMessage>(`${this.apiUrl}/summarize`, { messages, sessionId }).pipe(
