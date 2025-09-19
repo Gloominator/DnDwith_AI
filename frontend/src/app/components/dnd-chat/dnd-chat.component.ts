@@ -770,7 +770,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           return this.resolveGenerateSummeryObservble(count, result);
         }),
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isLoading.set(false))
+        finalize(() => {
+          this.isLoading.set(false);
+          // After showing the first Narrative reply, normalize URL to /campaign
+          try { void this.router.navigate([RouteNames.campaign], { replaceUrl: true }); } catch {}
+        })
       )
       .subscribe();
   }
@@ -1287,8 +1291,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         this.pushMessage({ role: 'user', content: kickoff });
         this.saveMessageToHistory(JSON.stringify(this.messages));
         this.sendKickoffAfterSessionZero(kickoff);
-        // Normalize URL to campaign route; transcript already persisted
-        try { void this.router.navigate([RouteNames.campaign], { replaceUrl: true }); } catch {}
       });
   }
 }
