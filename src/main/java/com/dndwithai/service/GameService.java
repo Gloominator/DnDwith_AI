@@ -99,12 +99,7 @@ public class GameService {
                 var result = objectMapper.createObjectNode();
                 result.put("message", messageOut);
                 result.putNull("playerCard");
-                String combined = objectMapper.writeValueAsString(result);
-                String sanitized = responseSanitizer.sanitize(combined, sessionId);
-                objectMapper.readTree(sanitized);
-                boolean isSessionZeroLocal = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
-                dumpSanitizedResponse(sessionId, isSessionZeroLocal ? "session0" : "chat", sanitized);
-                return sanitized;
+                return sanitizeValidateAndDump(sessionId, isSessionZero, objectMapper.writeValueAsString(result), "chat");
             }
 
             // Editor call with client-provided currentPlayerCard (source of truth for now)
@@ -167,24 +162,16 @@ public class GameService {
                         var repairedNode = objectMapper.readTree(repaired);
                         var merged = mergeDeltaOnly(baseResult, repairedNode);
                         String finalCombined = objectMapper.writeValueAsString(merged);
-                        String finalSanitized = responseSanitizer.sanitize(finalCombined, sessionId);
-                        objectMapper.readTree(finalSanitized);
-                        boolean isSessionZeroLocal = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
-                        dumpSanitizedResponse(sessionId, isSessionZeroLocal ? "session0" : "chat", finalSanitized);
-                        return finalSanitized;
+                        return sanitizeValidateAndDump(sessionId, isSessionZero, finalCombined, "chat");
                     } catch (JsonProcessingException ignore) {
                         log.error("Repair agent returned invalid JSON; salvaging deltas and warning");
                         // Attempt to salvage from repaired string as delta-only, else just warn
                         String salvaged = trySalvageDeltaAndWarn(messageOut, baseResult, repaired, sessionId);
-                        boolean isSessionZeroLocal2 = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
-                        dumpSanitizedResponse(sessionId, isSessionZeroLocal2 ? "session0" : "chat", salvaged);
-                        return salvaged;
+                        return dumpAndReturn(sessionId, isSessionZero, salvaged, "chat");
                     }
                 }
 
-                boolean isSessionZeroLocal3 = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
-                dumpSanitizedResponse(sessionId, isSessionZeroLocal3 ? "session0" : "chat", baseSanitized);
-                return baseSanitized;
+                return dumpAndReturn(sessionId, isSessionZero, baseSanitized, "chat");
             } catch (JsonProcessingException jsonEx) {
                 log.error("Editor JSON validation failed", jsonEx);
                 log.error("Fixed editor response that failed validation: {}", editorFixed);
@@ -201,16 +188,13 @@ public class GameService {
                     String sanitized = responseSanitizer.sanitize(combined, sessionId);
                     objectMapper.readTree(sanitized);
                     log.info("Editor JSON successfully repaired by AI repair pass");
-                    boolean isSessionZeroLocal4 = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
-                    dumpSanitizedResponse(sessionId, isSessionZeroLocal4 ? "session0" : "chat", sanitized);
-                    return sanitized;
+                    return dumpAndReturn(sessionId, isSessionZero, sanitized, "chat");
                 } catch (JsonProcessingException secondEx) {
                     log.error("AI repair pass failed to produce valid editor JSON", secondEx);
                     // Return message + warning if editor failed entirely
                     String minimal = String.format("{\n\"message\": %s,\n\"playerCard\": null\n}", objectMapper.writeValueAsString(appendWarning(messageOut)));
                     String sanitized = responseSanitizer.sanitize(minimal, sessionId);
-                    dumpSanitizedResponse(sessionId, "chat", sanitized);
-                    return sanitized;
+                    return dumpAndReturn(sessionId, isSessionZero, sanitized, "chat");
                 }
             }
             
@@ -225,37 +209,15 @@ public class GameService {
     }
 
     private void dumpEditorRequest(String sessionId, String editRequestText) {
-        try {
-            String dirName = "logs";
-            Path dir = Paths.get(dirName);
-            if (!Files.exists(dir)) {
-                Files.createDirectories(dir);
-            }
-            String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-            String fileName = String.format("editor_request_%s_%s.txt", sessionId, ts);
-            Path out = dir.resolve(fileName);
-            Files.writeString(out, editRequestText == null ? "" : editRequestText);
-            log.info("Dumped editor request to {} ({} chars)", out.toAbsolutePath(), editRequestText == null ? 0 : editRequestText.length());
-        } catch (Exception e) {
-            log.warn("Failed to dump editor request: {}", e.toString());
-        }
+        String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+        String fileName = String.format("editor_request_%s_%s.txt", sessionId, ts);
+        writeDumpFile("editor request", fileName, editRequestText);
     }
 
     private void dumpEditorResponse(String sessionId, String editorJson) {
-        try {
-            String dirName = "logs";
-            Path dir = Paths.get(dirName);
-            if (!Files.exists(dir)) {
-                Files.createDirectories(dir);
-            }
-            String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-            String fileName = String.format("editor_response_%s_%s.json", sessionId, ts);
-            Path out = dir.resolve(fileName);
-            Files.writeString(out, editorJson == null ? "" : editorJson);
-            log.info("Dumped editor response to {} ({} chars)", out.toAbsolutePath(), editorJson == null ? 0 : editorJson.length());
-        } catch (Exception e) {
-            log.warn("Failed to dump editor response: {}", e.toString());
-        }
+        String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+        String fileName = String.format("editor_response_%s_%s.json", sessionId, ts);
+        writeDumpFile("editor response", fileName, editorJson);
     }
     
     public void markSessionZeroCompleted(String sessionId) {
@@ -267,20 +229,23 @@ public class GameService {
     // Removed deprecated callSessionZeroAgent()
 
     private void dumpSanitizedResponse(String sessionId, String kind, String json) {
+        String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+        String safeKind = kind == null || kind.isBlank() ? "general" : kind.toLowerCase();
+        String fileName = String.format("sanitized_response_%s_%s_%s.json", safeKind, sessionId, ts);
+        writeDumpFile("sanitized " + safeKind + " response", fileName, json);
+    }
+
+    private void writeDumpFile(String label, String fileName, String content) {
         try {
-            String dirName = "logs";
-            Path dir = Paths.get(dirName);
+            Path dir = Paths.get("logs");
             if (!Files.exists(dir)) {
                 Files.createDirectories(dir);
             }
-            String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-            String safeKind = kind == null || kind.isBlank() ? "general" : kind.toLowerCase();
-            String fileName = String.format("sanitized_response_%s_%s_%s.json", safeKind, sessionId, ts);
             Path out = dir.resolve(fileName);
-            Files.writeString(out, json == null ? "" : json);
-            log.info("Dumped sanitized {} response to {} ({} chars)", safeKind, out.toAbsolutePath(), json == null ? 0 : json.length());
+            Files.writeString(out, content == null ? "" : content);
+            log.info("Dumped {} to {} ({} chars)", label, out.toAbsolutePath(), content == null ? 0 : content.length());
         } catch (Exception e) {
-            log.warn("Failed to dump sanitized response: {}", e.toString());
+            log.warn("Failed to dump {}: {}", label, e.toString());
         }
     }
     
@@ -304,8 +269,7 @@ public class GameService {
             try {
                 objectMapper.readTree(sanitized); // Validate JSON
                 log.debug("Summary JSON validation successful");
-                dumpSanitizedResponse(sessionId, "summary", sanitized);
-                return sanitized;
+                return dumpAndReturn(sessionId, false, sanitized, "summary");
             } catch (JsonProcessingException jsonEx) {
                 log.error("Summary JSON validation failed even after attempted fix", jsonEx);
                 log.error("Fixed summary response that failed validation: {}", fixedResponse);
@@ -316,8 +280,7 @@ public class GameService {
                     repaired = responseSanitizer.sanitize(repaired, sessionId);
                     objectMapper.readTree(repaired);
                     log.info("Summary JSON successfully repaired by AI repair pass");
-                    dumpSanitizedResponse(sessionId, "summary", repaired);
-                    return repaired;
+                    return dumpAndReturn(sessionId, false, repaired, "summary");
                 } catch (JsonProcessingException secondEx) {
                     log.error("AI repair pass failed to produce valid summary JSON", secondEx);
                     throw secondEx;
@@ -414,18 +377,8 @@ public class GameService {
             }
         }
         
-        // Strip stray leading/trailing single backticks around JSON (e.g., `{"a":1}`)
-        if ((trimmed.startsWith("`") && !trimmed.startsWith("```")) || trimmed.endsWith("`")) {
-            log.info("Detected stray backticks, stripping from ends...");
-            int start = 0;
-            while (start < trimmed.length() && trimmed.charAt(start) == '`') start++;
-            int end = trimmed.length() - 1;
-            while (end >= start && trimmed.charAt(end) == '`') end--;
-            if (end >= start) {
-                trimmed = trimmed.substring(start, end + 1).trim();
-                log.info("Removed stray backticks, new length: {}", trimmed.length());
-            }
-        }
+        // Normalize stray backticks using shared helper
+        trimmed = normalizeQuotesAndBackticks(trimmed);
         
         // Fix common issue where Gemini adds extra quotes and braces at the end
         // We should only fix VERY specific patterns and leave most JSON untouched
@@ -586,10 +539,7 @@ public class GameService {
         int position = 0;
         for (char c : partialJson.toCharArray()) {
             position++;
-            if (c == '"' && prev != '\\') {
-                // toggle handled implicitly by checking prev; no external consumption of flag
-                // Avoid maintaining unused inString variable flagged by linter
-            } else {
+            if (!(c == '"' && prev != '\\')) {
                 if (c == '{') braceCount++;
                 else if (c == '}') {
                     braceCount--;
@@ -895,5 +845,17 @@ public class GameService {
 
     private static String cutFromEnd(String s, int n) {
         return s.length() >= n ? s.substring(0, s.length() - n) : "";
+    }
+
+    private String sanitizeValidateAndDump(String sessionId, boolean isSessionZero, String combinedJson, String kind) throws JsonProcessingException {
+        String sanitized = responseSanitizer.sanitize(combinedJson, sessionId);
+        objectMapper.readTree(sanitized);
+        dumpSanitizedResponse(sessionId, isSessionZero ? "session0" : kind, sanitized);
+        return sanitized;
+    }
+
+    private String dumpAndReturn(String sessionId, boolean isSessionZero, String json, String kind) {
+        dumpSanitizedResponse(sessionId, isSessionZero ? "session0" : kind, json);
+        return json;
     }
 }

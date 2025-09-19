@@ -1214,12 +1214,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       this.saveMessageToHistory(JSON.stringify(this.messages));
       const messages: ChatMessage[] = [{ role: 'user', content }];
       this.isLoading.set(true);
-    // On first Session 0 turn, also send any dirty preferences/synopsis
+    // On first Session 0 turn, send preferences if changed AND always send synopsis (hard guarantee)
     const prefsPayload = this.preferencesService.consumeDirtyPayload();
-    const synopsisPayload = this.synopsisService.consumeDirtyPayload();
     const merged: any = { };
     if (prefsPayload) Object.assign(merged, prefsPayload);
-    if (synopsisPayload) Object.assign(merged, synopsisPayload);
+    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 60000).trim();
+    if (synopsis) {
+      merged.synopsisUpdated = true;
+      merged.synopsis = synopsis;
+    }
     this.chatService.sendSessionZero(messages, (Object.keys(merged).length ? merged : undefined))
         .pipe(
           tap(result => this.parseMessage(result)),

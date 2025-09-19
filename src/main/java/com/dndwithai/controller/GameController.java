@@ -4,6 +4,7 @@ import com.dndwithai.model.ChatMessage;
 import com.dndwithai.model.request.ChatRequest;
 import com.dndwithai.model.request.SummarizeRequest;
 import com.dndwithai.service.TokenUsageService;
+import com.dndwithai.service.OnboardingService;
 import com.dndwithai.service.GameService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +20,7 @@ public class GameController {
     
     private final GameService gameService;
     private final TokenUsageService tokenUsageService;
+    private final OnboardingService onboardingService;
     
     @PostMapping("/chat")
     public ResponseEntity<ChatMessage> chat(@RequestBody ChatRequest request) {
@@ -47,6 +49,8 @@ public class GameController {
     public ResponseEntity<?> completeSessionZero(@RequestBody Map<String, String> body) {
         String sessionId = body == null ? null : body.get("sessionId");
         gameService.markSessionZeroCompleted(sessionId);
+        // Also mark onboarding as completed so Narrative agent stops character creation prompts
+        onboardingService.markOnboardingCompleted(sessionId);
         return ResponseEntity.ok(Map.of("success", true));
     }
     
