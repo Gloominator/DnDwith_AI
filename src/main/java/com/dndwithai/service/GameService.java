@@ -25,7 +25,6 @@ public class GameService {
     private final AIService aiService;
     private final ObjectMapper objectMapper;
     private final ResponseSanitizer responseSanitizer;
-    private final OnboardingService onboardingService;
     private static final int MAX_PREFERENCES_LEN = 60_000; // shared cap per tab
     private static final int MAX_SYNOPSIS_LEN = 60_000; // shared cap per tab
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
@@ -70,7 +69,7 @@ public class GameService {
             boolean isSessionZero = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
             // DM agent (schema-enforced) or Session 0 agent
             String narrativeJson = isSessionZero
-                    ? aiService.callSessionZeroAI(sessionId, messages, cachedPreferences, cachedSynopsis)
+                    ? aiService.callSessionZeroAI(sessionId, messages, cachedPreferences, cachedSynopsis, request.getCurrentPlayerCard())
                     : aiService.callNarrativeAI(sessionId, messages, cachedPreferences, cachedSynopsis);
             log.debug("Narrative response: {}", narrativeJson);
 
@@ -122,7 +121,7 @@ public class GameService {
                     ? java.util.Collections.emptyList()
                     : messages.stream()
                         .filter(m -> m != null && m.getRole() != null && !"system".equalsIgnoreCase(m.getRole().trim()))
-                        .collect(java.util.stream.Collectors.toList());
+                        .toList();
             List<ChatMessage> last3 = nonSystem.size() > 3 ? nonSystem.subList(nonSystem.size() - 3, nonSystem.size()) : nonSystem;
             StringBuilder contextBuilder = new StringBuilder();
             contextBuilder.append("Recent messages (last 3):\n");
@@ -147,29 +146,17 @@ public class GameService {
                 var editorNode = objectMapper.readTree(editorFixed);
                 var playerCardNode = editorNode.get("playerCard");
                 var playerCardDeltaNode = editorNode.get("playerCardDelta");
-
-                var baseResult = objectMapper.createObjectNode();
-                baseResult.put("message", messageOut);
-                if (playerCardNode == null || playerCardNode.isNull()) {
-                    baseResult.putNull("playerCard");
-                } else {
-                    baseResult.set("playerCard", playerCardNode);
-                }
-                if (playerCardDeltaNode != null && !playerCardDeltaNode.isNull()) {
-                    baseResult.set("playerCardDelta", playerCardDeltaNode);
-                } else {
-                    baseResult.putNull("playerCardDelta");
-                }
+                var baseResult = buildResultNode(messageOut, playerCardNode, playerCardDeltaNode);
                 String baseCombined = objectMapper.writeValueAsString(baseResult);
                 String baseSanitized = responseSanitizer.sanitize(baseCombined, sessionId);
                 objectMapper.readTree(baseSanitized); // validate
 
-                if (degraded || isShittyEditorPayload(editorJson, editorFixed, baseResult)) {
+                if (degraded || isShittyEditorPayload(editorFixed, baseResult)) {
                     log.warn("Editor JSON appears degraded; applying salvage and invoking delta-only repair (temp=0)");
                     // Split into applied portion and broken tail
                     SplitParts parts = splitAppliedAndBroken(editorJson);
-                    String appliedPortion = parts.appliedJson;
-                    String brokenTail = parts.brokenTail;
+                    String appliedPortion = parts.appliedJson();
+                    String brokenTail = parts.brokenTail();
                     if (appliedPortion == null || appliedPortion.isBlank()) {
                         appliedPortion = baseCombined; // fallback to already parsed base
                     }
@@ -209,18 +196,7 @@ public class GameService {
                     var playerCardNode = repairedNode.get("playerCard");
                     var playerCardDeltaNode = repairedNode.get("playerCardDelta");
 
-                    var result = objectMapper.createObjectNode();
-                    result.put("message", messageOut);
-                    if (playerCardNode == null || playerCardNode.isNull()) {
-                        result.putNull("playerCard");
-                    } else {
-                        result.set("playerCard", playerCardNode);
-                    }
-                    if (playerCardDeltaNode != null && !playerCardDeltaNode.isNull()) {
-                        result.set("playerCardDelta", playerCardDeltaNode);
-                    } else {
-                        result.putNull("playerCardDelta");
-                    }
+                    var result = buildResultNode(messageOut, playerCardNode, playerCardDeltaNode);
                     String combined = objectMapper.writeValueAsString(result);
                     String sanitized = responseSanitizer.sanitize(combined, sessionId);
                     objectMapper.readTree(sanitized);
@@ -288,10 +264,7 @@ public class GameService {
         log.info("Marked Session 0 as completed for session {}", sessionId);
     }
 
-    private String callSessionZeroAgent(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis) {
-        // Deprecated: replaced by AIService.callSessionZeroAI; keep for compatibility if referenced
-        return aiService.callSessionZeroAI(sessionId, messages, cachedPreferences, synopsis);
-    }
+    // Removed deprecated callSessionZeroAgent()
 
     private void dumpSanitizedResponse(String sessionId, String kind, String json) {
         try {
@@ -461,25 +434,25 @@ public class GameService {
         // Pattern 1: ...}}"} -> ...}} (extra quote and brace after double closing braces)
         if (fixed.length() > 4 && 
             fixed.endsWith("\"}") && 
-            fixed.charAt(fixed.length() - 3) == '}' && 
-            fixed.charAt(fixed.length() - 4) == '}') {
+            charFromEndIs(fixed, 3, '}') && 
+            charFromEndIs(fixed, 4, '}')) {
             
-            fixed = fixed.substring(0, fixed.length() - 2);
+            fixed = cutFromEnd(fixed, 2);
             log.info("Fixed JSON ending: removed extra quote and brace after double closing");
         }
         // Pattern 2: ...}"}}  -> ...}} (quote between closing braces)
         else if (fixed.length() > 4 && 
             fixed.endsWith("}") && 
-            fixed.charAt(fixed.length() - 2) == '}' &&
-            fixed.charAt(fixed.length() - 3) == '"' &&
-            fixed.charAt(fixed.length() - 4) == '}') {
+            charFromEndIs(fixed, 2, '}') &&
+            charFromEndIs(fixed, 3, '"') &&
+            charFromEndIs(fixed, 4, '}')) {
             
-            fixed = fixed.substring(0, fixed.length() - 3) + "}}";
+            fixed = cutFromEnd(fixed, 3) + "}}";
             log.info("Fixed JSON ending: removed quote between closing braces");
         }
         // Pattern 3: ...}}"} -> ...}} (single quote after proper closing, but no double brace before)
-        else if (fixed.length() > 3 && fixed.endsWith("\"}") && fixed.charAt(fixed.length() - 3) == '}') {
-            fixed = fixed.substring(0, fixed.length() - 2) + "}";
+        else if (fixed.length() > 3 && fixed.endsWith("\"}") && charFromEndIs(fixed, 3, '}')) {
+            fixed = cutFromEnd(fixed, 2) + "}";
             log.info("Fixed JSON ending: removed extra quote after closing brace");
         }
         
@@ -551,7 +524,7 @@ public class GameService {
         if (edit == null) return null;
         String out = edit;
         // Replace smart quotes with plain quotes
-        out = out.replace('\u201C', '"').replace('\u201D', '"').replace('\u2018', '\'').replace('\u2019', '\'');
+        out = out.replace('“', '"').replace('”', '"').replace('‘', '\'').replace('’', '\'');
         // If the string appears to contain a JSON or object literal, strip braces/brackets to plain text cues
         if (out.contains("{") || out.contains("[") || out.contains("}") || out.contains("]")) {
             // Replace braces/brackets with parentheses to avoid breaking JSON contexts downstream
@@ -566,7 +539,6 @@ public class GameService {
         // Work backwards to find the last complete field or value
         int braceCount = 0;
         int lastComma = -1;
-        int lastCompleteField = -1;
         
         for (int i = 0; i < json.length(); i++) {
             char c = json.charAt(i);
@@ -589,7 +561,6 @@ public class GameService {
         int lastQuote = json.lastIndexOf("\"");
         if (lastQuote > 0) {
             // Find the matching opening quote
-            boolean inString = false;
             for (int i = lastQuote - 1; i >= 0; i--) {
                 if (json.charAt(i) == '"' && (i == 0 || json.charAt(i-1) != '\\')) {
                     // Check if this looks like a complete field: value pair
@@ -597,7 +568,6 @@ public class GameService {
                     if (segment.contains(":")) {
                         return lastQuote + 1;
                     }
-                    lastQuote = i;
                     break;
                 }
             }
@@ -610,7 +580,6 @@ public class GameService {
         // Count open braces and brackets to close them properly
         int braceCount = 0;
         int bracketCount = 0;
-        boolean inString = false;
         char prev = 0;
         
         // Track the position for detailed error analysis
@@ -618,8 +587,9 @@ public class GameService {
         for (char c : partialJson.toCharArray()) {
             position++;
             if (c == '"' && prev != '\\') {
-                inString = !inString;
-            } else if (!inString) {
+                // toggle handled implicitly by checking prev; no external consumption of flag
+                // Avoid maintaining unused inString variable flagged by linter
+            } else {
                 if (c == '{') braceCount++;
                 else if (c == '}') {
                     braceCount--;
@@ -645,7 +615,7 @@ public class GameService {
         StringBuilder result = new StringBuilder(partialJson);
         
         // If we're in the middle of a string, close it
-        if (inString) {
+        if (prev == '"') {
             result.append("\"");
             log.info("Closed unclosed string");
         }
@@ -750,7 +720,7 @@ public class GameService {
         return fixed.toString();
     }
 
-    private static final class SplitParts { final String appliedJson; final String brokenTail; SplitParts(String a, String b){ this.appliedJson=a; this.brokenTail=b; } }
+    private record SplitParts(String appliedJson, String brokenTail) {}
 
     private SplitParts splitAppliedAndBroken(String raw) {
         if (raw == null || raw.isBlank()) return new SplitParts("{\n\"playerCard\": null, \n\"playerCardDelta\": null\n}", "");
@@ -806,7 +776,7 @@ public class GameService {
 
     private void mergeArrayAppend(com.fasterxml.jackson.databind.node.ObjectNode baseDelta, com.fasterxml.jackson.databind.JsonNode deltaDelta, String field) {
         var add = deltaDelta.get(field);
-        if (add == null || add.isNull() || !add.isArray() || add.size() == 0) return;
+        if (add == null || add.isNull() || !add.isArray() || add.isEmpty()) return;
         var baseArr = baseDelta.get(field);
         if (baseArr == null || baseArr.isNull() || !baseArr.isArray()) {
             baseDelta.set(field, add);
@@ -837,11 +807,10 @@ public class GameService {
         // If we had to shrink by more than 20%, likely truncated
         if (fixLen < origLen * 0.8) return true;
         // If fixed contains our truncation/closure hints
-        if (fixed.contains("JSON structure repair completed") || fixed.contains("Response was truncated")) return true;
-        return false;
+        return fixed.contains("JSON structure repair completed") || fixed.contains("Response was truncated");
     }
 
-    private boolean isShittyEditorPayload(String raw, String fixed, com.fasterxml.jackson.databind.node.ObjectNode combinedResult) {
+    private boolean isShittyEditorPayload(String fixed, com.fasterxml.jackson.databind.node.ObjectNode combinedResult) {
         try {
             // Require at least one of playerCard or playerCardDelta keys present (may be null)
             boolean hasPlayer = combinedResult.has("playerCard");
@@ -849,10 +818,7 @@ public class GameService {
             if (!hasPlayer && !hasDelta) return true;
 
             // Look for obviously cut arrays/objects
-            if (fixed != null && (fixed.endsWith(",") || fixed.contains("\"lootUpsert\":[{") && !fixed.contains("}]"))) {
-                return true;
-            }
-            return false;
+            return fixed != null && (fixed.endsWith(",") || (fixed.contains("\"lootUpsert\":[{") && !fixed.contains("}]")));
         } catch (Exception e) {
             return true;
         }
@@ -902,5 +868,32 @@ public class GameService {
         } catch (Exception e) {
             return "\"" + (s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\"")) + "\"";
         }
+    }
+
+    private com.fasterxml.jackson.databind.node.ObjectNode buildResultNode(String messageOut,
+                                                                          com.fasterxml.jackson.databind.JsonNode playerCardNode,
+                                                                          com.fasterxml.jackson.databind.JsonNode playerCardDeltaNode) {
+        var result = objectMapper.createObjectNode();
+        result.put("message", messageOut);
+        if (playerCardNode == null || playerCardNode.isNull()) {
+            result.putNull("playerCard");
+        } else {
+            result.set("playerCard", playerCardNode);
+        }
+        if (playerCardDeltaNode != null && !playerCardDeltaNode.isNull()) {
+            result.set("playerCardDelta", playerCardDeltaNode);
+        } else {
+            result.putNull("playerCardDelta");
+        }
+        return result;
+    }
+
+    private static boolean charFromEndIs(String s, int fromEnd, char ch) {
+        int idx = s.length() - fromEnd;
+        return idx >= 0 && s.charAt(idx) == ch;
+    }
+
+    private static String cutFromEnd(String s, int n) {
+        return s.length() >= n ? s.substring(0, s.length() - n) : "";
     }
 }

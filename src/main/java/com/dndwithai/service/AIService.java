@@ -129,10 +129,10 @@ public class AIService {
         }
     }
 
-    public String callSessionZeroAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis) {
+    public String callSessionZeroAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis, String currentPlayerCardJson) {
         try {
             String systemPrompt = buildSessionZeroSystemPrompt(cachedPreferences, synopsis);
-            String userPrompt = buildNarrativeUserPrompt(messages, synopsis);
+            String userPrompt = buildSessionZeroUserPrompt(messages, currentPlayerCardJson);
 
             // Try EXPLICIT cache first (composite: Session 0 guide + preferences)
             try {
@@ -520,6 +520,19 @@ public class AIService {
             prompt.append(synopsis).append("\n\n");
         }
         return prompt.toString();
+    }
+
+    private String buildSessionZeroUserPrompt(List<ChatMessage> messages, String currentPlayerCardJson) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("CURRENT PLAYER CARD (JSON):\n");
+        sb.append(currentPlayerCardJson == null || currentPlayerCardJson.isBlank() ? "{}" : currentPlayerCardJson).append("\n---\n");
+        sb.append("Recent messages:\n");
+        int maxMessages = 8;
+        List<ChatMessage> recent = messages.size() > maxMessages ? messages.subList(messages.size() - maxMessages, messages.size()) : messages;
+        for (ChatMessage m : recent) {
+            sb.append(m.getRole()).append(": ").append(m.getContent()).append("\n");
+        }
+        return sb.toString();
     }
 
     // Short version of the FE TASK_NEW_CAMPAIGN block
