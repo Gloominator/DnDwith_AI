@@ -738,6 +738,43 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       .subscribe();
   }
 
+  private sendKickoffAfterSessionZero(kickoff: string): void {
+    // Ensure pending stat changes are committed before serializing state
+    this.pendingStats.acceptAll();
+
+    this.isLoading.set(true);
+
+    const userPrompt = `
+      Player current playerCard state -> ${JSON.stringify(this.playerCard())}
+      ---
+      **Game Context (History):**
+      ${JSON.stringify(this.buildOutgoingHistory())}
+      ---
+      Kickoff: ${kickoff}
+      Previous summery: ${this.campaignSummary()}
+    `;
+
+    const messages: ChatMessage[] = [{ role: 'user', content: userPrompt }];
+
+    const prefsPayload = this.preferencesService.consumeDirtyPayload();
+    const synopsisPayload = this.synopsisService.consumeDirtyPayload();
+    const merged: any = { };
+    if (prefsPayload) Object.assign(merged, prefsPayload);
+    if (synopsisPayload) Object.assign(merged, synopsisPayload);
+
+    this.chatService.sendMessage(messages, (Object.keys(merged).length ? merged : undefined))
+      .pipe(
+        tap(result => this.parseMessage(result)),
+        switchMap(result => {
+          const count = this.messages?.length ?? 0;
+          return this.resolveGenerateSummeryObservble(count, result);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isLoading.set(false))
+      )
+      .subscribe();
+  }
+
   private resolveGenerateSummeryObservble(count: number, result: ChatMessage): Observable<ChatMessage> {
     // Suppress summarize during onboarding and Session 0
     if (!this.onboardingCompleted() || this.sessionZeroMode()) return of(result);
@@ -1234,14 +1271,24 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   startGameFromSessionZero(): void {
-    const sure = confirm('Are you sure you want to start the game now? You can still ask questions later, but Session 0 chat will be cleared.');
+    const sure = confirm('Start the game now? Session 0 chat will remain visible and we will switch to the normal game.');
     if (!sure) return;
     this.chatService.completeSessionZero()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        this.messages = [];
-        try { this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION0_HISTORY, JSON.stringify(this.messages)); } catch {}
-        void this.router.navigate([RouteNames.campaign]);
+        // Reflect onboarding completed immediately in UI
+        this.onboardingCompleteState.set(true);
+        // Switch to normal campaign mode (Narrative + Editor agents)
+        this.sessionZeroMode.set(false);
+        // Persist current transcript into campaign history without erasing Session 0 history
+        this.saveMessageToHistory(JSON.stringify(this.messages));
+        // Append a visible kickoff message and send a normal turn to the Narrative agent
+        const kickoff = "Session 0 is complete. Let's start the game now. Please begin the opening scene.";
+        this.pushMessage({ role: 'user', content: kickoff });
+        this.saveMessageToHistory(JSON.stringify(this.messages));
+        this.sendKickoffAfterSessionZero(kickoff);
+        // Normalize URL to campaign route; transcript already persisted
+        try { void this.router.navigate([RouteNames.campaign], { replaceUrl: true }); } catch {}
       });
   }
 }
