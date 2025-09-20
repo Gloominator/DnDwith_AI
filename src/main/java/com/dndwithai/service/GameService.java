@@ -252,34 +252,62 @@ public class GameService {
     public String generateSummary(String sessionId, List<ChatMessage> messages) {
         try {
             log.info("Generating summary for {} messages", messages.size());
-            
+            log.debug("Session ID for summary: {}", sessionId);
+            log.debug("First message role/content: {}/{}", messages.get(0).getRole(), messages.get(0).getContent().substring(0, Math.min(100, messages.get(0).getContent().length())));
+
             // Call AI service to generate summary
             String aiResponse = aiService.callSummarizeAI(sessionId, messages);
-            
+
             // Log response size for debugging (avoid dumping large payloads)
             log.debug("Summary AI response length: {}", aiResponse.length());
+            log.debug("Summary AI response preview: {}", aiResponse.substring(0, Math.min(200, aiResponse.length())));
             
+            // Check if AI response is already valid JSON before attempting fixes
+            String rawResponse = aiResponse;
+            log.info("Raw AI summary response: {}", rawResponse);
+
+            // Try to parse raw response first
+            try {
+                objectMapper.readTree(rawResponse);
+                log.info("Raw AI response is valid JSON, using as-is");
+                String sanitized = responseSanitizer.sanitize(rawResponse, sessionId);
+                log.info("Sanitized summary response: {}", sanitized);
+                return dumpAndReturn(sessionId, false, sanitized, "summary");
+            } catch (Exception rawParseEx) {
+                log.warn("Raw AI response is not valid JSON: {}", rawParseEx.getMessage());
+            }
+
             // Attempt the same JSON fixups we use for chat
             String fixedResponse = attemptJsonFix(aiResponse);
+            log.debug("Fixed summary response: {}", fixedResponse);
             String sanitized = responseSanitizer.sanitize(fixedResponse, sessionId);
+
+            log.debug("Sanitized summary response length: {}", sanitized.length());
+            log.debug("Sanitized summary response: {}", sanitized);
             
-            log.debug("Fixed summary response length: {}", sanitized.length());
-            
-            log.debug("Attempting to validate summary JSON...");
+            log.info("Attempting to validate summary JSON...");
             try {
                 objectMapper.readTree(sanitized); // Validate JSON
-                log.debug("Summary JSON validation successful");
+                log.info("Summary JSON validation successful");
+                log.info("Final summary response: {}", sanitized);
                 return dumpAndReturn(sessionId, false, sanitized, "summary");
             } catch (JsonProcessingException jsonEx) {
                 log.error("Summary JSON validation failed even after attempted fix", jsonEx);
                 log.error("Fixed summary response that failed validation: {}", fixedResponse);
                 
+                log.warn("Summary JSON validation failed, attempting AI repair...");
+                log.warn("Original error: {}", jsonEx.getMessage());
+                log.warn("Response that failed: {}", sanitized);
+
                 // Deterministic repair pass using AI at temperature 0
                 String repaired = aiService.callJsonRepair(fixedResponse, jsonEx.getMessage());
+                log.info("AI repair response: {}", repaired);
+
                 try {
                     repaired = responseSanitizer.sanitize(repaired, sessionId);
                     objectMapper.readTree(repaired);
                     log.info("Summary JSON successfully repaired by AI repair pass");
+                    log.info("Repaired summary response: {}", repaired);
                     return dumpAndReturn(sessionId, false, repaired, "summary");
                 } catch (JsonProcessingException secondEx) {
                     log.error("AI repair pass failed to produce valid summary JSON", secondEx);

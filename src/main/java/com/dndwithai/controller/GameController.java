@@ -56,8 +56,10 @@ public class GameController {
     
     @PostMapping("/summarize")
     public ResponseEntity<ChatMessage> summarize(@RequestBody SummarizeRequest request) {
+        log.info("Received summarize request for session: {}, messages: {}", request.getSessionId(), request.getMessages().size());
         String jsonResponse = gameService.generateSummary(request.getSessionId(), request.getMessages());
-        
+        log.info("Summary response length: {}", jsonResponse.length());
+
         ChatMessage response = new ChatMessage("assistant", jsonResponse);
         return ResponseEntity.ok(response);
     }

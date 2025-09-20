@@ -14,14 +14,14 @@ import {
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { delay, finalize, map, switchMap, take, tap } from 'rxjs/operators';
+import { delay, finalize, map, switchMap, take, tap, catchError } from 'rxjs/operators';
 import { ChatMessage, ChatService } from '../../api/chat.service';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerCardComponent } from '../player-card/player-card.component';
 import { ButtonDirective, ButtonIcon, ButtonLabel } from 'primeng/button';
 // Frontend prompt constants removed: backend is authoritative for system prompts
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { PlayerCard } from '../../shared/interfaces/player-card.interface';
 import { Tooltip } from 'primeng/tooltip';
 import { LoadingIndicatorComponent } from '../../shared/components/loading-indicator.component';
@@ -82,7 +82,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private rollBus = inject(RollRequestBusService);
   private saves = inject(SavedGamesService);
   // Debug switch to control console logging during investigation
-  private debug: boolean = false;
+  public debug: boolean = true;
 
   // Onboarding state cache
   private onboardingCompleteState: WritableSignal<boolean> = signal(true);
@@ -251,7 +251,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     root.addEventListener('click', (ev: Event) => {
       const el = (ev.target as HTMLElement)?.closest('.roll-token') as HTMLElement | null;
       if (!el) {
-        if (this.debug) console.log('[Chat] click: no .roll-token target');
+        // Roll click handler logs disabled to reduce console clutter
         return;
       }
       const cl = el.classList;
@@ -259,9 +259,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       const key = Array.from(cl).find(c => c.startsWith('key-'))?.replace('key-', '') || '';
       const modeCls = Array.from(cl).find(c => c.startsWith('mode-'))?.replace('mode-', '') || 'normal';
       const mode = (modeCls.toUpperCase() as RollMode) || 'NORMAL';
-      if (this.debug) console.log('[Chat] click on roll-token', { classes: Array.from(cl), kind, key, mode });
+      // Roll click handler logs disabled to reduce console clutter
       if (!kind || !key) {
-        if (this.debug) console.warn('[Chat] click: missing kind or key', { kind, key });
+        // Roll click handler logs disabled to reduce console clutter
         return;
       }
       if (kind === 'skill') this.rollBus.requestSkill(key, mode);
@@ -271,16 +271,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     root.addEventListener('contextmenu', (ev: Event) => {
       const el = (ev.target as HTMLElement)?.closest('.roll-token') as HTMLElement | null;
       if (!el) {
-        if (this.debug) console.log('[Chat] contextmenu: no .roll-token target');
+        // Roll context menu handler logs disabled to reduce console clutter
         return;
       }
       ev.preventDefault();
       const cl = el.classList;
       const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : '');
       const key = Array.from(cl).find(c => c.startsWith('key-'))?.replace('key-', '') || '';
-      if (this.debug) console.log('[Chat] contextmenu on roll-token', { classes: Array.from(cl), kind, key });
+      // Roll context menu handler logs disabled to reduce console clutter
       if (!kind || !key) {
-        if (this.debug) console.warn('[Chat] contextmenu: missing kind or key', { kind, key });
+        // Roll context menu handler logs disabled to reduce console clutter
         return;
       }
       this.pendingInlineRoll = { kind: kind as 'skill'|'ability', key };
@@ -298,7 +298,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.pendingInlineRoll = null;
     if (!req) return;
     const castMode = (mode || 'NORMAL') as RollMode;
-    if (this.debug) console.log('[Chat] onInlineRollMode', { req, mode: castMode });
+    // Roll mode handler logs disabled to reduce console clutter
     if (req.kind === 'skill') this.rollBus.requestSkill(req.key, castMode);
     else this.rollBus.requestAbility(req.key, castMode);
     this.confirmationService.close();
@@ -320,6 +320,31 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     };
     this.messages.push(newMessage);
     this.scrollToBottom();
+
+    // Check for summary trigger after every message is added
+    this.checkAndTriggerSummaryIfNeeded();
+  }
+
+  private checkAndTriggerSummaryIfNeeded(): void {
+    const count = this.messages.length;
+    console.log('[Summary Trigger] Checking summary trigger for message count:', count);
+
+    // Suppress summarize during onboarding and Session 0
+    if (!this.onboardingCompleted() || this.sessionZeroMode()) {
+      console.log('[Summary Trigger] Summary suppressed - not in game mode or onboarding not complete');
+      return;
+    }
+
+    const shouldTrigger = count !== 0 && (count - 1) % 10 === 0;
+    console.log('[Summary Trigger] Should trigger summary:', shouldTrigger, '(count-1) % 10 =', (count - 1) % 10);
+
+    if (shouldTrigger) {
+      console.log('[Summary Trigger] *** TRIGGERING SUMMARY *** for message count:', count);
+      const lastMessage = this.messages[this.messages.length - 1];
+      if (lastMessage) {
+        this.generateSummery(lastMessage).subscribe();
+      }
+    }
   }
 
   private scrollToBottom(): void {
@@ -575,7 +600,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const kindCls = kind === 'skill' ? 'kind-skill' : 'kind-ability';
     const keyCls = `key-${key}`; // keys are lowercase with underscores
     const modeCls = `mode-${mode.toLowerCase()}`;
-    if (this.debug) console.log('[Chat] renderToken', { kind, key, label, mode });
+    // Roll token rendering logs disabled to reduce console clutter
     return `<span class="roll-token ${kindCls} ${keyCls} ${modeCls}">${safe}</span>`;
   }
 
@@ -646,7 +671,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           Object.entries(keyMap).map(([k, v]) => [k.toLowerCase(), v])
         );
         const key = keyMapLower[skillNameNorm];
-        if (this.debug) console.log('[Chat] pair match', { matched: m[0], start, end, around, mode, rawSkillName, skillNameNorm, key });
+        // Roll token matching logs disabled to reduce console clutter
         if (!key) {
           if (this.debug) console.warn('[Chat] pair match: unknown skill key for', rawSkillName);
           continue;
@@ -668,7 +693,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         const mode = this.inferMode(around);
         const matchedSkill = (m[1] || '').toLowerCase();
         const key = skillsDictionary[matchedSkill] || '';
-        if (this.debug) console.log('[Chat] skill match', { matched: m[0], matchedSkill, start, end, mode, key });
+        // Roll token matching logs disabled to reduce console clutter
         if (!key) {
           if (this.debug) console.warn('[Chat] skill match: key not found for', matchedSkill);
           continue;
@@ -689,7 +714,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         const mode = this.inferMode(around);
         const raw = m[0].replace(/\s+(check|test|roll)$/i, '').toUpperCase();
         const key = Object.entries(abilities).find(([k, arr]) => arr.some(n => n.toUpperCase() === raw))?.[0] || '';
-        if (this.debug) console.log('[Chat] ability match', { matched: m[0], start, end, raw, mode, key });
+        // Roll token matching logs disabled to reduce console clutter
         if (!key) {
           if (this.debug) console.warn('[Chat] ability match: key not found for', raw);
           continue;
@@ -744,7 +769,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       **Game Context (History):**
       ${JSON.stringify(this.buildOutgoingHistory())}
       ---
-      Previous summery: ${this.campaignSummary()}
+      Previous summery: ${JSON.stringify(this.campaignSummary())}
     `;
 
     const messages: ChatMessage[] = [];
@@ -763,9 +788,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     send$
       .pipe(
-        tap(result => this.parseMessage(result)),
+        tap(result => {
+          console.log('[SendMessage] About to parse message. Current message count:', this.messages?.length ?? 0);
+          this.parseMessage(result);
+        }),
         switchMap(result => {
           const count = this.messages?.length ?? 0;
+          console.log('[SendMessage] Calling resolveGenerateSummeryObservble with count:', count, 'result role:', result.role);
           return this.resolveGenerateSummeryObservble(count, result);
         }),
         takeUntilDestroyed(this.destroyRef),
@@ -787,7 +816,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       ${JSON.stringify(this.buildOutgoingHistory())}
       ---
       Kickoff: ${kickoff}
-      Previous summery: ${this.campaignSummary()}
+      Previous summery: ${JSON.stringify(this.campaignSummary())}
     `;
 
     const messages: ChatMessage[] = [{ role: 'user', content: userPrompt }];
@@ -800,9 +829,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     this.chatService.sendMessage(messages, (Object.keys(merged).length ? merged : undefined))
       .pipe(
-        tap(result => this.parseMessage(result)),
+        tap(result => {
+          console.log('[SendKickoff] About to parse message. Current message count:', this.messages?.length ?? 0);
+          this.parseMessage(result);
+        }),
         switchMap(result => {
           const count = this.messages?.length ?? 0;
+          console.log('[SendKickoff] Calling resolveGenerateSummeryObservble with count:', count, 'result role:', result.role);
           return this.resolveGenerateSummeryObservble(count, result);
         }),
         takeUntilDestroyed(this.destroyRef),
@@ -817,20 +850,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private resolveGenerateSummeryObservble(count: number, result: ChatMessage): Observable<ChatMessage> {
+    console.log('[Summary Debug] === MESSAGE PROCESSING START (LEGACY) ===');
     console.log('[Summary Debug] Message count:', count, 'Session 0 mode:', this.sessionZeroMode(), 'Onboarding completed:', this.onboardingCompleted());
+    console.log('[Summary Debug] Current message role:', result.role, 'Total messages in array:', this.messages.length);
+    console.log('[Summary Debug] === MESSAGE PROCESSING END (LEGACY - SUMMARY NOW HANDLED IN checkAndTriggerSummaryIfNeeded) ===');
 
-    // Suppress summarize during onboarding and Session 0
-    if (!this.onboardingCompleted() || this.sessionZeroMode()) {
-      console.log('[Summary Debug] Summary suppressed - not in game mode or onboarding not complete');
-      return of(result);
-    }
-
-    const shouldTrigger = count !== 0 && (count - 1) % 10 === 0;
-    console.log('[Summary Debug] Should trigger summary:', shouldTrigger, '(count-1) % 10 =', (count - 1) % 10);
-
-    return shouldTrigger
-      ? this.generateSummery(result)
-      : of(result);
+    // Summary triggering is now handled in checkAndTriggerSummaryIfNeeded() after every message is added
+    // This method is kept for backward compatibility but no longer handles summary logic
+    return of(result);
   }
 
   private parseMessage(result: {content: string, role: string}): void {
@@ -845,10 +872,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       const jsonCandidate = this.extractFirstJsonObject(rawContent) ?? rawContent;
       const parsedAnswer = JSON.parse(jsonCandidate);
 
+      console.log('[ParseMessage] Adding message to array. Current count before push:', this.messages.length);
       this.pushMessage({
         content: parsedAnswer.message,
         role: result.role
       });
+      console.log('[ParseMessage] Message added to array. New count after push:', this.messages.length);
       this.saveMessageToHistory(JSON.stringify(this.messages));
       this.autoSaveSnapshot();
 
@@ -1190,16 +1219,33 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     });
   }
 
+  // Debug method to manually trigger summary generation for testing
+  testSummaryGeneration(): void {
+    if (this.debug) {
+      console.log('[Summary Test] Manually triggering summary generation...');
+      const currentMessage = this.messages[this.messages.length - 1];
+      if (currentMessage) {
+        this.generateSummery(currentMessage).subscribe({
+          next: () => console.log('[Summary Test] Manual summary generation completed'),
+          error: (error) => console.error('[Summary Test] Manual summary generation failed:', error)
+        });
+      }
+    }
+  }
+
   private generateSummery(message: ChatMessage): Observable<ChatMessage> {
+    console.log('[Summary Debug] === SUMMARY GENERATION START ===');
     console.log('[Summary Debug] Starting summary generation with', this.messages.length, 'messages');
-    const existingSummary = this.campaignSummary() ?? '';
+    const existingSummary = this.campaignSummary();
+    console.log('[Summary Debug] Existing summary length:', existingSummary ? existingSummary.adventureHistory?.length || 0 : 0);
     this.isLoading.set(false);
 
     const summarizationPrompt = JSON.stringify({
       messages: this.messages,
-      previousSummary: existingSummary || ''
+      previousSummary: existingSummary ? JSON.stringify(existingSummary) : ''
     });
 
+    console.log('[Summary Debug] Summarization prompt length:', summarizationPrompt.length);
     console.log('[Summary Debug] Calling summarize API with', this.messages.length, 'messages');
 
     return this.chatService.getSummarize([{ role: 'user', content: summarizationPrompt }])
@@ -1210,7 +1256,23 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           console.log('[Summary Debug] Summary API response received, content length:', result.content.length);
           this.playerCardStateService.parseAndSaveSummery(result.content);
         }),
+        catchError(error => {
+          console.error('[Summary Debug] === SUMMARY GENERATION ERROR ===');
+          console.error('[Summary Debug] Summary API call failed:', error);
+          console.error('[Summary Debug] Error details:', {
+            message: error?.message,
+            status: error?.status,
+            statusText: error?.statusText,
+            url: error?.url
+          });
+          console.error('[Summary Debug] === SUMMARY GENERATION END (ERROR) ===');
+          // Return the original message to continue the flow
+          return of(message);
+        }),
         map(() => message),
+        tap(() => {
+          console.log('[Summary Debug] === SUMMARY GENERATION END (SUCCESS) ===');
+        })
       )
   }
 

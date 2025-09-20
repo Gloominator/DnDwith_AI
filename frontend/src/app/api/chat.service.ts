@@ -94,10 +94,16 @@ export class ChatService {
   getSummarize(messages: ChatMessage[]): Observable<ChatMessage> {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
     console.log('[Summarize API] Calling summarize endpoint with', messages.length, 'messages for session:', sessionId);
+    console.log('[Summarize API] API URL:', `${this.apiUrl}/summarize`);
+    console.log('[Summarize API] Request payload:', { messages, sessionId });
 
     return this.http.post<ChatMessage>(`${this.apiUrl}/summarize`, { messages, sessionId }).pipe(
-      map(response => {
+      tap(response => {
         console.log('[Summarize API] Summarize response received, content length:', response.content?.length || 0);
+        console.log('[Summarize API] Response status:', 'success');
+        console.log('[Summarize API] Full response:', response);
+      }),
+      map(response => {
         if (!response.role) {
           return { ...response, role: 'assistant' };
         }
@@ -105,6 +111,12 @@ export class ChatService {
       }),
       catchError((error) => {
         console.error('[Summarize API] Summarize request failed:', error);
+        console.error('[Summarize API] Error type:', error.constructor.name);
+        console.error('[Summarize API] Error message:', error.message);
+        console.error('[Summarize API] Error status:', error.status);
+        console.error('[Summarize API] Error status text:', error.statusText);
+        console.error('[Summarize API] Error URL:', error.url);
+        console.error('[Summarize API] Full error object:', error);
         return this.handleError(error);
       })
     );

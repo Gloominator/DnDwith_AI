@@ -42,17 +42,26 @@ public class AIService {
     
     public String callSummarizeAI(String sessionId, List<ChatMessage> messages) {
         log.info("Calling Gemini AI for summary with {} messages", messages.size());
-        
+        log.debug("Session ID: {}", sessionId);
+        log.debug("First message: {}/{}", messages.get(0).getRole(), messages.get(0).getContent().substring(0, Math.min(100, messages.get(0).getContent().length())));
+
         if (!isApiKeyConfigured()) {
             log.warn("Gemini API key not configured, returning error message");
             return getFallbackSummaryResponse();
         }
-        
+
         try {
             String systemPrompt = buildSummarySystemPrompt();
             String userPrompt = buildSummaryUserPrompt(messages);
-            return callGeminiAPIForSummary(sessionId, systemPrompt, userPrompt);
-            
+            log.debug("System prompt length: {}", systemPrompt.length());
+            log.debug("User prompt length: {}", userPrompt.length());
+
+            String result = callGeminiAPIForSummary(sessionId, systemPrompt, userPrompt);
+            log.info("AI summary response length: {}", result.length());
+            log.info("AI summary response: {}", result);
+
+            return result;
+
         } catch (Exception e) {
             log.error("Error calling Gemini API for summary", e);
             return getFallbackSummaryResponse();
@@ -966,7 +975,7 @@ If a field would exceed its limit, shorten it and continue; never add meta text.
     private String buildSummarySystemPrompt() {
         return """
 You are a Story Archivist for a text-based RPG. Create a factual, concise summary of game events based on the provided history. Focus strictly on narrative significant events and character interactions.
-In keyRealtionships section, include the NPCs that the player character knows, key events that have happened between them and the player and their relationship.
+In keyRelationships section, include the NPCs that the player character knows, key events that have happened between them and the player and their relationship.
 
 CRITICAL OUTPUT REQUIREMENT:
 Your entire response MUST be a single JSON object. Do NOT use markdown code fences or add any text outside the JSON.
@@ -984,13 +993,16 @@ CONSTRAINTS (STRICT):
     // Dynamic user prompt for summary (changes with each request)
     private String buildSummaryUserPrompt(List<ChatMessage> messages) {
         StringBuilder prompt = new StringBuilder();
-        
+
         prompt.append("Messages to summarize:\n");
         for (ChatMessage message : messages) {
             prompt.append(message.getRole()).append(": ").append(message.getContent()).append("\n");
         }
-        
-        return prompt.toString();
+
+        String result = prompt.toString();
+        log.info("Summary user prompt length: {}", result.length());
+        log.info("Summary user prompt: {}", result);
+        return result;
     }
     
     

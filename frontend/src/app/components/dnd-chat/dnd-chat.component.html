@@ -24,6 +24,16 @@
           pTooltip="Export current adventure as a save file"
           tooltipPosition="right"
         >Export adventure</button>
+        <button
+          *ngIf="debug"
+          pButton
+          type="button"
+          class="p-button-secondary p-button-sm"
+          style="margin-left: 8px; background-color: #ff6b6b; color: white;"
+          (click)="testSummaryGeneration()"
+          pTooltip="DEBUG: Test summary generation (manual trigger)"
+          tooltipPosition="right"
+        >Test Summary</button>
       </div>
       <button
         *ngIf="!sessionZeroActive() && !onboardingCompleted()"
