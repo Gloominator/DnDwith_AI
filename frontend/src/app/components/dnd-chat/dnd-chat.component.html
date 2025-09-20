@@ -15,6 +15,15 @@
           pTooltip="Paste character JSON to replace current"
           tooltipPosition="right"
         >Load character JSON</button>
+        <button
+          pButton
+          type="button"
+          class="p-button-secondary p-button-sm"
+          style="margin-left: 8px;"
+          (click)="exportCurrentSave()"
+          pTooltip="Export current adventure as a save file"
+          tooltipPosition="right"
+        >Export adventure</button>
       </div>
       <button
         *ngIf="!sessionZeroActive() && !onboardingCompleted()"
@@ -102,6 +111,7 @@
           </div>
         }
       </div>
+      <!-- Save indicator could be added later -->
       
       <!-- Load Character JSON Dialog -->
       @if(showLoadJson()) {

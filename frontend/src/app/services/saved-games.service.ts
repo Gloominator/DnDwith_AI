@@ -1,4 +1,11 @@
-import { Injectable, signal, WritableSignal } from '@angular/core';
+import { Injectable, inject, signal, WritableSignal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../environment/environment';
+import { SessionStorageService } from './session-storage.service';
+import { sessionStorageKeys } from '../shared/const/session-storage-keys';
+import { ChatMessage } from '../api/chat.service';
+import { of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 export interface SavedGame {
   id: string;
@@ -8,43 +15,94 @@ export interface SavedGame {
 
 @Injectable({ providedIn: 'root' })
 export class SavedGamesService {
-  private readonly STORAGE_KEY = 'SAVED_GAMES';
+  private http = inject(HttpClient);
+  private apiUrl = environment.apiUrl;
+  private session = inject(SessionStorageService);
+
+  private readonly STORAGE_KEY = 'SAVED_GAMES'; // legacy localseed for first run
   private readonly gamesState: WritableSignal<SavedGame[]> = signal<SavedGame[]>([]);
+  private readonly activeSaveIdState: WritableSignal<string | null> = signal<string | null>(null);
 
   constructor() {
     this.seedIfEmpty();
-    this.refreshFromStorage();
+    this.refresh();
   }
 
-  list$() {
-    return this.gamesState.asReadonly();
+  list$() { return this.gamesState.asReadonly(); }
+  activeSaveId$() { return this.activeSaveIdState.asReadonly(); }
+
+  list(): SavedGame[] { return this.gamesState(); }
+  activeSaveId(): string | null { return this.activeSaveIdState(); }
+
+  setActiveSaveId(id: string | null): void {
+    this.activeSaveIdState.set(id);
+    try { if (id) this.session.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, id); } catch {}
   }
 
-  list(): SavedGame[] {
-    return this.gamesState();
+  // Backend models for saves
+  createOrUpdate(payload: {
+    id: string;
+    name: string;
+    adventureSlug?: string;
+    createdAt?: number;
+    lastPlayed: number;
+    preferences?: string;
+    synopsis?: string;
+    playerCardJson?: string;
+    adventureSummary?: string;
+    messages?: ChatMessage[];
+  }) {
+    const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
+    return this.http.post<any>(`${this.apiUrl}/saves/upsert`, payload, { params: { sessionId } });
   }
 
-  createStubSave(name: string): SavedGame {
-    const game: SavedGame = {
-      id: cryptoRandomId(),
-      name,
-      lastPlayed: Date.now()
-    };
-    const next = [...this.getFromStorage(), game];
-    this.setToStorage(next);
-    this.refreshFromStorage();
-    return game;
+  read(id: string) {
+    const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
+    return this.http.get<any>(`${this.apiUrl}/saves/read`, { params: { sessionId, id } });
+  }
+
+  delete(id: string) {
+    const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
+    return this.http.delete<any>(`${this.apiUrl}/saves`, { params: { sessionId, id } });
+  }
+
+  exportAll() {
+    const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
+    return this.http.get(`${this.apiUrl}/saves/export`, { params: { sessionId }, responseType: 'text' });
+  }
+
+  importAll(json: string) {
+    const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
+    return this.http.post<any[]>(`${this.apiUrl}/saves/import`, json, { params: { sessionId } });
   }
 
   touch(id: string): void {
-    const list = this.getFromStorage();
-    const next = list.map(g => g.id === id ? { ...g, lastPlayed: Date.now() } : g);
+    // Keep legacy local list in sync for UI immediacy; actual persistence via backend
+    const next = this.getFromStorage().map(g => g.id === id ? { ...g, lastPlayed: Date.now() } : g);
     this.setToStorage(next);
-    this.refreshFromStorage();
+    this.refresh();
   }
 
-  private refreshFromStorage(): void {
-    this.gamesState.set(this.getFromStorage().sort((a, b) => b.lastPlayed - a.lastPlayed));
+  refresh(): void {
+    // Merge backend saves into local list for UI
+    try {
+      const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
+      this.http.get<any[]>(`${this.apiUrl}/saves`, { params: { sessionId } })
+        .pipe(catchError(() => of([] as any[])))
+        .subscribe(list => {
+        const merged = list && Array.isArray(list)
+          ? list.map(s => ({ id: s.id, name: s.name, lastPlayed: s.lastPlayed as number }))
+          : [];
+        // Seed legacy ones too for continuity
+        const legacy = this.getFromStorage();
+        const map = new Map<string, SavedGame>();
+        for (const g of [...legacy, ...merged]) { map.set(g.id, g); }
+        const finalList = Array.from(map.values()).sort((a, b) => b.lastPlayed - a.lastPlayed);
+        this.gamesState.set(finalList);
+        });
+    } catch {
+      this.gamesState.set(this.getFromStorage().sort((a, b) => b.lastPlayed - a.lastPlayed));
+    }
   }
 
   private getFromStorage(): SavedGame[] {

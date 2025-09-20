@@ -41,6 +41,7 @@ export class SelectCharacterComponent implements OnInit {
     this.route.queryParamMap.subscribe(params => {
       this.adventureSlug = (params.get('adventure') || '').trim() || null;
       console.log('[SelectCharacter] adventureSlug:', this.adventureSlug);
+      try { if (this.adventureSlug) this.session.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, this.adventureSlug); } catch {}
       this.load(sessionId);
       this.loadPremades();
     });
