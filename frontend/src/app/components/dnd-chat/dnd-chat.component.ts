@@ -119,7 +119,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     try {
       (this.chatService.getOnboardingStatus().pipe(takeUntilDestroyed(this.destroyRef))).subscribe(({ onboarding }) => {
         // onboarding=true means creation completed; invert for our UI helper
+        const wasCompleted = this.onboardingCompleteState();
         this.onboardingCompleteState.set(!!onboarding);
+        console.log('[Session State] Onboarding status changed:', wasCompleted, '->', !!onboarding);
       });
     } catch {}
     // If Session 0 mode and empty history, inject first turn message automatically
@@ -343,8 +345,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
     const stringifySummery = JSON.stringify(this.campaignSummary());
     const preparedMessages = this.wipeMessagesIds();
-    const unsummarised = preparedMessages.length % 10 || 10;
+    const unsummarised = preparedMessages.length % 15 || 15; // Use 15 messages instead of 10 for narrative memory
     const tail = preparedMessages.slice(-unsummarised);
+    console.log('[Narrative Memory] Sending', tail.length, 'recent messages to AI (last', unsummarised, 'of', preparedMessages.length, 'total messages)');
     return [
       { role: 'system', content: stringifySummery },
       ...tail
@@ -814,9 +817,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private resolveGenerateSummeryObservble(count: number, result: ChatMessage): Observable<ChatMessage> {
+    console.log('[Summary Debug] Message count:', count, 'Session 0 mode:', this.sessionZeroMode(), 'Onboarding completed:', this.onboardingCompleted());
+
     // Suppress summarize during onboarding and Session 0
-    if (!this.onboardingCompleted() || this.sessionZeroMode()) return of(result);
-    return count !== 0 && (count - 1) % 10 === 0
+    if (!this.onboardingCompleted() || this.sessionZeroMode()) {
+      console.log('[Summary Debug] Summary suppressed - not in game mode or onboarding not complete');
+      return of(result);
+    }
+
+    const shouldTrigger = count !== 0 && (count - 1) % 10 === 0;
+    console.log('[Summary Debug] Should trigger summary:', shouldTrigger, '(count-1) % 10 =', (count - 1) % 10);
+
+    return shouldTrigger
       ? this.generateSummery(result)
       : of(result);
   }
@@ -1179,6 +1191,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private generateSummery(message: ChatMessage): Observable<ChatMessage> {
+    console.log('[Summary Debug] Starting summary generation with', this.messages.length, 'messages');
     const existingSummary = this.campaignSummary() ?? '';
     this.isLoading.set(false);
 
@@ -1187,11 +1200,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       previousSummary: existingSummary || ''
     });
 
+    console.log('[Summary Debug] Calling summarize API with', this.messages.length, 'messages');
+
     return this.chatService.getSummarize([{ role: 'user', content: summarizationPrompt }])
       .pipe(
         delay(1000),
         take(1),
         tap(result => {
+          console.log('[Summary Debug] Summary API response received, content length:', result.content.length);
           this.playerCardStateService.parseAndSaveSummery(result.content);
         }),
         map(() => message),
@@ -1311,15 +1327,23 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   startGameFromSessionZero(): void {
+    console.log('[Session State] Starting game transition from Session 0. Current state - Session 0 mode:', this.sessionZeroMode(), 'Onboarding completed:', this.onboardingCompleted());
     const sure = confirm('Start the game now? Session 0 chat will remain visible and we will switch to the normal game.');
-    if (!sure) return;
+    if (!sure) {
+      console.log('[Session State] User cancelled game transition');
+      return;
+    }
+
     this.chatService.completeSessionZero()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
+        console.log('[Session State] Backend confirmed Session 0 completion');
         // Reflect onboarding completed immediately in UI
         this.onboardingCompleteState.set(true);
         // Switch to normal campaign mode (Narrative + Editor agents)
         this.sessionZeroMode.set(false);
+        console.log('[Session State] Session transition complete. New state - Session 0 mode:', this.sessionZeroMode(), 'Onboarding completed:', this.onboardingCompleted());
+
         // Persist current transcript into campaign history without erasing Session 0 history
         this.saveMessageToHistory(JSON.stringify(this.messages));
         // Create a save when switching from Session 0 to game

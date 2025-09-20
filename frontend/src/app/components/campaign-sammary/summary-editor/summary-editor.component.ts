@@ -36,7 +36,6 @@ export class SummaryEditorComponent implements OnInit {
     this.summaryForm = this.fb.group({
       adventureHistory: [this.initialData?.adventureHistory || '', Validators.required],
       keyRelationships: [this.initialData?.keyRelationships || '', Validators.required],
-      importantDecisions: [this.initialData?.importantDecisions || '', Validators.required]
     });
   }
 

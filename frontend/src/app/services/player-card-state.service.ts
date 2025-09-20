@@ -79,32 +79,53 @@ export class PlayerCardStateService {
 
     const storedSummary = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SUMMERY);
     if (storedSummary) {
-      this.campaignSummaryState.set(JSON.parse(storedSummary));
+      try {
+        const parsed = JSON.parse(storedSummary);
+        this.campaignSummaryState.set(parsed);
+        console.log('[Summary Debug] Loaded existing summary from storage:', {
+          adventureHistoryLength: parsed.adventureHistory?.length || 0,
+          keyRelationshipsLength: parsed.keyRelationships?.length || 0
+        });
+      } catch (error) {
+        console.error('[Summary Debug] Failed to load summary from storage:', error);
+      }
+    } else {
+      console.log('[Summary Debug] No existing summary found in storage');
     }
   }
 
   updateCampaignSummary(updatedSummery: AdventureSummary): void {
+    console.log('[Summary Debug] Updating campaign summary:', {
+      adventureHistoryLength: updatedSummery.adventureHistory?.length || 0,
+      keyRelationshipsLength: updatedSummery.keyRelationships?.length || 0
+    });
     this.campaignSummaryState.set(updatedSummery);
     this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMERY, JSON.stringify({
       adventureHistory: updatedSummery.adventureHistory,
-      keyRelationships: updatedSummery.keyRelationships,
-      importantDecisions: updatedSummery.importantDecisions
+      keyRelationships: updatedSummery.keyRelationships
     }));
   }
 
   parseAndSaveSummery(newSummary: string): void {
-    const { summery } = JSON.parse(newSummary)
+    try {
+      const { summery } = JSON.parse(newSummary);
+      console.log('[Summary Debug] Parsed summary from API:', {
+        adventureHistoryLength: summery.adventureHistory?.length || 0,
+        keyRelationshipsLength: summery.keyRelationships?.length || 0
+      });
 
-    this.campaignSummaryState.set({
-      adventureHistory: summery.adventureHistory,
-      keyRelationships: summery.keyRelationships,
-      importantDecisions: summery.importantDecisions
-    });
-    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMERY, JSON.stringify({
-      adventureHistory: summery.adventureHistory,
-      keyRelationships: summery.keyRelationships,
-      importantDecisions: summery.importantDecisions
-    }));
+      this.campaignSummaryState.set({
+        adventureHistory: summery.adventureHistory,
+        keyRelationships: summery.keyRelationships
+      });
+      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMERY, JSON.stringify({
+        adventureHistory: summery.adventureHistory,
+        keyRelationships: summery.keyRelationships
+      }));
+      console.log('[Summary Debug] Summary saved to session storage');
+    } catch (error) {
+      console.error('[Summary Debug] Failed to parse and save summary:', error, 'Raw response:', newSummary);
+    }
   }
 
   updatePlayerCard(updatedCard: PlayerCard): void {

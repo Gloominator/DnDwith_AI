@@ -441,7 +441,6 @@ public class AIService {
         var req = objectMapper.createArrayNode();
         req.add("adventureHistory");
         req.add("keyRelationships");
-        req.add("importantDecisions");
         summery.set("required", req);
 
         var sProps = objectMapper.createObjectNode();
@@ -449,7 +448,6 @@ public class AIService {
         strType.put("type", "STRING");
         sProps.set("adventureHistory", strType);
         sProps.set("keyRelationships", strType);
-        sProps.set("importantDecisions", strType);
         summery.set("properties", sProps);
 
         properties.set("summery", summery);
@@ -967,14 +965,15 @@ If a field would exceed its limit, shorten it and continue; never add meta text.
     // Cached system prompt for summary (static content)
     private String buildSummarySystemPrompt() {
         return """
-You are a Story Archivist for a text-based RPG. Create a factual, concise summary of game events based on the provided history. Focus strictly on narrative significant events, character choices with lasting consequences, and the progression of major plotlines.
+You are a Story Archivist for a text-based RPG. Create a factual, concise summary of game events based on the provided history. Focus strictly on narrative significant events and character interactions.
+In keyRealtionships section, include the NPCs that the player character knows, key events that have happened between them and the player and their relationship.
 
 CRITICAL OUTPUT REQUIREMENT:
 Your entire response MUST be a single JSON object. Do NOT use markdown code fences or add any text outside the JSON.
 The first character must be '{' and the last must be '}'. All keys and string values must use double quotes.
 
 Exact format:
-{"summery": {"adventureHistory": "...", "keyRelationships": "...", "importantDecisions": "..."}}
+{"summery": {"adventureHistory": "...", "keyRelationships": "..."}}
 
 CONSTRAINTS (STRICT):
 - Keep text concise and factual. No meta/policy/prose.
@@ -1001,8 +1000,7 @@ CONSTRAINTS (STRICT):
             {
                 "summery": {
                     "adventureHistory": "⚠️ Connection error with the DM - summary unavailable.",
-                    "keyRelationships": "⚠️ DM unavailable for relationship analysis.",
-                    "importantDecisions": "⚠️ DM unavailable for decision analysis."
+                    "keyRelationships": "⚠️ DM unavailable for relationship analysis."
                 }
             }
             """;

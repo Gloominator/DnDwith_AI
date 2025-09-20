@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, map, tap } from 'rxjs/operators';
 import { environment } from '../../environment/environment';
 import { SessionStorageService } from '../services/session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
@@ -81,19 +81,32 @@ export class ChatService {
 
   completeSessionZero(): Observable<{ success?: boolean }>{
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    return this.http.post<{ success?: boolean }>(`${this.apiUrl}/session0/complete`, { sessionId });
+    console.log('[Session State] Calling completeSessionZero API for session:', sessionId);
+    return this.http.post<{ success?: boolean }>(`${this.apiUrl}/session0/complete`, { sessionId }).pipe(
+      tap(response => console.log('[Session State] completeSessionZero API response:', response)),
+      catchError((error) => {
+        console.error('[Session State] completeSessionZero API failed:', error);
+        return this.handleError(error);
+      })
+    );
   }
 
   getSummarize(messages: ChatMessage[]): Observable<ChatMessage> {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    console.log('[Summarize API] Calling summarize endpoint with', messages.length, 'messages for session:', sessionId);
+
     return this.http.post<ChatMessage>(`${this.apiUrl}/summarize`, { messages, sessionId }).pipe(
       map(response => {
+        console.log('[Summarize API] Summarize response received, content length:', response.content?.length || 0);
         if (!response.role) {
           return { ...response, role: 'assistant' };
         }
         return response;
       }),
-      catchError(this.handleError)
+      catchError((error) => {
+        console.error('[Summarize API] Summarize request failed:', error);
+        return this.handleError(error);
+      })
     );
   }
 

@@ -10,5 +10,4 @@ import lombok.NoArgsConstructor;
 public class AdventureSummary {
     private String adventureHistory;
     private String keyRelationships;
-    private String importantDecisions;
 }

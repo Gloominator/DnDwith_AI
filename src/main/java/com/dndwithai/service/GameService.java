@@ -324,8 +324,7 @@ public class GameService {
             {
                 "summery": {
                     "adventureHistory": "Unable to generate summary at this time.",
-                    "keyRelationships": "",
-                    "importantDecisions": ""
+                    "keyRelationships": ""
                 }
             }
             """;
