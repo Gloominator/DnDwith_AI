@@ -55,7 +55,7 @@ public class SavesController {
         try {
             return ResponseEntity.ok(savesService.importAll(sessionId, json));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(List.of());
         }
     }
 }

@@ -1431,11 +1431,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return `${slug || 'Campaign'} — ${who} — ${stamp}`;
   }
 
-  private snapshotState(): { preferences: string; synopsis: string; playerCardJson: string; adventureSummary: string; messages: any[] } {
+  private snapshotState(): { preferences: string; synopsis: string; playerCardJson: string; adventureSummary: any; messages: any[] } {
     const prefs = (this.preferencesService.getPreferences() || '');
     const synopsis = (this.synopsisService.getSynopsis() || '');
     const playerCardJson = JSON.stringify(this.playerCard());
-    const summary = JSON.stringify(this.campaignSummary());
+    const summary = this.campaignSummary();
     return { preferences: prefs, synopsis, playerCardJson, adventureSummary: summary, messages: this.messages.map(m => ({ role: m.role, content: m.content })) };
   }
 
@@ -1549,6 +1549,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         }
         if (typeof save?.adventureSummary === 'string' && save.adventureSummary.length > 0) {
           try { this.playerCardStateService.parseAndSaveSummery(JSON.stringify({ summery: JSON.parse(save.adventureSummary) })); } catch {}
+        } else if (save?.adventureSummary && typeof save.adventureSummary === 'object') {
+          try { this.playerCardStateService.parseAndSaveSummery(JSON.stringify({ summery: save.adventureSummary })); } catch {}
         }
         if (typeof save?.preferences === 'string') {
           // Preferences service exposes only setPreferences; avoid triggering dirty flag semantics (fine for now)

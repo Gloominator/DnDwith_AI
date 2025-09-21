@@ -14,6 +14,7 @@
         </div>
         <div class="actions">
           <button pButton class="p-button-sm" (click)="continueGame(g)">Continue</button>
+            <button pButton class="p-button-secondary p-button-sm" style="margin-left: 8px;" (click)="exportGame(g)">Export</button>
           <button pButton class="p-button-text p-button-danger p-button-sm" (click)="deleteGame(g)">Delete</button>
         </div>
       </div>
@@ -23,7 +24,6 @@
     </ng-template>
     <div class="start-journey_buttons-wrapper">
       <button pButton (click)="goToNew()">New</button>
-      <button pButton class="p-button-secondary" (click)="exportSaves()">Export</button>
       <label class="p-button p-button-secondary" style="margin-left: 8px;">
         Import
         <input type="file" accept="application/json" (change)="onImport($event)" style="display:none;" />

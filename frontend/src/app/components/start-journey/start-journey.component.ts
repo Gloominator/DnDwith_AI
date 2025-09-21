@@ -1,4 +1,4 @@
-import { Component, inject, Signal, signal, WritableSignal } from '@angular/core';
+import { Component, inject, Signal, signal, WritableSignal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ButtonDirective } from 'primeng/button';
 import { Router } from '@angular/router';
@@ -18,7 +18,7 @@ import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
   templateUrl: './start-journey.component.html',
   standalone: true,
 })
-export class StartJourneyComponent {
+export class StartJourneyComponent implements OnInit {
   private readonly router: Router = inject(Router);
   private readonly savedGames = inject(SavedGamesService);
   private readonly synopsis = inject(AdventureSynopsisService);
@@ -40,6 +40,17 @@ export class StartJourneyComponent {
   // View helpers
   showingSaves(): boolean { return this.viewState() === 'saves'; }
   showingNew(): boolean { return this.viewState() === 'new'; }
+
+  ngOnInit(): void {
+    // Ensure a session id exists on the start screen to avoid backend calls with sessionId=null
+    try {
+      let sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+      if (!sessionId) {
+        sessionId = Date.now().toString(36);
+        this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, sessionId);
+      }
+    } catch {}
+  }
   goToNew(): void { this.viewState.set('new'); }
   goBack(): void { this.viewState.set('saves'); }
 
@@ -98,10 +109,44 @@ export class StartJourneyComponent {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      const text = String(reader.result || '');
+      let text = String(reader.result || '');
+      // Normalize JSON: ensure array and coerce legacy fields
+      try {
+        const parsed = JSON.parse(text);
+        if (!Array.isArray(parsed)) { throw new Error('File must contain an array of saves'); }
+        // Coerce legacy adventureSummary: if string, try to parse to object
+        for (const s of parsed) {
+          if (s && typeof s.adventureSummary === 'string') {
+            try { s.adventureSummary = JSON.parse(s.adventureSummary); } catch {}
+          }
+        }
+        // Re-serialize to guarantee correct escaping
+        text = JSON.stringify(parsed);
+      } catch (e) {
+        console.error('[Import] Invalid JSON file:', e);
+        return;
+      }
       this.savedGames.importAll(text).subscribe(() => this.savedGames.refresh());
     };
     reader.readAsText(file);
     input.value = '';
+  }
+
+  exportGame(g: SavedGame): void {
+    if (!g?.id) return;
+    this.savedGames.read(g.id).subscribe(save => this.downloadSaveAsJson(save));
+  }
+
+  private downloadSaveAsJson(save: any): void {
+    try {
+      const blob = new Blob([JSON.stringify([save], null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const name = (save?.name || 'adventure') + '.json';
+      a.download = name.replace(/\s+/g, '_');
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {}
   }
 }

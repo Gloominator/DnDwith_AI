@@ -49,7 +49,7 @@ export class SavedGamesService {
     preferences?: string;
     synopsis?: string;
     playerCardJson?: string;
-    adventureSummary?: string;
+    adventureSummary?: any;
     messages?: ChatMessage[];
   }) {
     const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
@@ -73,7 +73,11 @@ export class SavedGamesService {
 
   importAll(json: string) {
     const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
-    return this.http.post<any[]>(`${this.apiUrl}/saves/import`, json, { params: { sessionId } });
+    // Ensure correct Content-Type and body shape
+    return this.http.post<any[]>(`${this.apiUrl}/saves/import`, json, {
+      params: { sessionId },
+      headers: { 'Content-Type': 'application/json' }
+    });
   }
 
   touch(id: string): void {
