@@ -87,6 +87,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // Onboarding state cache
   private onboardingCompleteState: WritableSignal<boolean> = signal(true);
   private sessionZeroMode: WritableSignal<boolean> = signal(false);
+  // Track whether we restored state from a save in this session
+  private restoredFromSave: boolean = false;
 
   // Load JSON dialog state
   private showLoadJsonState: WritableSignal<boolean> = signal(false);
@@ -118,14 +120,20 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // Fetch onboarding status
     try {
       (this.chatService.getOnboardingStatus().pipe(takeUntilDestroyed(this.destroyRef))).subscribe(({ onboarding }) => {
-        // onboarding=true means creation completed; invert for our UI helper
+        // onboarding=true means creation completed on backend
+        const incoming = !!onboarding;
+        // If we already restored from a save, ignore false backend status (e.g., after server restart)
+        if (this.restoredFromSave && !incoming) {
+          console.log('[Session State] Ignoring backend onboarding=false because save was restored');
+          return;
+        }
         const wasCompleted = this.onboardingCompleteState();
-        this.onboardingCompleteState.set(!!onboarding);
-        console.log('[Session State] Onboarding status changed:', wasCompleted, '->', !!onboarding);
+        this.onboardingCompleteState.set(incoming);
+        console.log('[Session State] Onboarding status changed:', wasCompleted, '->', incoming);
       });
     } catch {}
     // If Session 0 mode and empty history, inject first turn message automatically
-    if (this.sessionZeroMode() && this.messages.length === 0) {
+    if (this.sessionZeroMode() && this.messages.length === 0 && !this.saves.activeSaveId()) {
       this.injectSessionZeroFirstTurn();
     }
     // If we have an active save and are entering campaign, restore it
@@ -1557,6 +1565,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         if (typeof save?.synopsis === 'string') {
           try { (this as any).synopsisService.setSynopsis(save.synopsis); } catch {}
         }
+
+        // Frontend safeguard: a valid save implies onboarding is complete and we're not in Session 0
+        this.onboardingCompleteState.set(true);
+        this.sessionZeroMode.set(false);
+        this.restoredFromSave = true;
+        // If URL was /session-zero/chat, normalize to /campaign
+        try { void this.router.navigate([RouteNames.campaign], { replaceUrl: true }); } catch {}
       } catch {}
     });
   }

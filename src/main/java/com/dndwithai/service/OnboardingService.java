@@ -23,11 +23,17 @@ public class OnboardingService {
     private final Map<String, Boolean> onboardingCompletedBySession = new ConcurrentHashMap<>();
 
     public boolean isOnboardingCompleted(String sessionId) {
-        return Boolean.TRUE.equals(onboardingCompletedBySession.get(sessionId));
+        Boolean cached = onboardingCompletedBySession.get(sessionId);
+        if (Boolean.TRUE.equals(cached)) return true;
+        // Lazy-load from disk for durability across restarts
+        boolean fromDisk = loadOnboardingCompletedFromDisk(sessionId);
+        onboardingCompletedBySession.put(sessionId, fromDisk);
+        return fromDisk;
     }
 
     public void markOnboardingCompleted(String sessionId) {
         onboardingCompletedBySession.put(sessionId, true);
+        persistOnboardingCompleted(sessionId, true);
     }
 
     // ==== Character persistence by name (file-based for durability) ====
@@ -44,6 +50,40 @@ public class OnboardingService {
         if (s.isEmpty()) s = "character";
         s = s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "-");
         return s.length() > 64 ? s.substring(0, 64) : s;
+    }
+
+    private Path metaFile(String sessionId) throws IOException {
+        return sessionDir(sessionId).resolve("_meta.json");
+    }
+
+    private boolean loadOnboardingCompletedFromDisk(String sessionId) {
+        try {
+            // meta.json authoritative if present
+            Path meta = metaFile(sessionId);
+            if (Files.exists(meta)) {
+                var node = objectMapper.readTree(Files.readString(meta));
+                return node.path("onboarding").asBoolean(false);
+            }
+            // Fallback heuristic: any character file implies onboarding completed
+            Path dir = sessionDir(sessionId);
+            if (!Files.exists(dir)) return false;
+            try (var stream = Files.list(dir)) {
+                return stream.anyMatch(p -> p.getFileName().toString().endsWith(".json") && !p.getFileName().toString().equals("_meta.json"));
+            }
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private void persistOnboardingCompleted(String sessionId, boolean completed) {
+        try {
+            Path meta = metaFile(sessionId);
+            String json = objectMapper.writeValueAsString(Map.of(
+                    "onboarding", completed,
+                    "updatedAt", ZonedDateTime.now().toString()
+            ));
+            Files.writeString(meta, json);
+        } catch (IOException ignored) {}
     }
 
     public record CharacterMeta(String id, String name, String cls, int lvl, String updatedAt) {}
