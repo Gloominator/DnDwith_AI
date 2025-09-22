@@ -1044,11 +1044,102 @@ CONSTRAINTS (STRICT):
             root.put("systemPrompt", systemPrompt == null ? "" : systemPrompt);
             root.put("userPrompt", userPrompt == null ? "" : userPrompt);
 
+            // Derived metadata to confirm what the model "sees"
+            boolean hasPrefsSys = systemPrompt != null && systemPrompt.contains("PLAYER PREFERENCES:");
+            boolean hasPrefsUser = userPrompt != null && userPrompt.contains("PLAYER PREFERENCES:");
+            boolean hasSynopsisSys = systemPrompt != null && systemPrompt.contains("ADVENTURE SYNOPSIS (SPOILER):");
+            boolean hasSynopsisUser = userPrompt != null && userPrompt.contains("Adventure Synopsis (SPOILER):");
+            boolean hasDmInstruction = systemPrompt != null && systemPrompt.startsWith("You are a Dungeon Master (DM)");
+
+            root.put("preferencesInSystem", hasPrefsSys);
+            root.put("preferencesInUser", hasPrefsUser);
+            root.put("synopsisInSystem", hasSynopsisSys);
+            root.put("synopsisInUser", hasSynopsisUser);
+            root.put("dmInstructionPresent", hasDmInstruction);
+
+            // Extract synopsis snippet and basic tokens (first/last words) for validation
+            var synopsisMeta = extractSynopsisMeta(systemPrompt, userPrompt);
+            if (synopsisMeta != null) {
+                root.put("synopsisSource", synopsisMeta.source);
+                root.put("synopsisLength", synopsisMeta.length);
+                root.put("synopsisFirstWord", synopsisMeta.firstWord == null ? "" : synopsisMeta.firstWord);
+                root.put("synopsisLastWord", synopsisMeta.lastWord == null ? "" : synopsisMeta.lastWord);
+            } else {
+                root.put("synopsisSource", "none");
+                root.put("synopsisLength", 0);
+                root.put("synopsisFirstWord", "");
+                root.put("synopsisLastWord", "");
+            }
+
             String json = objectMapper.writeValueAsString(root);
             Files.writeString(out, json);
             log.info("Dumped {} agent prompts to {} (sys:{} chars, user:{} chars)", safeAgent, out.toAbsolutePath(), systemPrompt == null ? 0 : systemPrompt.length(), userPrompt == null ? 0 : userPrompt.length());
+            // Brief human-readable inclusion summary (helps diagnose cache/prompt composition quickly)
+            if ("NARRATIVE".equals(safeAgent)) {
+                String cacheLabel = cacheMode + (cachedContentName != null ? "/" + cachedContentName : "");
+                String first = synopsisMeta == null || synopsisMeta.firstWord == null ? "-" : synopsisMeta.firstWord;
+                String last = synopsisMeta == null || synopsisMeta.lastWord == null ? "-" : synopsisMeta.lastWord;
+                int len = synopsisMeta == null ? 0 : synopsisMeta.length;
+                String src = synopsisMeta == null ? "none" : synopsisMeta.source;
+                log.info("[PromptMeta][{}][{}] cache={} prefs(sys={},user={}) synopsis(sys={},user={}; len={}, first='{}', last='{}', src={})",
+                    sessionId, safeAgent, cacheLabel, hasPrefsSys, hasPrefsUser, hasSynopsisSys, hasSynopsisUser, len, first, last, src);
+            }
         } catch (Exception e) {
             log.warn("Failed to dump agent prompts: {}", e.toString());
+        }
+    }
+
+    private static SynopsisMeta extractSynopsisMeta(String systemPrompt, String userPrompt) {
+        String src = null;
+        String text = null;
+        if (systemPrompt != null) {
+            String marker = "ADVENTURE SYNOPSIS (SPOILER):\n";
+            int idx = systemPrompt.indexOf(marker);
+            if (idx >= 0) {
+                int start = idx + marker.length();
+                int end = systemPrompt.indexOf("\n\n", start);
+                if (end < 0) end = systemPrompt.length();
+                text = systemPrompt.substring(start, end).trim();
+                src = "system";
+            }
+        }
+        if (text == null && userPrompt != null) {
+            String marker = "Adventure Synopsis (SPOILER):\n";
+            int idx = userPrompt.indexOf(marker);
+            if (idx >= 0) {
+                int start = idx + marker.length();
+                int end = userPrompt.indexOf("\n---\n", start);
+                if (end < 0) end = userPrompt.length();
+                text = userPrompt.substring(start, end).trim();
+                src = "user";
+            }
+        }
+        if (text == null || text.isEmpty()) return null;
+
+        String cleaned = text.replaceAll("[^A-Za-z']+", " ").trim();
+        String first = null;
+        String last = null;
+        int length = text.length();
+        if (!cleaned.isEmpty()) {
+            String[] parts = cleaned.split("\\s+");
+            if (parts.length > 0) {
+                first = parts[0];
+                last = parts[parts.length - 1];
+            }
+        }
+        return new SynopsisMeta(src, length, first, last);
+    }
+
+    private static final class SynopsisMeta {
+        final String source;
+        final int length;
+        final String firstWord;
+        final String lastWord;
+        SynopsisMeta(String source, int length, String firstWord, String lastWord) {
+            this.source = source;
+            this.length = length;
+            this.firstWord = firstWord;
+            this.lastWord = lastWord;
         }
     }
 

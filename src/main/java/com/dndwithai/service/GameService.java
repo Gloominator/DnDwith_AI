@@ -69,6 +69,52 @@ public class GameService {
 
             String cachedPreferences = preferencesCache.get(sessionId);
             String cachedSynopsis = synopsisCache.get(sessionId);
+            log.info("[Context] Req flags: prefsUpdated={}, synopsisUpdated={}",
+                    Boolean.TRUE.equals(request.getPreferencesUpdated()), Boolean.TRUE.equals(request.getSynopsisUpdated()));
+            log.info("[Context] Cache sizes before hydrate: prefsLen={}, synopsisLen={}",
+                    cachedPreferences == null ? 0 : cachedPreferences.length(), cachedSynopsis == null ? 0 : cachedSynopsis.length());
+
+            // Fallback hydration on first turn after restore/import: if caches are empty and
+            // this request did not include updates, hydrate from the latest save for this session
+            boolean noPrefsInReq = !Boolean.TRUE.equals(request.getPreferencesUpdated());
+            boolean noSynopsisInReq = !Boolean.TRUE.equals(request.getSynopsisUpdated());
+            if ((cachedPreferences == null || cachedPreferences.isBlank() || cachedSynopsis == null || cachedSynopsis.isBlank())
+                    && (noPrefsInReq || noSynopsisInReq)) {
+                try {
+                    var saves = savesService.list(sessionId);
+                    if (saves != null && !saves.isEmpty()) {
+                        String latestId = saves.get(0).getId();
+                        var latestOpt = savesService.read(sessionId, latestId);
+                        if (latestOpt.isPresent()) {
+                            SaveData latest = latestOpt.get();
+                            if ((cachedPreferences == null || cachedPreferences.isBlank()) && noPrefsInReq) {
+                                String fromSave = latest.getPreferences();
+                                if (fromSave != null && !fromSave.isBlank()) {
+                                    String normalized = normalizePreferences(fromSave);
+                                    if (!normalized.isBlank()) {
+                                        preferencesCache.put(sessionId, normalized);
+                                        cachedPreferences = normalized;
+                                        log.info("[Prefs] Hydrated cached preferences from latest save for session {} ({} chars)", sessionId, normalized.length());
+                                    }
+                                }
+                            }
+                            if ((cachedSynopsis == null || cachedSynopsis.isBlank()) && noSynopsisInReq) {
+                                String fromSave = latest.getSynopsis();
+                                if (fromSave != null && !fromSave.isBlank()) {
+                                    String normalized = normalizeSynopsis(fromSave);
+                                    if (!normalized.isBlank()) {
+                                        synopsisCache.put(sessionId, normalized);
+                                        cachedSynopsis = normalized;
+                                        log.info("[Synopsis] Hydrated cached synopsis from latest save for session {} ({} chars)", sessionId, normalized.length());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("Failed to hydrate preferences/synopsis from save for session {}: {}", sessionId, e.toString());
+                }
+            }
             
             boolean isSessionZero = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
             // DM agent (schema-enforced) or Session 0 agent
