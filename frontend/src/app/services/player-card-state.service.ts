@@ -100,28 +100,28 @@ export class PlayerCardStateService {
       keyRelationshipsLength: updatedSummery.keyRelationships?.length || 0
     });
     this.campaignSummaryState.set(updatedSummery);
-    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMERY, JSON.stringify({
-      adventureHistory: updatedSummery.adventureHistory,
-      keyRelationships: updatedSummery.keyRelationships
-    }));
+    // Persist entire summary object (v2-friendly), fallback to strings if needed
+    try {
+      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMERY, JSON.stringify(updatedSummery));
+    } catch {
+      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMERY, JSON.stringify({
+        adventureHistory: updatedSummery?.adventureHistory || '',
+        keyRelationships: updatedSummery?.keyRelationships || ''
+      }));
+    }
   }
 
   parseAndSaveSummery(newSummary: string): void {
     try {
       const { summery } = JSON.parse(newSummary);
       console.log('[Summary Debug] Parsed summary from API:', {
-        adventureHistoryLength: summery.adventureHistory?.length || 0,
-        keyRelationshipsLength: summery.keyRelationships?.length || 0
+        adventureHistoryLength: summery?.adventureHistory?.length || 0,
+        keyRelationshipsLength: summery?.keyRelationships?.length || 0
       });
 
-      this.campaignSummaryState.set({
-        adventureHistory: summery.adventureHistory,
-        keyRelationships: summery.keyRelationships
-      });
-      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMERY, JSON.stringify({
-        adventureHistory: summery.adventureHistory,
-        keyRelationships: summery.keyRelationships
-      }));
+      // Store whole object to preserve units and indices if present
+      this.campaignSummaryState.set(summery as AdventureSummary);
+      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMERY, JSON.stringify(summery));
       console.log('[Summary Debug] Summary saved to session storage');
     } catch (error) {
       console.error('[Summary Debug] Failed to parse and save summary:', error, 'Raw response:', newSummary);

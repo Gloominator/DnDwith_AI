@@ -335,8 +335,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       return;
     }
 
-    const shouldTrigger = count !== 0 && (count - 1) % 10 === 0;
-    console.log('[Summary Trigger] Should trigger summary:', shouldTrigger, '(count-1) % 10 =', (count - 1) % 10);
+    // Trigger every 10 total messages (player + DM)
+    const shouldTrigger = count > 0 && count % 10 === 0;
+    console.log('[Summary Trigger] Should trigger summary:', shouldTrigger, 'count % 10 =', count % 10);
 
     if (shouldTrigger) {
       console.log('[Summary Trigger] *** TRIGGERING SUMMARY *** for message count:', count);
@@ -370,7 +371,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
     const stringifySummery = JSON.stringify(this.campaignSummary());
     const preparedMessages = this.wipeMessagesIds();
-    const unsummarised = preparedMessages.length % 15 || 15; // Use 15 messages instead of 10 for narrative memory
+    const unsummarised = Math.min(15, preparedMessages.length); // Always send up to last 15 messages
     const tail = preparedMessages.slice(-unsummarised);
     console.log('[Narrative Memory] Sending', tail.length, 'recent messages to AI (last', unsummarised, 'of', preparedMessages.length, 'total messages)');
     return [
@@ -1240,15 +1241,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     console.log('[Summary Debug] Existing summary length:', existingSummary ? existingSummary.adventureHistory?.length || 0 : 0);
     this.isLoading.set(false);
 
-    const summarizationPrompt = JSON.stringify({
-      messages: this.messages,
-      previousSummary: existingSummary ? JSON.stringify(existingSummary) : ''
-    });
-
-    console.log('[Summary Debug] Summarization prompt length:', summarizationPrompt.length);
     console.log('[Summary Debug] Calling summarize API with', this.messages.length, 'messages');
-
-    return this.chatService.getSummarize([{ role: 'user', content: summarizationPrompt }])
+    // Send sanitized message list without client-only ids to satisfy backend ChatMessage schema
+    const outboundMessages = this.wipeMessagesIds();
+    console.log('[Summary Debug] Outbound messages prepared for summarize:', outboundMessages.length);
+    // Server will compute next slice using lastSummarizedMessageIndex
+    return this.chatService.getSummarize(outboundMessages)
       .pipe(
         delay(1000),
         take(1),

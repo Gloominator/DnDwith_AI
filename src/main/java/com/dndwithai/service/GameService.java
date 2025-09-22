@@ -2,6 +2,9 @@ package com.dndwithai.service;
 
 import com.dndwithai.model.ChatMessage;
 import com.dndwithai.model.request.ChatRequest;
+import com.dndwithai.model.save.SaveData;
+import com.dndwithai.model.game.AdventureSummary;
+import com.dndwithai.model.game.AdventureUnit;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +28,7 @@ public class GameService {
     private final AIService aiService;
     private final ObjectMapper objectMapper;
     private final ResponseSanitizer responseSanitizer;
+    private final SavesService savesService;
     private static final int MAX_PREFERENCES_LEN = 60_000; // shared cap per tab
     private static final int MAX_SYNOPSIS_LEN = 60_000; // shared cap per tab
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
@@ -251,69 +255,161 @@ public class GameService {
     
     public String generateSummary(String sessionId, List<ChatMessage> messages) {
         try {
-            log.info("Generating summary for {} messages", messages.size());
+            log.info("Generating summary for {} messages", messages == null ? 0 : messages.size());
             log.debug("Session ID for summary: {}", sessionId);
-            log.debug("First message role/content: {}/{}", messages.get(0).getRole(), messages.get(0).getContent().substring(0, Math.min(100, messages.get(0).getContent().length())));
-
-            // Call AI service to generate summary
-            String aiResponse = aiService.callSummarizeAI(sessionId, messages);
-
-            // Log response size for debugging (avoid dumping large payloads)
-            log.debug("Summary AI response length: {}", aiResponse.length());
-            log.debug("Summary AI response preview: {}", aiResponse.substring(0, Math.min(200, aiResponse.length())));
-            
-            // Check if AI response is already valid JSON before attempting fixes
-            String rawResponse = aiResponse;
-            log.info("Raw AI summary response: {}", rawResponse);
-
-            // Try to parse raw response first
-            try {
-                objectMapper.readTree(rawResponse);
-                log.info("Raw AI response is valid JSON, using as-is");
-                String sanitized = responseSanitizer.sanitize(rawResponse, sessionId);
-                log.info("Sanitized summary response: {}", sanitized);
-                return dumpAndReturn(sessionId, false, sanitized, "summary");
-            } catch (Exception rawParseEx) {
-                log.warn("Raw AI response is not valid JSON: {}", rawParseEx.getMessage());
-            }
-
-            // Attempt the same JSON fixups we use for chat
-            String fixedResponse = attemptJsonFix(aiResponse);
-            log.debug("Fixed summary response: {}", fixedResponse);
-            String sanitized = responseSanitizer.sanitize(fixedResponse, sessionId);
-
-            log.debug("Sanitized summary response length: {}", sanitized.length());
-            log.debug("Sanitized summary response: {}", sanitized);
-            
-            log.info("Attempting to validate summary JSON...");
-            try {
-                objectMapper.readTree(sanitized); // Validate JSON
-                log.info("Summary JSON validation successful");
-                log.info("Final summary response: {}", sanitized);
-                return dumpAndReturn(sessionId, false, sanitized, "summary");
-            } catch (JsonProcessingException jsonEx) {
-                log.error("Summary JSON validation failed even after attempted fix", jsonEx);
-                log.error("Fixed summary response that failed validation: {}", fixedResponse);
-                
-                log.warn("Summary JSON validation failed, attempting AI repair...");
-                log.warn("Original error: {}", jsonEx.getMessage());
-                log.warn("Response that failed: {}", sanitized);
-
-                // Deterministic repair pass using AI at temperature 0
-                String repaired = aiService.callJsonRepair(fixedResponse, jsonEx.getMessage());
-                log.info("AI repair response: {}", repaired);
-
+            if (messages != null && !messages.isEmpty()) {
                 try {
-                    repaired = responseSanitizer.sanitize(repaired, sessionId);
-                    objectMapper.readTree(repaired);
-                    log.info("Summary JSON successfully repaired by AI repair pass");
-                    log.info("Repaired summary response: {}", repaired);
-                    return dumpAndReturn(sessionId, false, repaired, "summary");
-                } catch (JsonProcessingException secondEx) {
-                    log.error("AI repair pass failed to produce valid summary JSON", secondEx);
-                    throw secondEx;
-                }
+            log.debug("First message role/content: {}/{}", messages.get(0).getRole(), messages.get(0).getContent().substring(0, Math.min(100, messages.get(0).getContent().length())));
+                } catch (Exception ignored) {}
             }
+            // If no messages, return fallback minimal object
+            if (messages == null) messages = java.util.Collections.emptyList();
+
+            // Try to load the most recent save for this session to maintain units
+            AdventureSummary updated;
+            SaveData saveToUpdate = null;
+            try {
+                var saves = savesService.list(sessionId);
+                if (saves != null && !saves.isEmpty()) {
+                    String latestId = saves.get(0).getId();
+                    saveToUpdate = savesService.read(sessionId, latestId).orElse(null);
+                }
+            } catch (Exception e) {
+                log.warn("Unable to read latest save for session {}: {}", sessionId, e.toString());
+            }
+
+            if (saveToUpdate == null) {
+                // Fallback to old behavior (stateless summarize) if no save exists
+                log.warn("No save found for session {}; generating stateless summary response", sessionId);
+            String aiResponse = aiService.callSummarizeAI(sessionId, messages);
+                String fixed = attemptJsonFix(aiResponse);
+                String sanitized = responseSanitizer.sanitize(fixed, sessionId);
+                try { objectMapper.readTree(sanitized); } catch (Exception ignore) {}
+                return dumpAndReturn(sessionId, false, sanitized, "summary");
+            }
+
+            // Ensure summary object
+            AdventureSummary current = saveToUpdate.getAdventureSummary();
+            if (current == null) current = AdventureSummary.createEmptyV2();
+            if (current.getVersion() == null) current.setVersion(2);
+            if (current.getHistoryUnits() == null) current.setHistoryUnits(new java.util.ArrayList<>());
+            if (current.getRelationshipsUnits() == null) current.setRelationshipsUnits(new java.util.ArrayList<>());
+            if (current.getLastSummarizedMessageIndex() == null) current.setLastSummarizedMessageIndex(-1);
+
+            int lastIdx = current.getLastSummarizedMessageIndex() == null ? -1 : current.getLastSummarizedMessageIndex();
+            int total = messages.size();
+            int nextStart = lastIdx + 1;
+            int nextEnd = nextStart + 9; // 10 messages slice
+            if (nextStart < 0) nextStart = 0;
+
+            if (total - 1 < nextEnd) {
+                log.info("Fewer than 10 new messages since last summary (lastIdx={}, total={}), returning current summary", lastIdx, total);
+                updated = aggregateAndCap(current);
+            } else {
+                // Build slice messages
+                List<ChatMessage> slice = messages.subList(nextStart, nextEnd + 1);
+
+                // Build a thin context from most recent history aggregated text (last 1000 chars)
+                String context = current.getAdventureHistory() == null ? "" : current.getAdventureHistory();
+                if (context.length() > 1000) context = context.substring(context.length() - 1000);
+
+                // Create synthetic message list for AI: one system context + user slice lines
+                List<ChatMessage> aiInput = new java.util.ArrayList<>();
+                aiInput.add(new ChatMessage("system", "Context (recent history excerpt):\n" + context));
+                for (ChatMessage m : slice) {
+                    String role = m.getRole() == null ? "user" : m.getRole();
+                    String content = m.getContent() == null ? "" : m.getContent();
+                    aiInput.add(new ChatMessage(role, content));
+                }
+
+                String aiResp = aiService.callSummarizeAI(sessionId, aiInput);
+                String fixed = attemptJsonFix(aiResp);
+                String sanitized = responseSanitizer.sanitize(fixed, sessionId);
+
+                String histUnitText = null;
+                String relUnitText = null;
+                try {
+                    var node = objectMapper.readTree(sanitized);
+                    var s = node.path("summery");
+                    histUnitText = s.path("adventureHistory").asText("");
+                    relUnitText = s.path("keyRelationships").asText("");
+                } catch (Exception e) {
+                    log.warn("Failed to parse AI summary JSON; falling back to raw text extraction");
+                }
+
+                // Append units
+                AdventureUnit newHist = new AdventureUnit();
+                newHist.setId(java.util.UUID.randomUUID().toString());
+                newHist.setTs(System.currentTimeMillis());
+                newHist.setText(histUnitText == null ? "" : histUnitText);
+                AdventureUnit.Range r = new AdventureUnit.Range();
+                r.setStartMessageIndex(nextStart);
+                r.setEndMessageIndex(nextEnd);
+                newHist.setRange(r);
+                current.getHistoryUnits().add(newHist);
+
+                if (relUnitText != null && !relUnitText.trim().isEmpty()) {
+                    AdventureUnit newRel = new AdventureUnit();
+                    newRel.setId(java.util.UUID.randomUUID().toString());
+                    newRel.setTs(System.currentTimeMillis());
+                    newRel.setText(relUnitText);
+                    current.getRelationshipsUnits().add(newRel);
+                }
+
+                current.setLastSummarizedMessageIndex(nextEnd);
+
+                // Compress history if we reached 10 units: compress oldest 5 into one unit
+                if (current.getHistoryUnits().size() == 10) {
+                    current = compressOldestFiveIntoOne(sessionId, current);
+                }
+
+                updated = aggregateAndCap(current);
+            }
+
+            // Persist back to the latest save
+            saveToUpdate.setAdventureSummary(updated);
+            try {
+                savesService.createOrUpdate(sessionId, saveToUpdate);
+            } catch (Exception e) {
+                log.warn("Failed to persist updated summary to save {}: {}", saveToUpdate.getId(), e.toString());
+            }
+
+            // Return combined object in expected schema
+            var root = objectMapper.createObjectNode();
+            var sNode = objectMapper.createObjectNode();
+            sNode.put("version", updated.getVersion() == null ? 2 : updated.getVersion());
+            sNode.put("adventureHistory", updated.getAdventureHistory() == null ? "" : updated.getAdventureHistory());
+            sNode.put("keyRelationships", updated.getKeyRelationships() == null ? "" : updated.getKeyRelationships());
+            // Include units for clients that can consume them
+            var hu = objectMapper.createArrayNode();
+            for (AdventureUnit u : updated.getHistoryUnits()) {
+                var j = objectMapper.createObjectNode();
+                j.put("id", u.getId());
+                j.put("ts", u.getTs());
+                j.put("text", u.getText());
+                if (u.getRange() != null) {
+                    var jr = objectMapper.createObjectNode();
+                    jr.put("startMessageIndex", u.getRange().getStartMessageIndex());
+                    jr.put("endMessageIndex", u.getRange().getEndMessageIndex());
+                    j.set("range", jr);
+                }
+                hu.add(j);
+            }
+            var ru = objectMapper.createArrayNode();
+            for (AdventureUnit u : updated.getRelationshipsUnits()) {
+                var j = objectMapper.createObjectNode();
+                j.put("id", u.getId());
+                j.put("ts", u.getTs());
+                j.put("text", u.getText());
+                ru.add(j);
+            }
+            sNode.set("historyUnits", hu);
+            sNode.set("relationshipsUnits", ru);
+            sNode.put("lastSummarizedMessageIndex", updated.getLastSummarizedMessageIndex() == null ? -1 : updated.getLastSummarizedMessageIndex());
+            root.set("summery", sNode);
+            String jsonOut = objectMapper.writeValueAsString(root);
+            String sanitized = responseSanitizer.sanitize(jsonOut, sessionId);
+            return dumpAndReturn(sessionId, false, sanitized, "summary");
             
         } catch (JsonProcessingException e) {
             log.error("Invalid JSON response from summarize AI", e);
@@ -321,6 +417,80 @@ public class GameService {
         } catch (Exception e) {
             log.error("Error generating summary", e);
             return createSummaryErrorResponse();
+        }
+    }
+
+    private AdventureSummary aggregateAndCap(AdventureSummary current) {
+        if (current == null) current = AdventureSummary.createEmptyV2();
+        String history = joinWithBlankLines(current.getHistoryUnits());
+        String relations = joinWithBlankLines(current.getRelationshipsUnits());
+
+        // Caps
+        int HISTORY_CAP = 60_000;
+        int RELS_CAP = 40_000;
+        if (history.length() > HISTORY_CAP) {
+            history = history.substring(history.length() - HISTORY_CAP);
+        }
+        if (relations.length() > RELS_CAP) {
+            relations = relations.substring(relations.length() - RELS_CAP);
+        }
+        current.setAdventureHistory(history);
+        current.setKeyRelationships(relations);
+        if (current.getVersion() == null) current.setVersion(2);
+        return current;
+    }
+
+    private String joinWithBlankLines(java.util.List<AdventureUnit> units) {
+        if (units == null || units.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < units.size(); i++) {
+            String t = units.get(i).getText();
+            if (t != null && !t.isBlank()) {
+                if (sb.length() > 0) sb.append("\n\n");
+                sb.append(t.trim());
+            }
+        }
+        return sb.toString();
+    }
+
+    private AdventureSummary compressOldestFiveIntoOne(String sessionId, AdventureSummary current) {
+        try {
+            if (current.getHistoryUnits() == null || current.getHistoryUnits().size() < 10) return current;
+            // Take first 5
+            var oldestFive = new java.util.ArrayList<>(current.getHistoryUnits().subList(0, 5));
+            // Build AI input: just the five unit texts
+            java.util.List<ChatMessage> aiInput = new java.util.ArrayList<>();
+            aiInput.add(new ChatMessage("system", "Combine the following five narrative units into one concise unit capturing long-term story beats. Output in JSON {\"summery\":{\"adventureHistory\":\"...\",\"keyRelationships\":\"...\"}}. Keep relationships minimal."));
+            for (int i = 0; i < oldestFive.size(); i++) {
+                String content = (i+1) + ") " + (oldestFive.get(i).getText() == null ? "" : oldestFive.get(i).getText());
+                aiInput.add(new ChatMessage("user", content));
+            }
+            String aiResp = aiService.callSummarizeAI(sessionId, aiInput);
+            String fixed = attemptJsonFix(aiResp);
+            String summarized = fixed;
+            try { summarized = responseSanitizer.sanitize(fixed, sessionId); } catch (Exception ignored) {}
+            String text = null;
+            try { var node = objectMapper.readTree(summarized); text = node.path("summery").path("adventureHistory").asText(""); } catch (Exception ignored) {}
+            AdventureUnit merged = new AdventureUnit();
+            merged.setId(java.util.UUID.randomUUID().toString());
+            merged.setTs(System.currentTimeMillis());
+            merged.setText(text == null ? joinWithBlankLines(oldestFive) : text);
+            // Range: from first.start to fifth.end
+            AdventureUnit.Range range = new AdventureUnit.Range();
+            range.setStartMessageIndex(oldestFive.get(0).getRange() == null ? 0 : oldestFive.get(0).getRange().getStartMessageIndex());
+            range.setEndMessageIndex(oldestFive.get(4).getRange() == null ? range.getStartMessageIndex() : oldestFive.get(4).getRange().getEndMessageIndex());
+            merged.setRange(range);
+
+            // Replace first 5 with merged
+            var rest = new java.util.ArrayList<>(current.getHistoryUnits().subList(5, current.getHistoryUnits().size()));
+            java.util.List<AdventureUnit> next = new java.util.ArrayList<>();
+            next.add(merged);
+            next.addAll(rest);
+            current.setHistoryUnits(next);
+            return current;
+        } catch (Exception e) {
+            log.warn("Compression failed; keeping units uncompressed: {}", e.toString());
+            return current;
         }
     }
     
