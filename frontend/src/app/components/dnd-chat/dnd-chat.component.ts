@@ -132,12 +132,19 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         console.log('[Session State] Onboarding status changed:', wasCompleted, '->', incoming);
       });
     } catch {}
-    // If Session 0 mode and empty history, inject first turn message automatically
-    if (this.sessionZeroMode() && this.messages.length === 0 && !this.saves.activeSaveId()) {
+    // If Session 0 mode, do not restore any save; inject first turn if empty
+    if (this.sessionZeroMode()) {
+      // Explicitly disable active save in Session 0 to avoid accidental restore
+      try { this.saves.setActiveSaveId(null as any); } catch {}
+      try { sessionStorage.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID as any); } catch {}
+    }
+    if (this.sessionZeroMode() && this.messages.length === 0) {
       this.injectSessionZeroFirstTurn();
     }
-    // If we have an active save and are entering campaign, restore it
-    queueMicrotask(() => this.tryRestoreActiveSave());
+    // Only attempt restore when not in Session 0
+    if (!this.sessionZeroMode()) {
+      queueMicrotask(() => this.tryRestoreActiveSave());
+    }
   }
 
   ngAfterViewInit(): void {

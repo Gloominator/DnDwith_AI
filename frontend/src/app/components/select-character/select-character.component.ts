@@ -134,6 +134,12 @@ export class SelectCharacterComponent implements OnInit {
       if (card) {
         try { this.playerState.updatePlayerCard(card); } catch {}
       }
+      // Ensure we are in clean New Game state: guarantee no active save and empty histories
+      try {
+        sessionStorage.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID as any);
+        sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
+        sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
+      } catch {}
       void this.router.navigate([RouteNames.sessionZeroQuiz]);
       return;
     }

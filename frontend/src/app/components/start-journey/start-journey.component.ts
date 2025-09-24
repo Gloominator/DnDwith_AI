@@ -8,6 +8,7 @@ import { AdventureSynopsisService } from '../../services/adventure-synopsis.serv
 import { HttpClient } from '@angular/common/http';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
+import { PlayerPreferencesService } from '../../services/player-preferences.service';
 
 @Component({
   selector: 'start-journey',
@@ -24,6 +25,7 @@ export class StartJourneyComponent implements OnInit {
   private readonly synopsis = inject(AdventureSynopsisService);
   private readonly http = inject(HttpClient);
   private readonly session = inject(SessionStorageService);
+  private readonly prefs = inject(PlayerPreferencesService);
 
   // UI state: 'saves' (Saved games) | 'new' (Choose premade)
   private readonly viewState: WritableSignal<'saves' | 'new'> = signal<'saves' | 'new'>('saves');
@@ -72,6 +74,34 @@ export class StartJourneyComponent implements OnInit {
   startPremade(slug: string): void {
     if (this.loading()) return;
     this.loading.set(true);
+    // Begin New Game hygiene: clear any active save and prior run state, and create a new session id
+    try {
+      // Clear active save so no restore happens on chat screen
+      sessionStorage.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID as any);
+      // Clear histories and session 0 quiz block
+      sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
+      sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
+      sessionStorage.removeItem(sessionStorageKeys.SESSION0_QUIZ_BLOCK as any);
+      // Clear hero and summary snapshots
+      sessionStorage.removeItem(sessionStorageKeys.HERO as any);
+      sessionStorage.removeItem(sessionStorageKeys.SUMMARY as any);
+      // Also clear localStorage mirrors if present
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
+        localStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
+        localStorage.removeItem(sessionStorageKeys.HERO as any);
+        localStorage.removeItem(sessionStorageKeys.SUMMARY as any);
+      }
+      // Clear synopsis persisted copy
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('ADVENTURE_SYNOPSIS');
+      }
+      // Generate a fresh session id
+      const newSessionId = Date.now().toString(36);
+      this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, newSessionId);
+      // Reset namespaced preferences to default template under the new session
+      try { this.prefs.resetToDefault(); } catch {}
+    } catch {}
     // Load markdown from assets and set as synopsis, then navigate
     const path = encodeURI(`assets/adventures/${slug}/synopsis.md`);
     this.http.get(path, { responseType: 'text' }).subscribe({

@@ -1,4 +1,6 @@
 import { Injectable, signal, WritableSignal } from '@angular/core';
+import { SessionStorageService } from './session-storage.service';
+import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 
 @Injectable({ providedIn: 'root' })
 export class PlayerPreferencesService {
@@ -30,9 +32,16 @@ export class PlayerPreferencesService {
 	private readonly preferencesState: WritableSignal<string> = signal<string>('');
 	private isDirty: boolean = false;
 
-	constructor() {
-		const stored = (typeof localStorage !== 'undefined') ? (localStorage.getItem(this.STORAGE_KEY) || '') : '';
-		const initial = (stored && stored.length > 0) ? stored : this.defaultTemplate;
+	constructor(private session: SessionStorageService) {
+		// Prefer namespaced key for this session; fallback to legacy global key for migration
+		const nsKey = this.getStorageKey();
+		const readLocal = (key: string) => (typeof localStorage !== 'undefined') ? (localStorage.getItem(key) || '') : '';
+		let initial = readLocal(nsKey);
+		if (!initial) {
+			// Migrate from legacy global key if present
+			const legacy = readLocal(this.STORAGE_KEY);
+			initial = legacy && legacy.length > 0 ? legacy : this.defaultTemplate;
+		}
 		const clamped = this.clamp(initial);
 		this.preferencesState.set(clamped);
 		this.persist();
@@ -72,8 +81,25 @@ export class PlayerPreferencesService {
 	private persist(): void {
 		try {
 			if (typeof localStorage !== 'undefined') {
-				localStorage.setItem(this.STORAGE_KEY, this.preferencesState());
+				localStorage.setItem(this.getStorageKey(), this.preferencesState());
 			}
 		} catch {}
+	}
+
+	private getStorageKey(): string {
+		try {
+			const sid = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
+			return sid ? `${this.STORAGE_KEY}::${sid}` : this.STORAGE_KEY;
+		} catch {
+			return this.STORAGE_KEY;
+		}
+	}
+
+	// Reset preferences to default template for current session namespace
+	resetToDefault(): void {
+		const clamped = this.clamp(this.defaultTemplate);
+		this.preferencesState.set(clamped);
+		this.persist();
+		this.isDirty = true;
 	}
 } 
