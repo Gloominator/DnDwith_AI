@@ -612,8 +612,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private buildInitiativeRegex(): RegExp {
-    // Match 'roll initiative', 'initiative', 'init' (word boundaries)
-    return new RegExp(`\b(?:roll\s+initiative|initiative|init)\b`, 'gi');
+    // Match 'roll initiative', 'roll init', 'initiative', 'init'
+    return new RegExp('\\b(?:roll\\s+init(?:iative)?|initiative|init)\\b', 'gi');
   }
 
   private buildAbilitySkillPairRegex(): RegExp {
@@ -744,6 +744,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // C) Initiative
     {
       let m: RegExpExecArray | null;
+      let initCount = 0;
       initRegex.lastIndex = 0;
       while ((m = initRegex.exec(src)) !== null) {
         const start = m.index;
@@ -752,10 +753,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         if (overlaps) continue;
         const around = src.substring(Math.max(0, start - 40), Math.min(src.length, end + 40));
         const mode = this.inferMode(around);
-        const label = m[0];
+        const label = 'Roll Initiative';
         const safe = this.escapeHtml(label);
         const token = `<span class=\"roll-token kind-initiative key-initiative mode-${mode.toLowerCase()}\">${safe}</span>`;
         addMatch(start, end, token);
+        initCount++;
+      }
+      if (this.debug && initCount > 0) {
+        try { console.log('[Chat Tokens] Added initiative tokens:', initCount); } catch {}
       }
     }
 
