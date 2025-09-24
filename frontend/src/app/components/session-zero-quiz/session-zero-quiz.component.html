@@ -1,0 +1,187 @@
+<div class="quiz">
+  <h3>Session 0: Preferences Quiz</h3>
+
+  <div class="section">
+    <div class="section-title">Distribute 10 points</div>
+    <div class="row">
+      <label>Combat</label>
+      <input type="range" min="0" max="10" [ngModel]="combat()" (ngModelChange)="onBudgetChange('combat', $event)"/>
+      <input class="num" type="number" min="0" max="10" [ngModel]="combat()" (ngModelChange)="onBudgetChange('combat', $event)"/>
+    </div>
+    <div class="row">
+      <label>Exploration</label>
+      <input type="range" min="0" max="10" [ngModel]="exploration()" (ngModelChange)="onBudgetChange('exploration', $event)"/>
+      <input class="num" type="number" min="0" max="10" [ngModel]="exploration()" (ngModelChange)="onBudgetChange('exploration', $event)"/>
+    </div>
+    <div class="row">
+      <label>Social</label>
+      <input type="range" min="0" max="10" [ngModel]="social()" (ngModelChange)="onBudgetChange('social', $event)"/>
+      <input class="num" type="number" min="0" max="10" [ngModel]="social()" (ngModelChange)="onBudgetChange('social', $event)"/>
+    </div>
+    <div class="footer">
+      <span>Points remaining: {{ pointsRemaining() }}</span>
+      <div class="spacer"></div>
+      <button (click)="resetBudget()">Reset</button>
+      <button (click)="randomizeBudget()">Randomize</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Campaign Tone</div>
+    <div class="row">
+      <label>Serious ↔ Lighthearted</label>
+      <input type="range" min="1" max="10" [ngModel]="seriousToLight()" (ngModelChange)="setTone('seriousToLight', $event)"/>
+      <span class="val">{{ seriousToLight() }}/10</span>
+    </div>
+    <div class="row">
+      <label>Gritty Realism ↔ High Fantasy</label>
+      <input type="range" min="1" max="10" [ngModel]="grittyToHigh()" (ngModelChange)="setTone('grittyToHigh', $event)"/>
+      <span class="val">{{ grittyToHigh() }}/10</span>
+    </div>
+    <div class="row">
+      <label>Mystery/Intrigue ↔ Action/Adventure</label>
+      <input type="range" min="1" max="10" [ngModel]="mysteryToAction()" (ngModelChange)="setTone('mysteryToAction', $event)"/>
+      <span class="val">{{ mysteryToAction() }}/10</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Content Preferences</div>
+    <div class="grid">
+      <div class="tri" *ngFor="let t of themes">
+        <label>{{ t }}</label>
+        <div class="choices">
+          <button type="button" [class.active]="content()[t] === 'prefer'" (click)="setContent(t, 'prefer')">Prefer</button>
+          <button type="button" [class.active]="content()[t] === 'okay'" (click)="setContent(t, 'okay')">Okay</button>
+          <button type="button" [class.active]="content()[t] === 'avoid'" (click)="setContent(t, 'avoid')">Avoid</button>
+        </div>
+      </div>
+      <div class="tri custom">
+        <input type="text" placeholder="Custom theme (optional)" [ngModel]="customTheme()" (ngModelChange)="setCustomTheme($event)"/>
+        <div class="choices">
+          <button type="button" [class.active]="customState() === 'prefer'" (click)="customState.set('prefer')">Prefer</button>
+          <button type="button" [class.active]="customState() === 'okay'" (click)="customState.set('okay')">Okay</button>
+          <button type="button" [class.active]="customState() === 'avoid'" (click)="customState.set('avoid')">Avoid</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Alignment</div>
+    <div class="question">
+      <div class="q-text">1) You see a merchant drop a bag of gold. What do you do?</div>
+      <select (change)="setAnswer(0, $any($event.target).value)">
+        <option [value]="-1">Return it to the merchant</option>
+        <option [value]="0" selected>Leave it be</option>
+        <option [value]="1">Keep it</option>
+      </select>
+    </div>
+    <div class="question">
+      <div class="q-text">2) A town needs volunteers for a dangerous rescue.</div>
+      <select (change)="setAnswer(1, $any($event.target).value)">
+        <option [value]="-1">Volunteer to help</option>
+        <option [value]="0" selected>Stay out of it</option>
+        <option [value]="1">Exploit the situation for personal gain</option>
+      </select>
+    </div>
+    <div class="question">
+      <div class="q-text">3) An unjust law harms the poor. Do you obey?</div>
+      <select (change)="setAnswer(2, $any($event.target).value)">
+        <option [value]="-1">Obey and seek change lawfully</option>
+        <option [value]="0" selected>Ignore when convenient</option>
+        <option [value]="1">Break it to help those harmed</option>
+      </select>
+    </div>
+    <div class="question">
+      <div class="q-text">4) You're offered a bribe to overlook a minor wrongdoing.</div>
+      <select (change)="setAnswer(3, $any($event.target).value)">
+        <option [value]="-1">Refuse and report the wrongdoing</option>
+        <option [value]="0" selected>Decline and walk away</option>
+        <option [value]="1">Accept the bribe and stay quiet</option>
+      </select>
+    </div>
+    <div class="question">
+      <div class="q-text">5) A thief is caught stealing bread to feed family.</div>
+      <select (change)="setAnswer(4, $any($event.target).value)">
+        <option [value]="-1">Uphold the law strictly</option>
+        <option [value]="0" selected>Let the courts decide</option>
+        <option [value]="1">Show mercy and release them</option>
+      </select>
+    </div>
+
+    <!-- Additional questions: 5 more (indices 5..9) -->
+    <div class="question">
+      <div class="q-text">6) An ancient artifact must be returned through proper channels, but it could speed your quest if used now.</div>
+      <select (change)="setAnswer(5, $any($event.target).value)">
+        <option [value]="-1">Follow procedure and return it</option>
+        <option [value]="0" selected>Hold it until you decide</option>
+        <option [value]="1">Use it immediately for your goal</option>
+      </select>
+    </div>
+    <div class="question">
+      <div class="q-text">7) A corrupt official demands a fee to process a permit you need.</div>
+      <select (change)="setAnswer(6, $any($event.target).value)">
+        <option [value]="-1">Expose them and help reform the system</option>
+        <option [value]="0" selected>Look for another route</option>
+        <option [value]="1">Pay and benefit from the corruption</option>
+      </select>
+    </div>
+    <div class="question">
+      <div class="q-text">8) Your party has a strict code of conduct. A shortcut would break it but save time.</div>
+      <select (change)="setAnswer(7, $any($event.target).value)">
+        <option [value]="-1">Keep the code; no exceptions</option>
+        <option [value]="0" selected>Discuss; decide case by case</option>
+        <option [value]="1">Take the shortcut; results matter</option>
+      </select>
+    </div>
+    <div class="question">
+      <div class="q-text">9) A rival is injured. Helping them risks your objective.</div>
+      <select (change)="setAnswer(8, $any($event.target).value)">
+        <option [value]="-1">Help them despite the risk</option>
+        <option [value]="0" selected>Leave them stable and move on</option>
+        <option [value]="1">Ignore them; focus on your gain</option>
+      </select>
+    </div>
+    <div class="question">
+      <div class="q-text">10) You can anonymously donate resources to a struggling village.</div>
+      <select (change)="setAnswer(9, $any($event.target).value)">
+        <option [value]="-1">Donate a meaningful amount</option>
+        <option [value]="0" selected>Donate token help if convenient</option>
+        <option [value]="1">Keep your resources for yourself</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>Result</label>
+      <select [ngModel]="alignment()" (ngModelChange)="setAlignmentManual($event)">
+        <option>Lawful Good</option>
+        <option>Neutral Good</option>
+        <option>Chaotic Good</option>
+        <option>Lawful Neutral</option>
+        <option>True Neutral</option>
+        <option>Chaotic Neutral</option>
+        <option>Lawful Evil</option>
+        <option>Neutral Evil</option>
+        <option>Chaotic Evil</option>
+      </select>
+      <button type="button" (click)="skippedAlignment.set(true); alignment.set('True Neutral')">Skip</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Difficulty</div>
+    <div class="row">
+      <label>I'd like the adventure difficulty to be:</label>
+      <input type="range" min="1" max="4" [ngModel]="difficulty()" (ngModelChange)="setDifficulty($event)"/>
+      <span class="val">{{ difficulty() === 1 ? 'very easy' : (difficulty() === 2 ? 'medium' : (difficulty() === 3 ? 'hard' : 'super brutal')) }}</span>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button (click)="skipAll()">Skip all</button>
+    <div class="spacer"></div>
+    <button class="primary" (click)="submitQuiz()">Continue</button>
+  </div>
+</div>
+
+

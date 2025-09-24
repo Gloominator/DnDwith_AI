@@ -42,17 +42,26 @@ public class AIService {
     
     public String callSummarizeAI(String sessionId, List<ChatMessage> messages) {
         log.info("Calling Gemini AI for summary with {} messages", messages.size());
-        
+        log.debug("Session ID: {}", sessionId);
+        log.debug("First message: {}/{}", messages.get(0).getRole(), messages.get(0).getContent().substring(0, Math.min(100, messages.get(0).getContent().length())));
+
         if (!isApiKeyConfigured()) {
             log.warn("Gemini API key not configured, returning error message");
             return getFallbackSummaryResponse();
         }
-        
+
         try {
             String systemPrompt = buildSummarySystemPrompt();
             String userPrompt = buildSummaryUserPrompt(messages);
-            return callGeminiAPIForSummary(sessionId, systemPrompt, userPrompt);
-            
+            log.debug("System prompt length: {}", systemPrompt.length());
+            log.debug("User prompt length: {}", userPrompt.length());
+
+            String result = callGeminiAPIForSummary(sessionId, systemPrompt, userPrompt);
+            log.info("AI summary response length: {}", result.length());
+            log.info("AI summary response: {}", result);
+
+            return result;
+
         } catch (Exception e) {
             log.error("Error calling Gemini API for summary", e);
             return getFallbackSummaryResponse();
@@ -72,14 +81,14 @@ public class AIService {
     
     private final OnboardingService onboardingService;
 
-    public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String summary) {
+    public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis) {
         try {
-            String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences);
+            String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences, synopsis);
             // Append Character Creation block while onboarding is NOT completed
             if (!onboardingService.isOnboardingCompleted(sessionId)) {
                 systemPrompt = systemPrompt + "\n\n" + buildNewCampaignCreationBlock();
             }
-            String userPrompt = buildNarrativeUserPrompt(messages, summary);
+            String userPrompt = buildNarrativeUserPrompt(messages, synopsis);
 
             // Try EXPLICIT cache first (composite: DM guide + preferences)
             try {
@@ -126,6 +135,56 @@ public class AIService {
             log.error("Error calling narrative AI", e);
             // Minimal fallback JSON (no edit request)
             return "{\n  \"message\": \"⚠️ Connection error with the DM. Please try again later.\"\n}";
+        }
+    }
+
+    public String callSessionZeroAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis, String currentPlayerCardJson) {
+        try {
+            String systemPrompt = buildSessionZeroSystemPrompt(cachedPreferences, synopsis);
+            String userPrompt = buildSessionZeroUserPrompt(messages, currentPlayerCardJson);
+
+            // Try EXPLICIT cache first (composite: Session 0 guide + preferences)
+            try {
+                LlmClient client = llmRouter.resolve(null, null);
+                String cacheName = client.supportsExplicitCache()
+                        ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
+                        : null;
+                if (cacheName != null && !cacheName.isEmpty()) {
+                    dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "EXPLICIT", systemPrompt, userPrompt, cacheName);
+                    return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.0, buildNarrativeResponseSchema(), TokenUsageService.Agent.NARRATIVE);
+                }
+                log.warn("Session 0 explicit cache unavailable, falling back to implicit caching path");
+            } catch (Exception ex) {
+                log.error("Failed to use explicit cache for Session 0, falling back to implicit path", ex);
+            }
+
+            // Implicit path with systemInstruction
+            dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT", systemPrompt, userPrompt, null);
+            LlmClient client = llmRouter.resolve(null, null);
+            var req = LlmRequest.builder()
+                .sessionId(sessionId)
+                .systemPrompt(systemPrompt)
+                .userPrompt(userPrompt)
+                .temperature(0.3)
+                .maxOutputTokens(safeMaxOutputTokensForChat())
+                .responseSchema(buildNarrativeResponseSchema())
+                .mimeJson(true)
+                .agent(TokenUsageService.Agent.NARRATIVE)
+                .build();
+            LlmResponse llmResp;
+            try {
+                llmResp = client.generate(req);
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            String extractedContent = llmResp.getText();
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini response was truncated or empty");
+            }
+            return extractedContent;
+        } catch (Exception e) {
+            log.error("Error calling Session 0 AI", e);
+            return "{\n  \"message\": \"⚠️ Connection error with the DM (Session 0). Please try again later.\"\n}";
         }
     }
 
@@ -385,36 +444,37 @@ public class AIService {
         schema.put("type", "OBJECT");
 
         var properties = objectMapper.createObjectNode();
-        var summery = objectMapper.createObjectNode();
-        summery.put("type", "OBJECT");
+        var summary = objectMapper.createObjectNode();
+        summary.put("type", "OBJECT");
 
         var req = objectMapper.createArrayNode();
         req.add("adventureHistory");
         req.add("keyRelationships");
-        req.add("importantDecisions");
-        summery.set("required", req);
+        summary.set("required", req);
 
         var sProps = objectMapper.createObjectNode();
         var strType = objectMapper.createObjectNode();
         strType.put("type", "STRING");
         sProps.set("adventureHistory", strType);
         sProps.set("keyRelationships", strType);
-        sProps.set("importantDecisions", strType);
-        summery.set("properties", sProps);
+        summary.set("properties", sProps);
 
-        properties.set("summery", summery);
+        properties.set("summary", summary);
+        // Accept legacy key as alias in schema docs (LLMs may still use it)
+        properties.set("summery", summary.deepCopy());
         schema.set("properties", properties);
 
         var required = objectMapper.createArrayNode();
-        required.add("summery");
+        required.add("summary");
         schema.set("required", required);
         return schema;
     }
 
-    private String buildNarrativeSystemPrompt(String cachedPreferences) {
+    private String buildNarrativeSystemPrompt(String cachedPreferences, String synopsis) {
         StringBuilder prompt = new StringBuilder();
 
         prompt.append("You are a Dungeon Master (DM). Produce narrative and a character sheet editRequest.\n\n");
+        prompt.append("ABSOLUTELY CRITICAL: Always double-check that you don't tell what the player character doesn't know: e.g proper names and details, names of characters and places that the character sees for the first time.\n\n");
         prompt.append("CRITICAL: OUTPUT FORMAT:\n");
         prompt.append("- !!!Return a JSON object with fields: 'message' (string) and 'editRequest' (string)!!!\n");
         prompt.append("- message: ≤ 180 words; no meta/policy.\n\n");
@@ -436,8 +496,53 @@ public class AIService {
             prompt.append(cachedPreferences).append("\n\n");
         }
 
+        if (synopsis != null && !synopsis.isEmpty()) {
+            prompt.append("ADVENTURE SYNOPSIS (SPOILER):\n");
+            prompt.append(synopsis).append("\n\n");
+        }
+
         prompt.append("Behavior: Ask only targeted follow-ups during character creation.\n");
         return prompt.toString();
+    }
+
+    private String buildSessionZeroSystemPrompt(String cachedPreferences, String synopsis) {
+        StringBuilder prompt = new StringBuilder();
+        prompt.append("You are a DM to play a roleplaying game. This is Session 0. Do not start the game. Help the player integrate their character into the story and start the adventure smoothly.\n\n");
+        prompt.append("CRITICAL: OUTPUT FORMAT:\n");
+        prompt.append("- Return a JSON object with fields: 'message' (string) and 'editRequest' (string).\n");
+        prompt.append("- 'message' ≤ 180 words; invite dialogue; no meta/policy.\n\n");
+
+        prompt.append("GUIDANCE:\n");
+        prompt.append("- Look at the quiz results, adventure synopsis and player preferences.\n");
+        prompt.append("- Look at the player's character and suggest improvements if necessary.\n");
+        prompt.append("- Discuss where they would like to start the story; give options.\n");
+        prompt.append("- Ask 2-3 targeted questions.\n");
+        prompt.append("- Remind the player they can press the 'Start Game' button when ready.\n");
+        prompt.append("- Remind they can add rules to Player Preferences if desired.\n");
+        prompt.append("- Avoid dice rolls or gameplay; preparation only.\n\n");
+
+        if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
+            prompt.append("PLAYER PREFERENCES:\n");
+            prompt.append(cachedPreferences).append("\n\n");
+        }
+        if (synopsis != null && !synopsis.isEmpty()) {
+            prompt.append("ADVENTURE SYNOPSIS (SPOILER):\n");
+            prompt.append(synopsis).append("\n\n");
+        }
+        return prompt.toString();
+    }
+
+    private String buildSessionZeroUserPrompt(List<ChatMessage> messages, String currentPlayerCardJson) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("CURRENT PLAYER CARD (JSON):\n");
+        sb.append(currentPlayerCardJson == null || currentPlayerCardJson.isBlank() ? "{}" : currentPlayerCardJson).append("\n---\n");
+        sb.append("Recent messages:\n");
+        int maxMessages = 8;
+        List<ChatMessage> recent = messages.size() > maxMessages ? messages.subList(messages.size() - maxMessages, messages.size()) : messages;
+        for (ChatMessage m : recent) {
+            sb.append(m.getRole()).append(": ").append(m.getContent()).append("\n");
+        }
+        return sb.toString();
     }
 
     // Short version of the FE TASK_NEW_CAMPAIGN block
@@ -454,11 +559,11 @@ NEW CAMPAIGN / CHARACTER CREATION:
 """;
     }
 
-    private String buildNarrativeUserPrompt(List<ChatMessage> messages, String summary) {
+    private String buildNarrativeUserPrompt(List<ChatMessage> messages, String synopsis) {
         StringBuilder sb = new StringBuilder();
-        if (summary != null && !summary.isEmpty()) {
-            sb.append("Session summary:\n");
-            sb.append(summary).append("\n---\n");
+        if (synopsis != null && !synopsis.isEmpty()) {
+            sb.append("Adventure Synopsis (SPOILER):\n");
+            sb.append(synopsis).append("\n---\n");
         }
         sb.append("Recent messages:\n");
         int maxMessages = 8;
@@ -471,10 +576,11 @@ NEW CAMPAIGN / CHARACTER CREATION:
 
     private String buildEditorSystemPrompt() {
         StringBuilder prompt = new StringBuilder();
-        prompt.append("You are a character sheet editor.\n");
+        prompt.append("You are a character sheet editor. You also act as a sane arbiter for the player sheet changes.\n");
         prompt.append("Your task is to apply the EDIT REQUEST to the current playerCard.\n");
         prompt.append("Carefully read JSON schema and current player card, look at recent chat history and see if we applied the recent changes in chat. \n");
         prompt.append("Apply the EDIT REQUEST and/or unapplied changes or if no valid changes, return {\"playerCard\": null}.\n");
+        prompt.append("EDIT REQUEST is sent by a high temp AI. It hallucinates a lot. A lot of the time it will be a duplicate of the recent changes. Don't add them again.\n");
         prompt.append("Respond with JSON only — no prose, no markdown, no code fences.\n");
         prompt.append("\nCRITICAL: INVENTORY AND SPELLBOOK CHANGES MUST USE DELTAS\n");
         prompt.append("- Unless adding a new object, Do NOT return full arrays for playerCard.loot or playerCard.spells.\n");
@@ -557,7 +663,7 @@ NEW CAMPAIGN / CHARACTER CREATION:
         // Conciseness and pacing
         prompt.append("Keep the 'message' concise: under 180 words unless asked for detail. ");
         prompt.append("Avoid lists/tables unless explicitly requested. ");
-        prompt.append("During character creation, ask only 3-4 targeted questions per turn.\n\n");
+       
 
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
             prompt.append("PLAYER PREFERENCES (override narrative guidance; do not override JSON schema):\n");
@@ -601,11 +707,11 @@ You MUST adhere strictly to the schema below. Pay close attention to the'effects
 - If a field changed, include it with the updated value. For collections like loot/spells, include the complete updated array for that field when it changes.
 
 CHANGING HP,EXP,CURRENCY RULES (CRITICAL):
-- Before you change hp,exp,currency check the corresponding Log variable (hpLog,expLog,currencyLog) = if you see the same amount,date and place, it means you're creating a duplicating, so cancel creating it.
+- Watch out for duplicates! DO NOT apply the change if you see the same change in the character sheet.
 - When you propose a change to hp, exp, or currency, you must also prepend exactly one consolidated log line to the corresponding log string in your response
-- Format: "oldValue->newValue; actionDescription; Month Day HH:mm; location". Currency values must include "g" (e.g., "100g->50g").
+- Format: "oldValue->newValue; actionDescription; Adventure Day HH:mm; location". Currency values must include "g" (e.g., "100g->50g; potion of healing bought; Day 1 10:40; Neverwinter Dock Inn").
 - Keep only the 5 most recent lines in each log (newest-first). If there is no change to that value, return the log string unchanged.
-- When you change any CHARGES pool (spell slots, ability uses, item charges) by updating a CHARGES effect's properties.chargesUsed, you must also prepend exactly one log line per changed pool to "chargesLog" with the same format. Use a descriptive label in the value, e.g., "Ki 3->2", "Spell Slot L2 2->1", "Wand of Web 7->6". Keep only the 10 most recent lines in chargesLog (newest-first).
+- When you change any CHARGES pool (spell slots, ability uses, item charges) by updating a CHARGES effect's properties.chargesUsed, you must also prepend exactly one log line per changed pool to "chargesLog" with the same format. Use a descriptive label in the value, e.g., "Ki 3->2", "Spell Slot L2 2->1", "Wand of Web 7->6". 
 
 EFFECT SYSTEM GUIDELINES:
 - Build items and spells using modular effects that work together.
@@ -714,16 +820,16 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
 {
   "playerCard": {
     "hp": { "current": "number", "maximum": "number" },
-    "hpLog": "string", // "14->9; goblin spear hit; March 14 11:15; Neverwinter Road"
+    "hpLog": "string", // "14->9; goblin spear hit; Day 2 11:15; Neverwinter Road"
     "currency": "number", // keep track of player gold here
-    "currencyLog": "string", // "100g->50g; bought healing potion; October 14 11:15; Neverwinter Alchemist Shop"
-    "chargesLog": "string", // "Ki 3->2; used Flurry of Blows; October 14 11:15; Neverwinter Monastery"
+    "currencyLog": "string", // "100g->50g; bought healing potion; Day 1 11:15; Neverwinter Alchemist Shop"
+    "chargesLog": "string", // "Ki 3->2; used Flurry of Blows; Day 14 11:15; Neverwinter Monastery"
     "name": "string",
     "race": "string",
     "class": "string",
     "level": "number",
     "exp": "number",      
-    "expLog": "string", // "200->250; completed side quest; June 14 12:40; Blacklake District"
+    "expLog": "string", // "200->250; completed side quest; Day 3 12:40; Blacklake District"
       
     "skills": {
       "acrobatics": { "proficient": "boolean", "doubleprof": "boolean" },
@@ -872,14 +978,16 @@ If a field would exceed its limit, shorten it and continue; never add meta text.
     // Cached system prompt for summary (static content)
     private String buildSummarySystemPrompt() {
         return """
-You are a Story Archivist for a text-based RPG. Create a factual, concise summary of game events based on the provided history. Focus strictly on narrative significant events, character choices with lasting consequences, and the progression of major plotlines.
+You are a Story Archivist for a text-based RPG. You act as long-term memory for the storyteller. Create a factual, concise summary of game events based on the provided history. Focus strictly on narrative significant events and character interactions.
+EXCLUDE: combat details, roll numbers, exact damage figures, precise gold/XP amounts, stats listing and turn-by-turn combat minutiae.
+In keyRelationships section, include the NPCs that the player character knows, key events that have happened between them and the player and their relationship.
 
 CRITICAL OUTPUT REQUIREMENT:
 Your entire response MUST be a single JSON object. Do NOT use markdown code fences or add any text outside the JSON.
 The first character must be '{' and the last must be '}'. All keys and string values must use double quotes.
 
 Exact format:
-{"summery": {"adventureHistory": "...", "keyRelationships": "...", "importantDecisions": "..."}}
+{"summary": {"adventureHistory": "...", "keyRelationships": "..."}}
 
 CONSTRAINTS (STRICT):
 - Keep text concise and factual. No meta/policy/prose.
@@ -890,13 +998,16 @@ CONSTRAINTS (STRICT):
     // Dynamic user prompt for summary (changes with each request)
     private String buildSummaryUserPrompt(List<ChatMessage> messages) {
         StringBuilder prompt = new StringBuilder();
-        
+
         prompt.append("Messages to summarize:\n");
         for (ChatMessage message : messages) {
             prompt.append(message.getRole()).append(": ").append(message.getContent()).append("\n");
         }
-        
-        return prompt.toString();
+
+        String result = prompt.toString();
+        log.info("Summary user prompt length: {}", result.length());
+        log.info("Summary user prompt: {}", result);
+        return result;
     }
     
     
@@ -904,10 +1015,9 @@ CONSTRAINTS (STRICT):
     private String getFallbackSummaryResponse() {
         return """
             {
-                "summery": {
+                "summary": {
                     "adventureHistory": "⚠️ Connection error with the DM - summary unavailable.",
-                    "keyRelationships": "⚠️ DM unavailable for relationship analysis.",
-                    "importantDecisions": "⚠️ DM unavailable for decision analysis."
+                    "keyRelationships": "⚠️ DM unavailable for relationship analysis."
                 }
             }
             """;
@@ -939,11 +1049,102 @@ CONSTRAINTS (STRICT):
             root.put("systemPrompt", systemPrompt == null ? "" : systemPrompt);
             root.put("userPrompt", userPrompt == null ? "" : userPrompt);
 
+            // Derived metadata to confirm what the model "sees"
+            boolean hasPrefsSys = systemPrompt != null && systemPrompt.contains("PLAYER PREFERENCES:");
+            boolean hasPrefsUser = userPrompt != null && userPrompt.contains("PLAYER PREFERENCES:");
+            boolean hasSynopsisSys = systemPrompt != null && systemPrompt.contains("ADVENTURE SYNOPSIS (SPOILER):");
+            boolean hasSynopsisUser = userPrompt != null && userPrompt.contains("Adventure Synopsis (SPOILER):");
+            boolean hasDmInstruction = systemPrompt != null && systemPrompt.startsWith("You are a Dungeon Master (DM)");
+
+            root.put("preferencesInSystem", hasPrefsSys);
+            root.put("preferencesInUser", hasPrefsUser);
+            root.put("synopsisInSystem", hasSynopsisSys);
+            root.put("synopsisInUser", hasSynopsisUser);
+            root.put("dmInstructionPresent", hasDmInstruction);
+
+            // Extract synopsis snippet and basic tokens (first/last words) for validation
+            var synopsisMeta = extractSynopsisMeta(systemPrompt, userPrompt);
+            if (synopsisMeta != null) {
+                root.put("synopsisSource", synopsisMeta.source);
+                root.put("synopsisLength", synopsisMeta.length);
+                root.put("synopsisFirstWord", synopsisMeta.firstWord == null ? "" : synopsisMeta.firstWord);
+                root.put("synopsisLastWord", synopsisMeta.lastWord == null ? "" : synopsisMeta.lastWord);
+            } else {
+                root.put("synopsisSource", "none");
+                root.put("synopsisLength", 0);
+                root.put("synopsisFirstWord", "");
+                root.put("synopsisLastWord", "");
+            }
+
             String json = objectMapper.writeValueAsString(root);
             Files.writeString(out, json);
             log.info("Dumped {} agent prompts to {} (sys:{} chars, user:{} chars)", safeAgent, out.toAbsolutePath(), systemPrompt == null ? 0 : systemPrompt.length(), userPrompt == null ? 0 : userPrompt.length());
+            // Brief human-readable inclusion summary (helps diagnose cache/prompt composition quickly)
+            if ("NARRATIVE".equals(safeAgent)) {
+                String cacheLabel = cacheMode + (cachedContentName != null ? "/" + cachedContentName : "");
+                String first = synopsisMeta == null || synopsisMeta.firstWord == null ? "-" : synopsisMeta.firstWord;
+                String last = synopsisMeta == null || synopsisMeta.lastWord == null ? "-" : synopsisMeta.lastWord;
+                int len = synopsisMeta == null ? 0 : synopsisMeta.length;
+                String src = synopsisMeta == null ? "none" : synopsisMeta.source;
+                log.info("[PromptMeta][{}][{}] cache={} prefs(sys={},user={}) synopsis(sys={},user={}; len={}, first='{}', last='{}', src={})",
+                    sessionId, safeAgent, cacheLabel, hasPrefsSys, hasPrefsUser, hasSynopsisSys, hasSynopsisUser, len, first, last, src);
+            }
         } catch (Exception e) {
             log.warn("Failed to dump agent prompts: {}", e.toString());
+        }
+    }
+
+    private static SynopsisMeta extractSynopsisMeta(String systemPrompt, String userPrompt) {
+        String src = null;
+        String text = null;
+        if (systemPrompt != null) {
+            String marker = "ADVENTURE SYNOPSIS (SPOILER):\n";
+            int idx = systemPrompt.indexOf(marker);
+            if (idx >= 0) {
+                int start = idx + marker.length();
+                int end = systemPrompt.indexOf("\n\n", start);
+                if (end < 0) end = systemPrompt.length();
+                text = systemPrompt.substring(start, end).trim();
+                src = "system";
+            }
+        }
+        if (text == null && userPrompt != null) {
+            String marker = "Adventure Synopsis (SPOILER):\n";
+            int idx = userPrompt.indexOf(marker);
+            if (idx >= 0) {
+                int start = idx + marker.length();
+                int end = userPrompt.indexOf("\n---\n", start);
+                if (end < 0) end = userPrompt.length();
+                text = userPrompt.substring(start, end).trim();
+                src = "user";
+            }
+        }
+        if (text == null || text.isEmpty()) return null;
+
+        String cleaned = text.replaceAll("[^A-Za-z']+", " ").trim();
+        String first = null;
+        String last = null;
+        int length = text.length();
+        if (!cleaned.isEmpty()) {
+            String[] parts = cleaned.split("\\s+");
+            if (parts.length > 0) {
+                first = parts[0];
+                last = parts[parts.length - 1];
+            }
+        }
+        return new SynopsisMeta(src, length, first, last);
+    }
+
+    private static final class SynopsisMeta {
+        final String source;
+        final int length;
+        final String firstWord;
+        final String lastWord;
+        SynopsisMeta(String source, int length, String firstWord, String lastWord) {
+            this.source = source;
+            this.length = length;
+            this.firstWord = firstWord;
+            this.lastWord = lastWord;
         }
     }
 

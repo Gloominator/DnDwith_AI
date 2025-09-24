@@ -1,0 +1,21 @@
+.quiz {
+  max-width: 800px;
+  margin: 0 auto;
+}
+.section { margin: 16px 0; }
+.section-title { font-weight: 600; margin-bottom: 8px; }
+.row { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+.row label { width: 260px; }
+.row .num { width: 64px; }
+.row .val { min-width: 48px; text-align: right; }
+.footer { display: flex; align-items: center; gap: 8px; }
+.footer .spacer { flex: 1; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.tri { border: 1px solid rgba(0,0,0,0.1); padding: 8px; border-radius: 6px; }
+.tri .choices { display: flex; gap: 8px; margin-top: 6px; }
+.tri .choices button { padding: 4px 8px; }
+.tri .choices button.active { background: #ececec; }
+.actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.actions .spacer { flex: 1; }
+.actions .primary { background: #2563eb; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; }
+

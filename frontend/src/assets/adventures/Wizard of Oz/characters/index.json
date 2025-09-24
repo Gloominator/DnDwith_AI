@@ -1,0 +1,8 @@
+{
+  "premades": [
+    { "id": "dorothy", "name": "Dorothy", "class": "Ranger", "level": 1, "file": "dorothy.json" },
+    { "id": "tin-woodman", "name": "Tin Woodman", "class": "Fighter", "level": 1, "file": "tin-woodman.json" },
+    { "id": "cowardly-lion", "name": "Cowardly Lion", "class": "Barbarian", "level": 1, "file": "cowardly-lion.json" },
+    { "id": "strawman", "name": "Strawman", "class": "Wizard", "level": 1, "file": "strawman.json" }
+  ]
+}

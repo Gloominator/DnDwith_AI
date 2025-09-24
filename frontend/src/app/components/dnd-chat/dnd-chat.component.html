@@ -1,21 +1,6 @@
-@if(isNewCampaign()) {
-  <h3>Instructions</h3>
-  <div class="input-area">
-      <textarea
-        [(ngModel)]="instructions"
-        (keyup.enter)="sendMessage()"
-        placeholder="Here you can provide instruction for your master"
-        rows="3"
-      ></textarea>
-    <button
-      (click)="prepareInstructions()"
-      [disabled]="isLoading() || !instructions.trim()">
-      Send instructions and start
-    </button>
-  </div>
-} @else {
   <div class="layout">
     <div class="card-container">
+      <h4 *ngIf="sessionZeroActive()">Session 0</h4>
       <app-player-card
         [playerCard]="playerCard()"
         [campaignSummary]="campaignSummary()"
@@ -30,9 +15,28 @@
           pTooltip="Paste character JSON to replace current"
           tooltipPosition="right"
         >Load character JSON</button>
+        <button
+          pButton
+          type="button"
+          class="p-button-secondary p-button-sm"
+          style="margin-left: 8px;"
+          (click)="exportCurrentSave()"
+          pTooltip="Export current adventure as a save file"
+          tooltipPosition="right"
+        >Export adventure</button>
+        <button
+          *ngIf="debug"
+          pButton
+          type="button"
+          class="p-button-secondary p-button-sm"
+          style="margin-left: 8px; background-color: #ff6b6b; color: white;"
+          (click)="testSummaryGeneration()"
+          pTooltip="DEBUG: Test summary generation (manual trigger)"
+          tooltipPosition="right"
+        >Test Summary</button>
       </div>
       <button
-        *ngIf="!onboardingCompleted()"
+        *ngIf="!sessionZeroActive() && !onboardingCompleted()"
         pButton
         type="button"
         class="p-button-success keep-character-btn"
@@ -41,6 +45,16 @@
         (click)="onCommitCharacter()"
       >
         Keep character (start campaign)
+      </button>
+
+      <button
+        *ngIf="sessionZeroActive()"
+        pButton
+        type="button"
+        class="p-button-success keep-character-btn"
+        (click)="startGameFromSessionZero()"
+      >
+        Start Game
       </button>
     </div>
     <div class="chat-container">
@@ -107,6 +121,7 @@
           </div>
         }
       </div>
+      <!-- Save indicator could be added later -->
       
       <!-- Load Character JSON Dialog -->
       @if(showLoadJson()) {
@@ -149,4 +164,3 @@
       </div>
     </div>
   </div>
-}

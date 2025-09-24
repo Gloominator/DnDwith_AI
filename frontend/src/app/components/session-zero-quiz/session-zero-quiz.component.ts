@@ -1,0 +1,304 @@
+import { Component, inject, signal, WritableSignal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { RouteNames } from '../../shared/const/route-names';
+import { PlayerPreferencesService } from '../../services/player-preferences.service';
+
+type TriState = 'prefer' | 'okay' | 'avoid';
+type Alignment = 'Lawful Good'|'Neutral Good'|'Chaotic Good'|'Lawful Neutral'|'True Neutral'|'Chaotic Neutral'|'Lawful Evil'|'Neutral Evil'|'Chaotic Evil';
+
+@Component({
+  selector: 'app-session-zero-quiz',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './session-zero-quiz.component.html',
+  styleUrls: ['./session-zero-quiz.component.scss']
+})
+export class SessionZeroQuizComponent {
+  private router = inject(Router);
+  private prefs = inject(PlayerPreferencesService);
+
+  // Budget sliders (must sum to 10)
+  combat: WritableSignal<number> = signal(3);
+  exploration: WritableSignal<number> = signal(3);
+  social: WritableSignal<number> = signal(4);
+
+  // Tone sliders 1..10
+  seriousToLight: WritableSignal<number> = signal(5);
+  grittyToHigh: WritableSignal<number> = signal(5);
+  mysteryToAction: WritableSignal<number> = signal(5);
+
+  // Content preferences tri-state
+  readonly themes: string[] = [
+    'Violence','Gore','Romance','Coercion/Mind Control','Drug/Alcohol Use','Slavery','Discrimination','Body Horror','Religion','Politics'
+  ];
+  content: WritableSignal<Record<string, TriState>> = signal({});
+  customTheme: WritableSignal<string> = signal('');
+  customState: WritableSignal<TriState> = signal<TriState>('okay');
+
+  // Alignment
+  alignment: WritableSignal<Alignment> = signal('True Neutral');
+  skippedAlignment: WritableSignal<boolean> = signal(false);
+  alignmentAnswers: WritableSignal<number[]> = signal([0,0,0,0,0, 0,0,0,0,0]);
+  private readonly ETHICS_INDICES: number[] = [0, 2, 4, 5, 7]; // Lawful(-1) <-> Chaotic(+1)
+  private readonly MORAL_INDICES: number[] = [1, 3, 6, 8, 9]; // Good(-1) <-> Evil(+1)
+
+  // Difficulty 1..4 → Very Easy, Medium, Hard, Super Brutal
+  difficulty: WritableSignal<number> = signal(2);
+
+  ngOnInit(): void {
+    const init: Record<string, TriState> = {};
+    for (const t of this.themes) init[t] = 'okay';
+    this.content.set(init);
+  }
+
+  pointsRemaining(): number {
+    return 10 - (this.combat() + this.exploration() + this.social());
+  }
+
+  private coerceInt(n: any): number {
+    const v = Math.round(Number(n));
+    return Number.isFinite(v) ? v : 0;
+  }
+
+  // Adjust other sliders to keep total at exactly 10; move the nearest, and clamp if needed
+  onBudgetChange(changed: 'combat'|'exploration'|'social', value: number): void {
+    const v = Math.max(0, Math.min(10, this.coerceInt(value)));
+
+    // Current values
+    let c = this.combat();
+    let e = this.exploration();
+    let s = this.social();
+
+    // Apply changed value
+    if (changed === 'combat') c = v;
+    if (changed === 'exploration') e = v;
+    if (changed === 'social') s = v;
+
+    const sum = c + e + s;
+
+    const order: Array<{ key: 'combat'|'exploration'|'social'; dist: number }>= [];
+    const valOf = (k: 'combat'|'exploration'|'social') => (k==='combat'?c:(k==='exploration'?e:s));
+    if (changed !== 'combat') order.push({ key: 'combat', dist: Math.abs(valOf('combat') - v) });
+    if (changed !== 'exploration') order.push({ key: 'exploration', dist: Math.abs(valOf('exploration') - v) });
+    if (changed !== 'social') order.push({ key: 'social', dist: Math.abs(valOf('social') - v) });
+    order.sort((a,b) => a.dist - b.dist);
+
+    const reduceKey = (k: 'combat'|'exploration'|'social', need: number) => {
+      if (need <= 0) return 0;
+      if (k==='combat') { const take = Math.min(need, c); c -= take; return take; }
+      if (k==='exploration') { const take = Math.min(need, e); e -= take; return take; }
+      if (k==='social') { const take = Math.min(need, s); s -= take; return take; }
+      return 0;
+    };
+    const increaseKey = (k: 'combat'|'exploration'|'social', need: number) => {
+      if (need <= 0) return 0;
+      if (k==='combat') { const cap = 10 - c; const add = Math.min(need, cap); c += add; return add; }
+      if (k==='exploration') { const cap = 10 - e; const add = Math.min(need, cap); e += add; return add; }
+      if (k==='social') { const cap = 10 - s; const add = Math.min(need, cap); s += add; return add; }
+      return 0;
+    };
+
+    if (sum > 10) {
+      let need = sum - 10;
+      for (const o of order) {
+        if (need <= 0) break;
+        need -= reduceKey(o.key, need);
+      }
+      if (need > 0) {
+        // Reduce the changed slider as a last resort
+        if (changed==='combat') { const take = Math.min(need, c); c -= take; }
+        if (changed==='exploration') { const take = Math.min(need, e); e -= take; }
+        if (changed==='social') { const take = Math.min(need, s); s -= take; }
+      }
+    } else if (sum < 10) {
+      let need = 10 - sum;
+      for (const o of order) {
+        if (need <= 0) break;
+        need -= increaseKey(o.key, need);
+      }
+      if (need > 0) {
+        // Increase the changed slider as a last resort
+        if (changed==='combat') { const add = Math.min(need, 10 - c); c += add; }
+        if (changed==='exploration') { const add = Math.min(need, 10 - e); e += add; }
+        if (changed==='social') { const add = Math.min(need, 10 - s); s += add; }
+      }
+    }
+
+    // Commit final values
+    this.combat.set(c); this.exploration.set(e); this.social.set(s);
+  }
+
+  resetBudget(): void {
+    this.combat.set(3); this.exploration.set(3); this.social.set(4);
+  }
+  randomizeBudget(): void {
+    // Generate 3 non-negative integers summing to 10
+    const a = Math.floor(Math.random()*11);
+    const b = Math.floor(Math.random()*(11 - a));
+    const c = 10 - a - b;
+    // Bias toward starting point around 3-3-4 by swapping to nearest
+    const vals = [a,b,c];
+    this.combat.set(vals[0]); this.exploration.set(vals[1]); this.social.set(vals[2]);
+  }
+
+  setContent(key: string, state: TriState): void {
+    const next = { ...(this.content() || {}) } as Record<string, TriState>;
+    next[key] = state;
+    this.content.set(next);
+  }
+
+  setTone(kind: 'seriousToLight'|'grittyToHigh'|'mysteryToAction', value: number): void {
+    const v = Math.max(1, Math.min(10, this.coerceInt(value)));
+    if (kind==='seriousToLight') this.seriousToLight.set(v);
+    if (kind==='grittyToHigh') this.grittyToHigh.set(v);
+    if (kind==='mysteryToAction') this.mysteryToAction.set(v);
+  }
+
+  setCustomTheme(value: string): void { this.customTheme.set(value ?? ''); }
+
+  setDifficulty(value: number): void {
+    const v = Math.max(1, Math.min(4, this.coerceInt(value)));
+    this.difficulty.set(v);
+  }
+
+  setAlignmentManual(value: string): void {
+    const allowed: Alignment[] = ['Lawful Good','Neutral Good','Chaotic Good','Lawful Neutral','True Neutral','Chaotic Neutral','Lawful Evil','Neutral Evil','Chaotic Evil'];
+    const v = (value || '').trim() as Alignment;
+    if (allowed.includes(v)) {
+      console.log('[SessionZeroQuiz] setAlignmentManual', v);
+      this.alignment.set(v);
+    }
+  }
+
+  setAnswer(index: number, value: number): void {
+    const arr = [...this.alignmentAnswers()];
+    const coerced = Math.max(-1, Math.min(1, this.coerceInt(value)));
+    arr[index] = coerced;
+    this.alignmentAnswers.set(arr);
+    // Auto-compute if not skipped
+    if (!this.skippedAlignment()) {
+      const computed = this.computeAlignmentFromAnswers(arr);
+      console.log('[SessionZeroQuiz] setAnswer', { index, raw: value, coerced, arr, computed });
+      this.alignment.set(computed);
+    }
+  }
+
+  // Alignment quiz calculation across 10 questions: 5 ethics (law/chaos) and 5 moral (good/evil)
+  computeAlignmentFromAnswers(answers: number[]): Alignment {
+    // answers values: -1, 0, +1
+    const sumBy = (idx: number[]) => idx.reduce((acc, i) => acc + (answers[i] || 0), 0);
+    const eAxis = sumBy(this.ETHICS_INDICES); // lawful vs chaotic
+    const mAxis = sumBy(this.MORAL_INDICES);  // good vs evil
+    const ethics = eAxis > 1 ? 'Chaotic' : (eAxis < -1 ? 'Lawful' : 'Neutral');
+    const moral = mAxis > 1 ? 'Evil' : (mAxis < -1 ? 'Good' : 'Neutral');
+    const out = `${ethics} ${moral}`;
+    const normalized = out === 'Neutral Neutral' ? 'True Neutral' : out;
+    console.log('[SessionZeroQuiz] computeAlignment', { answers, eAxis, mAxis, ethics, moral, normalized });
+    return normalized as Alignment;
+  }
+
+  // Build preferences block and save, then navigate
+  submitQuiz(): void {
+    const block = this.buildPreferencesBlock();
+    const current = this.prefs.getPreferences() || '';
+    const updated = this.replaceOrAppendBlock(current, block);
+    this.prefs.setPreferences(updated);
+    try { sessionStorage.setItem('SESSION0_QUIZ_BLOCK', block); } catch {}
+    // Navigate to Session 0 chat
+    void this.router.navigate([RouteNames.sessionZeroChat]);
+  }
+
+  skipAll(): void {
+    // Save minimal block with defaults
+    const block = this.buildPreferencesBlock(true);
+    const current = this.prefs.getPreferences() || '';
+    const updated = this.replaceOrAppendBlock(current, block);
+    this.prefs.setPreferences(updated);
+    try { sessionStorage.setItem('SESSION0_QUIZ_BLOCK', block); } catch {}
+    void this.router.navigate([RouteNames.sessionZeroChat]);
+  }
+
+  private buildPreferencesBlock(skip: boolean = false): string {
+    const toPct = (v: number) => Math.round((v / 10) * 100);
+    const focus = `The game should be about ${toPct(this.combat())}% combat, ${toPct(this.exploration())}% exploration, ${toPct(this.social())}% social.`;
+
+    const toneChoice = (value: number, left: string, right: string): string => {
+      const v = Math.max(1, Math.min(10, value));
+      if (v === 5) return '';
+      if (v <= 5) return (v === 1 ? `very ${left}` : `${left}`);
+      return (v === 10 ? `very ${right}` : `${right}`);
+    };
+    const toneParts = [
+      toneChoice(this.seriousToLight(), 'Serious', 'Lighthearted'),
+      toneChoice(this.grittyToHigh(), 'Gritty Realism', 'High Fantasy'),
+      toneChoice(this.mysteryToAction(), 'Mystery/Intrigue', 'Action/Adventure')
+    ].filter(Boolean);
+    const tone = toneParts.length ? `My adventure tone preferences: ${toneParts.join('; ')}.` : '';
+    const contentPairs: string[] = [];
+    const entries = this.content();
+    for (const k of this.themes) {
+      const state = (entries?.[k] || 'okay') as TriState;
+      if (state === 'okay') continue;
+      if (state === 'prefer') contentPairs.push(`Prefer ${k}`);
+      else if (state === 'avoid') contentPairs.push(`Avoid ${k}`);
+    }
+    const custom = (this.customTheme() || '').trim();
+    if (custom) {
+      const cs = this.customState();
+      if (cs !== 'okay') contentPairs.push(`${cs === 'prefer' ? 'Prefer' : 'Avoid'} ${custom}`);
+    }
+    const content = contentPairs.length ? `Content preferences: ${contentPairs.join('; ')}.` : '';
+    const align = this.skippedAlignment() ? 'True Neutral' : this.alignment();
+    const alignLine = `My character is ${align}.`;
+    const difficultyLine = `I'd like the adventure difficulty to be ${this.difficultyLabel(this.difficulty())}.`;
+    return [
+      'Preferences for the tone and generated content:',
+      focus,
+      tone,
+      content,
+      alignLine,
+      difficultyLine
+    ].filter(Boolean).join('\n');
+  }
+
+  private replaceOrAppendBlock(current: string, block: string): string {
+    const start = 'Preferences for the tone and generated content:';
+    const end = '=== End Session 0 Quiz ===';
+    if (!current) return block;
+    const startIdx = current.indexOf(start);
+    // If legacy markers exist, replace that block; otherwise replace by the header line when present
+    let endIdx = current.indexOf(end);
+    if (startIdx < 0) {
+      // Try legacy start marker
+      const legacyStart = '=== Session 0 Quiz (auto-generated) ===';
+      const legacyEnd = '=== End Session 0 Quiz ===';
+      const ls = current.indexOf(legacyStart);
+      const le = current.indexOf(legacyEnd);
+      if (ls >= 0 && le > ls) {
+        const before = current.slice(0, ls).trimEnd();
+        const after = current.slice(le + legacyEnd.length).trimStart();
+        return [before, block, after].filter(Boolean).join('\n\n');
+      }
+    }
+    if (startIdx >= 0) {
+      const before = current.slice(0, startIdx).trimEnd();
+      const after = endIdx > startIdx ? current.slice(endIdx + end.length).trimStart() : current.slice(startIdx + start.length).trimStart();
+      const joined = [before, block, after].filter(Boolean).join('\n\n');
+      return joined;
+    }
+    return (current + (current.endsWith('\n') ? '' : '\n') + '\n' + block).slice(0, 60000);
+  }
+
+  private difficultyLabel(v: number): string {
+    switch (v) {
+      case 1: return 'very easy';
+      case 2: return 'medium';
+      case 3: return 'hard';
+      default: return 'super brutal';
+    }
+  }
+}
+
+

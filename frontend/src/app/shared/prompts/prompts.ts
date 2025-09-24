@@ -325,10 +325,9 @@ INCLUDE (only if critical to understanding future events or character motivation
 ${JSON_GENERATION}
 ---
 {
-  summery: {
+  summary: {
     adventureHistory: string, // summary of key plot events, locations discovered, and major goals achieved.
     keyRelationships: string, // summary of significant interactions with NPCs, changes in their attitudes, and relationship developments.
-    importantDecisions: string, // summary of critical player choices, significant skill check outcomes, and unique events with lasting consequences.
   }
 }`;
 

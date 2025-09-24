@@ -56,9 +56,8 @@ export class AdventureSummaryComponent implements OnInit {
 
   private buildForm(): void {
     this.summaryForm = this.fb.group({
-      general: [this.summaryData()?.adventureHistory || 'No summary yet.', Validators.required],
-      characters: [this.summaryData()?.keyRelationships || 'No character interactions recorded.', Validators.required],
-      notes: [this.summaryData()?.importantDecisions || 'No additional notes.', Validators.required]
+      general: [this.summaryData()?.adventureHistory || 'No story summary yet.', Validators.required],
+      characters: [this.summaryData()?.keyRelationships || 'No character interactions recorded.', Validators.required]
     });
     this.summaryForm.disable();
   }

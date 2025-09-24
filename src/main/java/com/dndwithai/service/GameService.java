@@ -2,6 +2,9 @@ package com.dndwithai.service;
 
 import com.dndwithai.model.ChatMessage;
 import com.dndwithai.model.request.ChatRequest;
+import com.dndwithai.model.save.SaveData;
+import com.dndwithai.model.game.AdventureSummary;
+import com.dndwithai.model.game.AdventureUnit;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -25,9 +28,12 @@ public class GameService {
     private final AIService aiService;
     private final ObjectMapper objectMapper;
     private final ResponseSanitizer responseSanitizer;
-    private final OnboardingService onboardingService;
-    private static final int MAX_PREFERENCES_LEN = 120_000; // ~30k tokens
+    private final SavesService savesService;
+    private static final int MAX_PREFERENCES_LEN = 60_000; // shared cap per tab
+    private static final int MAX_SYNOPSIS_LEN = 60_000; // shared cap per tab
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
+    private final Map<String, String> synopsisCache = new ConcurrentHashMap<>();
+    private final Map<String, Boolean> sessionZeroCompleted = new ConcurrentHashMap<>();
     
     public String processGameChat(ChatRequest request) {
         try {
@@ -48,10 +54,73 @@ public class GameService {
                 }
             }
 
+            // Handle synopsis update/clear (narrative-only context)
+            if (Boolean.TRUE.equals(request.getSynopsisUpdated())) {
+                String incoming = request.getSynopsis() == null ? "" : request.getSynopsis();
+                String normalized = normalizeSynopsis(incoming);
+                if (normalized.isEmpty()) {
+                    synopsisCache.remove(sessionId);
+                    log.info("[Synopsis] Cleared cached synopsis for session {}", sessionId);
+                } else {
+                    synopsisCache.put(sessionId, normalized);
+                    log.info("[Synopsis] Updated cached synopsis for session {} ({} chars)", sessionId, normalized.length());
+                }
+            }
+
             String cachedPreferences = preferencesCache.get(sessionId);
+            String cachedSynopsis = synopsisCache.get(sessionId);
+            log.info("[Context] Req flags: prefsUpdated={}, synopsisUpdated={}",
+                    Boolean.TRUE.equals(request.getPreferencesUpdated()), Boolean.TRUE.equals(request.getSynopsisUpdated()));
+            log.info("[Context] Cache sizes before hydrate: prefsLen={}, synopsisLen={}",
+                    cachedPreferences == null ? 0 : cachedPreferences.length(), cachedSynopsis == null ? 0 : cachedSynopsis.length());
+
+            // Fallback hydration on first turn after restore/import: if caches are empty and
+            // this request did not include updates, hydrate from the latest save for this session
+            boolean noPrefsInReq = !Boolean.TRUE.equals(request.getPreferencesUpdated());
+            boolean noSynopsisInReq = !Boolean.TRUE.equals(request.getSynopsisUpdated());
+            if ((cachedPreferences == null || cachedPreferences.isBlank() || cachedSynopsis == null || cachedSynopsis.isBlank())
+                    && (noPrefsInReq || noSynopsisInReq)) {
+                try {
+                    var saves = savesService.list(sessionId);
+                    if (saves != null && !saves.isEmpty()) {
+                        String latestId = saves.get(0).getId();
+                        var latestOpt = savesService.read(sessionId, latestId);
+                        if (latestOpt.isPresent()) {
+                            SaveData latest = latestOpt.get();
+                            if ((cachedPreferences == null || cachedPreferences.isBlank()) && noPrefsInReq) {
+                                String fromSave = latest.getPreferences();
+                                if (fromSave != null && !fromSave.isBlank()) {
+                                    String normalized = normalizePreferences(fromSave);
+                                    if (!normalized.isBlank()) {
+                                        preferencesCache.put(sessionId, normalized);
+                                        cachedPreferences = normalized;
+                                        log.info("[Prefs] Hydrated cached preferences from latest save for session {} ({} chars)", sessionId, normalized.length());
+                                    }
+                                }
+                            }
+                            if ((cachedSynopsis == null || cachedSynopsis.isBlank()) && noSynopsisInReq) {
+                                String fromSave = latest.getSynopsis();
+                                if (fromSave != null && !fromSave.isBlank()) {
+                                    String normalized = normalizeSynopsis(fromSave);
+                                    if (!normalized.isBlank()) {
+                                        synopsisCache.put(sessionId, normalized);
+                                        cachedSynopsis = normalized;
+                                        log.info("[Synopsis] Hydrated cached synopsis from latest save for session {} ({} chars)", sessionId, normalized.length());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("Failed to hydrate preferences/synopsis from save for session {}: {}", sessionId, e.toString());
+                }
+            }
             
-            // DM agent (schema-enforced)
-            String narrativeJson = aiService.callNarrativeAI(sessionId, messages, cachedPreferences, null);
+            boolean isSessionZero = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
+            // DM agent (schema-enforced) or Session 0 agent
+            String narrativeJson = isSessionZero
+                    ? aiService.callSessionZeroAI(sessionId, messages, cachedPreferences, cachedSynopsis, request.getCurrentPlayerCard())
+                    : aiService.callNarrativeAI(sessionId, messages, cachedPreferences, cachedSynopsis);
             log.debug("Narrative response: {}", narrativeJson);
 
             // Fix/sanitize narrative JSON, then parse
@@ -80,11 +149,7 @@ public class GameService {
                 var result = objectMapper.createObjectNode();
                 result.put("message", messageOut);
                 result.putNull("playerCard");
-                String combined = objectMapper.writeValueAsString(result);
-                String sanitized = responseSanitizer.sanitize(combined, sessionId);
-                objectMapper.readTree(sanitized);
-                dumpSanitizedResponse(sessionId, "chat", sanitized);
-                return sanitized;
+                return sanitizeValidateAndDump(sessionId, isSessionZero, objectMapper.writeValueAsString(result), "chat");
             }
 
             // Editor call with client-provided currentPlayerCard (source of truth for now)
@@ -95,13 +160,13 @@ public class GameService {
             dumpEditorRequest(sessionId, editRequestText);
 
             // Build short context: last 3 messages and optional adventure summary
-            String summary = request.getSummery();
+            String summary = request.getSummary();
             // Exclude any system messages from the short context to avoid leaking frontend tasks
             List<ChatMessage> nonSystem = (messages == null)
                     ? java.util.Collections.emptyList()
                     : messages.stream()
                         .filter(m -> m != null && m.getRole() != null && !"system".equalsIgnoreCase(m.getRole().trim()))
-                        .collect(java.util.stream.Collectors.toList());
+                        .toList();
             List<ChatMessage> last3 = nonSystem.size() > 3 ? nonSystem.subList(nonSystem.size() - 3, nonSystem.size()) : nonSystem;
             StringBuilder contextBuilder = new StringBuilder();
             contextBuilder.append("Recent messages (last 3):\n");
@@ -126,29 +191,17 @@ public class GameService {
                 var editorNode = objectMapper.readTree(editorFixed);
                 var playerCardNode = editorNode.get("playerCard");
                 var playerCardDeltaNode = editorNode.get("playerCardDelta");
-
-                var baseResult = objectMapper.createObjectNode();
-                baseResult.put("message", messageOut);
-                if (playerCardNode == null || playerCardNode.isNull()) {
-                    baseResult.putNull("playerCard");
-                } else {
-                    baseResult.set("playerCard", playerCardNode);
-                }
-                if (playerCardDeltaNode != null && !playerCardDeltaNode.isNull()) {
-                    baseResult.set("playerCardDelta", playerCardDeltaNode);
-                } else {
-                    baseResult.putNull("playerCardDelta");
-                }
+                var baseResult = buildResultNode(messageOut, playerCardNode, playerCardDeltaNode);
                 String baseCombined = objectMapper.writeValueAsString(baseResult);
                 String baseSanitized = responseSanitizer.sanitize(baseCombined, sessionId);
                 objectMapper.readTree(baseSanitized); // validate
 
-                if (degraded || isShittyEditorPayload(editorJson, editorFixed, baseResult)) {
+                if (degraded || isShittyEditorPayload(editorFixed, baseResult)) {
                     log.warn("Editor JSON appears degraded; applying salvage and invoking delta-only repair (temp=0)");
                     // Split into applied portion and broken tail
                     SplitParts parts = splitAppliedAndBroken(editorJson);
-                    String appliedPortion = parts.appliedJson;
-                    String brokenTail = parts.brokenTail;
+                    String appliedPortion = parts.appliedJson();
+                    String brokenTail = parts.brokenTail();
                     if (appliedPortion == null || appliedPortion.isBlank()) {
                         appliedPortion = baseCombined; // fallback to already parsed base
                     }
@@ -159,21 +212,16 @@ public class GameService {
                         var repairedNode = objectMapper.readTree(repaired);
                         var merged = mergeDeltaOnly(baseResult, repairedNode);
                         String finalCombined = objectMapper.writeValueAsString(merged);
-                        String finalSanitized = responseSanitizer.sanitize(finalCombined, sessionId);
-                        objectMapper.readTree(finalSanitized);
-                        dumpSanitizedResponse(sessionId, "chat", finalSanitized);
-                        return finalSanitized;
+                        return sanitizeValidateAndDump(sessionId, isSessionZero, finalCombined, "chat");
                     } catch (JsonProcessingException ignore) {
                         log.error("Repair agent returned invalid JSON; salvaging deltas and warning");
                         // Attempt to salvage from repaired string as delta-only, else just warn
                         String salvaged = trySalvageDeltaAndWarn(messageOut, baseResult, repaired, sessionId);
-                        dumpSanitizedResponse(sessionId, "chat", salvaged);
-                        return salvaged;
+                        return dumpAndReturn(sessionId, isSessionZero, salvaged, "chat");
                     }
                 }
 
-                dumpSanitizedResponse(sessionId, "chat", baseSanitized);
-                return baseSanitized;
+                return dumpAndReturn(sessionId, isSessionZero, baseSanitized, "chat");
             } catch (JsonProcessingException jsonEx) {
                 log.error("Editor JSON validation failed", jsonEx);
                 log.error("Fixed editor response that failed validation: {}", editorFixed);
@@ -185,31 +233,18 @@ public class GameService {
                     var playerCardNode = repairedNode.get("playerCard");
                     var playerCardDeltaNode = repairedNode.get("playerCardDelta");
 
-                    var result = objectMapper.createObjectNode();
-                    result.put("message", messageOut);
-                    if (playerCardNode == null || playerCardNode.isNull()) {
-                        result.putNull("playerCard");
-                    } else {
-                        result.set("playerCard", playerCardNode);
-                    }
-                    if (playerCardDeltaNode != null && !playerCardDeltaNode.isNull()) {
-                        result.set("playerCardDelta", playerCardDeltaNode);
-                    } else {
-                        result.putNull("playerCardDelta");
-                    }
+                    var result = buildResultNode(messageOut, playerCardNode, playerCardDeltaNode);
                     String combined = objectMapper.writeValueAsString(result);
                     String sanitized = responseSanitizer.sanitize(combined, sessionId);
                     objectMapper.readTree(sanitized);
                     log.info("Editor JSON successfully repaired by AI repair pass");
-                    dumpSanitizedResponse(sessionId, "chat", sanitized);
-                    return sanitized;
+                    return dumpAndReturn(sessionId, isSessionZero, sanitized, "chat");
                 } catch (JsonProcessingException secondEx) {
                     log.error("AI repair pass failed to produce valid editor JSON", secondEx);
                     // Return message + warning if editor failed entirely
                     String minimal = String.format("{\n\"message\": %s,\n\"playerCard\": null\n}", objectMapper.writeValueAsString(appendWarning(messageOut)));
                     String sanitized = responseSanitizer.sanitize(minimal, sessionId);
-                    dumpSanitizedResponse(sessionId, "chat", sanitized);
-                    return sanitized;
+                    return dumpAndReturn(sessionId, isSessionZero, sanitized, "chat");
                 }
             }
             
@@ -224,96 +259,205 @@ public class GameService {
     }
 
     private void dumpEditorRequest(String sessionId, String editRequestText) {
-        try {
-            String dirName = "logs";
-            Path dir = Paths.get(dirName);
-            if (!Files.exists(dir)) {
-                Files.createDirectories(dir);
-            }
-            String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-            String fileName = String.format("editor_request_%s_%s.txt", sessionId, ts);
-            Path out = dir.resolve(fileName);
-            Files.writeString(out, editRequestText == null ? "" : editRequestText);
-            log.info("Dumped editor request to {} ({} chars)", out.toAbsolutePath(), editRequestText == null ? 0 : editRequestText.length());
-        } catch (Exception e) {
-            log.warn("Failed to dump editor request: {}", e.toString());
-        }
+        String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+        String fileName = String.format("editor_request_%s_%s.txt", sessionId, ts);
+        writeDumpFile("editor request", fileName, editRequestText);
     }
 
     private void dumpEditorResponse(String sessionId, String editorJson) {
-        try {
-            String dirName = "logs";
-            Path dir = Paths.get(dirName);
-            if (!Files.exists(dir)) {
-                Files.createDirectories(dir);
-            }
-            String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-            String fileName = String.format("editor_response_%s_%s.json", sessionId, ts);
-            Path out = dir.resolve(fileName);
-            Files.writeString(out, editorJson == null ? "" : editorJson);
-            log.info("Dumped editor response to {} ({} chars)", out.toAbsolutePath(), editorJson == null ? 0 : editorJson.length());
-        } catch (Exception e) {
-            log.warn("Failed to dump editor response: {}", e.toString());
-        }
+        String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+        String fileName = String.format("editor_response_%s_%s.json", sessionId, ts);
+        writeDumpFile("editor response", fileName, editorJson);
     }
     
+    public void markSessionZeroCompleted(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) return;
+        sessionZeroCompleted.put(sessionId, true);
+        log.info("Marked Session 0 as completed for session {}", sessionId);
+    }
+
+    // Removed deprecated callSessionZeroAgent()
+
     private void dumpSanitizedResponse(String sessionId, String kind, String json) {
+        String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+        String safeKind = kind == null || kind.isBlank() ? "general" : kind.toLowerCase();
+        String fileName = String.format("sanitized_response_%s_%s_%s.json", safeKind, sessionId, ts);
+        writeDumpFile("sanitized " + safeKind + " response", fileName, json);
+    }
+
+    private void writeDumpFile(String label, String fileName, String content) {
         try {
-            String dirName = "logs";
-            Path dir = Paths.get(dirName);
+            Path dir = Paths.get("logs");
             if (!Files.exists(dir)) {
                 Files.createDirectories(dir);
             }
-            String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-            String safeKind = kind == null || kind.isBlank() ? "general" : kind.toLowerCase();
-            String fileName = String.format("sanitized_response_%s_%s_%s.json", safeKind, sessionId, ts);
             Path out = dir.resolve(fileName);
-            Files.writeString(out, json == null ? "" : json);
-            log.info("Dumped sanitized {} response to {} ({} chars)", safeKind, out.toAbsolutePath(), json == null ? 0 : json.length());
+            Files.writeString(out, content == null ? "" : content);
+            log.info("Dumped {} to {} ({} chars)", label, out.toAbsolutePath(), content == null ? 0 : content.length());
         } catch (Exception e) {
-            log.warn("Failed to dump sanitized response: {}", e.toString());
+            log.warn("Failed to dump {}: {}", label, e.toString());
         }
     }
     
     public String generateSummary(String sessionId, List<ChatMessage> messages) {
         try {
-            log.info("Generating summary for {} messages", messages.size());
-            
-            // Call AI service to generate summary
-            String aiResponse = aiService.callSummarizeAI(sessionId, messages);
-            
-            // Log response size for debugging (avoid dumping large payloads)
-            log.debug("Summary AI response length: {}", aiResponse.length());
-            
-            // Attempt the same JSON fixups we use for chat
-            String fixedResponse = attemptJsonFix(aiResponse);
-            String sanitized = responseSanitizer.sanitize(fixedResponse, sessionId);
-            
-            log.debug("Fixed summary response length: {}", sanitized.length());
-            
-            log.debug("Attempting to validate summary JSON...");
-            try {
-                objectMapper.readTree(sanitized); // Validate JSON
-                log.debug("Summary JSON validation successful");
-                dumpSanitizedResponse(sessionId, "summary", sanitized);
-                return sanitized;
-            } catch (JsonProcessingException jsonEx) {
-                log.error("Summary JSON validation failed even after attempted fix", jsonEx);
-                log.error("Fixed summary response that failed validation: {}", fixedResponse);
-                
-                // Deterministic repair pass using AI at temperature 0
-                String repaired = aiService.callJsonRepair(fixedResponse, jsonEx.getMessage());
+            log.info("Generating summary for {} messages", messages == null ? 0 : messages.size());
+            log.debug("Session ID for summary: {}", sessionId);
+            if (messages != null && !messages.isEmpty()) {
                 try {
-                    repaired = responseSanitizer.sanitize(repaired, sessionId);
-                    objectMapper.readTree(repaired);
-                    log.info("Summary JSON successfully repaired by AI repair pass");
-                    dumpSanitizedResponse(sessionId, "summary", repaired);
-                    return repaired;
-                } catch (JsonProcessingException secondEx) {
-                    log.error("AI repair pass failed to produce valid summary JSON", secondEx);
-                    throw secondEx;
-                }
+            log.debug("First message role/content: {}/{}", messages.get(0).getRole(), messages.get(0).getContent().substring(0, Math.min(100, messages.get(0).getContent().length())));
+                } catch (Exception ignored) {}
             }
+            // If no messages, return fallback minimal object
+            if (messages == null) messages = java.util.Collections.emptyList();
+
+            // Try to load the most recent save for this session to maintain units
+            AdventureSummary updated;
+            SaveData saveToUpdate = null;
+            try {
+                var saves = savesService.list(sessionId);
+                if (saves != null && !saves.isEmpty()) {
+                    String latestId = saves.get(0).getId();
+                    saveToUpdate = savesService.read(sessionId, latestId).orElse(null);
+                }
+            } catch (Exception e) {
+                log.warn("Unable to read latest save for session {}: {}", sessionId, e.toString());
+            }
+
+            if (saveToUpdate == null) {
+                // Fallback to old behavior (stateless summarize) if no save exists
+                log.warn("No save found for session {}; generating stateless summary response", sessionId);
+            String aiResponse = aiService.callSummarizeAI(sessionId, messages);
+                String fixed = attemptJsonFix(aiResponse);
+                String sanitized = responseSanitizer.sanitize(fixed, sessionId);
+                try { objectMapper.readTree(sanitized); } catch (Exception ignore) {}
+                return dumpAndReturn(sessionId, false, sanitized, "summary");
+            }
+
+            // Ensure summary object
+            AdventureSummary current = saveToUpdate.getAdventureSummary();
+            if (current == null) current = AdventureSummary.createEmptyV2();
+            if (current.getVersion() == null) current.setVersion(2);
+            if (current.getHistoryUnits() == null) current.setHistoryUnits(new java.util.ArrayList<>());
+            if (current.getRelationshipsUnits() == null) current.setRelationshipsUnits(new java.util.ArrayList<>());
+            if (current.getLastSummarizedMessageIndex() == null) current.setLastSummarizedMessageIndex(-1);
+
+            int lastIdx = current.getLastSummarizedMessageIndex() == null ? -1 : current.getLastSummarizedMessageIndex();
+            int total = messages.size();
+            int nextStart = lastIdx + 1;
+            int nextEnd = nextStart + 9; // 10 messages slice
+            if (nextStart < 0) nextStart = 0;
+
+            if (total - 1 < nextEnd) {
+                log.info("Fewer than 10 new messages since last summary (lastIdx={}, total={}), returning current summary", lastIdx, total);
+                updated = aggregateAndCap(current);
+            } else {
+                // Build slice messages
+                List<ChatMessage> slice = messages.subList(nextStart, nextEnd + 1);
+
+                // Build a thin context from most recent history aggregated text (last 1000 chars)
+                String context = current.getAdventureHistory() == null ? "" : current.getAdventureHistory();
+                if (context.length() > 1000) context = context.substring(context.length() - 1000);
+
+                // Create synthetic message list for AI: one system context + user slice lines
+                List<ChatMessage> aiInput = new java.util.ArrayList<>();
+                aiInput.add(new ChatMessage("system", "Context (recent history excerpt):\n" + context));
+                for (ChatMessage m : slice) {
+                    String role = m.getRole() == null ? "user" : m.getRole();
+                    String content = m.getContent() == null ? "" : m.getContent();
+                    aiInput.add(new ChatMessage(role, content));
+                }
+
+                String aiResp = aiService.callSummarizeAI(sessionId, aiInput);
+                String fixed = attemptJsonFix(aiResp);
+                String sanitized = responseSanitizer.sanitize(fixed, sessionId);
+
+                String histUnitText = null;
+                String relUnitText = null;
+                try {
+                    var node = objectMapper.readTree(sanitized);
+                    var container = node.path("summary").isMissingNode() ? node.path("summery") : node.path("summary");
+                    histUnitText = container.path("adventureHistory").asText("");
+                    relUnitText = container.path("keyRelationships").asText("");
+                } catch (Exception e) {
+                    log.warn("Failed to parse AI summary JSON; falling back to raw text extraction");
+                }
+
+                // Append units
+                AdventureUnit newHist = new AdventureUnit();
+                newHist.setId(java.util.UUID.randomUUID().toString());
+                newHist.setTs(System.currentTimeMillis());
+                newHist.setText(histUnitText == null ? "" : histUnitText);
+                AdventureUnit.Range r = new AdventureUnit.Range();
+                r.setStartMessageIndex(nextStart);
+                r.setEndMessageIndex(nextEnd);
+                newHist.setRange(r);
+                current.getHistoryUnits().add(newHist);
+
+                if (relUnitText != null && !relUnitText.trim().isEmpty()) {
+                    AdventureUnit newRel = new AdventureUnit();
+                    newRel.setId(java.util.UUID.randomUUID().toString());
+                    newRel.setTs(System.currentTimeMillis());
+                    newRel.setText(relUnitText);
+                    current.getRelationshipsUnits().add(newRel);
+                }
+
+                current.setLastSummarizedMessageIndex(nextEnd);
+
+                // Compress history if we reached 10 units: compress oldest 5 into one unit
+                if (current.getHistoryUnits().size() == 10) {
+                    current = compressOldestFiveIntoOne(sessionId, current);
+                }
+
+                updated = aggregateAndCap(current);
+            }
+
+            // Persist back to the latest save
+            saveToUpdate.setAdventureSummary(updated);
+            try {
+                savesService.createOrUpdate(sessionId, saveToUpdate);
+            } catch (Exception e) {
+                log.warn("Failed to persist updated summary to save {}: {}", saveToUpdate.getId(), e.toString());
+            }
+
+            // Return combined object in expected schema
+            var root = objectMapper.createObjectNode();
+            var sNode = objectMapper.createObjectNode();
+            sNode.put("version", updated.getVersion() == null ? 2 : updated.getVersion());
+            sNode.put("adventureHistory", updated.getAdventureHistory() == null ? "" : updated.getAdventureHistory());
+            sNode.put("keyRelationships", updated.getKeyRelationships() == null ? "" : updated.getKeyRelationships());
+            // Include units for clients that can consume them
+            var hu = objectMapper.createArrayNode();
+            for (AdventureUnit u : updated.getHistoryUnits()) {
+                var j = objectMapper.createObjectNode();
+                j.put("id", u.getId());
+                j.put("ts", u.getTs());
+                j.put("text", u.getText());
+                if (u.getRange() != null) {
+                    var jr = objectMapper.createObjectNode();
+                    jr.put("startMessageIndex", u.getRange().getStartMessageIndex());
+                    jr.put("endMessageIndex", u.getRange().getEndMessageIndex());
+                    j.set("range", jr);
+                }
+                hu.add(j);
+            }
+            var ru = objectMapper.createArrayNode();
+            for (AdventureUnit u : updated.getRelationshipsUnits()) {
+                var j = objectMapper.createObjectNode();
+                j.put("id", u.getId());
+                j.put("ts", u.getTs());
+                j.put("text", u.getText());
+                ru.add(j);
+            }
+            sNode.set("historyUnits", hu);
+            sNode.set("relationshipsUnits", ru);
+            sNode.put("lastSummarizedMessageIndex", updated.getLastSummarizedMessageIndex() == null ? -1 : updated.getLastSummarizedMessageIndex());
+            // Emit canonical key 'summary' and legacy alias 'summery' for backward compatibility
+            root.set("summary", sNode);
+            root.set("summery", sNode.deepCopy());
+            String jsonOut = objectMapper.writeValueAsString(root);
+            String sanitized = responseSanitizer.sanitize(jsonOut, sessionId);
+            return dumpAndReturn(sessionId, false, sanitized, "summary");
             
         } catch (JsonProcessingException e) {
             log.error("Invalid JSON response from summarize AI", e);
@@ -321,6 +465,80 @@ public class GameService {
         } catch (Exception e) {
             log.error("Error generating summary", e);
             return createSummaryErrorResponse();
+        }
+    }
+
+    private AdventureSummary aggregateAndCap(AdventureSummary current) {
+        if (current == null) current = AdventureSummary.createEmptyV2();
+        String history = joinWithBlankLines(current.getHistoryUnits());
+        String relations = joinWithBlankLines(current.getRelationshipsUnits());
+
+        // Caps
+        int HISTORY_CAP = 60_000;
+        int RELS_CAP = 40_000;
+        if (history.length() > HISTORY_CAP) {
+            history = history.substring(history.length() - HISTORY_CAP);
+        }
+        if (relations.length() > RELS_CAP) {
+            relations = relations.substring(relations.length() - RELS_CAP);
+        }
+        current.setAdventureHistory(history);
+        current.setKeyRelationships(relations);
+        if (current.getVersion() == null) current.setVersion(2);
+        return current;
+    }
+
+    private String joinWithBlankLines(java.util.List<AdventureUnit> units) {
+        if (units == null || units.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < units.size(); i++) {
+            String t = units.get(i).getText();
+            if (t != null && !t.isBlank()) {
+                if (sb.length() > 0) sb.append("\n\n");
+                sb.append(t.trim());
+            }
+        }
+        return sb.toString();
+    }
+
+    private AdventureSummary compressOldestFiveIntoOne(String sessionId, AdventureSummary current) {
+        try {
+            if (current.getHistoryUnits() == null || current.getHistoryUnits().size() < 10) return current;
+            // Take first 5
+            var oldestFive = new java.util.ArrayList<>(current.getHistoryUnits().subList(0, 5));
+            // Build AI input: just the five unit texts
+            java.util.List<ChatMessage> aiInput = new java.util.ArrayList<>();
+            aiInput.add(new ChatMessage("system", "Combine the following five narrative units into one concise unit capturing long-term story beats. Output in JSON {\"summary\":{\"adventureHistory\":\"...\",\"keyRelationships\":\"...\"}}. Keep relationships minimal."));
+            for (int i = 0; i < oldestFive.size(); i++) {
+                String content = (i+1) + ") " + (oldestFive.get(i).getText() == null ? "" : oldestFive.get(i).getText());
+                aiInput.add(new ChatMessage("user", content));
+            }
+            String aiResp = aiService.callSummarizeAI(sessionId, aiInput);
+            String fixed = attemptJsonFix(aiResp);
+            String summarized = fixed;
+            try { summarized = responseSanitizer.sanitize(fixed, sessionId); } catch (Exception ignored) {}
+            String text = null;
+            try { var node = objectMapper.readTree(summarized); var c = node.path("summary").isMissingNode()? node.path("summery") : node.path("summary"); text = c.path("adventureHistory").asText(""); } catch (Exception ignored) {}
+            AdventureUnit merged = new AdventureUnit();
+            merged.setId(java.util.UUID.randomUUID().toString());
+            merged.setTs(System.currentTimeMillis());
+            merged.setText(text == null ? joinWithBlankLines(oldestFive) : text);
+            // Range: from first.start to fifth.end
+            AdventureUnit.Range range = new AdventureUnit.Range();
+            range.setStartMessageIndex(oldestFive.get(0).getRange() == null ? 0 : oldestFive.get(0).getRange().getStartMessageIndex());
+            range.setEndMessageIndex(oldestFive.get(4).getRange() == null ? range.getStartMessageIndex() : oldestFive.get(4).getRange().getEndMessageIndex());
+            merged.setRange(range);
+
+            // Replace first 5 with merged
+            var rest = new java.util.ArrayList<>(current.getHistoryUnits().subList(5, current.getHistoryUnits().size()));
+            java.util.List<AdventureUnit> next = new java.util.ArrayList<>();
+            next.add(merged);
+            next.addAll(rest);
+            current.setHistoryUnits(next);
+            return current;
+        } catch (Exception e) {
+            log.warn("Compression failed; keeping units uncompressed: {}", e.toString());
+            return current;
         }
     }
     
@@ -350,10 +568,13 @@ public class GameService {
     private String createSummaryErrorResponse() {
         return """
             {
+                "summary": {
+                    "adventureHistory": "Unable to generate summary at this time.",
+                    "keyRelationships": ""
+                },
                 "summery": {
                     "adventureHistory": "Unable to generate summary at this time.",
-                    "keyRelationships": "",
-                    "importantDecisions": ""
+                    "keyRelationships": ""
                 }
             }
             """;
@@ -364,6 +585,15 @@ public class GameService {
         String trimmed = text.trim();
         if (trimmed.length() > MAX_PREFERENCES_LEN) {
             return trimmed.substring(0, MAX_PREFERENCES_LEN);
+        }
+        return trimmed;
+    }
+
+    private String normalizeSynopsis(String text) {
+        if (text == null) return "";
+        String trimmed = text.trim();
+        if (trimmed.length() > MAX_SYNOPSIS_LEN) {
+            return trimmed.substring(0, MAX_SYNOPSIS_LEN);
         }
         return trimmed;
     }
@@ -396,18 +626,8 @@ public class GameService {
             }
         }
         
-        // Strip stray leading/trailing single backticks around JSON (e.g., `{"a":1}`)
-        if ((trimmed.startsWith("`") && !trimmed.startsWith("```")) || trimmed.endsWith("`")) {
-            log.info("Detected stray backticks, stripping from ends...");
-            int start = 0;
-            while (start < trimmed.length() && trimmed.charAt(start) == '`') start++;
-            int end = trimmed.length() - 1;
-            while (end >= start && trimmed.charAt(end) == '`') end--;
-            if (end >= start) {
-                trimmed = trimmed.substring(start, end + 1).trim();
-                log.info("Removed stray backticks, new length: {}", trimmed.length());
-            }
-        }
+        // Normalize stray backticks using shared helper
+        trimmed = normalizeQuotesAndBackticks(trimmed);
         
         // Fix common issue where Gemini adds extra quotes and braces at the end
         // We should only fix VERY specific patterns and leave most JSON untouched
@@ -416,25 +636,25 @@ public class GameService {
         // Pattern 1: ...}}"} -> ...}} (extra quote and brace after double closing braces)
         if (fixed.length() > 4 && 
             fixed.endsWith("\"}") && 
-            fixed.charAt(fixed.length() - 3) == '}' && 
-            fixed.charAt(fixed.length() - 4) == '}') {
+            charFromEndIs(fixed, 3, '}') && 
+            charFromEndIs(fixed, 4, '}')) {
             
-            fixed = fixed.substring(0, fixed.length() - 2);
+            fixed = cutFromEnd(fixed, 2);
             log.info("Fixed JSON ending: removed extra quote and brace after double closing");
         }
         // Pattern 2: ...}"}}  -> ...}} (quote between closing braces)
         else if (fixed.length() > 4 && 
             fixed.endsWith("}") && 
-            fixed.charAt(fixed.length() - 2) == '}' &&
-            fixed.charAt(fixed.length() - 3) == '"' &&
-            fixed.charAt(fixed.length() - 4) == '}') {
+            charFromEndIs(fixed, 2, '}') &&
+            charFromEndIs(fixed, 3, '"') &&
+            charFromEndIs(fixed, 4, '}')) {
             
-            fixed = fixed.substring(0, fixed.length() - 3) + "}}";
+            fixed = cutFromEnd(fixed, 3) + "}}";
             log.info("Fixed JSON ending: removed quote between closing braces");
         }
         // Pattern 3: ...}}"} -> ...}} (single quote after proper closing, but no double brace before)
-        else if (fixed.length() > 3 && fixed.endsWith("\"}") && fixed.charAt(fixed.length() - 3) == '}') {
-            fixed = fixed.substring(0, fixed.length() - 2) + "}";
+        else if (fixed.length() > 3 && fixed.endsWith("\"}") && charFromEndIs(fixed, 3, '}')) {
+            fixed = cutFromEnd(fixed, 2) + "}";
             log.info("Fixed JSON ending: removed extra quote after closing brace");
         }
         
@@ -506,7 +726,7 @@ public class GameService {
         if (edit == null) return null;
         String out = edit;
         // Replace smart quotes with plain quotes
-        out = out.replace('\u201C', '"').replace('\u201D', '"').replace('\u2018', '\'').replace('\u2019', '\'');
+        out = out.replace('“', '"').replace('”', '"').replace('‘', '\'').replace('’', '\'');
         // If the string appears to contain a JSON or object literal, strip braces/brackets to plain text cues
         if (out.contains("{") || out.contains("[") || out.contains("}") || out.contains("]")) {
             // Replace braces/brackets with parentheses to avoid breaking JSON contexts downstream
@@ -521,7 +741,6 @@ public class GameService {
         // Work backwards to find the last complete field or value
         int braceCount = 0;
         int lastComma = -1;
-        int lastCompleteField = -1;
         
         for (int i = 0; i < json.length(); i++) {
             char c = json.charAt(i);
@@ -544,7 +763,6 @@ public class GameService {
         int lastQuote = json.lastIndexOf("\"");
         if (lastQuote > 0) {
             // Find the matching opening quote
-            boolean inString = false;
             for (int i = lastQuote - 1; i >= 0; i--) {
                 if (json.charAt(i) == '"' && (i == 0 || json.charAt(i-1) != '\\')) {
                     // Check if this looks like a complete field: value pair
@@ -552,7 +770,6 @@ public class GameService {
                     if (segment.contains(":")) {
                         return lastQuote + 1;
                     }
-                    lastQuote = i;
                     break;
                 }
             }
@@ -565,16 +782,13 @@ public class GameService {
         // Count open braces and brackets to close them properly
         int braceCount = 0;
         int bracketCount = 0;
-        boolean inString = false;
         char prev = 0;
         
         // Track the position for detailed error analysis
         int position = 0;
         for (char c : partialJson.toCharArray()) {
             position++;
-            if (c == '"' && prev != '\\') {
-                inString = !inString;
-            } else if (!inString) {
+            if (!(c == '"' && prev != '\\')) {
                 if (c == '{') braceCount++;
                 else if (c == '}') {
                     braceCount--;
@@ -600,7 +814,7 @@ public class GameService {
         StringBuilder result = new StringBuilder(partialJson);
         
         // If we're in the middle of a string, close it
-        if (inString) {
+        if (prev == '"') {
             result.append("\"");
             log.info("Closed unclosed string");
         }
@@ -705,7 +919,7 @@ public class GameService {
         return fixed.toString();
     }
 
-    private static final class SplitParts { final String appliedJson; final String brokenTail; SplitParts(String a, String b){ this.appliedJson=a; this.brokenTail=b; } }
+    private record SplitParts(String appliedJson, String brokenTail) {}
 
     private SplitParts splitAppliedAndBroken(String raw) {
         if (raw == null || raw.isBlank()) return new SplitParts("{\n\"playerCard\": null, \n\"playerCardDelta\": null\n}", "");
@@ -761,7 +975,7 @@ public class GameService {
 
     private void mergeArrayAppend(com.fasterxml.jackson.databind.node.ObjectNode baseDelta, com.fasterxml.jackson.databind.JsonNode deltaDelta, String field) {
         var add = deltaDelta.get(field);
-        if (add == null || add.isNull() || !add.isArray() || add.size() == 0) return;
+        if (add == null || add.isNull() || !add.isArray() || add.isEmpty()) return;
         var baseArr = baseDelta.get(field);
         if (baseArr == null || baseArr.isNull() || !baseArr.isArray()) {
             baseDelta.set(field, add);
@@ -792,11 +1006,10 @@ public class GameService {
         // If we had to shrink by more than 20%, likely truncated
         if (fixLen < origLen * 0.8) return true;
         // If fixed contains our truncation/closure hints
-        if (fixed.contains("JSON structure repair completed") || fixed.contains("Response was truncated")) return true;
-        return false;
+        return fixed.contains("JSON structure repair completed") || fixed.contains("Response was truncated");
     }
 
-    private boolean isShittyEditorPayload(String raw, String fixed, com.fasterxml.jackson.databind.node.ObjectNode combinedResult) {
+    private boolean isShittyEditorPayload(String fixed, com.fasterxml.jackson.databind.node.ObjectNode combinedResult) {
         try {
             // Require at least one of playerCard or playerCardDelta keys present (may be null)
             boolean hasPlayer = combinedResult.has("playerCard");
@@ -804,10 +1017,7 @@ public class GameService {
             if (!hasPlayer && !hasDelta) return true;
 
             // Look for obviously cut arrays/objects
-            if (fixed != null && (fixed.endsWith(",") || fixed.contains("\"lootUpsert\":[{") && !fixed.contains("}]"))) {
-                return true;
-            }
-            return false;
+            return fixed != null && (fixed.endsWith(",") || (fixed.contains("\"lootUpsert\":[{") && !fixed.contains("}]")));
         } catch (Exception e) {
             return true;
         }
@@ -857,5 +1067,44 @@ public class GameService {
         } catch (Exception e) {
             return "\"" + (s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\"")) + "\"";
         }
+    }
+
+    private com.fasterxml.jackson.databind.node.ObjectNode buildResultNode(String messageOut,
+                                                                          com.fasterxml.jackson.databind.JsonNode playerCardNode,
+                                                                          com.fasterxml.jackson.databind.JsonNode playerCardDeltaNode) {
+        var result = objectMapper.createObjectNode();
+        result.put("message", messageOut);
+        if (playerCardNode == null || playerCardNode.isNull()) {
+            result.putNull("playerCard");
+        } else {
+            result.set("playerCard", playerCardNode);
+        }
+        if (playerCardDeltaNode != null && !playerCardDeltaNode.isNull()) {
+            result.set("playerCardDelta", playerCardDeltaNode);
+        } else {
+            result.putNull("playerCardDelta");
+        }
+        return result;
+    }
+
+    private static boolean charFromEndIs(String s, int fromEnd, char ch) {
+        int idx = s.length() - fromEnd;
+        return idx >= 0 && s.charAt(idx) == ch;
+    }
+
+    private static String cutFromEnd(String s, int n) {
+        return s.length() >= n ? s.substring(0, s.length() - n) : "";
+    }
+
+    private String sanitizeValidateAndDump(String sessionId, boolean isSessionZero, String combinedJson, String kind) throws JsonProcessingException {
+        String sanitized = responseSanitizer.sanitize(combinedJson, sessionId);
+        objectMapper.readTree(sanitized);
+        dumpSanitizedResponse(sessionId, isSessionZero ? "session0" : kind, sanitized);
+        return sanitized;
+    }
+
+    private String dumpAndReturn(String sessionId, boolean isSessionZero, String json, String kind) {
+        dumpSanitizedResponse(sessionId, isSessionZero ? "session0" : kind, json);
+        return json;
     }
 }

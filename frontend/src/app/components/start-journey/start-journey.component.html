@@ -1,21 +1,52 @@
 <div class="start-journey">
   <div class="start-journey_header-block">
-    <h3 class="start-journey_pre-title">
-      Create Your Character and play whoever you want
-    </h3>
-    <h2 class="start-journey_title">
-      RPG AI
-    </h2>
-    <div class="start-journey_description">
-      Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-      Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+    <h2 class="start-journey_title">RPG AI</h2>
+  </div>
+
+  <!-- State A: Saved games -->
+  <ng-container *ngIf="showingSaves()">
+    <h3>Your Games</h3>
+    <div class="saved-list" *ngIf="savedGamesList()?.length; else emptyState">
+      <div class="saved-item" *ngFor="let g of savedGamesList()">
+        <div class="meta">
+          <div class="name">{{ g.name }}</div>
+          <div class="date">Last played: {{ g.lastPlayed | date:'medium' }}</div>
+        </div>
+        <div class="actions">
+          <button pButton class="p-button-sm" (click)="continueGame(g)">Continue</button>
+            <button pButton class="p-button-secondary p-button-sm" style="margin-left: 8px;" (click)="exportGame(g)">Export</button>
+          <button pButton class="p-button-text p-button-danger p-button-sm" (click)="deleteGame(g)">Delete</button>
+        </div>
+      </div>
     </div>
-  </div>
-  <div class="start-journey_buttons-wrapper">
-    <button
-      pButton
-      (click)="startJourney()">
-      Start your journey
-    </button>
-  </div>
+    <ng-template #emptyState>
+      <p>No saved games yet.</p>
+    </ng-template>
+    <div class="start-journey_buttons-wrapper">
+      <button pButton (click)="goToNew()">New</button>
+      <label class="p-button p-button-secondary" style="margin-left: 8px;">
+        Import
+        <input type="file" accept="application/json" (change)="onImport($event)" style="display:none;" />
+      </label>
+    </div>
+  </ng-container>
+
+  <!-- State B: New game (premade adventures) -->
+  <ng-container *ngIf="showingNew()">
+    <h3>Choose an Adventure</h3>
+    <div class="premade-list">
+      <div class="premade-item" *ngFor="let a of premades">
+        <div class="meta">
+          <div class="name">{{ a.title }}</div>
+          <div class="blurb">{{ a.blurb }}</div>
+        </div>
+        <button pButton class="p-button-sm" [disabled]="loading()" (click)="startPremade(a.slug)">
+          {{ loading() ? 'Loading…' : 'Select' }}
+        </button>
+      </div>
+    </div>
+    <div class="start-journey_buttons-wrapper">
+      <button pButton class="p-button-secondary" [disabled]="loading()" (click)="goBack()">Back</button>
+    </div>
+  </ng-container>
 </div>

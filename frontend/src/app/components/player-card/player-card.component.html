@@ -193,18 +193,49 @@
           <p-accordion-tab>
             <ng-template pTemplate="header">Player preferences</ng-template>
             <ng-template pTemplate="content">
-              <div class="preferences-wrapper">
-                <textarea
-                  pInputTextarea
-                  [rows]="8"
-                  [ngModel]="playerPreferences()"
-                  (ngModelChange)="onPreferencesChange($event)"
-                  [attr.maxlength]="120000"
-                  placeholder="Write your preferences for the DM here (max 120000 characters)"
-                ></textarea>
-                <div class="char-counter" [ngClass]="{ 'near-limit': (preferencesLength() > 9800) }">
-                  {{ preferencesLength() }}/120000
-                </div>
+              <p-tabs [value]="preferencesTabsSelected()" (valueChange)="onPrefTabChange($event)">
+                <p-tablist>
+                  <p-tab value="preferences">Player preferences</p-tab>
+                  <p-tab value="synopsis">Adventure synopsis (SPOILER)</p-tab>
+                </p-tablist>
+                <p-tabpanels>
+                  <p-tabpanel value="preferences">
+                    <div class="preferences-wrapper">
+                      <textarea
+                        pInputTextarea
+                        [rows]="8"
+                        [ngModel]="playerPreferences()"
+                        (ngModelChange)="onPreferencesChange($event)"
+                        [attr.maxlength]="60000"
+                        placeholder="Write your preferences for the DM here (max 60000 characters)"
+                      ></textarea>
+                    </div>
+                  </p-tabpanel>
+                  <p-tabpanel value="synopsis">
+                    <div class="preferences-wrapper">
+                      <ng-container *ngIf="!synopsisRevealed(); else synopsisArea">
+                        <div class="spoiler-guard">
+                          <span class="spoiler-label">SPOILER</span>
+                          <p>This tab may reveal planned adventure details. Click to reveal.</p>
+                          <button pButton type="button" class="p-button-sm" label="Reveal" (click)="revealSynopsis()"></button>
+                        </div>
+                      </ng-container>
+                      <ng-template #synopsisArea>
+                        <textarea
+                          pInputTextarea
+                          [rows]="8"
+                          [ngModel]="adventureSynopsis()"
+                          (ngModelChange)="onSynopsisChange($event)"
+                          [attr.maxlength]="60000"
+                          placeholder="Outline the adventure skeleton, arcs, beats, locations, key NPCs"
+                        ></textarea>
+                      </ng-template>
+                    </div>
+                  </p-tabpanel>
+                </p-tabpanels>
+              </p-tabs>
+              <div class="char-counter" [ngClass]="{ 'near-limit': (combinedLength() > 58000) }">
+                {{ combinedLength() }}/60000
               </div>
             </ng-template>
           </p-accordion-tab>

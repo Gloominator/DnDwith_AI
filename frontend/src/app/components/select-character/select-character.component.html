@@ -1,0 +1,51 @@
+<div class="select-character">
+  <h3 *ngIf="adventureSlug">{{ adventureSlug }}</h3>
+
+  <div class="layout">
+    <div class="list">
+      <div class="section" *ngIf="premades()?.length">
+        <div class="section-title">Premade characters</div>
+        <button
+          pButton
+          class="char-btn p-button-outlined p-button-secondary"
+          *ngFor="let p of premades()"
+          (click)="onSelectPremade(p)"
+          [ngClass]="{ selected: selectedId() === ('premade:' + (adventureSlug || '') + ':' + (p.id || p.file)) }">
+          <span pButtonLabel>{{ p.name || 'Unnamed' }} — Lvl {{ p.level }} {{ p['class'] }}</span>
+        </button>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Your characters</div>
+        <button
+          pButton
+          class="char-btn p-button-outlined p-button-secondary"
+          *ngFor="let c of items()"
+          (click)="onSelect(c)"
+          [ngClass]="{ selected: selectedId() === c.id }">
+          <span pButtonLabel>{{ c.name || 'Unnamed' }} — Lvl {{ c.lvl }} {{ c.cls }}</span>
+        </button>
+
+        <button pButton class="char-btn new p-button-outlined p-button-secondary" (click)="createNew()">
+          <span pButtonLabel>+ New Character — Start from scratch</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="preview" *ngIf="preview() as p">
+      <h4>Preview</h4>
+      <div class="row"><strong>Name</strong> <span>{{ p.name }}</span></div>
+      <div class="row"><strong>Race</strong> <span>{{ p.race }}</span></div>
+      <div class="row"><strong>Class</strong> <span>{{ p.class }}</span></div>
+      <div class="row"><strong>Level</strong> <span>{{ p.level }}</span></div>
+      <div class="row"><strong>Inventory</strong> <span>{{ p.inventory.join(', ') || '-' }}</span></div>
+      <div class="row"><strong>Spells</strong> <span>{{ p.spells.join(', ') || '-' }}</span></div>
+
+      <div class="actions">
+        <button pButton class="p-button-success" [disabled]="!selectedId() || loading()" (click)="keepCharacter()">Keep character</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+

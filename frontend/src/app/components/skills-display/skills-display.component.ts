@@ -146,18 +146,7 @@ export class SkillsDisplayComponent {
       console.warn('[SkillsDisplay] Failed to log skillsData sample', e);
     }
 
-    this.rollBus.onSkillRequested
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ key, mode }) => {
-        console.log('[SkillsDisplay] onSkillRequested', { key, mode });
-        const skill = this.skills().find(s => s.key === key);
-        if (skill) {
-          console.log('[SkillsDisplay] rolling skill from bus', { skill, mode });
-          this.rollSkillCheck(skill, mode as RollState);
-        } else {
-          console.warn('[SkillsDisplay] requested skill not found', { key, skills: this.skills().map(s => s.key) });
-        }
-      });
+    // Do not subscribe to roll bus here. PlayerCard handles bus-triggered rolls centrally.
   }
 
   openEditSkillModal(event: MouseEvent, skill: Skill): void {

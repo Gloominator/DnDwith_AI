@@ -4,11 +4,14 @@ import com.dndwithai.model.ChatMessage;
 import com.dndwithai.model.request.ChatRequest;
 import com.dndwithai.model.request.SummarizeRequest;
 import com.dndwithai.service.TokenUsageService;
+import com.dndwithai.service.OnboardingService;
 import com.dndwithai.service.GameService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
@@ -17,6 +20,7 @@ public class GameController {
     
     private final GameService gameService;
     private final TokenUsageService tokenUsageService;
+    private final OnboardingService onboardingService;
     
     @PostMapping("/chat")
     public ResponseEntity<ChatMessage> chat(@RequestBody ChatRequest request) {
@@ -31,11 +35,31 @@ public class GameController {
         
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/session0/chat")
+    public ResponseEntity<ChatMessage> sessionZeroChat(@RequestBody ChatRequest request) {
+        log.info("Received Session 0 chat request for session: {}", request.getSessionId());
+        request.setSessionZero(Boolean.TRUE);
+        String jsonResponse = gameService.processGameChat(request);
+        ChatMessage response = new ChatMessage("assistant", jsonResponse);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/session0/complete")
+    public ResponseEntity<?> completeSessionZero(@RequestBody Map<String, String> body) {
+        String sessionId = body == null ? null : body.get("sessionId");
+        gameService.markSessionZeroCompleted(sessionId);
+        // Also mark onboarding as completed so Narrative agent stops character creation prompts
+        onboardingService.markOnboardingCompleted(sessionId);
+        return ResponseEntity.ok(Map.of("success", true));
+    }
     
     @PostMapping("/summarize")
     public ResponseEntity<ChatMessage> summarize(@RequestBody SummarizeRequest request) {
+        log.info("Received summarize request for session: {}, messages: {}", request.getSessionId(), request.getMessages().size());
         String jsonResponse = gameService.generateSummary(request.getSessionId(), request.getMessages());
-        
+        log.info("Summary response length: {}", jsonResponse.length());
+
         ChatMessage response = new ChatMessage("assistant", jsonResponse);
         return ResponseEntity.ok(response);
     }

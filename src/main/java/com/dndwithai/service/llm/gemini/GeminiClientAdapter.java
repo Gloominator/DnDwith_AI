@@ -75,11 +75,17 @@ public class GeminiClientAdapter implements LlmClient {
 				throw ioe;
 			}
 		}
-		String text = extractContentFromGeminiResponse(responseBody, req.getSessionId(), req.getCachedContentName() != null && !req.getCachedContentName().isEmpty() ? TokenUsageService.CacheMode.EXPLICIT : TokenUsageService.CacheMode.IMPLICIT);
+        TokenUsageService.CacheMode cacheMode = (req.getCachedContentName() != null && !req.getCachedContentName().isEmpty())
+                ? TokenUsageService.CacheMode.EXPLICIT
+                : TokenUsageService.CacheMode.IMPLICIT;
+        TokenUsageService.Agent agent = (req.getAgent() == null)
+                ? TokenUsageService.Agent.OTHER
+                : req.getAgent();
+        String text = extractContentFromGeminiResponse(responseBody, req.getSessionId(), cacheMode, agent);
 		return LlmResponse.builder()
 				.text(text)
 				.rawBody(responseBody)
-				.cacheMode(req.getCachedContentName() != null && !req.getCachedContentName().isEmpty() ? TokenUsageService.CacheMode.EXPLICIT : TokenUsageService.CacheMode.IMPLICIT)
+                .cacheMode(cacheMode)
 				.build();
 	}
 
@@ -191,7 +197,7 @@ public class GeminiClientAdapter implements LlmClient {
 	}
 
 	// ===== Response extraction =====
-	private String extractContentFromGeminiResponse(String responseBody, String sessionId, TokenUsageService.CacheMode cacheMode) throws com.fasterxml.jackson.core.JsonProcessingException {
+    private String extractContentFromGeminiResponse(String responseBody, String sessionId, TokenUsageService.CacheMode cacheMode, TokenUsageService.Agent agent) throws com.fasterxml.jackson.core.JsonProcessingException {
 		JsonNode responseJson = objectMapper.readTree(responseBody);
 		JsonNode usageMetadata = responseJson.get("usageMetadata");
 		if (usageMetadata != null) {
@@ -200,7 +206,7 @@ public class GeminiClientAdapter implements LlmClient {
 			int totalTokenCount = usageMetadata.path("totalTokenCount").asInt(0);
 			int cachedContentTokenCount = usageMetadata.path("cachedContentTokenCount").asInt(0);
 			try {
-				tokenUsageService.record(sessionId, cacheMode, promptTokenCount, cachedContentTokenCount, candidatesTokenCount);
+                tokenUsageService.recordAgent(sessionId, agent, cacheMode, promptTokenCount, cachedContentTokenCount, candidatesTokenCount);
 			} catch (Exception ignored) {}
 		}
 		JsonNode candidates = responseJson.get("candidates");

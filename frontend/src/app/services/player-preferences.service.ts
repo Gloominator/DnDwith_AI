@@ -1,9 +1,11 @@
 import { Injectable, signal, WritableSignal } from '@angular/core';
+import { SessionStorageService } from './session-storage.service';
+import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 
 @Injectable({ providedIn: 'root' })
 export class PlayerPreferencesService {
 	private readonly STORAGE_KEY = 'PLAYER_PREFERENCES';
-	private readonly MAX_LEN = 120000; // ~30k tokens
+    private readonly MAX_LEN = 60000; // shared cap with synopsis at UI level
 
 	private readonly defaultTemplate = [
 		'Make sure to make NPC names unique by giving them a name that fits their personality and the race of the NPC. Avoid names for new NPCs that are already listed in my notes. ',
@@ -15,19 +17,31 @@ export class PlayerPreferencesService {
 		'- Kael',
 		'- Kaelen',
 		'',
-		'Create a timestamp header with this format [HH:MM AM/PM (12H format)] | [Day of the Week], [Month] [Day], [Year] | [Current Location], using the Gregorian Calendar',
-		'Timestamp Interactions',
-		'- Dialogue: NPCs can reference the time of day, upcoming events, etc.',
+		'Create a timestamp header with this format [HH:MM] | [Day of the adventure] | [Current Location precisely],',
+		'example:[09:00] | Day 1 | Neverwinter Docks, Drunken Monkey Inn',
+		'- Adventure starts at day 1',
+		'- Dialogue: NPCs can reference the time of day, upcoming events...',
 		'- Travel: Account for travel time',
-		'- Sleep: Account for sleep time. Elves trance for 4 hours a day'
+		'- Sleep: Account for sleep time.',
+		'',
+		'- Any challenges try to make into skill checks. When you ask the player for a skillcheck, end your message with it and pause the game until the player tells you what they rolled',
+		'- Speak A2 English, avoid hard words',
+		'- If the player engages in combat, start a proper DND 5e combat with combatant stats. Monitor player level and make sure his opponents aren\'t pushovers, look at player\'s preferred adventure difficulty to determine combat difficulty.',
 	].join('\n');
 
 	private readonly preferencesState: WritableSignal<string> = signal<string>('');
 	private isDirty: boolean = false;
 
-	constructor() {
-		const stored = (typeof localStorage !== 'undefined') ? (localStorage.getItem(this.STORAGE_KEY) || '') : '';
-		const initial = (stored && stored.length > 0) ? stored : this.defaultTemplate;
+	constructor(private session: SessionStorageService) {
+		// Prefer namespaced key for this session; fallback to legacy global key for migration
+		const nsKey = this.getStorageKey();
+		const readLocal = (key: string) => (typeof localStorage !== 'undefined') ? (localStorage.getItem(key) || '') : '';
+		let initial = readLocal(nsKey);
+		if (!initial) {
+			// Migrate from legacy global key if present
+			const legacy = readLocal(this.STORAGE_KEY);
+			initial = legacy && legacy.length > 0 ? legacy : this.defaultTemplate;
+		}
 		const clamped = this.clamp(initial);
 		this.preferencesState.set(clamped);
 		this.persist();
@@ -67,8 +81,25 @@ export class PlayerPreferencesService {
 	private persist(): void {
 		try {
 			if (typeof localStorage !== 'undefined') {
-				localStorage.setItem(this.STORAGE_KEY, this.preferencesState());
+				localStorage.setItem(this.getStorageKey(), this.preferencesState());
 			}
 		} catch {}
+	}
+
+	private getStorageKey(): string {
+		try {
+			const sid = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
+			return sid ? `${this.STORAGE_KEY}::${sid}` : this.STORAGE_KEY;
+		} catch {
+			return this.STORAGE_KEY;
+		}
+	}
+
+	// Reset preferences to default template for current session namespace
+	resetToDefault(): void {
+		const clamped = this.clamp(this.defaultTemplate);
+		this.preferencesState.set(clamped);
+		this.persist();
+		this.isDirty = true;
 	}
 } 

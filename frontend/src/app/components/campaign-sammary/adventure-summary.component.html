@@ -15,19 +15,15 @@
   <form [formGroup]="summaryForm">
     <p-tabs [(value)]="selectedTab">
       <p-tablist>
-        <p-tab value="general">General</p-tab>
+        <p-tab value="general">Story</p-tab>
         <p-tab value="characters">Characters</p-tab>
-        <p-tab value="notes">Notes</p-tab>
       </p-tablist>
       <p-tabpanels>
         <p-tabpanel value="general">
-          <p class="summary-text">{{ summaryData()?.adventureHistory || 'No summary yet.' }}</p>
+          <p class="summary-text">{{ summaryData()?.adventureHistory || 'No story summary yet.' }}</p>
         </p-tabpanel>
         <p-tabpanel value="characters">
           <p class="summary-text">{{ summaryData()?.keyRelationships || 'No character interactions recorded.' }}</p>
-        </p-tabpanel>
-        <p-tabpanel value="notes">
-          <p class="summary-text">{{ summaryData()?.importantDecisions || 'No additional notes.' }}</p>
         </p-tabpanel>
       </p-tabpanels>
     </p-tabs>

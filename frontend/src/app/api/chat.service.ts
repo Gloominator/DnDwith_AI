@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, map, tap } from 'rxjs/operators';
 import { environment } from '../../environment/environment';
 import { SessionStorageService } from '../services/session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
@@ -24,7 +24,7 @@ export class ChatService {
   private sessionService = inject(SessionStorageService);
   private playerState = inject(PlayerCardStateService);
 
-  sendMessage(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string }): Observable<ChatMessage> {
+  sendMessage(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string }): Observable<ChatMessage> {
     const body: any = {
       messages,
       sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
@@ -40,6 +40,10 @@ export class ChatService {
       body.preferencesUpdated = true;
       body.preferences = options.preferences ?? '';
     }
+    if (options?.synopsisUpdated === true) {
+      body.synopsisUpdated = true;
+      body.synopsis = options.synopsis ?? '';
+    }
     return this.http.post<ChatMessage>(`${this.apiUrl}/chat`, body).pipe(
       map(response => {
         if (!response.role) {
@@ -51,16 +55,70 @@ export class ChatService {
     );
   }
 
+  // Session 0 chat API
+  sendSessionZero(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string }): Observable<ChatMessage> {
+    const body: any = {
+      messages,
+      sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
+    };
+    const currentCard = this.playerState.playerCard$();
+    if (currentCard) {
+      try { body.currentPlayerCard = JSON.stringify(currentCard); } catch {}
+    }
+    if (options?.preferencesUpdated === true) {
+      body.preferencesUpdated = true;
+      body.preferences = options.preferences ?? '';
+    }
+    if (options?.synopsisUpdated === true) {
+      body.synopsisUpdated = true;
+      body.synopsis = options.synopsis ?? '';
+    }
+    return this.http.post<ChatMessage>(`${this.apiUrl}/session0/chat`, body).pipe(
+      map(response => ({ ...response, role: response.role || 'assistant' })),
+      catchError(this.handleError)
+    );
+  }
+
+  completeSessionZero(): Observable<{ success?: boolean }>{
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    console.log('[Session State] Calling completeSessionZero API for session:', sessionId);
+    return this.http.post<{ success?: boolean }>(`${this.apiUrl}/session0/complete`, { sessionId }).pipe(
+      tap(response => console.log('[Session State] completeSessionZero API response:', response)),
+      catchError((error) => {
+        console.error('[Session State] completeSessionZero API failed:', error);
+        return this.handleError(error);
+      })
+    );
+  }
+
   getSummarize(messages: ChatMessage[]): Observable<ChatMessage> {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    console.log('[Summarize API] Calling summarize endpoint with', messages.length, 'messages for session:', sessionId);
+    console.log('[Summarize API] API URL:', `${this.apiUrl}/summarize`);
+    console.log('[Summarize API] Request payload:', { messages, sessionId });
+
     return this.http.post<ChatMessage>(`${this.apiUrl}/summarize`, { messages, sessionId }).pipe(
+      tap(response => {
+        console.log('[Summarize API] Summarize response received, content length:', response.content?.length || 0);
+        console.log('[Summarize API] Response status:', 'success');
+        console.log('[Summarize API] Full response:', response);
+      }),
       map(response => {
         if (!response.role) {
           return { ...response, role: 'assistant' };
         }
         return response;
       }),
-      catchError(this.handleError)
+      catchError((error) => {
+        console.error('[Summarize API] Summarize request failed:', error);
+        console.error('[Summarize API] Error type:', error.constructor.name);
+        console.error('[Summarize API] Error message:', error.message);
+        console.error('[Summarize API] Error status:', error.status);
+        console.error('[Summarize API] Error status text:', error.statusText);
+        console.error('[Summarize API] Error URL:', error.url);
+        console.error('[Summarize API] Full error object:', error);
+        return this.handleError(error);
+      })
     );
   }
 
@@ -71,6 +129,19 @@ export class ChatService {
 
   getUsageMeta(): Observable<{ ttlSeconds: number; inputUsdPerMillion: number; outputUsdPerMillion: number; explicitCacheIngestUsdPerMillion: number; explicitCacheStorageUsdPerMillionPerHour: number; }> {
     return this.http.get<{ ttlSeconds: number; inputUsdPerMillion: number; outputUsdPerMillion: number; explicitCacheIngestUsdPerMillion: number; explicitCacheStorageUsdPerMillionPerHour: number; }>(`${this.apiUrl}/usage/meta`);
+  }
+
+  // Characters API
+  listCharacters(sessionId: string): Observable<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }> {
+    return this.http.get<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }>(`${this.apiUrl}/characters`, { params: { sessionId } });
+  }
+
+  listAllCharacters(): Observable<{ items: Array<{ sessionId: string; id: string; name: string; cls: string; lvl: number; updatedAt: string }> }> {
+    return this.http.get<{ items: Array<{ sessionId: string; id: string; name: string; cls: string; lvl: number; updatedAt: string }> }>(`${this.apiUrl}/characters/all`);
+  }
+
+  readCharacter(sessionId: string, id: string): Observable<{ id: string; sessionId: string; playerCard: string }> {
+    return this.http.get<{ id: string; sessionId: string; playerCard: string }>(`${this.apiUrl}/characters/read`, { params: { sessionId, id } });
   }
 
   resetUsage(): Observable<void> {

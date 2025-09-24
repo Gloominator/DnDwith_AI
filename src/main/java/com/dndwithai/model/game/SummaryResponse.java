@@ -1,5 +1,7 @@
 package com.dndwithai.model.game;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -8,5 +10,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class SummaryResponse {
-    private AdventureSummary summery; // Note: "summery" not "summary" - matches frontend expectation
+    @JsonAlias({"summery"})
+    @JsonProperty("summary")
+    private AdventureSummary summary;
 }
