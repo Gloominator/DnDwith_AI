@@ -62,6 +62,22 @@ export class PlayerCardStateService {
             return normalized;
           });
         }
+        // Ensure savingThrows default structure exists
+        try {
+          const ensureSaves = (src: any) => {
+            const base = (src && typeof src === 'object' && src.savingThrows) ? src.savingThrows : {};
+            const coerce = (v: any) => ({ proficient: !!(v && v.proficient), doubleprof: !!(v && v.doubleprof) });
+            return {
+              str: coerce(base.str),
+              dex: coerce(base.dex),
+              con: coerce(base.con),
+              int: coerce(base.int),
+              wis: coerce(base.wis),
+              cha: coerce(base.cha)
+            };
+          };
+          parsedCard.savingThrows = ensureSaves(parsedCard);
+        } catch {}
         this.playerCardState.set(parsedCard);
         this.refreshServerMechanics(parsedCard.level, parsedCard.abilities);
       } catch (error) {
@@ -306,6 +322,14 @@ export class PlayerCardStateService {
         sleight_of_hand: { proficient: false, doubleprof: false },
         stealth: { proficient: false, doubleprof: false },
         survival: { proficient: false, doubleprof: false }
+      },
+      savingThrows: {
+        str: { proficient: false, doubleprof: false },
+        dex: { proficient: false, doubleprof: false },
+        con: { proficient: false, doubleprof: false },
+        int: { proficient: false, doubleprof: false },
+        wis: { proficient: false, doubleprof: false },
+        cha: { proficient: false, doubleprof: false }
       },
       isUpdated: false,
       loot: [],

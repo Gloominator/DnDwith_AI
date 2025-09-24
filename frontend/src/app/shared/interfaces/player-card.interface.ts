@@ -15,6 +15,20 @@ export interface PlayerCardSkill {
   doubleprof?: boolean;
 }
 
+export interface PlayerCardSavingThrow {
+  proficient: boolean;
+  doubleprof?: boolean;
+}
+
+export interface PlayerCardSavingThrows {
+  str: PlayerCardSavingThrow;
+  dex: PlayerCardSavingThrow;
+  con: PlayerCardSavingThrow;
+  int: PlayerCardSavingThrow;
+  wis: PlayerCardSavingThrow;
+  cha: PlayerCardSavingThrow;
+}
+
 export interface PlayerCardSkills {
   acrobatics: PlayerCardSkill;
   animal_handling: PlayerCardSkill;
@@ -56,5 +70,6 @@ export interface PlayerCard {
   spells: Spell[];
   abilities: PlayCardAbilities;
   skills: PlayerCardSkills;
+  savingThrows?: PlayerCardSavingThrows;
   isUpdated: boolean
 }

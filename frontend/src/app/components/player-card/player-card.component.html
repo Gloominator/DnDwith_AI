@@ -88,6 +88,15 @@
     </div>
 
     <div class="rest-buttons-wrapper">
+      <button
+        pButton
+        type="button"
+        class="p-button-outlined p-button-sm manage-btn"
+        [disabled]="!playerCardForm.get('level')?.getRawValue()"
+        [label]="'Initiative (' + (initiativeModifier() >= 0 ? '+' : '') + initiativeModifier() + ')'"
+        (click)="rollInitiative()"
+        (contextmenu)="callInitiativeModeDialog($event)">
+      </button>
       <div class="hp-box gold-box" [appValueChangeRipple]="playerCard()?.currency">
         <span class="hp-label">GOLD</span>
         <span class="hp-value gold-value">{{ (playerCard()?.currency || 0) }}🥮</span>
@@ -168,6 +177,34 @@
                 [proficiencyBonus]="proficiencyBonus()"
                 [abilityModifiers]="(equipmentBonuses()?.statsBonuses) || {}"
                 (skillCheck)="handleSkillCheck($event)"/>
+            </ng-template>
+          </p-accordion-tab>
+
+          <p-accordion-tab>
+            <ng-template pTemplate="header">Saving Throws</ng-template>
+            <ng-template pTemplate="content">
+              <div class="attributes-grid">
+                <ng-container *ngFor="let ab of savingThrowKeys">
+                  <div class="attribute-card">
+                    <span class="attribute-name">{{ abilitiesMap[ab] | uppercase }}</span>
+
+                    <button
+                      class="stat-button"
+                      type="button"
+                      [disabled]="!abilities()?.[ab]"
+                      (click)="rollSavingThrow(ab)"
+                      (contextmenu)="callSavingThrowModeDialog(ab, $event)"
+                      [appValueChangeRipple]="abilities()?.[ab]">
+                      {{ savingThrowModifier(ab) >= 0 ? '+' : '' }}{{ savingThrowModifier(ab) }}
+                    </button>
+
+                    <span
+                      class="bonus-oval"
+                      [ngClass]="{'bonus-oval-disabled': !abilities()?.[ab]}"
+                    >{{ (0 | statBonus)}}</span>
+                  </div>
+                </ng-container>
+              </div>
             </ng-template>
           </p-accordion-tab>
 
@@ -310,6 +347,22 @@
       </p-panel>
 
       <p-divider />
+
+      <p-panel header="Saving Throws">
+        <div class="ability-grid" [formGroup]="savingThrowsGroup">
+          <div class="ability edit" *ngFor="let k of savingThrowKeys">
+            <label>{{ abilitiesMap[k] | uppercase }}</label>
+            <div [formGroup]="savingThrowGroupFor(k)">
+              <div class="checkboxes-row">
+                <p-checkbox formControlName="proficient" binary="true" label="Proficient"></p-checkbox>
+                <p-checkbox formControlName="doubleprof" binary="true" label="Double"></p-checkbox>
+              </div>
+            </div>
+          </div>
+        </div>
+      </p-panel>
+
+      <p-divider />
     </form>
   </ng-template>
 </p-card>
@@ -317,5 +370,17 @@
 <p-confirmpopup>
   <ng-template #content let-message>
     <app-roll-options-panel [toggles]="abilityExtraToggles()" [initialToggleState]="abilityToggleStateForPanel()" (rollEmit)="onAbilityRollPanelEmit($event)" (toggleChanged)="onAbilityToggleChanged($event)"/>
+  </ng-template>
+</p-confirmpopup>
+
+<p-confirmpopup>
+  <ng-template #content let-message>
+    <app-roll-options-panel [toggles]="savingThrowExtraToggles()" [initialToggleState]="savingThrowToggleStateForPanel()" (rollEmit)="onSavingThrowRollPanelEmit($event)" (toggleChanged)="onSavingThrowToggleChanged($event)"/>
+  </ng-template>
+</p-confirmpopup>
+
+<p-confirmpopup>
+  <ng-template #content let-message>
+    <app-roll-options-panel [toggles]="initiativeExtraToggles()" [initialToggleState]="initiativeToggleStateForPanel()" (rollEmit)="onInitiativeRollPanelEmit($event)" (toggleChanged)="onInitiativeToggleChanged($event)"/>
   </ng-template>
 </p-confirmpopup>

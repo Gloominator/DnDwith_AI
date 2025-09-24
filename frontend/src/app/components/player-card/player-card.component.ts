@@ -17,6 +17,7 @@ import { AccordionModule } from 'primeng/accordion';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
+import { CheckboxModule } from 'primeng/checkbox';
 import { PlayerCard } from '../../shared/interfaces/player-card.interface';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
@@ -63,6 +64,7 @@ interface CharacterBase {
   abilities: FormGroup<AbilityMap>;
   inventory: FormControl<Item[] | null>;
   notes: FormControl<string | null>;
+  savingThrows?: FormGroup<any>;
 }
 
 @Component({
@@ -80,6 +82,7 @@ interface CharacterBase {
     ButtonModule,
     InputTextModule,
     InputNumberModule,
+    CheckboxModule,
     ReactiveFormsModule,
     ValueChangeRippleDirective,
     DiceRollerComponent,
@@ -175,6 +178,14 @@ export class PlayerCardComponent implements OnInit {
       }
     ),
     skills: new FormControl(null),
+    savingThrows: new FormGroup({
+      str: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      dex: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      con: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      int: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      wis: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      cha: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) })
+    }),
     inventory: new FormControl([]),
   });
   private sessionStorageService = inject(SessionStorageService);
@@ -194,6 +205,7 @@ export class PlayerCardComponent implements OnInit {
     performance: 'cha', persuasion: 'cha', religion: 'int', sleight_of_hand: 'dex',
     stealth: 'dex', survival: 'wis'
   };
+  readonly savingThrowKeys: Array<'str'|'dex'|'con'|'int'|'wis'|'cha'> = ['str','dex','con','int','wis','cha'];
   abilities: Signal<{[ key: string ]: number | null}> = toSignal(
     this.playerCardForm.get('abilities').valueChanges,
     { initialValue: [] }
@@ -209,6 +221,11 @@ export class PlayerCardComponent implements OnInit {
   armorClass = computed(() => {
     return this.equipmentBonuses()?.armorClass > 0 ? this.equipmentBonuses()?.armorClass : 0;
   });
+  initiativeModifier = () => {
+    const dexMod = (this.equipmentBonuses()?.statsBonuses || {})['dex'] ?? 0;
+    const { totalBonus } = this.computeGlobalCheckBonus('initiative' as any);
+    return dexMod + totalBonus;
+  }
   private selectedMode: WritableSignal<string> = signal(RollStateEnum.NORMAL);
   private pendingStats = inject(PendingStatsService);
   private readonly preferencesService = inject(PlayerPreferencesService);
@@ -397,6 +414,18 @@ export class PlayerCardComponent implements OnInit {
           this.rollAbilityCheck(key, mode);
         } catch {}
       });
+    this.rollBus.onSavingThrowRequested
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ key, mode }) => {
+        console.log('[PlayerCard] onSavingThrowRequested', { key, mode });
+        try { this.rollSavingThrow(key as any, mode); } catch {}
+      });
+    this.rollBus.onInitiativeRequested
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ mode }) => {
+        console.log('[PlayerCard] onInitiativeRequested', { mode });
+        try { this.rollInitiative(mode); } catch {}
+      });
   }
 
   private rollSkillCheckFromBus(skillKey: string, rollMode: string = RollStateEnum.NORMAL): void {
@@ -516,13 +545,18 @@ export class PlayerCardComponent implements OnInit {
     return finalModifiers;
   }
 
-  trackByAbilityKey(index: number, item: { key: string, value: any }): string {
-    return item.key;
-  }
+  trackByAbilityKey(index: number, item: any): string { return (item?.key ?? item ?? index) as string; }
 
   getAbilityModifier(value: number): number {
     if (value === null || value === undefined) return 0;
     return Math.floor((value - 10) / 2);
+  }
+
+  get savingThrowsGroup(): FormGroup {
+    return this.playerCardForm.get('savingThrows') as FormGroup;
+  }
+  savingThrowGroupFor(k: 'str'|'dex'|'con'|'int'|'wis'|'cha'): FormGroup {
+    return this.savingThrowsGroup.get(k) as FormGroup;
   }
 
   saveChanges(): void {
@@ -693,7 +727,7 @@ export class PlayerCardComponent implements OnInit {
   }
 
   private _lastEnabledToggleIdsForAbilities: string[] = [];
-  private computeGlobalCheckBonus(kind: 'skill' | 'ability'): { totalBonus: number; parts: string[] } {
+  private computeGlobalCheckBonus(kind: 'skill' | 'ability' | 'savingThrow' | 'initiative'): { totalBonus: number; parts: string[] } {
     const card = this.playerCardStateService.playerCard$();
     const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
     const spells = Array.isArray(card?.spells) ? card!.spells : [];
@@ -704,10 +738,11 @@ export class PlayerCardComponent implements OnInit {
     const consider = (sourceId: string, effect: any) => {
       const raw = effect?.properties?.appliesTo;
       const appliesList: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
-      const applies = appliesList.includes(kind);
+      const applies = appliesList.includes(kind as any);
       if (!applies) return;
       const compoundId = `${sourceId}:${effect.id}`;
-      const isEnabled = this._lastEnabledToggleIdsForAbilities.length === 0 || this._lastEnabledToggleIdsForAbilities.includes(compoundId) || this._lastEnabledToggleIdsForAbilities.includes(effect.id);
+      const enabledIds = (kind === 'savingThrow') ? this._lastEnabledToggleIdsForSavingThrows : (kind === 'initiative' ? this._lastEnabledToggleIdsForInitiative : this._lastEnabledToggleIdsForAbilities);
+      const isEnabled = enabledIds.length === 0 || enabledIds.includes(compoundId) || enabledIds.includes(effect.id);
       if (!isEnabled) return;
       const val = this.computeCheckBonusAmount(effect, abilityMods);
       if (val > 0) {
@@ -773,6 +808,197 @@ export class PlayerCardComponent implements OnInit {
     if (!adjusted || adjusted.triggers <= 0) return String(original);
     if (original === adjusted.value) return String(original);
     return `${original}\u2192${adjusted.value}`;
+  }
+
+  // Saving throw helpers
+  savingThrowModifier(abilityKey: 'str'|'dex'|'con'|'int'|'wis'|'cha'): number {
+    const abilityData = this.equipmentBonuses()?.statsBonuses || {};
+    const baseMod = abilityData?.[abilityKey] ?? 0;
+    const card = this.playerCardStateService.playerCard$();
+    const raw = (card?.savingThrows as any)?.[abilityKey];
+    const proficient = !!(raw && raw.proficient);
+    const doubleprof = !!(raw && raw.doubleprof);
+    const profBonus = this.proficiencyBonus();
+    return baseMod + (proficient ? (doubleprof ? (profBonus * 2) : profBonus) : 0);
+  }
+
+  private _savingThrowToggleState: Map<string, boolean> = new Map();
+  readonly savingThrowExtraToggles = computed(() => {
+    const card = this.playerCardStateService.playerCard$();
+    const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
+    const spells = Array.isArray(card?.spells) ? card!.spells : [];
+    type Toggle = { id: string; label: string; checked: boolean };
+    const toggles: Toggle[] = [];
+    const seen = new Set<string>();
+    const addIfApplicable = (sourceId: string, effect: any) => {
+      const raw = effect?.properties?.appliesTo;
+      const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+      if (!list.includes('savingThrow')) return;
+      const compoundId = `${sourceId}:${effect.id}`;
+      if (seen.has(compoundId)) return;
+      seen.add(compoundId);
+      const saved = this._savingThrowToggleState.has(compoundId) ? !!this._savingThrowToggleState.get(compoundId) : true;
+      toggles.push({ id: compoundId, label: String(effect?.name || 'Bonus'), checked: saved });
+    };
+    for (const it of (items || [])) {
+      const effs = Array.isArray(it?.properties?.effects) ? it.properties.effects : [];
+      for (const e of effs) { if (e?.type === 'CHECK_BONUS') addIfApplicable((it as any).item_id_suggestion || (it as any).id_suggestion, e); }
+    }
+    for (const sp of (spells || [])) {
+      const effs = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
+      for (const e of effs) { if (e?.type === 'CHECK_BONUS') addIfApplicable((sp as any).id_suggestion, e); }
+    }
+    return toggles.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+  });
+  onSavingThrowToggleChanged(evt: { id: string; checked: boolean }): void {
+    if (!evt || !evt.id) return;
+    this._savingThrowToggleState.set(evt.id, !!evt.checked);
+  }
+  savingThrowToggleStateForPanel(): { [id: string]: boolean } {
+    const obj: { [id: string]: boolean } = {};
+    this._savingThrowToggleState.forEach((v, k) => { obj[k] = v; });
+    return obj;
+  }
+  private _lastEnabledToggleIdsForSavingThrows: string[] = [];
+  onSavingThrowRollPanelEmit(payload: { rollState: RollState; enabledToggleIds: string[] }): void {
+    this._lastEnabledToggleIdsForSavingThrows = Array.isArray(payload?.enabledToggleIds) ? payload.enabledToggleIds : [];
+  }
+
+  callSavingThrowModeDialog(abilityKey: 'str'|'dex'|'con'|'int'|'wis'|'cha', $event: MouseEvent): void {
+    $event.preventDefault();
+    this.selectedItem.set(abilityKey);
+    this.confirmationService.confirm({
+      target: $event.target as EventTarget,
+      acceptVisible: false,
+      rejectVisible: false,
+      closable: true
+    });
+  }
+
+  rollSavingThrow(abilityKey: 'str'|'dex'|'con'|'int'|'wis'|'cha', rollMode: string = RollStateEnum.NORMAL): void {
+    const saveMod = this.savingThrowModifier(abilityKey);
+
+    const card = this.playerCardStateService.playerCard$();
+    const passiveSpells = Array.isArray(card?.spells) ? card!.spells.filter(s => s?.isPassive) : [];
+    const halflingLuckyStacks = passiveSpells.reduce((sum, s) => sum + ((Array.isArray(s.effects) ? s.effects.filter(e => e?.type === 'HALFLING_LUCKY').length : 0)), 0);
+
+    let d20Roll: number;
+    let details: string;
+    if (rollMode === RollStateEnum.ADVANTAGE || rollMode === RollStateEnum.DISADVANTAGE) {
+      const r1 = Math.floor(Math.random() * 20) + 1;
+      const r2 = Math.floor(Math.random() * 20) + 1;
+      const a1 = this.applyHalflingLuckyToDieForChecks(r1, halflingLuckyStacks);
+      const a2 = this.applyHalflingLuckyToDieForChecks(r2, halflingLuckyStacks);
+      d20Roll = rollMode === RollStateEnum.ADVANTAGE ? Math.max(a1.value, a2.value) : Math.min(a1.value, a2.value);
+      const trig = (a1.triggers || 0) + (a2.triggers || 0);
+      const ann = trig > 0 ? ` (Halfling Lucky x${trig})` : '';
+      details = `Rolls: [${this.formatLuckyDieDisplayForChecks(r1, a1)}, ${this.formatLuckyDieDisplayForChecks(r2, a2)}] -> Used ${d20Roll}${ann}`;
+    } else {
+      const initial = Math.floor(Math.random() * 20) + 1;
+      const adjusted = this.applyHalflingLuckyToDieForChecks(initial, halflingLuckyStacks);
+      d20Roll = adjusted.value;
+      const ann = adjusted.triggers > 0 ? ` (Halfling Lucky x${adjusted.triggers})` : '';
+      details = `Roll: ${this.formatLuckyDieDisplayForChecks(initial, adjusted)}${ann}`;
+    }
+
+    const { totalBonus, parts } = this.computeGlobalCheckBonus('savingThrow' as any);
+    const final = d20Roll + saveMod + totalBonus;
+    const modifierString = saveMod >= 0 ? `+ ${saveMod}` : `- ${Math.abs(saveMod)}`;
+    const partsString = parts.length ? ' ' + parts.join(' ') : '';
+    const abilityName = this.abilitiesMap[abilityKey] || abilityKey.toUpperCase();
+    const resultDescription = `${abilityName} Save: ${final} (${details} ${modifierString}${partsString})`;
+
+    this.emitRollResults.emit({
+      type: `SAVING_THROW_${abilityKey.toUpperCase()}`,
+      description: resultDescription
+    });
+    this.confirmationService.close();
+  }
+
+  // Initiative: d20 + Dex mod + initiative bonuses
+  private _initiativeToggleState: Map<string, boolean> = new Map();
+  readonly initiativeExtraToggles = computed(() => {
+    const card = this.playerCardStateService.playerCard$();
+    const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
+    const spells = Array.isArray(card?.spells) ? card!.spells : [];
+    type Toggle = { id: string; label: string; checked: boolean };
+    const toggles: Toggle[] = [];
+    const seen = new Set<string>();
+    const addIfApplicable = (sourceId: string, effect: any) => {
+      const raw = effect?.properties?.appliesTo;
+      const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+      if (!list.includes('initiative')) return;
+      const compoundId = `${sourceId}:${effect.id}`;
+      if (seen.has(compoundId)) return;
+      seen.add(compoundId);
+      const saved = this._initiativeToggleState.has(compoundId) ? !!this._initiativeToggleState.get(compoundId) : true;
+      toggles.push({ id: compoundId, label: String(effect?.name || 'Bonus'), checked: saved });
+    };
+    for (const it of (items || [])) {
+      const effs = Array.isArray(it?.properties?.effects) ? it.properties.effects : [];
+      for (const e of effs) { if (e?.type === 'CHECK_BONUS') addIfApplicable((it as any).item_id_suggestion || (it as any).id_suggestion, e); }
+    }
+    for (const sp of (spells || [])) {
+      const effs = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
+      for (const e of effs) { if (e?.type === 'CHECK_BONUS') addIfApplicable((sp as any).id_suggestion, e); }
+    }
+    return toggles.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+  });
+  onInitiativeToggleChanged(evt: { id: string; checked: boolean }): void {
+    if (!evt || !evt.id) return;
+    this._initiativeToggleState.set(evt.id, !!evt.checked);
+  }
+  initiativeToggleStateForPanel(): { [id: string]: boolean } {
+    const obj: { [id: string]: boolean } = {};
+    this._initiativeToggleState.forEach((v, k) => { obj[k] = v; });
+    return obj;
+  }
+  private _lastEnabledToggleIdsForInitiative: string[] = [];
+  onInitiativeRollPanelEmit(payload: { rollState: RollState; enabledToggleIds: string[] }): void {
+    this._lastEnabledToggleIdsForInitiative = Array.isArray(payload?.enabledToggleIds) ? payload.enabledToggleIds : [];
+    this.rollInitiative(payload?.rollState || RollStateEnum.NORMAL);
+  }
+  callInitiativeModeDialog($event: MouseEvent): void {
+    $event.preventDefault();
+    this.confirmationService.confirm({
+      target: $event.target as EventTarget,
+      acceptVisible: false,
+      rejectVisible: false,
+      closable: true
+    });
+  }
+  rollInitiative(rollMode: string = RollStateEnum.NORMAL): void {
+    const abilityData = this.equipmentBonuses()?.statsBonuses || {};
+    const dexMod = abilityData?.['dex'] ?? 0;
+    const card = this.playerCardStateService.playerCard$();
+    const passiveSpells = Array.isArray(card?.spells) ? card!.spells.filter(s => s?.isPassive) : [];
+    const halflingLuckyStacks = passiveSpells.reduce((sum, s) => sum + ((Array.isArray(s.effects) ? s.effects.filter(e => e?.type === 'HALFLING_LUCKY').length : 0)), 0);
+    let d20Roll: number;
+    let details: string;
+    if (rollMode === RollStateEnum.ADVANTAGE || rollMode === RollStateEnum.DISADVANTAGE) {
+      const r1 = Math.floor(Math.random() * 20) + 1;
+      const r2 = Math.floor(Math.random() * 20) + 1;
+      const a1 = this.applyHalflingLuckyToDieForChecks(r1, halflingLuckyStacks);
+      const a2 = this.applyHalflingLuckyToDieForChecks(r2, halflingLuckyStacks);
+      d20Roll = rollMode === RollStateEnum.ADVANTAGE ? Math.max(a1.value, a2.value) : Math.min(a1.value, a2.value);
+      const trig = (a1.triggers || 0) + (a2.triggers || 0);
+      const ann = trig > 0 ? ` (Halfling Lucky x${trig})` : '';
+      details = `Rolls: [${this.formatLuckyDieDisplayForChecks(r1, a1)}, ${this.formatLuckyDieDisplayForChecks(r2, a2)}] -> Used ${d20Roll}${ann}`;
+    } else {
+      const initial = Math.floor(Math.random() * 20) + 1;
+      const adjusted = this.applyHalflingLuckyToDieForChecks(initial, halflingLuckyStacks);
+      d20Roll = adjusted.value;
+      const ann = adjusted.triggers > 0 ? ` (Halfling Lucky x${adjusted.triggers})` : '';
+      details = `Roll: ${this.formatLuckyDieDisplayForChecks(initial, adjusted)}${ann}`;
+    }
+    const { totalBonus, parts } = this.computeGlobalCheckBonus('initiative' as any);
+    const mod = dexMod + totalBonus;
+    const final = d20Roll + mod;
+    const modifierString = mod >= 0 ? `+ ${mod}` : `- ${Math.abs(mod)}`;
+    const partsString = parts.length ? ' ' + parts.join(' ') : '';
+    const resultDescription = `Initiative: ${final} (${details} ${modifierString}${partsString})`;
+    this.emitRollResults.emit({ type: 'INITIATIVE', description: resultDescription });
+    this.confirmationService.close();
   }
 
   private calculateArmorClass(
