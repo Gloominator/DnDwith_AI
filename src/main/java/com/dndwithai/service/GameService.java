@@ -39,7 +39,7 @@ public class GameService {
         try {
             String sessionId = request.getSessionId();
             List<ChatMessage> messages = request.getMessages();
-            log.info("Processing game chat for session: {}", sessionId);
+            
 
             // Handle preferences update/clear
             if (Boolean.TRUE.equals(request.getPreferencesUpdated())) {
@@ -47,10 +47,8 @@ public class GameService {
                 String normalized = normalizePreferences(incoming);
                 if (normalized.isEmpty()) {
                     preferencesCache.remove(sessionId);
-                    log.info("[Prefs] Cleared cached preferences for session {}", sessionId);
                 } else {
                     preferencesCache.put(sessionId, normalized);
-                    log.info("[Prefs] Updated cached preferences for session {}:\n{}", sessionId, normalized);
                 }
             }
 
@@ -60,19 +58,14 @@ public class GameService {
                 String normalized = normalizeSynopsis(incoming);
                 if (normalized.isEmpty()) {
                     synopsisCache.remove(sessionId);
-                    log.info("[Synopsis] Cleared cached synopsis for session {}", sessionId);
                 } else {
                     synopsisCache.put(sessionId, normalized);
-                    log.info("[Synopsis] Updated cached synopsis for session {} ({} chars)", sessionId, normalized.length());
                 }
             }
 
             String cachedPreferences = preferencesCache.get(sessionId);
             String cachedSynopsis = synopsisCache.get(sessionId);
-            log.info("[Context] Req flags: prefsUpdated={}, synopsisUpdated={}",
-                    Boolean.TRUE.equals(request.getPreferencesUpdated()), Boolean.TRUE.equals(request.getSynopsisUpdated()));
-            log.info("[Context] Cache sizes before hydrate: prefsLen={}, synopsisLen={}",
-                    cachedPreferences == null ? 0 : cachedPreferences.length(), cachedSynopsis == null ? 0 : cachedSynopsis.length());
+            
 
             // Fallback hydration on first turn after restore/import: if caches are empty and
             // this request did not include updates, hydrate from the latest save for this session
@@ -94,7 +87,6 @@ public class GameService {
                                     if (!normalized.isBlank()) {
                                         preferencesCache.put(sessionId, normalized);
                                         cachedPreferences = normalized;
-                                        log.info("[Prefs] Hydrated cached preferences from latest save for session {} ({} chars)", sessionId, normalized.length());
                                     }
                                 }
                             }
@@ -105,14 +97,12 @@ public class GameService {
                                     if (!normalized.isBlank()) {
                                         synopsisCache.put(sessionId, normalized);
                                         cachedSynopsis = normalized;
-                                        log.info("[Synopsis] Hydrated cached synopsis from latest save for session {} ({} chars)", sessionId, normalized.length());
                                     }
                                 }
                             }
                         }
                     }
                 } catch (Exception e) {
-                    log.warn("Failed to hydrate preferences/synopsis from save for session {}: {}", sessionId, e.toString());
                 }
             }
             
@@ -121,7 +111,7 @@ public class GameService {
             String narrativeJson = isSessionZero
                     ? aiService.callSessionZeroAI(sessionId, messages, cachedPreferences, cachedSynopsis, request.getCurrentPlayerCard())
                     : aiService.callNarrativeAI(sessionId, messages, cachedPreferences, cachedSynopsis);
-            log.debug("Narrative response: {}", narrativeJson);
+            
 
             // Fix/sanitize narrative JSON, then parse
             String narrativeFixed = attemptJsonFix(normalizeQuotesAndBackticks(narrativeJson));
@@ -179,7 +169,7 @@ public class GameService {
 
             String shortContext = contextBuilder.toString();
             String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, editRequestText, shortContext);
-            log.debug("Editor response: {}", editorJson);
+            
 
             // Dump raw editor JSON response to logs
             dumpEditorResponse(sessionId, editorJson);
@@ -197,7 +187,7 @@ public class GameService {
                 objectMapper.readTree(baseSanitized); // validate
 
                 if (degraded || isShittyEditorPayload(editorFixed, baseResult)) {
-                    log.warn("Editor JSON appears degraded; applying salvage and invoking delta-only repair (temp=0)");
+                    
                     // Split into applied portion and broken tail
                     SplitParts parts = splitAppliedAndBroken(editorJson);
                     String appliedPortion = parts.appliedJson();
@@ -237,7 +227,7 @@ public class GameService {
                     String combined = objectMapper.writeValueAsString(result);
                     String sanitized = responseSanitizer.sanitize(combined, sessionId);
                     objectMapper.readTree(sanitized);
-                    log.info("Editor JSON successfully repaired by AI repair pass");
+                    
                     return dumpAndReturn(sessionId, isSessionZero, sanitized, "chat");
                 } catch (JsonProcessingException secondEx) {
                     log.error("AI repair pass failed to produce valid editor JSON", secondEx);
@@ -273,7 +263,7 @@ public class GameService {
     public void markSessionZeroCompleted(String sessionId) {
         if (sessionId == null || sessionId.isBlank()) return;
         sessionZeroCompleted.put(sessionId, true);
-        log.info("Marked Session 0 as completed for session {}", sessionId);
+        
     }
 
     // Removed deprecated callSessionZeroAgent()
@@ -293,21 +283,14 @@ public class GameService {
             }
             Path out = dir.resolve(fileName);
             Files.writeString(out, content == null ? "" : content);
-            log.info("Dumped {} to {} ({} chars)", label, out.toAbsolutePath(), content == null ? 0 : content.length());
         } catch (Exception e) {
-            log.warn("Failed to dump {}: {}", label, e.toString());
+            
         }
     }
     
     public String generateSummary(String sessionId, List<ChatMessage> messages) {
         try {
-            log.info("Generating summary for {} messages", messages == null ? 0 : messages.size());
-            log.debug("Session ID for summary: {}", sessionId);
-            if (messages != null && !messages.isEmpty()) {
-                try {
-            log.debug("First message role/content: {}/{}", messages.get(0).getRole(), messages.get(0).getContent().substring(0, Math.min(100, messages.get(0).getContent().length())));
-                } catch (Exception ignored) {}
-            }
+            
             // If no messages, return fallback minimal object
             if (messages == null) messages = java.util.Collections.emptyList();
 
@@ -321,12 +304,12 @@ public class GameService {
                     saveToUpdate = savesService.read(sessionId, latestId).orElse(null);
                 }
             } catch (Exception e) {
-                log.warn("Unable to read latest save for session {}: {}", sessionId, e.toString());
+                
             }
 
             if (saveToUpdate == null) {
                 // Fallback to old behavior (stateless summarize) if no save exists
-                log.warn("No save found for session {}; generating stateless summary response", sessionId);
+                
             String aiResponse = aiService.callSummarizeAI(sessionId, messages);
                 String fixed = attemptJsonFix(aiResponse);
                 String sanitized = responseSanitizer.sanitize(fixed, sessionId);
@@ -349,7 +332,7 @@ public class GameService {
             if (nextStart < 0) nextStart = 0;
 
             if (total - 1 < nextEnd) {
-                log.info("Fewer than 10 new messages since last summary (lastIdx={}, total={}), returning current summary", lastIdx, total);
+                
                 updated = aggregateAndCap(current);
             } else {
                 // Build slice messages
@@ -380,7 +363,7 @@ public class GameService {
                     histUnitText = container.path("adventureHistory").asText("");
                     relUnitText = container.path("keyRelationships").asText("");
                 } catch (Exception e) {
-                    log.warn("Failed to parse AI summary JSON; falling back to raw text extraction");
+                    
                 }
 
                 // Append units
@@ -417,7 +400,7 @@ public class GameService {
             try {
                 savesService.createOrUpdate(sessionId, saveToUpdate);
             } catch (Exception e) {
-                log.warn("Failed to persist updated summary to save {}: {}", saveToUpdate.getId(), e.toString());
+                
             }
 
             // Return combined object in expected schema
@@ -537,7 +520,7 @@ public class GameService {
             current.setHistoryUnits(next);
             return current;
         } catch (Exception e) {
-            log.warn("Compression failed; keeping units uncompressed: {}", e.toString());
+            
             return current;
         }
     }
@@ -600,7 +583,7 @@ public class GameService {
     
     private String attemptJsonFix(String jsonResponse) {
         if (jsonResponse == null || jsonResponse.trim().isEmpty()) {
-            log.warn("Empty or null JSON response received");
+            
             return jsonResponse;
         }
         
@@ -608,7 +591,6 @@ public class GameService {
         
         // Remove markdown code blocks if present (e.g., ```json ... ```)
         if (trimmed.startsWith("```json") || trimmed.startsWith("```")) {
-            log.info("Detected markdown code block, removing...");
             
             // Find the first newline after the opening ```
             int startIndex = trimmed.indexOf('\n');
@@ -620,9 +602,8 @@ public class GameService {
             
             if (startIndex > 0 && endIndex > startIndex) {
                 trimmed = trimmed.substring(startIndex, endIndex).trim();
-                log.info("Removed markdown code blocks, new length: {}", trimmed.length());
             } else {
-                log.warn("Could not properly parse markdown code block structure");
+                
             }
         }
         
@@ -640,7 +621,6 @@ public class GameService {
             charFromEndIs(fixed, 4, '}')) {
             
             fixed = cutFromEnd(fixed, 2);
-            log.info("Fixed JSON ending: removed extra quote and brace after double closing");
         }
         // Pattern 2: ...}"}}  -> ...}} (quote between closing braces)
         else if (fixed.length() > 4 && 
@@ -650,20 +630,15 @@ public class GameService {
             charFromEndIs(fixed, 4, '}')) {
             
             fixed = cutFromEnd(fixed, 3) + "}}";
-            log.info("Fixed JSON ending: removed quote between closing braces");
         }
         // Pattern 3: ...}}"} -> ...}} (single quote after proper closing, but no double brace before)
         else if (fixed.length() > 3 && fixed.endsWith("\"}") && charFromEndIs(fixed, 3, '}')) {
             fixed = cutFromEnd(fixed, 2) + "}";
-            log.info("Fixed JSON ending: removed extra quote after closing brace");
         }
         
         // All other patterns including ...world?"} are VALID and should not be touched!
         
         if (!fixed.equals(trimmed)) {
-            log.info("JSON ending fixed: '{}' -> '{}'", 
-                trimmed.substring(Math.max(0, trimmed.length() - 10)),
-                fixed.substring(Math.max(0, fixed.length() - 10)));
             trimmed = fixed;
         }
         
@@ -673,7 +648,7 @@ public class GameService {
             objectMapper.readTree(trimmed);
             return trimmed; // JSON is valid, return as-is
         } catch (JsonProcessingException e) {
-            log.warn("JSON has structural issues, attempting repair: {}", e.getMessage());
+            
             
             // Try to fix structural issues
             String structurallyFixed = fixJsonStructuralIssues(trimmed);
@@ -681,30 +656,25 @@ public class GameService {
             try {
                 // Validate the fix
                 objectMapper.readTree(structurallyFixed);
-                log.info("Successfully repaired JSON structural issues");
                 return structurallyFixed;
             } catch (JsonProcessingException e2) {
                 log.error("Could not repair JSON structural issues, falling back to truncation repair");
                 
                 // Fallback to original truncation logic
                 if (!trimmed.endsWith("}")) {
-                    log.warn("JSON appears to be truncated, attempting to fix");
                     
                     // Find the last valid JSON structure we can work with
                     int lastValidPosition = findLastValidJsonPosition(trimmed);
                     if (lastValidPosition > 0) {
                         String truncatedJson = trimmed.substring(0, lastValidPosition);
-                        log.info("Truncated JSON to last valid position: {} characters", lastValidPosition);
                         
                         // Now properly close the JSON structure
                         String fixedStructure = closeJsonStructure(truncatedJson);
-                        log.info("Attempted JSON fix by truncating and closing structure");
                         return fixedStructure;
                     }
                 }
                 
                 // Final fallback: create minimal valid response
-                log.warn("Could not repair JSON, using fallback response");
                 return createErrorResponse("Response was truncated and could not be repaired");
             }
         }
@@ -794,7 +764,6 @@ public class GameService {
                     braceCount--;
                     // Check for unbalanced braces
                     if (braceCount < 0) {
-                        log.warn("Unbalanced closing brace at position {}", position);
                         braceCount = 0; // Reset to prevent negative count
                     }
                 }
@@ -803,7 +772,6 @@ public class GameService {
                     bracketCount--;
                     // Check for unbalanced brackets  
                     if (bracketCount < 0) {
-                        log.warn("Unbalanced closing bracket at position {}", position);
                         bracketCount = 0; // Reset to prevent negative count
                     }
                 }
@@ -816,7 +784,6 @@ public class GameService {
         // If we're in the middle of a string, close it
         if (prev == '"') {
             result.append("\"");
-            log.info("Closed unclosed string");
         }
         
         // Handle specific array/object structure issues
@@ -834,7 +801,6 @@ public class GameService {
                     // Incomplete object in array - close object first
                     if (!result.toString().endsWith("}")) {
                         result.append("}");
-                        log.info("Closed incomplete object in array");
                     }
                 }
             }
@@ -851,16 +817,13 @@ public class GameService {
         // Close any open brackets
         for (int i = 0; i < bracketCount; i++) {
             result.append("]");
-            log.info("Added missing closing bracket #{}", i + 1);
         }
         
         // Close any open braces
         for (int i = 0; i < braceCount; i++) {
             result.append("}");
-            log.info("Added missing closing brace #{}", i + 1);
         }
         
-        log.info("JSON structure repair completed: {} brackets, {} braces added", bracketCount, braceCount);
         
         return result.toString();
     }
@@ -884,7 +847,6 @@ public class GameService {
                     braceCount--;
                     // If we have negative brace count, we have extra closing braces
                     if (braceCount < 0) {
-                        log.warn("Skipping extra closing brace at position {}", i);
                         prev = c;
                         continue; // Skip this extra closing brace
                     }
@@ -894,7 +856,6 @@ public class GameService {
                     bracketCount--;
                     // If we have negative bracket count, we have extra closing brackets
                     if (bracketCount < 0) {
-                        log.warn("Skipping extra closing bracket at position {}", i);
                         prev = c;
                         continue; // Skip this extra closing bracket
                     }
@@ -908,12 +869,10 @@ public class GameService {
         // Add missing closing brackets and braces
         for (int i = 0; i < bracketCount; i++) {
             fixed.append(']');
-            log.info("Added missing closing bracket");
         }
         
         for (int i = 0; i < braceCount; i++) {
             fixed.append('}');
-            log.info("Added missing closing brace");
         }
         
         return fixed.toString();
