@@ -41,24 +41,20 @@ public class AIService {
     private static final long CACHE_TTL_SECONDS = 30 * 60; // 30m
     
     public String callSummarizeAI(String sessionId, List<ChatMessage> messages) {
-        log.info("Calling Gemini AI for summary with {} messages", messages.size());
-        log.debug("Session ID: {}", sessionId);
-        log.debug("First message: {}/{}", messages.get(0).getRole(), messages.get(0).getContent().substring(0, Math.min(100, messages.get(0).getContent().length())));
+        
 
         if (!isApiKeyConfigured()) {
-            log.warn("Gemini API key not configured, returning error message");
+            
             return getFallbackSummaryResponse();
         }
 
         try {
             String systemPrompt = buildSummarySystemPrompt();
             String userPrompt = buildSummaryUserPrompt(messages);
-            log.debug("System prompt length: {}", systemPrompt.length());
-            log.debug("User prompt length: {}", userPrompt.length());
+            
 
             String result = callGeminiAPIForSummary(sessionId, systemPrompt, userPrompt);
-            log.info("AI summary response length: {}", result.length());
-            log.info("AI summary response: {}", result);
+            
 
             return result;
 
@@ -71,7 +67,7 @@ public class AIService {
     private boolean isApiKeyConfigured() {
         String apiKey = geminiConfig.getKey();
         boolean configured = apiKey != null && !apiKey.isEmpty() && !apiKey.equals("NOT_SET");
-        log.debug("API key configured: {}", configured);
+        
         return configured;
     }
     
@@ -97,17 +93,15 @@ public class AIService {
                         ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
                         : null;
                 if (cacheName != null && !cacheName.isEmpty()) {
-                    // Log full prompt details (including cached composite) for Narrative agent
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "EXPLICIT", systemPrompt, userPrompt, cacheName);
                     return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.0, buildNarrativeResponseSchema(), TokenUsageService.Agent.NARRATIVE);
                 }
-                log.warn("Narrative explicit cache unavailable, falling back to implicit caching path");
+                
             } catch (Exception ex) {
                 log.error("Failed to use explicit cache for narrative, falling back to implicit path", ex);
             }
 
             // Implicit path with systemInstruction
-            // Log full prompt details for Narrative agent (implicit cache)
             dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT", systemPrompt, userPrompt, null);
             LlmClient client = llmRouter.resolve(null, null);
             var req = LlmRequest.builder()
@@ -153,7 +147,7 @@ public class AIService {
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "EXPLICIT", systemPrompt, userPrompt, cacheName);
                     return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.0, buildNarrativeResponseSchema(), TokenUsageService.Agent.NARRATIVE);
                 }
-                log.warn("Session 0 explicit cache unavailable, falling back to implicit caching path");
+                
             } catch (Exception ex) {
                 log.error("Failed to use explicit cache for Session 0, falling back to implicit path", ex);
             }
@@ -200,18 +194,16 @@ public class AIService {
                         ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
                         : null;
                 if (cacheName != null && !cacheName.isEmpty()) {
-                    // Log full prompt details (including cached composite) for Editor agent
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "EXPLICIT", systemPrompt, userPrompt, cacheName);
                     // Use unstructured output (no response schema) to avoid provider OBJECT-properties constraint
                     return callGeminiAPIWithCacheEditor(sessionId, cacheName, userPrompt, null);
                 }
-                log.warn("Editor explicit cache unavailable, falling back to implicit caching path");
+                
             } catch (Exception ex) {
                 log.error("Failed to use explicit cache for editor, falling back to implicit path", ex);
             }
 
             // Implicit path with systemInstruction (no response schema)
-            // Log full prompt details for Editor agent (implicit cache)
             dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "IMPLICIT", systemPrompt, userPrompt, null);
             LlmClient client = llmRouter.resolve(null, null);
             var req = LlmRequest.builder()
@@ -957,9 +949,9 @@ If a field would exceed its limit, shorten it and continue; never add meta text.
 
     // Deterministic JSON repair call (temperature = 0)
     public String callJsonRepair(String invalidJson, String parseError) {
-        log.info("Attempting deterministic JSON repair (temp=0)");
+            
         if (!isApiKeyConfigured()) {
-            log.warn("Gemini API key not configured, skipping repair");
+            
             return invalidJson;
         }
         try {
@@ -1005,8 +997,6 @@ CONSTRAINTS (STRICT):
         }
 
         String result = prompt.toString();
-        log.info("Summary user prompt length: {}", result.length());
-        log.info("Summary user prompt: {}", result);
         return result;
     }
     
@@ -1078,19 +1068,8 @@ CONSTRAINTS (STRICT):
 
             String json = objectMapper.writeValueAsString(root);
             Files.writeString(out, json);
-            log.info("Dumped {} agent prompts to {} (sys:{} chars, user:{} chars)", safeAgent, out.toAbsolutePath(), systemPrompt == null ? 0 : systemPrompt.length(), userPrompt == null ? 0 : userPrompt.length());
-            // Brief human-readable inclusion summary (helps diagnose cache/prompt composition quickly)
-            if ("NARRATIVE".equals(safeAgent)) {
-                String cacheLabel = cacheMode + (cachedContentName != null ? "/" + cachedContentName : "");
-                String first = synopsisMeta == null || synopsisMeta.firstWord == null ? "-" : synopsisMeta.firstWord;
-                String last = synopsisMeta == null || synopsisMeta.lastWord == null ? "-" : synopsisMeta.lastWord;
-                int len = synopsisMeta == null ? 0 : synopsisMeta.length;
-                String src = synopsisMeta == null ? "none" : synopsisMeta.source;
-                log.info("[PromptMeta][{}][{}] cache={} prefs(sys={},user={}) synopsis(sys={},user={}; len={}, first='{}', last='{}', src={})",
-                    sessionId, safeAgent, cacheLabel, hasPrefsSys, hasPrefsUser, hasSynopsisSys, hasSynopsisUser, len, first, last, src);
-            }
         } catch (Exception e) {
-            log.warn("Failed to dump agent prompts: {}", e.toString());
+            
         }
     }
 
