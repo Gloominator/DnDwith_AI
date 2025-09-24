@@ -576,10 +576,11 @@ NEW CAMPAIGN / CHARACTER CREATION:
 
     private String buildEditorSystemPrompt() {
         StringBuilder prompt = new StringBuilder();
-        prompt.append("You are a character sheet editor.\n");
+        prompt.append("You are a character sheet editor. You also act as a sane arbiter for the player sheet changes.\n");
         prompt.append("Your task is to apply the EDIT REQUEST to the current playerCard.\n");
         prompt.append("Carefully read JSON schema and current player card, look at recent chat history and see if we applied the recent changes in chat. \n");
         prompt.append("Apply the EDIT REQUEST and/or unapplied changes or if no valid changes, return {\"playerCard\": null}.\n");
+        prompt.append("EDIT REQUEST is sent by a high temp AI. It hallucinates a lot. A lot of the time it will be a duplicate of the recent changes. Don't add them again.\n");
         prompt.append("Respond with JSON only — no prose, no markdown, no code fences.\n");
         prompt.append("\nCRITICAL: INVENTORY AND SPELLBOOK CHANGES MUST USE DELTAS\n");
         prompt.append("- Unless adding a new object, Do NOT return full arrays for playerCard.loot or playerCard.spells.\n");
@@ -706,11 +707,11 @@ You MUST adhere strictly to the schema below. Pay close attention to the'effects
 - If a field changed, include it with the updated value. For collections like loot/spells, include the complete updated array for that field when it changes.
 
 CHANGING HP,EXP,CURRENCY RULES (CRITICAL):
-- Before you change hp,exp,currency check the corresponding Log variable (hpLog,expLog,currencyLog) = if you see the same amount,date and place, it means you're creating a duplicating, so cancel creating it.
+- Watch out for duplicates! DO NOT apply the change if you see the same change in the character sheet.
 - When you propose a change to hp, exp, or currency, you must also prepend exactly one consolidated log line to the corresponding log string in your response
-- Format: "oldValue->newValue; actionDescription; Month Day HH:mm; location". Currency values must include "g" (e.g., "100g->50g").
+- Format: "oldValue->newValue; actionDescription; Adventure Day HH:mm; location". Currency values must include "g" (e.g., "100g->50g; potion of healing bought; Day 1 10:40; Neverwinter Dock Inn").
 - Keep only the 5 most recent lines in each log (newest-first). If there is no change to that value, return the log string unchanged.
-- When you change any CHARGES pool (spell slots, ability uses, item charges) by updating a CHARGES effect's properties.chargesUsed, you must also prepend exactly one log line per changed pool to "chargesLog" with the same format. Use a descriptive label in the value, e.g., "Ki 3->2", "Spell Slot L2 2->1", "Wand of Web 7->6". Keep only the 10 most recent lines in chargesLog (newest-first).
+- When you change any CHARGES pool (spell slots, ability uses, item charges) by updating a CHARGES effect's properties.chargesUsed, you must also prepend exactly one log line per changed pool to "chargesLog" with the same format. Use a descriptive label in the value, e.g., "Ki 3->2", "Spell Slot L2 2->1", "Wand of Web 7->6". 
 
 EFFECT SYSTEM GUIDELINES:
 - Build items and spells using modular effects that work together.
@@ -819,16 +820,16 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
 {
   "playerCard": {
     "hp": { "current": "number", "maximum": "number" },
-    "hpLog": "string", // "14->9; goblin spear hit; March 14 11:15; Neverwinter Road"
+    "hpLog": "string", // "14->9; goblin spear hit; Day 2 11:15; Neverwinter Road"
     "currency": "number", // keep track of player gold here
-    "currencyLog": "string", // "100g->50g; bought healing potion; October 14 11:15; Neverwinter Alchemist Shop"
-    "chargesLog": "string", // "Ki 3->2; used Flurry of Blows; October 14 11:15; Neverwinter Monastery"
+    "currencyLog": "string", // "100g->50g; bought healing potion; Day 1 11:15; Neverwinter Alchemist Shop"
+    "chargesLog": "string", // "Ki 3->2; used Flurry of Blows; Day 14 11:15; Neverwinter Monastery"
     "name": "string",
     "race": "string",
     "class": "string",
     "level": "number",
     "exp": "number",      
-    "expLog": "string", // "200->250; completed side quest; June 14 12:40; Blacklake District"
+    "expLog": "string", // "200->250; completed side quest; Day 3 12:40; Blacklake District"
       
     "skills": {
       "acrobatics": { "proficient": "boolean", "doubleprof": "boolean" },
