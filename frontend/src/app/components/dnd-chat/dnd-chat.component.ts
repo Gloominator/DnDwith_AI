@@ -778,7 +778,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       **Game Context (History):**
       ${JSON.stringify(this.buildOutgoingHistory())}
       ---
-      Previous summery: ${JSON.stringify(this.campaignSummary())}
+      Previous summary: ${JSON.stringify(this.campaignSummary())}
     `;
 
     const messages: ChatMessage[] = [];
@@ -825,7 +825,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       ${JSON.stringify(this.buildOutgoingHistory())}
       ---
       Kickoff: ${kickoff}
-      Previous summery: ${JSON.stringify(this.campaignSummary())}
+      Previous summary: ${JSON.stringify(this.campaignSummary())}
     `;
 
     const messages: ChatMessage[] = [{ role: 'user', content: userPrompt }];
@@ -1260,7 +1260,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         take(1),
         tap(result => {
           console.log('[Summary Debug] Summary API response received, content length:', result.content.length);
-          this.playerCardStateService.parseAndSaveSummery(result.content);
+          this.playerCardStateService.parseAndSaveSummary(result.content);
         }),
         catchError(error => {
           console.error('[Summary Debug] === SUMMARY GENERATION ERROR ===');
@@ -1554,9 +1554,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           try { this.playerCardStateService.updatePlayerCard(JSON.parse(save.playerCardJson)); } catch {}
         }
         if (typeof save?.adventureSummary === 'string' && save.adventureSummary.length > 0) {
-          try { this.playerCardStateService.parseAndSaveSummery(JSON.stringify({ summery: JSON.parse(save.adventureSummary) })); } catch {}
+          try { this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: JSON.parse(save.adventureSummary) })); } catch {}
         } else if (save?.adventureSummary && typeof save.adventureSummary === 'object') {
-          try { this.playerCardStateService.parseAndSaveSummery(JSON.stringify({ summery: save.adventureSummary })); } catch {}
+          try { this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: save.adventureSummary })); } catch {}
         }
         if (typeof save?.preferences === 'string') {
           // Preferences service exposes only setPreferences; avoid triggering dirty flag semantics (fine for now)

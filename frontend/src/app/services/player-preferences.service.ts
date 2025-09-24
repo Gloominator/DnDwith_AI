@@ -15,11 +15,16 @@ export class PlayerPreferencesService {
 		'- Kael',
 		'- Kaelen',
 		'',
-		'Create a timestamp header with this format [HH:MM AM/PM (12H format)] | [Day of the Week], [Month] [Day], [Year] | [Current Location], using the Gregorian Calendar',
-		'Timestamp Interactions',
-		'- Dialogue: NPCs can reference the time of day, upcoming events, etc.',
+		'Create a timestamp header with this format [HH:MM] | [Day of the adventure] | [Current Location precisely],',
+		'example:[09:00] | Day 1 | Neverwinter Docks, Drunken Monkey Inn',
+		'- Adventure starts at day 1',
+		'- Dialogue: NPCs can reference the time of day, upcoming events...',
 		'- Travel: Account for travel time',
-		'- Sleep: Account for sleep time. Elves trance for 4 hours a day'
+		'- Sleep: Account for sleep time.',
+		'',
+		'- Any challenges try to make into skill checks. When you ask the player for a skillcheck, end your message with it and pause the game until the player tells you what they rolled',
+		'- Speak A2 English, avoid hard words',
+		'- If the player engages in combat, start a proper DND 5e combat with combatant stats. Monitor player level and make sure his opponents aren\'t pushovers, look at player\'s preferred adventure difficulty to determine combat difficulty.',
 	].join('\n');
 
 	private readonly preferencesState: WritableSignal<string> = signal<string>('');

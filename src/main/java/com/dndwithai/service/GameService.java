@@ -160,7 +160,7 @@ public class GameService {
             dumpEditorRequest(sessionId, editRequestText);
 
             // Build short context: last 3 messages and optional adventure summary
-            String summary = request.getSummery();
+            String summary = request.getSummary();
             // Exclude any system messages from the short context to avoid leaking frontend tasks
             List<ChatMessage> nonSystem = (messages == null)
                     ? java.util.Collections.emptyList()
@@ -376,9 +376,9 @@ public class GameService {
                 String relUnitText = null;
                 try {
                     var node = objectMapper.readTree(sanitized);
-                    var s = node.path("summery");
-                    histUnitText = s.path("adventureHistory").asText("");
-                    relUnitText = s.path("keyRelationships").asText("");
+                    var container = node.path("summary").isMissingNode() ? node.path("summery") : node.path("summary");
+                    histUnitText = container.path("adventureHistory").asText("");
+                    relUnitText = container.path("keyRelationships").asText("");
                 } catch (Exception e) {
                     log.warn("Failed to parse AI summary JSON; falling back to raw text extraction");
                 }
@@ -452,7 +452,9 @@ public class GameService {
             sNode.set("historyUnits", hu);
             sNode.set("relationshipsUnits", ru);
             sNode.put("lastSummarizedMessageIndex", updated.getLastSummarizedMessageIndex() == null ? -1 : updated.getLastSummarizedMessageIndex());
-            root.set("summery", sNode);
+            // Emit canonical key 'summary' and legacy alias 'summery' for backward compatibility
+            root.set("summary", sNode);
+            root.set("summery", sNode.deepCopy());
             String jsonOut = objectMapper.writeValueAsString(root);
             String sanitized = responseSanitizer.sanitize(jsonOut, sessionId);
             return dumpAndReturn(sessionId, false, sanitized, "summary");
@@ -506,7 +508,7 @@ public class GameService {
             var oldestFive = new java.util.ArrayList<>(current.getHistoryUnits().subList(0, 5));
             // Build AI input: just the five unit texts
             java.util.List<ChatMessage> aiInput = new java.util.ArrayList<>();
-            aiInput.add(new ChatMessage("system", "Combine the following five narrative units into one concise unit capturing long-term story beats. Output in JSON {\"summery\":{\"adventureHistory\":\"...\",\"keyRelationships\":\"...\"}}. Keep relationships minimal."));
+            aiInput.add(new ChatMessage("system", "Combine the following five narrative units into one concise unit capturing long-term story beats. Output in JSON {\"summary\":{\"adventureHistory\":\"...\",\"keyRelationships\":\"...\"}}. Keep relationships minimal."));
             for (int i = 0; i < oldestFive.size(); i++) {
                 String content = (i+1) + ") " + (oldestFive.get(i).getText() == null ? "" : oldestFive.get(i).getText());
                 aiInput.add(new ChatMessage("user", content));
@@ -516,7 +518,7 @@ public class GameService {
             String summarized = fixed;
             try { summarized = responseSanitizer.sanitize(fixed, sessionId); } catch (Exception ignored) {}
             String text = null;
-            try { var node = objectMapper.readTree(summarized); text = node.path("summery").path("adventureHistory").asText(""); } catch (Exception ignored) {}
+            try { var node = objectMapper.readTree(summarized); var c = node.path("summary").isMissingNode()? node.path("summery") : node.path("summary"); text = c.path("adventureHistory").asText(""); } catch (Exception ignored) {}
             AdventureUnit merged = new AdventureUnit();
             merged.setId(java.util.UUID.randomUUID().toString());
             merged.setTs(System.currentTimeMillis());
@@ -566,6 +568,10 @@ public class GameService {
     private String createSummaryErrorResponse() {
         return """
             {
+                "summary": {
+                    "adventureHistory": "Unable to generate summary at this time.",
+                    "keyRelationships": ""
+                },
                 "summery": {
                     "adventureHistory": "Unable to generate summary at this time.",
                     "keyRelationships": ""

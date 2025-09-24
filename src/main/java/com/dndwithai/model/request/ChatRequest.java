@@ -1,6 +1,8 @@
 package com.dndwithai.model.request;
 
 import com.dndwithai.model.ChatMessage;
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 import java.util.List;
@@ -19,6 +21,8 @@ public class ChatRequest {
     private String synopsis;
     // Client source-of-truth snapshot for editor agent
     private String currentPlayerCard;
-    // Optional adventure summary (frontend uses key "summery")
-    private String summery;
+    // Optional adventure summary
+    @JsonAlias({"summery"})
+    @JsonProperty("summary")
+    private String summary;
 }

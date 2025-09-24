@@ -444,26 +444,28 @@ public class AIService {
         schema.put("type", "OBJECT");
 
         var properties = objectMapper.createObjectNode();
-        var summery = objectMapper.createObjectNode();
-        summery.put("type", "OBJECT");
+        var summary = objectMapper.createObjectNode();
+        summary.put("type", "OBJECT");
 
         var req = objectMapper.createArrayNode();
         req.add("adventureHistory");
         req.add("keyRelationships");
-        summery.set("required", req);
+        summary.set("required", req);
 
         var sProps = objectMapper.createObjectNode();
         var strType = objectMapper.createObjectNode();
         strType.put("type", "STRING");
         sProps.set("adventureHistory", strType);
         sProps.set("keyRelationships", strType);
-        summery.set("properties", sProps);
+        summary.set("properties", sProps);
 
-        properties.set("summery", summery);
+        properties.set("summary", summary);
+        // Accept legacy key as alias in schema docs (LLMs may still use it)
+        properties.set("summery", summary.deepCopy());
         schema.set("properties", properties);
 
         var required = objectMapper.createArrayNode();
-        required.add("summery");
+        required.add("summary");
         schema.set("required", required);
         return schema;
     }
@@ -472,6 +474,7 @@ public class AIService {
         StringBuilder prompt = new StringBuilder();
 
         prompt.append("You are a Dungeon Master (DM). Produce narrative and a character sheet editRequest.\n\n");
+        prompt.append("ABSOLUTELY CRITICAL: Always double-check that you don't tell what the player character doesn't know: e.g proper names and details, names of characters and places that the character sees for the first time.\n\n");
         prompt.append("CRITICAL: OUTPUT FORMAT:\n");
         prompt.append("- !!!Return a JSON object with fields: 'message' (string) and 'editRequest' (string)!!!\n");
         prompt.append("- message: ≤ 180 words; no meta/policy.\n\n");
@@ -659,7 +662,7 @@ NEW CAMPAIGN / CHARACTER CREATION:
         // Conciseness and pacing
         prompt.append("Keep the 'message' concise: under 180 words unless asked for detail. ");
         prompt.append("Avoid lists/tables unless explicitly requested. ");
-        prompt.append("During character creation, ask only 3-4 targeted questions per turn.\n\n");
+       
 
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
             prompt.append("PLAYER PREFERENCES (override narrative guidance; do not override JSON schema):\n");
@@ -974,7 +977,8 @@ If a field would exceed its limit, shorten it and continue; never add meta text.
     // Cached system prompt for summary (static content)
     private String buildSummarySystemPrompt() {
         return """
-You are a Story Archivist for a text-based RPG. Create a factual, concise summary of game events based on the provided history. Focus strictly on narrative significant events and character interactions.
+You are a Story Archivist for a text-based RPG. You act as long-term memory for the storyteller. Create a factual, concise summary of game events based on the provided history. Focus strictly on narrative significant events and character interactions.
+EXCLUDE: combat details, roll numbers, exact damage figures, precise gold/XP amounts, stats listing and turn-by-turn combat minutiae.
 In keyRelationships section, include the NPCs that the player character knows, key events that have happened between them and the player and their relationship.
 
 CRITICAL OUTPUT REQUIREMENT:
@@ -982,7 +986,7 @@ Your entire response MUST be a single JSON object. Do NOT use markdown code fenc
 The first character must be '{' and the last must be '}'. All keys and string values must use double quotes.
 
 Exact format:
-{"summery": {"adventureHistory": "...", "keyRelationships": "..."}}
+{"summary": {"adventureHistory": "...", "keyRelationships": "..."}}
 
 CONSTRAINTS (STRICT):
 - Keep text concise and factual. No meta/policy/prose.
@@ -1010,7 +1014,7 @@ CONSTRAINTS (STRICT):
     private String getFallbackSummaryResponse() {
         return """
             {
-                "summery": {
+                "summary": {
                     "adventureHistory": "⚠️ Connection error with the DM - summary unavailable.",
                     "keyRelationships": "⚠️ DM unavailable for relationship analysis."
                 }

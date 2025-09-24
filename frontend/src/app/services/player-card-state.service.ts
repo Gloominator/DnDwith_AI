@@ -77,7 +77,9 @@ export class PlayerCardStateService {
       this.refreshServerMechanics(def.level, def.abilities);
     }
 
-    const storedSummary = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SUMMERY);
+    // Read from new key, fallback to legacy key for migration
+    const storedSummary = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SUMMARY)
+      || this.sessionStorageService.getItemFromSessionStorage('SUMMERY');
     if (storedSummary) {
       try {
         const parsed = JSON.parse(storedSummary);
@@ -102,26 +104,30 @@ export class PlayerCardStateService {
     this.campaignSummaryState.set(updatedSummery);
     // Persist entire summary object (v2-friendly), fallback to strings if needed
     try {
-      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMERY, JSON.stringify(updatedSummery));
+      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMARY, JSON.stringify(updatedSummery));
+      // Clean up legacy key if present
+      try { sessionStorage.removeItem('SUMMERY'); } catch {}
     } catch {
-      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMERY, JSON.stringify({
+      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMARY, JSON.stringify({
         adventureHistory: updatedSummery?.adventureHistory || '',
         keyRelationships: updatedSummery?.keyRelationships || ''
       }));
     }
   }
 
-  parseAndSaveSummery(newSummary: string): void {
+  parseAndSaveSummary(newSummary: string): void {
     try {
-      const { summery } = JSON.parse(newSummary);
+      const parsed = JSON.parse(newSummary);
+      const summary = parsed?.summary ?? parsed?.summery;
       console.log('[Summary Debug] Parsed summary from API:', {
-        adventureHistoryLength: summery?.adventureHistory?.length || 0,
-        keyRelationshipsLength: summery?.keyRelationships?.length || 0
+        adventureHistoryLength: summary?.adventureHistory?.length || 0,
+        keyRelationshipsLength: summary?.keyRelationships?.length || 0
       });
 
       // Store whole object to preserve units and indices if present
-      this.campaignSummaryState.set(summery as AdventureSummary);
-      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMERY, JSON.stringify(summery));
+      this.campaignSummaryState.set(summary as AdventureSummary);
+      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMARY, JSON.stringify(summary));
+      try { sessionStorage.removeItem('SUMMERY'); } catch {}
       console.log('[Summary Debug] Summary saved to session storage');
     } catch (error) {
       console.error('[Summary Debug] Failed to parse and save summary:', error, 'Raw response:', newSummary);
