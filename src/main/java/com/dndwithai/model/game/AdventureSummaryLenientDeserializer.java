@@ -17,7 +17,7 @@ public class AdventureSummaryLenientDeserializer extends JsonDeserializer<Advent
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Override
-    public AdventureSummary deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+    public AdventureSummary deserialize(JsonParser p, DeserializationContext cctxt) throws IOException {
         JsonNode node = p.getCodec().readTree(p);
 
         if (node == null || node.isNull()) {

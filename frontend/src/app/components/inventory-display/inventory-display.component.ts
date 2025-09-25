@@ -249,6 +249,19 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     return result;
   }
 
+  private getLivePreviewText(item: InventoryItem): string {
+    try {
+      // Reuse chat-safe renderer without roll substitutions
+      return this.templateRenderer.renderTemplateForChat(item, {} as any)?.trim() || '';
+    } catch {
+      return '';
+    }
+  }
+
+  hasLivePreview(item: InventoryItem): boolean {
+    return !!this.getLivePreviewText(item);
+  }
+
   isItemEquipped(item: InventoryItem): boolean {
     return (item as any)?.equipped !== false;
   }
@@ -821,22 +834,40 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
   }
 
   useConsumable(item: InventoryItem): void {
+    // Prefer emitting live preview text if present
+    const preview = this.getLivePreviewText(item);
+    if (preview) {
+      const id = (item as any).item_id_suggestion || (item as any).id_suggestion || 'ITEM';
+      this.emitRollResults.emit({ type: `ITEM_USE_${id}`, description: preview });
+      this.actionResults[id] = preview;
+      return;
+    }
+
+    // Legacy fallback for old consumable model
     if (item.type !== 'CONSUMABLE' || !item.properties.effects || !item.properties.effects.length) return;
-
-    const effect = item.properties.effects[0];
-
-    if (effect.type === 'HEAL' && effect.heal_amount) {
+    const effect = (item as any).properties.effects[0];
+    if (effect?.type === 'HEAL' && effect?.heal_amount) {
       const result = this.parseAndRollDice(effect.heal_amount);
-      if (!result.error) {
-        this.actionResults[item.item_id_suggestion] = `Healed: ${result.total}`;
+      if (!(result as any).error) {
+        const id = (item as any).item_id_suggestion;
+        this.actionResults[id] = `Healed: ${(result as any).total}`;
         this.emitRollResults.emit({
-          type: `CONSUMABLE_USE_${item.item_id_suggestion}`,
-          description: `Used ${item.name}. Healed for: ${result.total} (from ${effect.heal_amount})`
+          type: `CONSUMABLE_USE_${id}`,
+          description: `Used ${item.name}. Healed for: ${(result as any).total} (from ${effect.heal_amount})`
         });
       } else {
-        this.actionResults[item.item_id_suggestion] = 'Effect issue';
+        const id = (item as any).item_id_suggestion;
+        this.actionResults[id] = 'Effect issue';
       }
     }
+  }
+
+  useMisc(item: InventoryItem): void {
+    const preview = this.getLivePreviewText(item);
+    if (!preview) return;
+    const id = (item as any).item_id_suggestion || (item as any).id_suggestion || 'ITEM';
+    this.emitRollResults.emit({ type: `ITEM_USE_${id}`, description: preview });
+    this.actionResults[id] = preview;
   }
 
   private parseAndRollDice(diceNotation: string): { total: number; error: null } | { total: null; error: string } {

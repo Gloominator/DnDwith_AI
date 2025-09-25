@@ -14,6 +14,7 @@
               {{ item.name }}
               <span *ngIf="item.quantity > 1" class="item-quantity"> (x{{ item.quantity }})</span>
               <button
+                *ngIf="item.type !== 'CONSUMABLE' && item.type !== 'MISC_ITEM'"
                 type="button"
                 class="equipped-badge toggle-equip"
                 [ngClass]="{ 'equipped': isItemEquipped(item), 'unequipped': !isItemEquipped(item) }"
@@ -47,8 +48,8 @@
               Attack
             </button>
             <button
-              *ngIf="item.type === 'CONSUMABLE' && item.properties.effect_details"
-              (click)="useConsumable(item)"
+              *ngIf="(item.type === 'CONSUMABLE' || item.type === 'MISC_ITEM') && hasLivePreview(item)"
+              (click)="item.type === 'CONSUMABLE' ? useConsumable(item) : useMisc(item)"
               pButton
               class="action-button use-button p-button-success p-button-outlined">
               Use
