@@ -91,7 +91,7 @@
       <button
         pButton
         type="button"
-        class="p-button-outlined p-button-sm manage-btn"
+        class="p-button-success p-button-sm manage-btn"
         [disabled]="!playerCardForm.get('level')?.getRawValue()"
         [label]="'Initiative (' + (initiativeModifier() >= 0 ? '+' : '') + initiativeModifier() + ')'"
         (click)="rollInitiative()"
