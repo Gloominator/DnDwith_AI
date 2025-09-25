@@ -132,7 +132,11 @@ export class SelectCharacterComponent implements OnInit {
     if (id.startsWith('premade:')) {
       const card = (window as any).__premadeCard;
       if (card) {
-        try { this.playerState.updatePlayerCard(card); } catch {}
+        try {
+          // Mark as premade so downstream save logic can skip adding to "Your characters"
+          (card as any)._premade = true;
+          this.playerState.updatePlayerCard(card);
+        } catch {}
       }
       // Ensure we are in clean New Game state: guarantee no active save and empty histories
       try {

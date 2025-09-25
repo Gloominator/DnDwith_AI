@@ -97,7 +97,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   @ViewChild('messagesArea') private messagesArea!: ElementRef<HTMLDivElement>;
 
-  private pendingInlineRoll: { kind: 'skill'|'ability'; key: string } | null = null;
+  private pendingInlineRoll: { kind: 'skill'|'ability'|'savingThrow'; key: string } | null = null;
 
   ngOnInit(): void {
     // Determine Session 0 mode based on URL path
@@ -268,7 +268,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         return;
       }
       const cl = el.classList;
-      const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : '');
+      const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : (cl.contains('kind-savingthrow') ? 'savingThrow' : (cl.contains('kind-initiative') ? 'initiative' : '')));
       const key = Array.from(cl).find(c => c.startsWith('key-'))?.replace('key-', '') || '';
       const modeCls = Array.from(cl).find(c => c.startsWith('mode-'))?.replace('mode-', '') || 'normal';
       const mode = (modeCls.toUpperCase() as RollMode) || 'NORMAL';
@@ -278,7 +278,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         return;
       }
       if (kind === 'skill') this.rollBus.requestSkill(key, mode);
-      else this.rollBus.requestAbility(key, mode);
+      else if (kind === 'ability') this.rollBus.requestAbility(key, mode);
+      else if (kind === 'savingThrow') this.rollBus.requestSavingThrow(key as any, mode);
+      else this.rollBus.requestInitiative(mode);
     });
 
     root.addEventListener('contextmenu', (ev: Event) => {
@@ -289,14 +291,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       }
       ev.preventDefault();
       const cl = el.classList;
-      const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : '');
+      const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : (cl.contains('kind-savingthrow') ? 'savingThrow' : (cl.contains('kind-initiative') ? 'initiative' : '')));
       const key = Array.from(cl).find(c => c.startsWith('key-'))?.replace('key-', '') || '';
       // Roll context menu handler logs disabled to reduce console clutter
       if (!kind || !key) {
         // Roll context menu handler logs disabled to reduce console clutter
         return;
       }
-      this.pendingInlineRoll = { kind: kind as 'skill'|'ability', key };
+      this.pendingInlineRoll = { kind: kind as any, key };
       this.confirmationService.confirm({
         target: el,
         acceptVisible: false,
@@ -313,7 +315,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const castMode = (mode || 'NORMAL') as RollMode;
     // Roll mode handler logs disabled to reduce console clutter
     if (req.kind === 'skill') this.rollBus.requestSkill(req.key, castMode);
-    else this.rollBus.requestAbility(req.key, castMode);
+    else if (req.kind === 'ability') this.rollBus.requestAbility(req.key, castMode);
+    else if (req.kind === 'savingThrow') this.rollBus.requestSavingThrow(req.key as any, castMode);
+    else this.rollBus.requestInitiative(castMode);
     this.confirmationService.close();
   }
 
@@ -590,6 +594,28 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return { abilities, regex: new RegExp(`\\b${pattern}\\s+(?:check|test|roll)\\b`, 'gi') };
   }
 
+  private buildSavingThrowRegex() {
+    // Support full names and abbreviations, with "save" or "saving throw"
+    const abilityMap: Record<string, string[]> = {
+      'str': ['Strength','STR'],
+      'dex': ['Dexterity','DEX'],
+      'con': ['Constitution','CON'],
+      'int': ['Intelligence','INT'],
+      'wis': ['Wisdom','WIS'],
+      'cha': ['Charisma','CHA']
+    };
+    const nameAlternates = Object.values(abilityMap).flat().map(n => n.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'));
+    const namePattern = `(?:${nameAlternates.join('|')})`;
+    const suffix = '(?:saving\\s*throw|save)';
+    const pattern = `\\b${namePattern}\\s+${suffix}\\b`;
+    return { regex: new RegExp(pattern, 'gi'), abilityMap };
+  }
+
+  private buildInitiativeRegex(): RegExp {
+    // Match 'roll initiative', 'roll init', 'initiative', 'init'
+    return new RegExp('\\b(?:roll\\s+init(?:iative)?|initiative|init)\\b', 'gi');
+  }
+
   private buildAbilitySkillPairRegex(): RegExp {
     const abilityNames = ['Strength','Dexterity','Constitution','Intelligence','Wisdom','Charisma'];
     const skillNames = ['Acrobatics','Animal Handling','Arcana','Athletics','Deception','History','Insight','Intimidation','Investigation','Medicine','Nature','Perception','Performance','Persuasion','Religion','Sleight of Hand','Stealth','Survival'];
@@ -637,6 +663,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const pairRegex = this.buildAbilitySkillPairRegex();
     const { regex: skillRegex } = this.buildSkillRegex();
     const { regex: abilityRegex, abilities } = this.buildAbilityRegex();
+    const { regex: saveRegex, abilityMap: saveAbilities } = this.buildSavingThrowRegex();
+    const initRegex = this.buildInitiativeRegex();
 
     type InlineMatch = { start: number; end: number; html: string };
     const matches: InlineMatch[] = [];
@@ -647,6 +675,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       if (!overlaps) matches.push({ start, end, html });
     };
 
+    // A) Ability(Skill) pairs — highest priority remains first
     // 1) Ability(Skill) pairs — highest priority
     {
       let m: RegExpExecArray | null;
@@ -687,6 +716,51 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           continue;
         }
         addMatch(start, end, this.renderToken('skill', key, m[0], mode));
+      }
+    }
+
+    // B) Saving throws
+    {
+      let m: RegExpExecArray | null;
+      saveRegex.lastIndex = 0;
+      while ((m = saveRegex.exec(src)) !== null) {
+        const start = m.index;
+        const end = start + m[0].length;
+        const overlaps = matches.some(x => !(end <= x.start || start >= x.end));
+        if (overlaps) continue;
+        const around = src.substring(Math.max(0, start - 40), Math.min(src.length, end + 40));
+        const mode = this.inferMode(around);
+        const raw = m[0].replace(/\s+(saving\s+throw|save)$/i, '').trim();
+        const key = (Object.entries(saveAbilities).find(([k, arr]) => arr.some(n => n.toLowerCase() === raw.toLowerCase()))?.[0] || '').toLowerCase();
+        const finalKey = key as 'str'|'dex'|'con'|'int'|'wis'|'cha' | '';
+        if (!finalKey) continue;
+        const label = m[0];
+        const safe = this.escapeHtml(label);
+        const token = `<span class=\"roll-token kind-savingthrow key-${finalKey} mode-${mode.toLowerCase()}\">${safe}</span>`;
+        addMatch(start, end, token);
+      }
+    }
+
+    // C) Initiative
+    {
+      let m: RegExpExecArray | null;
+      let initCount = 0;
+      initRegex.lastIndex = 0;
+      while ((m = initRegex.exec(src)) !== null) {
+        const start = m.index;
+        const end = start + m[0].length;
+        const overlaps = matches.some(x => !(end <= x.start || start >= x.end));
+        if (overlaps) continue;
+        const around = src.substring(Math.max(0, start - 40), Math.min(src.length, end + 40));
+        const mode = this.inferMode(around);
+        const label = 'Roll Initiative';
+        const safe = this.escapeHtml(label);
+        const token = `<span class=\"roll-token kind-initiative key-initiative mode-${mode.toLowerCase()}\">${safe}</span>`;
+        addMatch(start, end, token);
+        initCount++;
+      }
+      if (this.debug && initCount > 0) {
+        try { console.log('[Chat Tokens] Added initiative tokens:', initCount); } catch {}
       }
     }
 
@@ -1191,12 +1265,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return out;
   }
 
-  startEditing(messageId: string): void {
-    const message = this.messages.find(m => m.id === messageId);
-    if (message) {
-      this.messages.forEach(m => m.isEditing = false);
-      message.isEditing = true;
-    }
+  startEditing(target: ChatMessage): void {
+    if (!target) return;
+    this.messages.forEach(m => m.isEditing = false);
+    target.isEditing = true;
   }
 
   cancelEdit(messageToUpdate: ChatMessage): void {
@@ -1213,6 +1285,72 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         this.cdRef.detectChanges();
       } catch {}
     });
+  }
+
+  regenerateLastAssistant(): void {
+    if (this.isLoading()) return;
+
+    // Find last assistant message index
+    const lastIndex = this.messages.length - 1;
+    if (lastIndex < 1) return;
+    const lastMsg = this.messages[lastIndex];
+    if (!lastMsg || lastMsg.role !== 'assistant') return;
+
+    // Find the preceding user message (walk backwards)
+    let userIndex = lastIndex - 1;
+    while (userIndex >= 0 && this.messages[userIndex]?.role !== 'user') {
+      userIndex--;
+    }
+    if (userIndex < 0) return;
+    const userMsg = this.messages[userIndex];
+
+    // Remove last assistant optimistically
+    const removed = this.messages.pop();
+    this.saveMessageToHistory(JSON.stringify(this.messages));
+    this.isLoading.set(true);
+
+    // Ensure no ambiguity: commit any pending stat changes before serializing state
+    this.pendingStats.acceptAll();
+
+    const userPrompt = `
+      Player current playerCard state -> ${JSON.stringify(this.playerCard())}
+      ---
+      **Game Context (History):**
+      ${JSON.stringify(this.buildOutgoingHistory())}
+      ---
+      Previous summary: ${JSON.stringify(this.campaignSummary())}
+    `;
+
+    const messages: ChatMessage[] = [];
+    messages.push({ role: 'user', content: userPrompt });
+
+    const prefsPayload = this.preferencesService.consumeDirtyPayload();
+    const synopsisPayload = this.synopsisService.consumeDirtyPayload();
+    const merged: any = { };
+    if (prefsPayload) Object.assign(merged, prefsPayload);
+    if (synopsisPayload) Object.assign(merged, synopsisPayload);
+
+    const send$ = this.sessionZeroMode()
+      ? this.chatService.sendSessionZero(messages)
+      : this.chatService.sendMessage(messages, (Object.keys(merged).length ? merged : undefined));
+
+    send$
+      .pipe(
+        tap(result => {
+          this.parseMessage(result);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isLoading.set(false))
+      )
+      .subscribe({
+        error: () => {
+          // Restore removed assistant message on failure
+          if (removed) {
+            this.messages.push(removed);
+            this.saveMessageToHistory(JSON.stringify(this.messages));
+          }
+        }
+      });
   }
 
   // Debug method to manually trigger summary generation for testing

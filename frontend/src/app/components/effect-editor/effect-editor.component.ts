@@ -469,7 +469,7 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     const placeholders = Array.from(processedTemplate.matchAll(/\{\{([^}]+)\}\}/g)).map(m => m[1].trim());
     
     // Then, replace effect placeholders with chips
-    const allowedChipTypes = new Set<EffectType>(['D20_ROLL','PROFICIENCY','ATTACK_STAT','DAMAGE','SAVE_THROW']);
+    const allowedChipTypes = new Set<EffectType>(['D20_ROLL','PROFICIENCY','ATTACK_STAT','DAMAGE','SAVE_THROW','DEFENSE']);
     const newPreviewHtml = processedTemplate.replace(/\{\{([^}]+)\}\}/g, (match, effectId) => {
       const trimmedId = (effectId as string).trim();
       const effect = this.effects.find(e => e.id === trimmedId);

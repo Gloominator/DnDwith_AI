@@ -15,6 +15,20 @@ export interface PlayerCardSkill {
   doubleprof?: boolean;
 }
 
+export interface PlayerCardSavingThrow {
+  proficient: boolean;
+  doubleprof?: boolean;
+}
+
+export interface PlayerCardSavingThrows {
+  str: PlayerCardSavingThrow;
+  dex: PlayerCardSavingThrow;
+  con: PlayerCardSavingThrow;
+  int: PlayerCardSavingThrow;
+  wis: PlayerCardSavingThrow;
+  cha: PlayerCardSavingThrow;
+}
+
 export interface PlayerCardSkills {
   acrobatics: PlayerCardSkill;
   animal_handling: PlayerCardSkill;
@@ -36,6 +50,8 @@ export interface PlayerCardSkills {
   survival: PlayerCardSkill;
 }
 
+export type DefenseKind = 'neutral' | 'vulnerable' | 'resistant' | 'immune';
+
 export interface PlayerCard {
   hp: {
     current: number,
@@ -56,5 +72,8 @@ export interface PlayerCard {
   spells: Spell[];
   abilities: PlayCardAbilities;
   skills: PlayerCardSkills;
+  savingThrows?: PlayerCardSavingThrows;
+  /** Manual defenses set on the sheet; derived defenses from items/spells are computed separately */
+  defensesManual?: { [damageType: string]: DefenseKind };
   isUpdated: boolean
 }

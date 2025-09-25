@@ -108,11 +108,32 @@
     color: #495057;
     border-bottom-left-radius: 4px;
   }
+
+  &:hover .edit-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  &:hover .regen-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .edit-btn {
   flex-shrink: 0;
   margin-top: 0.5rem;
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
+  pointer-events: none;
+}
+
+.regen-btn {
+  flex-shrink: 0;
+  margin-top: 0.5rem;
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
+  pointer-events: none;
 }
 
 .edit-area {
