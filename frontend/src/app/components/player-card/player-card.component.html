@@ -158,6 +158,19 @@
 
       <div class="inventory-wrapper">
         <p-accordion>
+          <p-accordion-tab *ngIf="hasDefenses(); else emptyDefensesHeader">
+            <ng-template pTemplate="header">Defenses</ng-template>
+            <ng-template pTemplate="content">
+              <div class="preferences-wrapper">
+                <div *ngFor="let kv of defensesNonNeutral()" class="defense-row">
+                  <span class="defense-chip">{{ kv.key }}: {{ kv.value }}</span>
+                </div>
+              </div>
+            </ng-template>
+          </p-accordion-tab>
+          <ng-template #emptyDefensesHeader>
+            <!-- Hidden when empty; no header/tab rendered -->
+          </ng-template>
           <p-accordion-tab>
             <ng-template pTemplate="header">Inventory</ng-template>
             <ng-template pTemplate="content">
@@ -327,6 +340,38 @@
           <div class="ability-item-wrapper">
             <label>Exp</label>
             <p-inputNumber name="exp" formControlName="exp" [min]="0"></p-inputNumber>
+          </div>
+        </div>
+      </p-panel>
+
+      <p-divider />
+
+      <p-panel header="Defenses">
+        <div class="preferences-wrapper">
+          <div class="defenses-edit">
+            <div class="defense-row" *ngFor="let kv of (playerCard()?.defensesManual | keyvalue)">
+              <span style="min-width: 120px; display: inline-block;">{{ kv.key }}</span>
+              <select [ngModel]="kv.value" (ngModelChange)="onManualDefenseChange($any(kv.key), $any($event))">
+                <option value="neutral">neutral</option>
+                <option value="vulnerable">vulnerable</option>
+                <option value="resistant">resistant</option>
+                <option value="immune">immune</option>
+              </select>
+              <button pButton type="button" class="p-button-text p-button-sm" (click)="removeManualDefense($any(kv.key))">Remove</button>
+            </div>
+
+            <div class="defense-row">
+              <select [(ngModel)]="newDefenseType">
+                <option *ngFor="let dt of damageTypes" [ngValue]="dt">{{ dt }}</option>
+              </select>
+              <select [(ngModel)]="newDefenseKind">
+                <option value="neutral">neutral</option>
+                <option value="vulnerable">vulnerable</option>
+                <option value="resistant">resistant</option>
+                <option value="immune">immune</option>
+              </select>
+              <button pButton type="button" class="p-button-sm" (click)="addManualDefense()">Add defense</button>
+            </div>
           </div>
         </div>
       </p-panel>

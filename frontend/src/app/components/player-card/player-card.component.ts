@@ -52,6 +52,7 @@ import { PlayerPreferencesService } from '../../services/player-preferences.serv
 import { PlayerNotesService } from '../../services/player-notes.service';
 import { RollRequestBusService } from '../../services/roll-request-bus.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DefenseKind } from '../../shared/interfaces/player-card.interface';
 
 interface AbilityMap { [k: string]: FormControl<number | null> }
 interface Item { name: string; qty: number }
@@ -154,6 +155,17 @@ export class PlayerCardComponent implements OnInit {
     const inputSpells: any = this.playerCard()?.spells;
     return Array.isArray(inputSpells) ? (inputSpells as Spell[]) : [];
   });
+  // Aggregated defenses for display
+  readonly defenses = computed(() => this.playerCardStateService.defenses$());
+  readonly defensesEntries = computed(() => {
+    const d = this.playerCardStateService.defenses$() || {} as any;
+    return Object.keys(d).map(k => ({ key: k, value: d[k] }));
+  });
+  readonly defensesNonNeutral = computed(() => this.defensesEntries().filter((e: any) => e?.value && e.value !== 'neutral'));
+  readonly hasDefenses = computed(() => (this.defensesNonNeutral()?.length || 0) > 0);
+  damageTypes: string[] = ['slashing','piercing','bludgeoning','fire','cold','lightning','thunder','acid','poison','necrotic','radiant','psychic','force'];
+  newDefenseType: string;
+  newDefenseKind: DefenseKind = 'neutral';
   campaignSummary = input(null);
   private readonly diceRollerService: DiceRollerService = inject(DiceRollerService)
   playerCardForm: FormGroup = new FormGroup<CharacterBase>({
@@ -218,6 +230,37 @@ export class PlayerCardComponent implements OnInit {
   );
   toggleEdit = () => this.editMode.set(!this.editMode());
   loading: WritableSignal<boolean> = signal(true);
+
+  addManualDefense(): void {
+    const type = (this.newDefenseType || '').toLowerCase();
+    const kind = (this.newDefenseKind || 'neutral');
+    if (!type) return;
+    const current = this.playerCardStateService.playerCard$();
+    if (!current) return;
+    const manual = { ...(current as any).defensesManual } || {};
+    manual[type] = kind as any;
+    this.playerCardStateService.updatePlayerCard({ ...(current as any), defensesManual: manual } as any);
+    this.newDefenseType = undefined as any;
+    this.newDefenseKind = 'neutral';
+  }
+
+  removeManualDefense(type: string): void {
+    const t = (type || '').toLowerCase();
+    const current = this.playerCardStateService.playerCard$();
+    if (!current) return;
+    const manual = { ...(current as any).defensesManual } || {};
+    delete manual[t];
+    this.playerCardStateService.updatePlayerCard({ ...(current as any), defensesManual: manual } as any);
+  }
+
+  onManualDefenseChange(type: string, next: DefenseKind): void {
+    const t = (type || '').toLowerCase();
+    const current = this.playerCardStateService.playerCard$();
+    if (!current) return;
+    const manual = { ...(current as any).defensesManual } || {};
+    manual[t] = next as any;
+    this.playerCardStateService.updatePlayerCard({ ...(current as any), defensesManual: manual } as any);
+  }
   armorClass = computed(() => {
     return this.equipmentBonuses()?.armorClass > 0 ? this.equipmentBonuses()?.armorClass : 0;
   });

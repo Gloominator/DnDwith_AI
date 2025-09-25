@@ -710,7 +710,7 @@ EFFECT SYSTEM GUIDELINES:
 - For weapons, use the template format: "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg". Include the proficiency chip when proficient by adding a PROFICIENCY effect (presence only, no properties).
 - The "To Hit" roll is displayed as: 1d20 + Ability Modifier (from ATTACK_STAT effect) + Proficiency Bonus (if PROFICIENCY present) + Magic Bonus (from MAGIC_BONUS effect). The front-end displays this; it does not decide hit/miss.
 - Each effect has an "id" that MUST match the placeholders in the template string.
-- Only these chip types render as chips in previews: D20_ROLL, PROFICIENCY, ATTACK_STAT, DAMAGE, SAVE_THROW. Everything else renders as plain inline text in the template.
+- Only these chip types render as chips in previews: D20_ROLL, PROFICIENCY, ATTACK_STAT, DAMAGE, SAVE_THROW, DEFENSE. Everything else renders as plain inline text in the template.
 - Use descriptive templates with {{effectId}} placeholders that match your effect IDs exactly.
 - AC base selection: collect all ARMOR_CLASS with isMainArmor=true from equipped items and passive spells; validate with noArmorOnly/shieldAllowed; compute base via acValue + allowed ability mods per caps; choose the single highest base (do not stack bases).
 - Flat AC bonuses: ARMOR_CLASS with isMainArmor=false stack additively; BUFF_STAT(stat:"ac") also stacks.
@@ -808,9 +808,12 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
 - Features: use type "ABILITY", level -1, omit castType. Active abilities/spells must set isPassive=false and castType "attack_roll" or "save_throw"; use "utility" only for non-combat effects.
 - Ability keys and damage types are lowercase everywhere.
 - If a DAMAGE effect has a damageType, do not write the word "damage" in the template; the UI appends it once in chat.
+- DEFENSE effects: Use type "DEFENSE" with properties { "defenseKind": "vulnerable|resistant|immune", "damageType": "slashing|piercing|bludgeoning|fire|cold|lightning|thunder|acid|poison|necrotic|radiant|psychic|force" }.
+  Equipped items and passive spells with defensesEquipped !== false populate character defenses; they do not change damage math.
+  Precedence when combining multiple sources: immune overrides all; resistant and vulnerable cancel out to neutral.
 
 {
-  "playerCard": {
+    "playerCard": {
     "hp": { "current": "number", "maximum": "number" },
     "hpLog": "string", // "14->9; goblin spear hit; Day 2 11:15; Neverwinter Road"
     "currency": "number", // keep track of player gold here
@@ -844,7 +847,8 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
       "survival": { "proficient": "boolean", "doubleprof": "boolean" }
     },
     "abilities": { "str": "number", "dex": "number", "con": "number", "int": "number", "wis": "number", "cha": "number" },
-    "isUpdated": "boolean",
+      "isUpdated": "boolean",
+      "defensesManual": { "fire": "neutral|vulnerable|resistant|immune", "cold": "neutral|vulnerable|resistant|immune", "slashing": "neutral|vulnerable|resistant|immune", "...": "..." },
 
     "loot": [
       {
@@ -859,8 +863,8 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
             {
               "id": "string", // Must match template placeholders! Examples: "d20_roll", "proficiency", "attack_stat", "weapon_damage"
               "name": "string", // Human-readable name like "Attack Stat" or "Slashing Damage"
-              "type": "DAMAGE | HEALING | GREAT_WEAPON_FIGHTING | ARMOR_CLASS | ATTACK_STAT | MAGIC_BONUS | D20_ROLL | PROFICIENCY | ELEMENTAL_ADEPT | GREAT_WEAPON_MASTER | SHARPSHOOTER | CHARGES",
-              "properties": {
+              "type": "DAMAGE | HEALING | GREAT_WEAPON_FIGHTING | ARMOR_CLASS | ATTACK_STAT | MAGIC_BONUS | D20_ROLL | PROFICIENCY | ELEMENTAL_ADEPT | GREAT_WEAPON_MASTER | SHARPSHOOTER | CHARGES | DEFENSE",
+        "properties": {
                 DAMAGE: { "dice": "1d8+2" | "1d4+1, 1d4+1, 1d4+1", "damageType": "slashing|fire|...",
                           "slotScaling": { "perSlotDice": "1d8", "separateRoll": false },
                           "levelScaling": [{ "level": 5, "addDice": "1d8" } | { "level": 11, "addCount": 1, "separateRoll": true }] }
@@ -875,6 +879,7 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
                   "isMainArmor": true  // true = base AC formula candidate; false = flat AC bonus that stacks
                 }
                 CHARGES: { "label": "Uses", "resetCondition": "long_rest", "mode": "fixed", "max": 3 }
+              DEFENSE: { "defenseKind": "vulnerable|resistant|immune", "damageType": "slashing|piercing|bludgeoning|fire|cold|lightning|thunder|acid|poison|necrotic|radiant|psychic|force" }
               },
               "isSystemEffect": "boolean", // true for ARMOR_CLASS only; these don't appear in preview but affect mechanics
               "order": "number" // for ordering in display (1, 2, 3...)
@@ -892,13 +897,15 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
         "description": "string", // 100 characters max
         "level": "number", // base spell level; 0 for cantrips; -1 for passive ABILITY features
         "isPassive": "boolean", // passive spells have no cast button
+        "defensesEquipped": "boolean", // when true (default for passive), this spell's DEFENSE effects populate character defenses
+        "defensesEquippedAt": "number", // optional timestamp when turned on
         "castType": "attack_roll | save_throw | utility | null", // absent or null for passive
         "template": "string", // Template like "{{name}} deals {{fire_damage}} to targets within {{range}}"
         "effects": [
           {
             "id": "string", // Must match template placeholders
             "name": "string",
-            "type": "DAMAGE | HEALING | STATIC_TEXT | CONDITIONAL_EFFECT | ATTACK_STAT | MAGIC_BONUS | PROFICIENCY | SAVE_THROW | D20_ROLL | GREAT_WEAPON_FIGHTING | ELEMENTAL_ADEPT | GREAT_WEAPON_MASTER | SHARPSHOOTER | CHARGES",
+            "type": "DAMAGE | HEALING | STATIC_TEXT | CONDITIONAL_EFFECT | ATTACK_STAT | MAGIC_BONUS | PROFICIENCY | SAVE_THROW | D20_ROLL | GREAT_WEAPON_FIGHTING | ELEMENTAL_ADEPT | GREAT_WEAPON_MASTER | SHARPSHOOTER | CHARGES | DEFENSE",
             "properties": {
               DAMAGE: { "dice": "1d10" | "1d4+1, 1d4+1, 1d4+1", "damageType": "fire",
                         "slotScaling": { "perSlotDice": "1d10", "separateRoll": false },
@@ -909,6 +916,7 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
               MAGIC_BONUS: { "bonus": 1 }
               D20_ROLL: { "dice": "1d20" }
               CHARGES: { "label": "Ki Points", "resetCondition": "short_rest", "mode": "linear", "baseAtLevel1": 1, "perLevel": 1 }
+              DEFENSE: { "defenseKind": "vulnerable|resistant|immune", "damageType": "slashing|piercing|bludgeoning|fire|cold|lightning|thunder|acid|poison|necrotic|radiant|psychic|force" }
             },
             "isSystemEffect": "boolean", // true for none in spells; all effects render unless explicitly system-only
             "order": "number"

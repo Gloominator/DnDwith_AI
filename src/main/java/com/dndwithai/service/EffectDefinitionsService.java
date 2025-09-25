@@ -86,6 +86,20 @@ public class EffectDefinitionsService {
             )
         );
 
+        // DEFENSE (informational)
+        definitionsByType.put(
+            EffectType.DEFENSE,
+            new EffectDefinition(
+                "Defense",
+                "Marks the bearer as vulnerable, resistant, or immune to a damage type. Informational only; aggregates into character defenses.",
+                List.of(
+                    new EffectField("defenseKind", "Defense Kind", EffectFieldType.SELECT, List.of("vulnerable","resistant","immune"), true, null, "Type of defense"),
+                    new EffectField("damageType", "Damage Type", EffectFieldType.SELECT, List.of("slashing","piercing","bludgeoning","fire","cold","lightning","thunder","acid","poison","necrotic","radiant","psychic","force"), true, null, "Damage type affected")
+                ),
+                false
+            )
+        );
+
         // STATIC_TEXT
         definitionsByType.put(
             EffectType.STATIC_TEXT,

@@ -38,6 +38,7 @@ export type EffectType =
   | 'ELEMENTAL_ADEPT'
   | 'BUFF_STAT'
   | 'CONDITION'
+  | 'DEFENSE'
   // System Effects (don't appear in preview)
   | 'ARMOR_CLASS'
   | 'ATTACK_STAT'

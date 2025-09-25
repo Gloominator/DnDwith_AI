@@ -33,4 +33,9 @@ export interface Spell {
   armorAsMainEquipped?: boolean;
   /** UI-only: timestamp when armorAsMainEquipped was last turned on. */
   armorAsMainEquippedAt?: number;
+
+  /** If true (default for passive), include this spell's DEFENSE effects in sheet aggregation */
+  defensesEquipped?: boolean;
+  /** UI-only: timestamp when defensesEquipped was last turned on. */
+  defensesEquippedAt?: number;
 } 

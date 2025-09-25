@@ -27,6 +27,62 @@ export class PlayerCardStateService {
   });
   public readonly serverMechanics$: WritableSignal<{ abilityModifiers: { [k: string]: number }; proficiencyBonus: number; maxSlotLevel: number; armorClass: number } | null> = signal(null);
 
+  // Aggregated defenses from manual + equipped items + equipped passive spells
+  public readonly defenses$ = computed(() => {
+    const card = this.playerCardState();
+    if (!card) return {} as { [damageType: string]: 'neutral' | 'vulnerable' | 'resistant' | 'immune' };
+
+    const manual = (card as any).defensesManual || {};
+    const result: { [damageType: string]: 'neutral' | 'vulnerable' | 'resistant' | 'immune' } = { ...manual };
+
+    // Helper that merges a single (kind, type) into result with precedence
+    const merge = (kind: string, dmg: string) => {
+      if (!dmg || !kind) return;
+      const k = String(kind).toLowerCase();
+      const t = String(dmg).toLowerCase();
+      const prev = result[t] || 'neutral';
+      // Precedence rules: immune overrides all; resistant and vulnerable cancel -> neutral; otherwise last one wins according to logic
+      if (k === 'immune') { result[t] = 'immune'; return; }
+      if (prev === 'immune') { return; }
+      if (k === 'resistant' && prev === 'vulnerable') { result[t] = 'neutral'; return; }
+      if (k === 'vulnerable' && prev === 'resistant') { result[t] = 'neutral'; return; }
+      if (k === 'resistant' || k === 'vulnerable') { result[t] = k as any; return; }
+    };
+
+    // Equipped items (equipped !== false)
+    const items = Array.isArray(card.loot) ? card.loot : [];
+    for (const it of items as any[]) {
+      const equipped = (it?.equipped !== false);
+      const effects = it?.properties?.effects;
+      if (!equipped || !Array.isArray(effects)) continue;
+      for (const e of effects) {
+        if (!e || typeof e !== 'object') continue;
+        if (String(e.type) !== 'DEFENSE') continue;
+        const kind = e?.properties?.defenseKind;
+        const dmg = e?.properties?.damageType;
+        merge(kind, dmg);
+      }
+    }
+
+    // Passive spells marked equipped for defenses
+    const spells = Array.isArray(card.spells) ? card.spells : [];
+    for (const sp of spells as any[]) {
+      const isPassive = !!sp?.isPassive;
+      const equipped = sp?.defensesEquipped !== false; // default true for passive
+      if (!isPassive || !equipped) continue;
+      const effects = Array.isArray(sp?.effects) ? sp.effects : [];
+      for (const e of effects) {
+        if (!e || typeof e !== 'object') continue;
+        if (String(e.type) !== 'DEFENSE') continue;
+        const kind = e?.properties?.defenseKind;
+        const dmg = e?.properties?.damageType;
+        merge(kind, dmg);
+      }
+    }
+
+    return result;
+  });
+
   private mechanics = inject(MechanicsService);
   constructor(private sessionStorageService: SessionStorageService) {
     this.loadFromSession();

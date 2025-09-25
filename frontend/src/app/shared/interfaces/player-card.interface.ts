@@ -50,6 +50,8 @@ export interface PlayerCardSkills {
   survival: PlayerCardSkill;
 }
 
+export type DefenseKind = 'neutral' | 'vulnerable' | 'resistant' | 'immune';
+
 export interface PlayerCard {
   hp: {
     current: number,
@@ -71,5 +73,7 @@ export interface PlayerCard {
   abilities: PlayCardAbilities;
   skills: PlayerCardSkills;
   savingThrows?: PlayerCardSavingThrows;
+  /** Manual defenses set on the sheet; derived defenses from items/spells are computed separately */
+  defensesManual?: { [damageType: string]: DefenseKind };
   isUpdated: boolean
 }

@@ -57,6 +57,23 @@ export class EffectDefinitionsService {
       outputTemplate: (props: EffectProperties) => `${props.condition}${props.duration ? ' (' + props.duration + ')' : ''}${props.text ? ': ' + props.text : ''}`
     },
 
+    // New: Defense (visible, informational)
+    DEFENSE: {
+      name: 'Defense',
+      description: 'Marks the bearer as vulnerable, resistant, or immune to a damage type. Informational only; aggregates into character defenses.',
+      fields: [
+        { key: 'defenseKind', label: 'Defense Kind', type: 'select', required: true, options: ['vulnerable','resistant','immune'], tooltip: 'Type of defense' },
+        { key: 'damageType', label: 'Damage Type', type: 'select', required: true, options: ['slashing','piercing','bludgeoning','fire','cold','lightning','thunder','acid','poison','necrotic','radiant','psychic','force'], tooltip: 'Damage type affected' }
+      ],
+      outputTemplate: (props: EffectProperties) => {
+        const kind = String(props.defenseKind || '').toLowerCase();
+        const dmg = String(props.damageType || '').toLowerCase();
+        if (!kind || !dmg) return '';
+        const cap = kind.charAt(0).toUpperCase() + kind.slice(1);
+        return `${cap} (${dmg})`;
+      }
+    },
+
     STATIC_TEXT: {
       name: 'Static Text',
       description: 'Custom text that appears inline',
