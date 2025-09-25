@@ -160,6 +160,12 @@ export class ChatService {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
     const card = this.playerState.playerCard$();
     const body: any = { sessionId, characterName, overwrite, playerCard: card };
+    try {
+      const isPremade = !!(card as any)?._premade;
+      if (isPremade) {
+        body.skipSave = true;
+      }
+    } catch {}
     return this.http.post<{ success?: boolean; missing?: string[]; reason?: string; error?: string; }>(`${this.apiUrl}/onboarding/commit`, body);
   }
 

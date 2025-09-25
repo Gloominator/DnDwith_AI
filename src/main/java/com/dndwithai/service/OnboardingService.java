@@ -95,7 +95,10 @@ public class OnboardingService {
             if (!Files.exists(dir)) return Collections.emptyList();
             List<CharacterMeta> out = new ArrayList<>();
             try (var stream = Files.list(dir)) {
-                stream.filter(p -> p.getFileName().toString().endsWith(".json")).forEach(p -> {
+                stream.filter(p -> p.getFileName().toString().endsWith(".json")
+                        && !p.getFileName().toString().equals("_meta.json")
+                        && !p.getFileName().toString().startsWith("_"))
+                    .forEach(p -> {
                     try {
                         var node = objectMapper.readTree(Files.readString(p));
                         String id = p.getFileName().toString().replaceFirst("\\.json$", "");
@@ -127,7 +130,10 @@ public class OnboardingService {
                 sessions.filter(Files::isDirectory).forEach(sessDir -> {
                     String sessionId = sessDir.getFileName().toString();
                     try (var files = Files.list(sessDir)) {
-                        files.filter(p -> p.getFileName().toString().endsWith(".json")).forEach(p -> {
+                        files.filter(p -> p.getFileName().toString().endsWith(".json")
+                                && !p.getFileName().toString().equals("_meta.json")
+                                && !p.getFileName().toString().startsWith("_"))
+                            .forEach(p -> {
                             try {
                                 var node = objectMapper.readTree(Files.readString(p));
                                 String id = p.getFileName().toString().replaceFirst("\\.json$", "");

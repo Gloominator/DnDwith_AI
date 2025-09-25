@@ -31,6 +31,7 @@ public class OnboardingController {
         String sessionId = (String) body.get("sessionId");
         String characterName = (String) body.get("characterName");
         Boolean overwrite = (Boolean) body.getOrDefault("overwrite", Boolean.FALSE);
+        Boolean skipSave = (Boolean) body.getOrDefault("skipSave", Boolean.FALSE);
         Object playerCard = body.get("playerCard");
         if (sessionId == null || characterName == null || playerCard == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Missing required fields"));
@@ -66,10 +67,12 @@ public class OnboardingController {
                 return ResponseEntity.badRequest().body(Map.of("missing", missing));
             }
 
-            if (!overwrite && onboardingService.characterExists(sessionId, characterName)) {
-                return ResponseEntity.status(409).body(Map.of("reason", "name_exists"));
+            if (!Boolean.TRUE.equals(skipSave)) {
+                if (!overwrite && onboardingService.characterExists(sessionId, characterName)) {
+                    return ResponseEntity.status(409).body(Map.of("reason", "name_exists"));
+                }
+                onboardingService.saveCharacter(sessionId, characterName, json);
             }
-            onboardingService.saveCharacter(sessionId, characterName, json);
             onboardingService.markOnboardingCompleted(sessionId);
             return ResponseEntity.ok(Map.of("success", true));
         } catch (Exception e) {
