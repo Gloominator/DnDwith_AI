@@ -68,17 +68,28 @@
                 <p [innerHTML]="formatMessageContent(message.content, message.role)"></p>
               </div>
 
-              @if ($index === messages.length - 1 || $index === messages.length - 2) {
+              <button
+                [disabled]="isLoading()"
+                pButton
+                type="button"
+                pButtonIcon="pi pi-pencil"
+                class="p-button-text p-button-rounded edit-btn"
+                (click)="startEditing(message)"
+                pTooltip="Edit"
+                tooltipPosition="left"
+              ><i class="pi pi-pencil"></i></button>
+
+              @if ($index === messages.length - 1 && message.role === 'assistant') {
                 <button
                   [disabled]="isLoading()"
                   pButton
                   type="button"
-                  pButtonIcon="pi pi-pencil"
-                  class="p-button-text p-button-rounded edit-btn"
-                  (click)="startEditing(message.id)"
-                  pTooltip="Edit"
+                  pButtonIcon="pi pi-refresh"
+                  class="p-button-text p-button-rounded regen-btn"
+                  (click)="regenerateLastAssistant()"
+                  pTooltip="Regenerate"
                   tooltipPosition="left"
-                ><i class="pi pi-pencil"></i></button>
+                ><i class="pi pi-refresh"></i></button>
               }
             }
 

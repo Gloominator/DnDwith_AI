@@ -1265,12 +1265,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return out;
   }
 
-  startEditing(messageId: string): void {
-    const message = this.messages.find(m => m.id === messageId);
-    if (message) {
-      this.messages.forEach(m => m.isEditing = false);
-      message.isEditing = true;
-    }
+  startEditing(target: ChatMessage): void {
+    if (!target) return;
+    this.messages.forEach(m => m.isEditing = false);
+    target.isEditing = true;
   }
 
   cancelEdit(messageToUpdate: ChatMessage): void {
@@ -1287,6 +1285,72 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         this.cdRef.detectChanges();
       } catch {}
     });
+  }
+
+  regenerateLastAssistant(): void {
+    if (this.isLoading()) return;
+
+    // Find last assistant message index
+    const lastIndex = this.messages.length - 1;
+    if (lastIndex < 1) return;
+    const lastMsg = this.messages[lastIndex];
+    if (!lastMsg || lastMsg.role !== 'assistant') return;
+
+    // Find the preceding user message (walk backwards)
+    let userIndex = lastIndex - 1;
+    while (userIndex >= 0 && this.messages[userIndex]?.role !== 'user') {
+      userIndex--;
+    }
+    if (userIndex < 0) return;
+    const userMsg = this.messages[userIndex];
+
+    // Remove last assistant optimistically
+    const removed = this.messages.pop();
+    this.saveMessageToHistory(JSON.stringify(this.messages));
+    this.isLoading.set(true);
+
+    // Ensure no ambiguity: commit any pending stat changes before serializing state
+    this.pendingStats.acceptAll();
+
+    const userPrompt = `
+      Player current playerCard state -> ${JSON.stringify(this.playerCard())}
+      ---
+      **Game Context (History):**
+      ${JSON.stringify(this.buildOutgoingHistory())}
+      ---
+      Previous summary: ${JSON.stringify(this.campaignSummary())}
+    `;
+
+    const messages: ChatMessage[] = [];
+    messages.push({ role: 'user', content: userPrompt });
+
+    const prefsPayload = this.preferencesService.consumeDirtyPayload();
+    const synopsisPayload = this.synopsisService.consumeDirtyPayload();
+    const merged: any = { };
+    if (prefsPayload) Object.assign(merged, prefsPayload);
+    if (synopsisPayload) Object.assign(merged, synopsisPayload);
+
+    const send$ = this.sessionZeroMode()
+      ? this.chatService.sendSessionZero(messages)
+      : this.chatService.sendMessage(messages, (Object.keys(merged).length ? merged : undefined));
+
+    send$
+      .pipe(
+        tap(result => {
+          this.parseMessage(result);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isLoading.set(false))
+      )
+      .subscribe({
+        error: () => {
+          // Restore removed assistant message on failure
+          if (removed) {
+            this.messages.push(removed);
+            this.saveMessageToHistory(JSON.stringify(this.messages));
+          }
+        }
+      });
   }
 
   // Debug method to manually trigger summary generation for testing
