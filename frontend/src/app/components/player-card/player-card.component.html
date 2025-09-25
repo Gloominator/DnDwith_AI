@@ -351,7 +351,7 @@
           <div class="defenses-edit">
             <div class="defense-row" *ngFor="let kv of (playerCard()?.defensesManual | keyvalue)">
               <span style="min-width: 120px; display: inline-block;">{{ kv.key }}</span>
-              <select [ngModel]="kv.value" (ngModelChange)="onManualDefenseChange($any(kv.key), $any($event))">
+              <select [ngModel]="kv.value" (ngModelChange)="onManualDefenseChange($any(kv.key), $any($event))" [ngModelOptions]="{standalone: true}">
                 <option value="neutral">neutral</option>
                 <option value="vulnerable">vulnerable</option>
                 <option value="resistant">resistant</option>
@@ -361,10 +361,10 @@
             </div>
 
             <div class="defense-row">
-              <select [(ngModel)]="newDefenseType">
+              <select [(ngModel)]="newDefenseType" [ngModelOptions]="{standalone: true}">
                 <option *ngFor="let dt of damageTypes" [ngValue]="dt">{{ dt }}</option>
               </select>
-              <select [(ngModel)]="newDefenseKind">
+              <select [(ngModel)]="newDefenseKind" [ngModelOptions]="{standalone: true}">
                 <option value="neutral">neutral</option>
                 <option value="vulnerable">vulnerable</option>
                 <option value="resistant">resistant</option>
