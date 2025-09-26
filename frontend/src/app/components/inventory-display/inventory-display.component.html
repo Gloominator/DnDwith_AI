@@ -48,7 +48,7 @@
               Attack
             </button>
             <button
-              *ngIf="(item.type === 'CONSUMABLE' || item.type === 'MISC_ITEM' || item.type === 'OTHER') && hasLivePreview(item)"
+              *ngIf="hasLivePreview(item) && item.type !== 'WEAPON'"
               (click)="item.type === 'CONSUMABLE' ? useConsumable(item) : useMisc(item)"
               pButton
               class="action-button use-button p-button-success p-button-outlined">

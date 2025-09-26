@@ -16,7 +16,8 @@ export class TemplateRendererService {
 
   renderItemTemplate(item: InventoryItem): SafeHtml {
     if (!item?.template || !item?.properties?.effects) {
-      return this.sanitizer.bypassSecurityTrustHtml(item?.name || '');
+      // No template/effects → no live preview (empty)
+      return this.sanitizer.bypassSecurityTrustHtml('');
     }
 
     const template = item.template;
@@ -102,7 +103,8 @@ export class TemplateRendererService {
   // Back-compat for inventory chat rendering: replace placeholders with provided roll results
   renderTemplateForChat(item: InventoryItem, rollResults: { [effectId: string]: string }): string {
     if (!item?.template || !Array.isArray(item?.properties?.effects)) {
-      return item?.name || '';
+      // No template/effects → no chat text
+      return '';
     }
     const template = item.template;
     const effects = item.properties.effects as Effect[];
