@@ -1402,7 +1402,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   setDiceRollResult(rollEvent: {[key: string]: string}): void {
-    const newRollMarker = `${rollEvent.description}.`;
+    const raw = String(rollEvent?.description || '').trim();
+    const needsPunctuation = raw.length > 0 && !/[.!?]$/.test(raw);
+    const newRollMarker = needsPunctuation ? `${raw}.` : raw;
 
     this.userInput = this.userInput.trim()
       ? `${this.userInput.trim()} ${newRollMarker}`
