@@ -142,7 +142,7 @@ export class PlayerCardComponent implements OnInit {
       statsBonuses: {}
     };
 
-    bonuses.statsBonuses = this.calculateStatsBonuses(allItems, this.playerCard()?.abilities);
+    bonuses.statsBonuses = this.calculateStatsBonuses(allItems, this.playerCard()?.abilities, Array.isArray(allSpells) ? allSpells : []);
     bonuses.armorClass = this.calculateArmorClass(allItems, bonuses?.statsBonuses, Array.isArray(allSpells) ? allSpells : []);
 
     if(!bonuses?.statsBonuses || !bonuses?.armorClass) return;
@@ -538,12 +538,14 @@ export class PlayerCardComponent implements OnInit {
 
   private calculateStatsBonuses(
     allItems: InventoryItem[],
-    baseAbilities: { [key: string]: number | null }
+    baseAbilities: { [key: string]: number | null },
+    allSpells: Spell[] = []
   ): { [key: string]: number } {
 
     if (!baseAbilities) return {};
     const finalModifiers: { [key: string]: number } = {};
     const itemBonuses: { [key: string]: number } = {};
+    const setAbilityFloors: { [key: string]: number } = {};
 
     const equippedItems = (allItems || []).filter(i => this.isItemEquipped(i));
 
@@ -561,7 +563,7 @@ export class PlayerCardComponent implements OnInit {
         });
       }
 
-      // New model: properties.effects with BUFF_STAT
+      // New model: properties.effects with BUFF_STAT and SET_ABILITY_SCORE
       const newEffects = (props as any)?.effects;
       if (Array.isArray(newEffects)) {
         newEffects.forEach((eff: any) => {
@@ -571,14 +573,38 @@ export class PlayerCardComponent implements OnInit {
             if (statKey && !Number.isNaN(bonusValue)) {
               itemBonuses[statKey] = (itemBonuses[statKey] || 0) + bonusValue;
             }
+          } else if (eff?.type === 'SET_ABILITY_SCORE') {
+            const abil = String(eff?.properties?.ability || '').toLowerCase();
+            const target = Number(eff?.properties?.targetScore ?? 0);
+            if (abil && ['str','dex','con','int','wis','cha'].includes(abil) && Number.isFinite(target) && target > 0) {
+              setAbilityFloors[abil] = Math.max(setAbilityFloors[abil] || 0, target);
+            }
           }
         });
       }
     });
 
+    // Also include floors from passive spells
+    const passiveSpells = Array.isArray(allSpells) ? allSpells.filter(s => !!(s as any)?.isPassive) : [];
+    passiveSpells.forEach(sp => {
+      const effects = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
+      effects.forEach((eff: any) => {
+        if (eff?.type === 'SET_ABILITY_SCORE') {
+          const abil = String(eff?.properties?.ability || '').toLowerCase();
+          const target = Number(eff?.properties?.targetScore ?? 0);
+          if (abil && ['str','dex','con','int','wis','cha'].includes(abil) && Number.isFinite(target) && target > 0) {
+            setAbilityFloors[abil] = Math.max(setAbilityFloors[abil] || 0, target);
+          }
+        }
+      });
+    });
+
     const serverMods = this.playerCardStateService.serverMechanics$()?.abilityModifiers;
     Object.keys(baseAbilities).forEach(key => {
-      const baseValue = baseAbilities[key] ?? 0;
+      const baseRaw = baseAbilities[key] ?? 0;
+      // Apply ability floor overrides from equipped items/spells
+      const floor = setAbilityFloors[key] ?? 0;
+      const baseValue = Math.max(baseRaw, floor);
       const itemBonus = itemBonuses[key] ?? 0;
       const totalValue = baseValue + itemBonus;
       const local = this.getAbilityModifier(totalValue);
@@ -586,6 +612,51 @@ export class PlayerCardComponent implements OnInit {
     });
 
     return finalModifiers;
+  }
+
+  private computeAbilityFloorOverrides(): { [key: string]: number } {
+    const floors: { [key: string]: number } = {};
+    const card = this.playerCardStateService.playerCard$();
+    const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
+    const spells = Array.isArray(card?.spells) ? card!.spells : [];
+
+    // Items: equipped only
+    for (const it of items) {
+      const equipped = (it?.equipped !== false);
+      if (!equipped) continue;
+      const effects = Array.isArray((it as any)?.properties?.effects) ? (it as any).properties.effects : [];
+      for (const e of effects) {
+        if (e?.type !== 'SET_ABILITY_SCORE') continue;
+        const abil = String(e?.properties?.ability || '').toLowerCase();
+        const target = Number(e?.properties?.targetScore ?? 0);
+        if (!abil || !Number.isFinite(target)) continue;
+        floors[abil] = Math.max(floors[abil] || 0, target);
+      }
+    }
+
+    // Spells: passive only (treated as always-on passives)
+    for (const sp of spells) {
+      const isPassive = !!(sp as any)?.isPassive;
+      if (!isPassive) continue;
+      const effects = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
+      for (const e of effects) {
+        if (e?.type !== 'SET_ABILITY_SCORE') continue;
+        const abil = String(e?.properties?.ability || '').toLowerCase();
+        const target = Number(e?.properties?.targetScore ?? 0);
+        if (!abil || !Number.isFinite(target)) continue;
+        floors[abil] = Math.max(floors[abil] || 0, target);
+      }
+    }
+
+    return floors;
+  }
+
+  abilityDisplayValue(abilityKey: string): number | null {
+    const base = this.playerCardForm.get(`abilities.${abilityKey}`)?.value;
+    if (base === null || base === undefined) return base as any;
+    const floors = this.computeAbilityFloorOverrides();
+    const floor = floors[abilityKey] ?? 0;
+    return Math.max(Number(base) || 0, floor);
   }
 
   trackByAbilityKey(index: number, item: any): string { return (item?.key ?? item ?? index) as string; }

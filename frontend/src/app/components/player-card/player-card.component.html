@@ -142,8 +142,8 @@
               [disabled]="!ability.value"
               (click)="rollAbilityCheck(ability.key)"
               (contextmenu)="callModeDialog(ability.key, $event)"
-              [appValueChangeRipple]="ability.value">
-              {{ ability.value }}
+              [appValueChangeRipple]="abilityDisplayValue(ability.key)">
+              {{ abilityDisplayValue(ability.key) }}
             </button>
 
             <span

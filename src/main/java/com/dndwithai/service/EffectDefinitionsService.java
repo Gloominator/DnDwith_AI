@@ -71,6 +71,20 @@ public class EffectDefinitionsService {
             )
         );
 
+        // SET_ABILITY_SCORE (floor to at least target value)
+        definitionsByType.put(
+            EffectType.SET_ABILITY_SCORE,
+            new EffectDefinition(
+                "Set Ability Score",
+                "Sets an ability score to at least the specified value (does not reduce if higher).",
+                List.of(
+                    new EffectField("ability", "Ability", EffectFieldType.SELECT, List.of("str","dex","con","int","wis","cha"), true, null, "Which ability score to set (as a floor)"),
+                    new EffectField("targetScore", "Target Score", EffectFieldType.NUMBER, null, true, null, "Minimum ability score while effect is active")
+                ),
+                false
+            )
+        );
+
         // CONDITION
         definitionsByType.put(
             EffectType.CONDITION,
