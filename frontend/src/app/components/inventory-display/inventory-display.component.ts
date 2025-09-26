@@ -258,6 +258,34 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     }
   }
 
+  // Minimal generic dice roller for already-rendered template text
+  private rollDiceInText(text: string): string {
+    if (!text || typeof text !== 'string') return text;
+    const pattern = /(\d+)[dD](\d+)(?:([+-])(\d+))?/g;
+    return text.replace(pattern, (_match: string, g1: string, g2: string, g3?: string, g4?: string) => {
+      const count = parseInt(g1, 10);
+      const sides = parseInt(g2, 10);
+      let modifier = 0;
+      if (g3 && g4) {
+        modifier = parseInt(g4, 10);
+        if (g3 === '-') modifier = -modifier;
+      }
+      let total = 0;
+      for (let i = 0; i < count; i++) {
+        total += Math.floor(Math.random() * sides) + 1;
+      }
+      total += modifier;
+      return String(total);
+    });
+  }
+
+  // Render item template then substitute rolled totals for any dice notations found
+  private renderItemTemplateWithRolls(item: InventoryItem): string {
+    const base = this.getLivePreviewText(item);
+    if (!base) return '';
+    return this.rollDiceInText(base);
+  }
+
   hasLivePreview(item: InventoryItem): boolean {
     return !!this.getLivePreviewText(item);
   }
@@ -834,12 +862,12 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
   }
 
   useConsumable(item: InventoryItem): void {
-    // Prefer emitting live preview text if present
-    const preview = this.getLivePreviewText(item);
-    if (preview) {
+    // Prefer emitting rolled text; fallback to preview-only if rolling fails
+    const rolled = this.renderItemTemplateWithRolls(item);
+    if (rolled) {
       const id = (item as any).item_id_suggestion || (item as any).id_suggestion || 'ITEM';
-      this.emitRollResults.emit({ type: `ITEM_USE_${id}`, description: preview });
-      this.actionResults[id] = preview;
+      this.emitRollResults.emit({ type: `ITEM_USE_${id}`, description: rolled });
+      this.actionResults[id] = rolled;
       return;
     }
 
@@ -863,11 +891,11 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
   }
 
   useMisc(item: InventoryItem): void {
-    const preview = this.getLivePreviewText(item);
-    if (!preview) return;
+    const rolled = this.renderItemTemplateWithRolls(item) || this.getLivePreviewText(item);
+    if (!rolled) return;
     const id = (item as any).item_id_suggestion || (item as any).id_suggestion || 'ITEM';
-    this.emitRollResults.emit({ type: `ITEM_USE_${id}`, description: preview });
-    this.actionResults[id] = preview;
+    this.emitRollResults.emit({ type: `ITEM_USE_${id}`, description: rolled });
+    this.actionResults[id] = rolled;
   }
 
   private parseAndRollDice(diceNotation: string): { total: number; error: null } | { total: null; error: string } {
