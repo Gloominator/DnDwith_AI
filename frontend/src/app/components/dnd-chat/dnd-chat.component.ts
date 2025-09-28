@@ -1658,6 +1658,23 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     } catch {}
   }
 
+  // Export only the character's spells as a JSON array
+  exportSpells(): void {
+    try {
+      const card = this.playerCard();
+      const spells = Array.isArray(card?.spells) ? card!.spells : [];
+      const clean = JSON.parse(JSON.stringify(spells || []));
+      const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const who = String(card?.name || 'character').trim() || 'character';
+      a.download = `${who.replace(/\s+/g, '_')}_spells.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {}
+  }
+
   private tryRestoreActiveSave(): void {
     const id = this.saves.activeSaveId();
     if (!id) return;
