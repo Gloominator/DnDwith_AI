@@ -169,6 +169,22 @@ export class ChatService {
     return this.http.post<{ success?: boolean; missing?: string[]; reason?: string; error?: string; }>(`${this.apiUrl}/onboarding/commit`, body);
   }
 
+  // Set active character for the current session
+  setActiveCharacter(playerCardId: number): Observable<{ success?: boolean; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    return this.http.post<{ success?: boolean; error?: string }>(`${this.apiUrl}/set-active-character`, { sessionId, playerCardId });
+  }
+
+  // Log a turn: persist display messages and optional character snapshot
+  logTurn(userText: string, assistantText: string | null, playerCardSnapshot?: any): Observable<{ success?: boolean; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    const payload: any = { sessionId, userText, assistantText };
+    if (playerCardSnapshot) {
+      try { payload.playerCardJson = JSON.stringify(playerCardSnapshot); } catch {}
+    }
+    return this.http.post<{ success?: boolean; error?: string }>(`${this.apiUrl}/log-turn`, payload);
+  }
+
   private handleError(error: HttpErrorResponse) {
     let errorMessage = 'An unknown error occurred!';
     if (error.error instanceof ErrorEvent) {

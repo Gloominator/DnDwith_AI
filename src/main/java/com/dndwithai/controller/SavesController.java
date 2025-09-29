@@ -6,12 +6,14 @@ import com.dndwithai.model.User;
 import com.dndwithai.model.save.SaveData;
 import com.dndwithai.service.CampaignService;
 import com.dndwithai.repository.CampaignRepository;
+import com.dndwithai.repository.PlayerCardRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.ZoneId;
@@ -29,8 +31,10 @@ public class SavesController {
     private final CampaignService campaignService;
     private final CampaignRepository campaignRepository;
     private final ObjectMapper objectMapper;
+    private final PlayerCardRepository playerCardRepository;
 
     @GetMapping("/saves")
+    @Transactional(readOnly = true)
     public List<SaveData> list(Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         log.info("Listing campaigns for user: {}", user.getUsername());
@@ -42,6 +46,7 @@ public class SavesController {
     }
 
     @GetMapping("/saves/read")
+    @Transactional(readOnly = true)
     public ResponseEntity<SaveData> read(Authentication authentication, @RequestParam String id) {
         User user = (User) authentication.getPrincipal();
         log.info("Reading campaign {} for user: {}", id, user.getUsername());
@@ -59,6 +64,22 @@ public class SavesController {
                 return ResponseEntity.status(403).build();
             }
             
+            // Fallback: if active player card is not set, but a campaign-only card exists, set the latest as active
+            if (campaign.getActivePlayerCard() == null) {
+                try {
+                    var pcs = playerCardRepository.findTopByCampaignAndCampaignOnlyTrueOrderByIdDesc(campaign);
+                    if (pcs.isPresent()) {
+                        campaign.setActivePlayerCard(pcs.get());
+                        campaignService.updateCampaign(campaign);
+                        log.info("[SaveData] Fallback: set latest campaign-only player card {} as active for campaign {}", pcs.get().getId(), campaign.getId());
+                    } else {
+                        log.warn("[SaveData] No campaign-only player card found for campaign {}", campaign.getId());
+                    }
+                } catch (Exception e) {
+                    log.warn("[SaveData] Fallback failed to set active player card for campaign {}", campaign.getId(), e);
+                }
+            }
+
             return ResponseEntity.ok(convertCampaignToSaveData(campaign));
         } catch (NumberFormatException e) {
             return ResponseEntity.badRequest().build();
@@ -128,6 +149,7 @@ public class SavesController {
     }
 
     @GetMapping("/saves/export")
+    @Transactional(readOnly = true)
     public ResponseEntity<String> exportAll(Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         log.info("Exporting all campaigns for user: {}", user.getUsername());
@@ -177,6 +199,7 @@ public class SavesController {
     private SaveData convertCampaignToSaveData(Campaign campaign) {
         SaveData data = new SaveData();
         data.setId(campaign.getId().toString());
+        data.setSessionId(campaign.getSessionId());  // Include sessionId for frontend
         data.setName(campaign.getName());
         data.setAdventureSlug(campaign.getAdventureSlug());
         data.setCreatedAt(campaign.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
@@ -188,18 +211,28 @@ public class SavesController {
         // Get active player card if exists
         if (campaign.getActivePlayerCard() != null) {
             try {
-                data.setPlayerCardJson(objectMapper.writeValueAsString(campaign.getActivePlayerCard()));
+                String playerCardJson = objectMapper.writeValueAsString(campaign.getActivePlayerCard());
+                data.setPlayerCardJson(playerCardJson);
+                log.info("[SaveData] Campaign {} has activePlayerCard: {} (length: {})", 
+                    campaign.getId(), 
+                    campaign.getActivePlayerCard().getName(),
+                    playerCardJson.length());
             } catch (Exception e) {
                 log.warn("Failed to serialize player card", e);
             }
+        } else {
+            log.warn("[SaveData] Campaign {} has NO activePlayerCard set!", campaign.getId());
         }
         
-        // Get chat messages if exists
+        // Get chat messages if exists (NOTE: These are database messages, not the display messages)
         if (campaign.getChatMessages() != null && !campaign.getChatMessages().isEmpty()) {
+            log.info("[SaveData] Campaign {} has {} chat messages in database", campaign.getId(), campaign.getChatMessages().size());
             List<com.dndwithai.model.ChatMessage> messages = campaign.getChatMessages().stream()
                     .map(msg -> new com.dndwithai.model.ChatMessage(msg.getRole(), msg.getContent()))
                     .collect(Collectors.toList());
             data.setMessages(messages);
+        } else {
+            log.info("[SaveData] Campaign {} has NO chat messages in database", campaign.getId());
         }
         
         return data;

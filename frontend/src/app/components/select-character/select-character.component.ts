@@ -153,6 +153,15 @@ export class SelectCharacterComponent implements OnInit {
         try {
           const parsed = JSON.parse(res.playerCard || '{}');
           this.playerState.updatePlayerCard(parsed);
+          
+          // Set this character as active for the campaign
+          const playerCardId = parseInt(id, 10);
+          if (!isNaN(playerCardId)) {
+            this.chat.setActiveCharacter(playerCardId).subscribe({
+              next: () => console.log('[SelectCharacter] Set active character:', playerCardId),
+              error: (err) => console.warn('[SelectCharacter] Failed to set active character:', err)
+            });
+          }
         } catch {}
         this.loading.set(false);
         void this.router.navigate([RouteNames.sessionZeroQuiz]);

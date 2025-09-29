@@ -3,6 +3,7 @@ package com.dndwithai.model.game;
 import com.dndwithai.model.Campaign;
 import com.dndwithai.model.User;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -16,6 +17,7 @@ import java.util.Map;
 @Table(name = "player_cards")
 @Data
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class PlayerCard {
 
     @Id
@@ -71,4 +73,9 @@ public class PlayerCard {
 
     @Column(name = "is_updated")
     private Boolean isUpdated;
+
+    // Campaign-only flag: true means this character belongs only to a campaign
+    // and should not appear in the user's general character library list
+    @Column(name = "campaign_only")
+    private Boolean campaignOnly = Boolean.FALSE;
 }

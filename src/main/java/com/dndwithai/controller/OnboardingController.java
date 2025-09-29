@@ -93,7 +93,18 @@ public class OnboardingController {
                 if (!overwrite && onboardingService.characterExists(user, characterName)) {
                     return ResponseEntity.status(409).body(Map.of("reason", "name_exists"));
                 }
-                onboardingService.saveCharacter(user, sessionId, characterName, json);
+                com.dndwithai.model.game.PlayerCard savedCard = onboardingService.saveCharacter(user, sessionId, characterName, json);
+                
+                // Set as active player card for this campaign
+                Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+                if (campaignOpt.isPresent() && savedCard != null) {
+                    try {
+                        campaignService.setActivePlayerCard(campaignOpt.get().getId(), savedCard.getId(), user);
+                        log.info("Set active player card {} for campaign {}", savedCard.getId(), campaignOpt.get().getId());
+                    } catch (Exception e) {
+                        log.warn("Failed to set active player card", e);
+                    }
+                }
             }
             onboardingService.markOnboardingCompleted(sessionId);
             return ResponseEntity.ok(Map.of("success", true));

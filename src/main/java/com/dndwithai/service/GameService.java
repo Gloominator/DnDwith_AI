@@ -2,15 +2,18 @@ package com.dndwithai.service;
 
 import com.dndwithai.model.Campaign;
 import com.dndwithai.model.ChatMessage;
+import com.dndwithai.model.ChatMessageEntity;
 import com.dndwithai.model.request.ChatRequest;
 import com.dndwithai.model.save.SaveData;
 import com.dndwithai.model.game.AdventureSummary;
 import com.dndwithai.model.game.AdventureUnit;
+import com.dndwithai.repository.ChatMessageRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -31,12 +34,14 @@ public class GameService {
     private final ObjectMapper objectMapper;
     private final ResponseSanitizer responseSanitizer;
     private final CampaignService campaignService;
+    private final ChatMessageRepository chatMessageRepository;
     private static final int MAX_PREFERENCES_LEN = 60_000; // shared cap per tab
     private static final int MAX_SYNOPSIS_LEN = 60_000; // shared cap per tab
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
     private final Map<String, String> synopsisCache = new ConcurrentHashMap<>();
     private final Map<String, Boolean> sessionZeroCompleted = new ConcurrentHashMap<>();
     
+    @Transactional
     public String processGameChat(ChatRequest request) {
         try {
             String sessionId = request.getSessionId();
@@ -1063,4 +1068,12 @@ public class GameService {
         dumpSanitizedResponse(sessionId, isSessionZero ? "session0" : kind, json);
         return json;
     }
+    
+    // NOTE: Chat message persistence is disabled for now
+    // The frontend manages chat history in sessionStorage
+    // Messages sent to backend include full player card JSON as context (mega-prompts)
+    // These are NOT user-displayable messages and should NOT be persisted
+    // TODO: Implement proper chat message persistence that separates:
+    //   1. Display messages (user's actual chat text)
+    //   2. AI context messages (includes player card JSON, history, etc.)
 }

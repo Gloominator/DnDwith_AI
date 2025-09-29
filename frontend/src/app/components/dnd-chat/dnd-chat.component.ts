@@ -950,6 +950,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       });
       this.saveMessageToHistory(JSON.stringify(this.messages));
       this.autoSaveSnapshot();
+      // Persist display message and current player card snapshot to backend
+      try {
+        const userText = this.messages.length >= 2 ? this.messages[this.messages.length - 2]?.content : '';
+        const assistantText = parsedAnswer.message || '';
+        const snapshot = this.playerCard();
+        this.chatService.logTurn(userText, assistantText, snapshot).subscribe({ next: () => {}, error: () => {} });
+      } catch {}
 
       const newCardFromAI = parsedAnswer.playerCard;
       const playerCardDelta = parsedAnswer.playerCardDelta;
@@ -1640,16 +1647,40 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private tryRestoreActiveSave(): void {
     const id = this.saves.activeSaveId();
+    console.log('[Restore] Attempting to restore save with ID:', id);
     if (!id) return;
     this.saves.read(id).subscribe(save => {
+      console.log('[Restore] Received save data:', save);
+      console.log('[Restore] sessionId:', save?.sessionId);
+      console.log('[Restore] playerCardJson present?', !!save?.playerCardJson);
+      console.log('[Restore] playerCardJson length:', save?.playerCardJson?.length);
+      console.log('[Restore] messages count:', save?.messages?.length);
       try {
+        // Set the sessionId from the save so subsequent API calls work
+        if (save?.sessionId) {
+          this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, save.sessionId);
+          console.log('[Restore] Set SESSION_ID to:', save.sessionId);
+        } else {
+          console.warn('[Restore] Save has no sessionId!');
+        }
+        
         // Restore messages
         const msgs = Array.isArray(save?.messages) ? save.messages : [];
         this.messages = msgs.map((m: any) => ({ role: m.role, content: m.content }));
         this.saveMessageToHistory(JSON.stringify(this.messages));
+        console.log('[Restore] Restored', this.messages.length, 'messages');
         // Restore snapshots
         if (typeof save?.playerCardJson === 'string' && save.playerCardJson.length > 0) {
-          try { this.playerCardStateService.updatePlayerCard(JSON.parse(save.playerCardJson)); } catch {}
+          try { 
+            const parsed = JSON.parse(save.playerCardJson);
+            console.log('[Restore] Parsed player card:', parsed.name, 'level', parsed.level);
+            this.playerCardStateService.updatePlayerCard(parsed);
+            console.log('[Restore] Player card updated successfully');
+          } catch (e) {
+            console.error('[Restore] Failed to parse player card:', e);
+          }
+        } else {
+          console.warn('[Restore] No playerCardJson in save data!');
         }
         if (typeof save?.adventureSummary === 'string' && save.adventureSummary.length > 0) {
           try { this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: JSON.parse(save.adventureSummary) })); } catch {}

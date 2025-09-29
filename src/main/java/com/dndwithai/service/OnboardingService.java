@@ -26,7 +26,7 @@ public class OnboardingService {
     public record CharacterMeta(String id, String name, String cls, int lvl, String updatedAt) {}
 
     // ==== Onboarding tracking - DATABASE ONLY ====
-    
+
     public boolean isOnboardingCompleted(String sessionId) {
         try {
             Optional<Campaign> campaign = campaignService.getCampaignBySessionId(sessionId);
@@ -94,7 +94,7 @@ public class OnboardingService {
     }
 
     @Transactional
-    public void saveCharacter(User user, String sessionId, String name, String playerCardJson) throws Exception {
+    public PlayerCard saveCharacter(User user, String sessionId, String name, String playerCardJson) throws Exception {
         PlayerCard playerCard = objectMapper.readValue(playerCardJson, PlayerCard.class);
         playerCard.setUser(user);
         
@@ -103,8 +103,44 @@ public class OnboardingService {
             playerCard.setCampaign(campaignOpt.get());
         }
         
-        playerCardRepository.save(playerCard);
+        PlayerCard saved = playerCardRepository.save(playerCard);
         log.info("Saved character '{}' for user {}", name, user.getUsername());
+        return saved;
+    }
+
+    @Transactional
+    public PlayerCard saveCampaignOnlyCharacter(User user, String sessionId, String playerCardJson) throws Exception {
+        PlayerCard playerCard = objectMapper.readValue(playerCardJson, PlayerCard.class);
+        playerCard.setUser(user);
+        Optional<Campaign> campaignOpt = campaignRepository.findBySessionId(sessionId);
+        if (campaignOpt.isPresent() && campaignOpt.get().getUser().getId().equals(user.getId())) {
+            playerCard.setCampaign(campaignOpt.get());
+        }
+        playerCard.setCampaignOnly(Boolean.TRUE);
+        PlayerCard saved = playerCardRepository.save(playerCard);
+        log.info("Saved campaign-only character for session {} and user {}", sessionId, user.getUsername());
+        return saved;
+    }
+
+    @Transactional
+    public Optional<PlayerCard> updateActivePlayerCardFromJson(User user, String sessionId, String playerCardJson) {
+        try {
+            Optional<Campaign> campaignOpt = campaignRepository.findBySessionId(sessionId);
+            if (campaignOpt.isEmpty()) return Optional.empty();
+            Campaign campaign = campaignOpt.get();
+            if (!campaign.getUser().getId().equals(user.getId())) return Optional.empty();
+            PlayerCard active = campaign.getActivePlayerCard();
+            if (active == null) return Optional.empty();
+
+            // Merge incoming JSON into existing entity
+            objectMapper.readerForUpdating(active).readValue(playerCardJson);
+            if (active.getCampaignOnly() == null) active.setCampaignOnly(Boolean.TRUE);
+            PlayerCard saved = playerCardRepository.save(active);
+            return Optional.of(saved);
+        } catch (Exception e) {
+            log.warn("Failed to update active player card from JSON for session {}", sessionId, e);
+            return Optional.empty();
+        }
     }
 }
 

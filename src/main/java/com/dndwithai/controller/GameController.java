@@ -9,6 +9,7 @@ import com.dndwithai.service.CampaignService;
 import com.dndwithai.service.TokenUsageService;
 import com.dndwithai.service.OnboardingService;
 import com.dndwithai.service.GameService;
+import com.dndwithai.repository.ChatMessageRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +28,7 @@ public class GameController {
     private final CampaignService campaignService;
     private final TokenUsageService tokenUsageService;
     private final OnboardingService onboardingService;
+    private final ChatMessageRepository chatMessageRepository;
     
     @PostMapping("/chat")
     public ResponseEntity<ChatMessage> chat(@RequestBody ChatRequest request, Authentication authentication) {
@@ -58,6 +60,8 @@ public class GameController {
         
         // Create campaign if it doesn't exist (first time entering session 0)
         ensureCampaignExists(sessionId, user);
+        // Ensure we have an active campaign-only player card when using a premade
+        tryEnsureActivePlayerCardForPremade(sessionId, user, request);
         
         // Validate campaign ownership
         if (!validateCampaignAccess(sessionId, user)) {
@@ -84,6 +88,98 @@ public class GameController {
         campaignService.markSessionZeroCompleted(sessionId);
         onboardingService.markOnboardingCompleted(sessionId);
         return ResponseEntity.ok(Map.of("success", true));
+    }
+    
+    @PostMapping("/set-active-character")
+    public ResponseEntity<?> setActiveCharacter(@RequestBody Map<String, Object> body, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        String sessionId = (String) body.get("sessionId");
+        Object playerCardIdObj = body.get("playerCardId");
+        
+        if (sessionId == null || playerCardIdObj == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Missing sessionId or playerCardId"));
+        }
+        
+        // Validate campaign ownership
+        if (!validateCampaignAccess(sessionId, user)) {
+            return ResponseEntity.status(403).build();
+        }
+        
+        try {
+            Long playerCardId = Long.parseLong(playerCardIdObj.toString());
+            Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+            
+            if (campaignOpt.isEmpty()) {
+                return ResponseEntity.status(404).body(Map.of("error", "Campaign not found"));
+            }
+            
+            Campaign campaign = campaignOpt.get();
+            campaignService.setActivePlayerCard(campaign.getId(), playerCardId, user);
+            log.info("Set active player card {} for campaign {} (session {})", playerCardId, campaign.getId(), sessionId);
+            
+            return ResponseEntity.ok(Map.of("success", true));
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid playerCardId"));
+        } catch (Exception e) {
+            log.error("Failed to set active character", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to set active character"));
+        }
+    }
+
+    // Tiny logging endpoint: persist display messages and optional player snapshot deltas each turn
+    @PostMapping("/log-turn")
+    public ResponseEntity<?> logTurn(@RequestBody Map<String, Object> body, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        String sessionId = (String) body.get("sessionId");
+        String userText = (String) body.get("userText");
+        String assistantText = (String) body.get("assistantText");
+        String playerCardJson = (String) body.get("playerCardJson");
+
+        if (sessionId == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Missing sessionId"));
+        }
+        if (!validateCampaignAccess(sessionId, user)) {
+            return ResponseEntity.status(403).build();
+        }
+
+        try {
+            // Update last played
+            Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+            if (campaignOpt.isPresent()) {
+                Campaign campaign = campaignOpt.get();
+                campaignService.updateLastPlayed(sessionId);
+                // Optional: update active player card snapshot if provided
+                if (playerCardJson != null && !playerCardJson.isBlank()) {
+                    onboardingService.updateActivePlayerCardFromJson(user, sessionId, playerCardJson);
+                }
+                // Persist display messages in order (user then assistant) if provided
+                int startIdx = 0;
+                try {
+                    startIdx = chatMessageRepository.findByCampaignOrderByMessageIndexAsc(campaign).size();
+                } catch (Exception ignore) {}
+                if (userText != null && !userText.isBlank()) {
+                    var u = new com.dndwithai.model.ChatMessageEntity();
+                    u.setRole("user");
+                    u.setContent(userText);
+                    u.setCampaign(campaign);
+                    u.setMessageIndex(startIdx);
+                    chatMessageRepository.save(u);
+                    startIdx++;
+                }
+                if (assistantText != null && !assistantText.isBlank()) {
+                    var a = new com.dndwithai.model.ChatMessageEntity();
+                    a.setRole("assistant");
+                    a.setContent(assistantText);
+                    a.setCampaign(campaign);
+                    a.setMessageIndex(startIdx);
+                    chatMessageRepository.save(a);
+                }
+            }
+            return ResponseEntity.ok(Map.of("success", true));
+        } catch (Exception e) {
+            log.error("Failed to log turn", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "log_failed"));
+        }
     }
     
     @PostMapping("/summarize")
@@ -185,6 +281,28 @@ public class GameController {
             }
         } catch (Exception e) {
             log.error("Failed to ensure campaign exists for session: {}", sessionId, e);
+        }
+    }
+
+    // If frontend provided a currentPlayerCard snapshot and no activePlayerCard is set,
+    // create a campaign-only PlayerCard entity and set it as active. This handles premades.
+    private void tryEnsureActivePlayerCardForPremade(String sessionId, User user, ChatRequest request) {
+        try {
+            Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+            if (campaignOpt.isEmpty()) return;
+            Campaign campaign = campaignOpt.get();
+            if (campaign.getActivePlayerCard() != null) return; // already set
+
+            String cardJson = request.getCurrentPlayerCard();
+            if (cardJson == null || cardJson.isBlank() || "{}".equals(cardJson.trim())) return;
+            // Create a campaign-only PlayerCard via service and set it active
+            com.dndwithai.model.game.PlayerCard saved = onboardingService.saveCampaignOnlyCharacter(user, sessionId, cardJson);
+            if (saved != null) {
+                campaignService.setActivePlayerCard(campaign.getId(), saved.getId(), user);
+                log.info("Created campaign-only player card {} and set active for campaign {}", saved.getId(), campaign.getId());
+            }
+        } catch (Exception e) {
+            log.warn("Failed to ensure active player card for premade", e);
         }
     }
 }

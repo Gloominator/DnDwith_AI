@@ -57,8 +57,12 @@ export class StartJourneyComponent implements OnInit {
   goBack(): void { this.viewState.set('saves'); }
 
   continueGame(game: SavedGame): void {
+    console.log('[StartJourney] Continuing game:', game.name, 'ID:', game.id);
     try { this.savedGames.touch(game.id); } catch {}
-    try { this.session.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, game.id); } catch {}
+    try { 
+      this.session.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, game.id);
+      console.log('[StartJourney] Set ACTIVE_SAVE_ID to:', game.id);
+    } catch {}
     void this.router.navigate([RouteNames.campaign]);
   }
 

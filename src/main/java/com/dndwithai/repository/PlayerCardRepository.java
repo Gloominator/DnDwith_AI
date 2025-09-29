@@ -2,6 +2,7 @@ package com.dndwithai.repository;
 
 import com.dndwithai.model.User;
 import com.dndwithai.model.game.PlayerCard;
+import com.dndwithai.model.Campaign;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -21,10 +22,10 @@ public interface PlayerCardRepository extends JpaRepository<PlayerCard, Long> {
 
     Optional<PlayerCard> findByUserIdAndName(Long userId, String name);
 
-    @Query("SELECT pc FROM PlayerCard pc WHERE pc.user.id = :userId ORDER BY pc.id DESC")
+    @Query("SELECT pc FROM PlayerCard pc WHERE pc.user.id = :userId AND (pc.campaignOnly = FALSE OR pc.campaignOnly IS NULL) ORDER BY pc.id DESC")
     List<PlayerCard> findByUserIdOrderByIdDesc(@Param("userId") Long userId);
 
-    @Query("SELECT pc FROM PlayerCard pc WHERE pc.user = :user ORDER BY pc.id DESC")
+    @Query("SELECT pc FROM PlayerCard pc WHERE pc.user = :user AND (pc.campaignOnly = FALSE OR pc.campaignOnly IS NULL) ORDER BY pc.id DESC")
     List<PlayerCard> findByUserOrderByIdDesc(@Param("user") User user);
 
     void deleteByUserAndId(User user, Long id);
@@ -34,4 +35,9 @@ public interface PlayerCardRepository extends JpaRepository<PlayerCard, Long> {
     boolean existsByUserAndName(User user, String name);
 
     boolean existsByUserIdAndName(Long userId, String name);
+
+    // Campaign-scoped helpers
+    List<PlayerCard> findByCampaignId(Long campaignId);
+
+    Optional<PlayerCard> findTopByCampaignAndCampaignOnlyTrueOrderByIdDesc(Campaign campaign);
 }
