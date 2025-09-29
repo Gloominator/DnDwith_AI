@@ -76,13 +76,13 @@ public class AIService {
 
     // ===== New: Two-agent flow helpers =====
     
-    private final CampaignService campaignService;
+    private final OnboardingService onboardingService;
 
     public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis) {
         try {
             String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences, synopsis);
             // Append Character Creation block while onboarding is NOT completed
-            if (!isOnboardingCompleted(sessionId)) {
+            if (!onboardingService.isOnboardingCompleted(sessionId)) {
                 systemPrompt = systemPrompt + "\n\n" + buildNewCampaignCreationBlock();
             }
             String userPrompt = buildNarrativeUserPrompt(messages, synopsis);
@@ -1137,17 +1137,4 @@ CONSTRAINTS (STRICT):
     }
 
     // Explicit cache is handled by provider adapters via LlmClient.ensureCachedContent
-    
-    private boolean isOnboardingCompleted(String sessionId) {
-        try {
-            Optional<Campaign> campaign = campaignService.getCampaignBySessionId(sessionId);
-            if (campaign.isPresent()) {
-                return Boolean.TRUE.equals(campaign.get().getOnboardingCompleted());
-            }
-            return false;
-        } catch (Exception e) {
-            log.warn("Failed to check onboarding status for session {}", sessionId, e);
-            return false;
-        }
-    }
 }

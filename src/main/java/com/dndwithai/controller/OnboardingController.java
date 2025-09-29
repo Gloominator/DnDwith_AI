@@ -35,8 +35,7 @@ public class OnboardingController {
         }
         
         Map<String, Object> out = new HashMap<>();
-        Optional<Campaign> campaign = campaignService.getCampaignBySessionId(sessionId);
-        boolean completed = campaign.isPresent() && Boolean.TRUE.equals(campaign.get().getOnboardingCompleted());
+        boolean completed = onboardingService.isOnboardingCompleted(sessionId);
         out.put("onboarding", completed);
         return out;
     }
@@ -96,7 +95,7 @@ public class OnboardingController {
                 }
                 onboardingService.saveCharacter(user, sessionId, characterName, json);
             }
-            campaignService.markOnboardingCompleted(sessionId);
+            onboardingService.markOnboardingCompleted(sessionId);
             return ResponseEntity.ok(Map.of("success", true));
         } catch (Exception e) {
             log.error("Commit failed", e);

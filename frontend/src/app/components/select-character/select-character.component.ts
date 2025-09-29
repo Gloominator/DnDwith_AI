@@ -8,7 +8,7 @@ import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerCardStateService } from '../../services/player-card-state.service';
 import { RouteNames } from '../../shared/const/route-names';
 
-type CharacterMeta = { sessionId: string; id: string; name: string; cls: string; lvl: number; updatedAt: string };
+type CharacterMeta = { id: string; name: string; cls: string; lvl: number; updatedAt: string };
 
 @Component({
   selector: 'app-select-character',
@@ -99,7 +99,7 @@ export class SelectCharacterComponent implements OnInit {
   onSelect(meta: CharacterMeta): void {
     this.selectedId.set(meta.id);
     console.log('[SelectCharacter] select player-made', meta);
-    this.chat.readCharacter(meta.sessionId, meta.id).subscribe({
+    this.chat.readCharacter(meta.id).subscribe({
       next: res => {
         try {
           const parsed = JSON.parse(res.playerCard || '{}');
@@ -147,10 +147,8 @@ export class SelectCharacterComponent implements OnInit {
       void this.router.navigate([RouteNames.sessionZeroQuiz]);
       return;
     }
-    const meta = (this.items() || []).find(m => m.id === id);
-    const sessionId = meta?.sessionId || (this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string);
     this.loading.set(true);
-    this.chat.readCharacter(sessionId, id).subscribe({
+    this.chat.readCharacter(id).subscribe({
       next: res => {
         try {
           const parsed = JSON.parse(res.playerCard || '{}');

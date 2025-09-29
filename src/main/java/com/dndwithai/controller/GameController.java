@@ -54,8 +54,13 @@ public class GameController {
         User user = (User) authentication.getPrincipal();
         log.info("Received Session 0 chat request from user: {}", user.getUsername());
         
+        String sessionId = request.getSessionId();
+        
+        // Create campaign if it doesn't exist (first time entering session 0)
+        ensureCampaignExists(sessionId, user);
+        
         // Validate campaign ownership
-        if (!validateCampaignAccess(request.getSessionId(), user)) {
+        if (!validateCampaignAccess(sessionId, user)) {
             return ResponseEntity.status(403).build();
         }
         
@@ -77,7 +82,7 @@ public class GameController {
         
         gameService.markSessionZeroCompleted(sessionId);
         campaignService.markSessionZeroCompleted(sessionId);
-        campaignService.markOnboardingCompleted(sessionId);
+        onboardingService.markOnboardingCompleted(sessionId);
         return ResponseEntity.ok(Map.of("success", true));
     }
     
@@ -155,5 +160,31 @@ public class GameController {
         }
         
         return campaign.get().getUser().getId().equals(user.getId());
+    }
+    
+    private void ensureCampaignExists(String sessionId, User user) {
+        if (sessionId == null || sessionId.isBlank()) {
+            log.warn("Cannot create campaign with null/blank sessionId");
+            return;
+        }
+        
+        try {
+            Optional<Campaign> existing = campaignService.getCampaignBySessionId(sessionId);
+            if (existing.isEmpty()) {
+                log.info("Creating new campaign for session: {} user: {}", sessionId, user.getUsername());
+                
+                Campaign campaign = new Campaign();
+                campaign.setSessionId(sessionId);
+                campaign.setName("Adventure - " + sessionId.substring(0, Math.min(8, sessionId.length())));
+                campaign.setDescription("Campaign created during session zero");
+                campaign.setSessionZeroCompleted(false);
+                campaign.setOnboardingCompleted(false);
+                
+                campaignService.createCampaign(user, campaign);
+                log.info("Campaign created successfully for session: {}", sessionId);
+            }
+        } catch (Exception e) {
+            log.error("Failed to ensure campaign exists for session: {}", sessionId, e);
+        }
     }
 }

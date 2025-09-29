@@ -21,8 +21,32 @@ public class OnboardingService {
     private final ObjectMapper objectMapper;
     private final PlayerCardRepository playerCardRepository;
     private final CampaignRepository campaignRepository;
+    private final CampaignService campaignService;
 
     public record CharacterMeta(String id, String name, String cls, int lvl, String updatedAt) {}
+
+    // ==== Onboarding tracking - DATABASE ONLY ====
+    
+    public boolean isOnboardingCompleted(String sessionId) {
+        try {
+            Optional<Campaign> campaign = campaignService.getCampaignBySessionId(sessionId);
+            return campaign.isPresent() && Boolean.TRUE.equals(campaign.get().getOnboardingCompleted());
+        } catch (Exception e) {
+            log.warn("Could not check campaign onboarding status for session {}", sessionId, e);
+            return false;
+        }
+    }
+
+    public void markOnboardingCompleted(String sessionId) {
+        try {
+            campaignService.markOnboardingCompleted(sessionId);
+            log.info("Marked onboarding completed for session: {}", sessionId);
+        } catch (Exception e) {
+            log.error("Failed to mark onboarding completed for session {}", sessionId, e);
+        }
+    }
+
+    // ==== Character persistence (for new character creation flow - uses database) ====
 
     @Transactional(readOnly = true)
     public List<CharacterMeta> listCharacters(User user) {
@@ -34,7 +58,7 @@ public class OnboardingService {
             String name = pc.getName() != null ? pc.getName() : "Unknown";
             String cls = pc.getPlayerClass() != null ? pc.getPlayerClass() : "";
             int lvl = pc.getLevel() != null ? pc.getLevel() : 0;
-            String updatedAt = java.time.Instant.now().toString(); // Can add timestamp to PlayerCard entity later
+            String updatedAt = java.time.Instant.now().toString();
             out.add(new CharacterMeta(id, name, cls, lvl, updatedAt));
         }
         
@@ -53,7 +77,7 @@ public class OnboardingService {
             
             PlayerCard pc = pcOpt.get();
             if (!pc.getUser().getId().equals(user.getId())) {
-                return Optional.empty(); // Not owned by this user
+                return Optional.empty();
             }
             
             String json = objectMapper.writeValueAsString(pc);
@@ -71,19 +95,14 @@ public class OnboardingService {
 
     @Transactional
     public void saveCharacter(User user, String sessionId, String name, String playerCardJson) throws Exception {
-        // Parse JSON to PlayerCard
         PlayerCard playerCard = objectMapper.readValue(playerCardJson, PlayerCard.class);
-        
-        // Set user
         playerCard.setUser(user);
         
-        // Find campaign by sessionId and link if exists
         Optional<Campaign> campaignOpt = campaignRepository.findBySessionId(sessionId);
         if (campaignOpt.isPresent() && campaignOpt.get().getUser().getId().equals(user.getId())) {
             playerCard.setCampaign(campaignOpt.get());
         }
         
-        // Save to database
         playerCardRepository.save(playerCard);
         log.info("Saved character '{}' for user {}", name, user.getUsername());
     }

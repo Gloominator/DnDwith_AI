@@ -39,7 +39,7 @@ export class SavedGamesService {
     try { if (id) this.session.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, id); } catch {}
   }
 
-  // Backend models for saves
+  // Backend models for saves (JWT auth handles user automatically)
   createOrUpdate(payload: {
     id: string;
     name: string;
@@ -52,30 +52,24 @@ export class SavedGamesService {
     adventureSummary?: any;
     messages?: ChatMessage[];
   }) {
-    const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
-    return this.http.post<any>(`${this.apiUrl}/saves/upsert`, payload, { params: { sessionId } });
+    return this.http.post<any>(`${this.apiUrl}/saves/upsert`, payload);
   }
 
   read(id: string) {
-    const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
-    return this.http.get<any>(`${this.apiUrl}/saves/read`, { params: { sessionId, id } });
+    return this.http.get<any>(`${this.apiUrl}/saves/read`, { params: { id } });
   }
 
   delete(id: string) {
-    const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
-    return this.http.delete<any>(`${this.apiUrl}/saves`, { params: { sessionId, id } });
+    return this.http.delete<any>(`${this.apiUrl}/saves`, { params: { id } });
   }
 
   exportAll() {
-    const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
-    return this.http.get(`${this.apiUrl}/saves/export`, { params: { sessionId }, responseType: 'text' });
+    return this.http.get(`${this.apiUrl}/saves/export`, { responseType: 'text' });
   }
 
   importAll(json: string) {
-    const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
     // Ensure correct Content-Type and body shape
     return this.http.post<any[]>(`${this.apiUrl}/saves/import`, json, {
-      params: { sessionId },
       headers: { 'Content-Type': 'application/json' }
     });
   }
@@ -88,25 +82,16 @@ export class SavedGamesService {
   }
 
   refresh(): void {
-    // Merge backend saves into local list for UI
-    try {
-      const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) as string;
-      this.http.get<any[]>(`${this.apiUrl}/saves`, { params: { sessionId } })
-        .pipe(catchError(() => of([] as any[])))
-        .subscribe(list => {
-        const merged = list && Array.isArray(list)
+    // Fetch campaigns from backend (JWT auth provides user context)
+    this.http.get<any[]>(`${this.apiUrl}/saves`)
+      .pipe(catchError(() => of([] as any[])))
+      .subscribe(list => {
+        const games = list && Array.isArray(list)
           ? list.map(s => ({ id: s.id, name: s.name, lastPlayed: s.lastPlayed as number }))
           : [];
-        // Seed legacy ones too for continuity
-        const legacy = this.getFromStorage();
-        const map = new Map<string, SavedGame>();
-        for (const g of [...legacy, ...merged]) { map.set(g.id, g); }
-        const finalList = Array.from(map.values()).sort((a, b) => b.lastPlayed - a.lastPlayed);
-        this.gamesState.set(finalList);
-        });
-    } catch {
-      this.gamesState.set(this.getFromStorage().sort((a, b) => b.lastPlayed - a.lastPlayed));
-    }
+        const sorted = games.sort((a, b) => b.lastPlayed - a.lastPlayed);
+        this.gamesState.set(sorted);
+      });
   }
 
   private getFromStorage(): SavedGame[] {
