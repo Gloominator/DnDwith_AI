@@ -1527,8 +1527,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
         // Persist current transcript into campaign history without erasing Session 0 history
         this.saveMessageToHistory(JSON.stringify(this.messages));
-        // Create a save when switching from Session 0 to game
-        this.createInitialSave();
+        // Do NOT create a new save here. Campaign is already created on /session0/chat
+        // and saving is handled by backend + autosave snapshot on turns.
         // Append a visible kickoff message and send a normal turn to the Narrative agent
         const kickoff = "Session 0 is complete. Let's start the game now. Please begin the opening scene.";
         this.pushMessage({ role: 'user', content: kickoff });
