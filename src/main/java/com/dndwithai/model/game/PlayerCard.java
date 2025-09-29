@@ -1,35 +1,74 @@
 package com.dndwithai.model.game;
 
+import com.dndwithai.model.Campaign;
+import com.dndwithai.model.User;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.util.List;
 import java.util.Map;
 
+@Entity
+@Table(name = "player_cards")
 @Data
 @NoArgsConstructor
 public class PlayerCard {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "campaign_id")
+    private Campaign campaign;
+
+    @Embedded
     private HP hp;
+
     private String hpLog;
     private Integer currency;
     private String currencyLog;
     private String chargesLog;
     private String name;
     private String race;
-    
-    @JsonProperty("class")  // 'class' is a Java keyword, so we need this annotation
+
+    @JsonProperty("class")
+    @Column(name = "player_class")
     private String playerClass;
-    
+
     private String background;
     private Integer level;
     private Integer exp;
     private String expLog;
-    private Object loot; // Can be List<InventoryItem> or String "SAME"
-    private Object spells; // Can be List<Spell> or String "SAME"
+
+    // Complex objects as JSON
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private List<InventoryItem> loot;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private List<Spell> spells;
+
+    @Embedded
     private Abilities abilities;
-    private Object skills; // Can be Skills or String "SAME"
-    // Manual defenses map: damageType -> kind ('neutral'|'vulnerable'|'resistant'|'immune')
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private Map<String, Skill> skills;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
     private Map<String, String> defensesManual;
+
+    @Column(name = "is_updated")
     private Boolean isUpdated;
 }
