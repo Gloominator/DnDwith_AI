@@ -22,8 +22,10 @@
         type="button"
         icon="pi pi-user"
         class="p-button-rounded p-button-text p-button-secondary profile-button"
-        (click)="toggleProfile()">
+        (click)="toggleProfile($event, userMenu)"
+        [label]="currentUsername">
       </button>
+      <p-menu #userMenu [model]="userMenuItems" [popup]="true"></p-menu>
     </div>
 
   </div>

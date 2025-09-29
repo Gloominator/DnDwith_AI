@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { RouteNames } from './shared/const/route-names';
+import { authGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -8,29 +9,39 @@ export const routes: Routes = [
     pathMatch: 'full'
   },
   {
+    path: 'login',
+    loadComponent: () => import('./components/login/login.component')
+      .then(m => m.LoginComponent)
+  },
+  {
     path: RouteNames.startJourney,
     loadComponent: () => import('./components/start-journey/start-journey.component')
-      .then(m => m.StartJourneyComponent)
+      .then(m => m.StartJourneyComponent),
+    canActivate: [authGuard]
   },
   {
     path: RouteNames.campaign,
     loadComponent: () => import('./components/dnd-chat/dnd-chat.component')
-      .then(m => m.DndChatComponent)
+      .then(m => m.DndChatComponent),
+    canActivate: [authGuard]
   },
   {
     path: RouteNames.sessionZeroQuiz,
     loadComponent: () => import('./components/session-zero-quiz/session-zero-quiz.component')
-      .then(m => m.SessionZeroQuizComponent)
+      .then(m => m.SessionZeroQuizComponent),
+    canActivate: [authGuard]
   },
   {
     path: RouteNames.sessionZeroChat,
     loadComponent: () => import('./components/dnd-chat/dnd-chat.component')
-      .then(m => m.DndChatComponent)
+      .then(m => m.DndChatComponent),
+    canActivate: [authGuard]
   },
   {
     path: RouteNames.selectCharacter,
     loadComponent: () => import('./components/select-character/select-character.component')
-      .then(m => m.SelectCharacterComponent)
+      .then(m => m.SelectCharacterComponent),
+    canActivate: [authGuard]
   },
   { path: '**', redirectTo: RouteNames.startJourney }
 ];

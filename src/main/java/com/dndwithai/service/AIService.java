@@ -1,12 +1,12 @@
 package com.dndwithai.service;
 
 import com.dndwithai.config.GeminiConfig;
+import com.dndwithai.model.Campaign;
 import com.dndwithai.model.ChatMessage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import com.dndwithai.service.llm.LlmRouter;
-import com.dndwithai.service.OnboardingService;
 import com.dndwithai.service.llm.LlmClient;
 import com.dndwithai.service.llm.LlmRequest;
 import com.dndwithai.service.llm.LlmResponse;
@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Slf4j
@@ -75,13 +76,13 @@ public class AIService {
 
     // ===== New: Two-agent flow helpers =====
     
-    private final OnboardingService onboardingService;
+    private final CampaignService campaignService;
 
     public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis) {
         try {
             String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences, synopsis);
             // Append Character Creation block while onboarding is NOT completed
-            if (!onboardingService.isOnboardingCompleted(sessionId)) {
+            if (!isOnboardingCompleted(sessionId)) {
                 systemPrompt = systemPrompt + "\n\n" + buildNewCampaignCreationBlock();
             }
             String userPrompt = buildNarrativeUserPrompt(messages, synopsis);
@@ -1136,4 +1137,17 @@ CONSTRAINTS (STRICT):
     }
 
     // Explicit cache is handled by provider adapters via LlmClient.ensureCachedContent
+    
+    private boolean isOnboardingCompleted(String sessionId) {
+        try {
+            Optional<Campaign> campaign = campaignService.getCampaignBySessionId(sessionId);
+            if (campaign.isPresent()) {
+                return Boolean.TRUE.equals(campaign.get().getOnboardingCompleted());
+            }
+            return false;
+        } catch (Exception e) {
+            log.warn("Failed to check onboarding status for session {}", sessionId, e);
+            return false;
+        }
+    }
 }

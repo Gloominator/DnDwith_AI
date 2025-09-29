@@ -1,25 +1,41 @@
-import { Component, signal, WritableSignal } from '@angular/core';
+import { Component, signal, WritableSignal, inject } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { CommonModule } from '@angular/common';
 import { StickyHeaderDirective } from '../../shared/directives/sticky-header.directive';
 import { Drawer } from 'primeng/drawer';
+import { Menu } from 'primeng/menu';
+import { MenuItem } from 'primeng/api';
 import { ChatService } from '../../api/chat.service';
+import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [CommonModule, ButtonModule, StickyHeaderDirective, Drawer ],
+  imports: [CommonModule, ButtonModule, StickyHeaderDirective, Drawer, Menu ],
   templateUrl: './app-header.component.html',
   styleUrls: ['./app-header.component.scss']
 })
 export class AppHeaderComponent {
+  private chatService = inject(ChatService);
+  private authService = inject(AuthService);
+
   isSidebarVisible: boolean = false;
   activeSection: WritableSignal<string> = signal('HOME');
   usageOpen: boolean = false;
   usage = signal<{ tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; narrative?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }, editor?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }, summary?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; } } | null>(null);
   meta = signal<{ ttlSeconds: number; inputUsdPerMillion: number; outputUsdPerMillion: number; explicitCacheIngestUsdPerMillion: number; explicitCacheStorageUsdPerMillionPerHour: number; } | null>(null);
 
-  constructor(private chatService: ChatService) {}
+  userMenuItems: MenuItem[] = [
+    {
+      label: 'Logout',
+      icon: 'pi pi-sign-out',
+      command: () => this.logout()
+    }
+  ];
+
+  get currentUsername(): string {
+    return this.authService.getCurrentUser()?.username || 'User';
+  }
 
   toggleMenu(): void {
     this.isSidebarVisible = !this.isSidebarVisible;
@@ -30,8 +46,12 @@ export class AppHeaderComponent {
     $event.preventDefault();
   }
 
-  toggleProfile() {
-    // Implement profile actions here if needed
+  toggleProfile(event: Event, menu: Menu) {
+    menu.toggle(event);
+  }
+
+  logout(): void {
+    this.authService.logout();
   }
 
   toggleUsagePanel() {
