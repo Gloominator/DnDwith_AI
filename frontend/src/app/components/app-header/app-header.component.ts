@@ -7,6 +7,8 @@ import { Menu } from 'primeng/menu';
 import { MenuItem } from 'primeng/api';
 import { ChatService } from '../../api/chat.service';
 import { AuthService } from '../../services/auth.service';
+import { Router } from '@angular/router';
+import { RouteNames } from '../../shared/const/route-names';
 
 @Component({
   selector: 'app-header',
@@ -18,6 +20,7 @@ import { AuthService } from '../../services/auth.service';
 export class AppHeaderComponent {
   private chatService = inject(ChatService);
   private authService = inject(AuthService);
+  private router = inject(Router);
 
   isSidebarVisible: boolean = false;
   activeSection: WritableSignal<string> = signal('HOME');
@@ -113,5 +116,19 @@ export class AppHeaderComponent {
 
   totalCost(): number {
     return this.inputCost() + this.outputCost() + this.explicitCacheCost() + this.explicitCacheStorageCost();
+  }
+
+  showBackToMainMenu(): boolean {
+    try {
+      return this.router.url.includes('/' + RouteNames.campaign);
+    } catch {
+      return false;
+    }
+  }
+
+  goBackToMainMenu(): void {
+    try {
+      void this.router.navigate([RouteNames.startJourney]);
+    } catch {}
   }
 }

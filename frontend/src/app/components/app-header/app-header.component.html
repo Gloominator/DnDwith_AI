@@ -10,6 +10,14 @@
 
     <div class="header-right">
       <button
+        *ngIf="showBackToMainMenu()"
+        pButton
+        type="button"
+        label="Back to main menu"
+        class="p-button-text p-button-secondary back-button"
+        (click)="goBackToMainMenu()">
+      </button>
+      <button
         pButton
         type="button"
         icon="pi pi-chart-bar"
