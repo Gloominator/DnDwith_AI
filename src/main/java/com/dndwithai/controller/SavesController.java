@@ -4,6 +4,10 @@ import com.dndwithai.model.Campaign;
 import com.dndwithai.model.ChatMessageEntity;
 import com.dndwithai.model.User;
 import com.dndwithai.model.save.SaveData;
+import com.dndwithai.model.game.PlayerCard;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import com.dndwithai.service.CampaignService;
 import com.dndwithai.repository.CampaignRepository;
 import com.dndwithai.repository.PlayerCardRepository;
@@ -64,7 +68,7 @@ public class SavesController {
                 return ResponseEntity.status(403).build();
             }
             
-            // Fallback: if active player card is not set, but a campaign-only card exists, set the latest as active
+            // Fallback: if active player card is not set, try to recover one and set it as active
             if (campaign.getActivePlayerCard() == null) {
                 try {
                     var pcs = playerCardRepository.findTopByCampaignAndCampaignOnlyTrueOrderByIdDesc(campaign);
@@ -74,13 +78,68 @@ public class SavesController {
                         log.info("[SaveData] Fallback: set latest campaign-only player card {} as active for campaign {}", pcs.get().getId(), campaign.getId());
                     } else {
                         log.warn("[SaveData] No campaign-only player card found for campaign {}", campaign.getId());
+                        // Try any player card linked to this campaign
+                        var anyCards = playerCardRepository.findByCampaignId(campaign.getId());
+                        if (anyCards != null && !anyCards.isEmpty()) {
+                            // Pick the highest id (most recent)
+                            var candidate = anyCards.stream().max(java.util.Comparator.comparingLong(pc -> pc.getId())).orElse(null);
+                            if (candidate != null) {
+                                campaign.setActivePlayerCard(candidate);
+                                campaignService.updateCampaign(campaign);
+                                log.info("[SaveData] Fallback-2: set latest player card {} as active for campaign {}", candidate.getId(), campaign.getId());
+                            }
+                        } else {
+                            log.warn("[SaveData] No player cards at all for campaign {}", campaign.getId());
+                        }
                     }
                 } catch (Exception e) {
                     log.warn("[SaveData] Fallback failed to set active player card for campaign {}", campaign.getId(), e);
                 }
             }
 
-            return ResponseEntity.ok(convertCampaignToSaveData(campaign));
+            if (campaign.getActivePlayerCard() != null) {
+                try {
+                    log.info("[SaveData] Active player card for campaign {}: id={}, name={}",
+                            campaign.getId(),
+                            campaign.getActivePlayerCard().getId(),
+                            campaign.getActivePlayerCard().getName());
+                } catch (Exception e) {
+                    log.warn("[SaveData] Could not log active player card details for campaign {}", campaign.getId(), e);
+                }
+            } else {
+                log.warn("[SaveData] Campaign {} has no active player card before conversion", campaign.getId());
+            }
+
+            // First conversion attempt
+            SaveData result = convertCampaignToSaveData(campaign);
+            if (result.getPlayerCardJson() == null) {
+                log.warn("[SaveData] playerCardJson is NULL after first conversion for campaign {}. Inspecting repository for candidates...", campaign.getId());
+                try {
+                    var all = playerCardRepository.findByCampaignId(campaign.getId());
+                    log.info("[SaveData] Campaign {} has {} player cards in DB", campaign.getId(), all == null ? 0 : all.size());
+                    if (all != null && !all.isEmpty()) {
+                        var ids = all.stream().map(pc -> pc.getId().toString()).collect(java.util.stream.Collectors.joining(","));
+                        log.info("[SaveData] Player card IDs for campaign {} => [{}]", campaign.getId(), ids);
+                        // Choose the most recent (max id)
+                        var candidate = all.stream().max(java.util.Comparator.comparingLong(pc -> pc.getId())).orElse(null);
+                        if (candidate != null) {
+                            campaign.setActivePlayerCard(candidate);
+                            campaignService.updateCampaign(campaign);
+                            log.info("[SaveData] Repair: set active player card to id={} name='{}' for campaign {}", candidate.getId(), candidate.getName(), campaign.getId());
+                            // Convert again
+                            result = convertCampaignToSaveData(campaign);
+                            if (result.getPlayerCardJson() == null) {
+                                log.warn("[SaveData] playerCardJson is STILL NULL after repair for campaign {}", campaign.getId());
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("[SaveData] Exception while repairing player card for campaign {}", campaign.getId(), e);
+                }
+            }
+
+            // Final return
+            return ResponseEntity.ok(result);
         } catch (NumberFormatException e) {
             return ResponseEntity.badRequest().build();
         }
@@ -211,14 +270,18 @@ public class SavesController {
         // Get active player card if exists
         if (campaign.getActivePlayerCard() != null) {
             try {
-                String playerCardJson = objectMapper.writeValueAsString(campaign.getActivePlayerCard());
-                data.setPlayerCardJson(playerCardJson);
-                log.info("[SaveData] Campaign {} has activePlayerCard: {} (length: {})", 
-                    campaign.getId(), 
-                    campaign.getActivePlayerCard().getName(),
-                    playerCardJson.length());
+                String playerCardJson = serializePlayerCardSnapshot(campaign.getActivePlayerCard());
+                if (playerCardJson != null && !playerCardJson.isBlank()) {
+                    data.setPlayerCardJson(playerCardJson);
+                    log.info("[SaveData] Campaign {} has activePlayerCard: {} (length: {})",
+                            campaign.getId(),
+                            campaign.getActivePlayerCard().getName(),
+                            playerCardJson.length());
+                } else {
+                    log.warn("[SaveData] Player card snapshot for campaign {} serialized to empty/null", campaign.getId());
+                }
             } catch (Exception e) {
-                log.warn("Failed to serialize player card", e);
+                log.warn("[SaveData] Failed to serialize player card snapshot for campaign {}", campaign.getId(), e);
             }
         } else {
             log.warn("[SaveData] Campaign {} has NO activePlayerCard set!", campaign.getId());
@@ -246,6 +309,66 @@ public class SavesController {
         if (data.getAdventureSummary() != null) campaign.setAdventureSummary(data.getAdventureSummary());
         
         // Note: playerCardJson and messages are handled separately through other services
+    }
+
+    /**
+     * Serialize a player card into a safe JSON snapshot for the save data.
+     * Removes back-references to avoid infinite recursion and lazy proxy issues.
+     */
+    private String serializePlayerCardSnapshot(PlayerCard card) {
+        try {
+            PlayerCardSnapshot s = new PlayerCardSnapshot();
+            s.id = card.getId();
+            s.hp = card.getHp();
+            s.hpLog = card.getHpLog();
+            s.currency = card.getCurrency();
+            s.currencyLog = card.getCurrencyLog();
+            s.chargesLog = card.getChargesLog();
+            s.name = card.getName();
+            s.race = card.getRace();
+            s.playerClass = card.getPlayerClass();
+            s.background = card.getBackground();
+            s.level = card.getLevel();
+            s.exp = card.getExp();
+            s.expLog = card.getExpLog();
+            s.loot = card.getLoot();
+            s.spells = card.getSpells();
+            s.abilities = card.getAbilities();
+            s.skills = card.getSkills();
+            s.defensesManual = card.getDefensesManual();
+            s.isUpdated = card.getIsUpdated();
+            s.campaignOnly = card.getCampaignOnly();
+            return objectMapper.writeValueAsString(s);
+        } catch (Exception e) {
+            log.warn("[SaveData] serializePlayerCardSnapshot failed", e);
+            return null;
+        }
+    }
+
+    // Minimal snapshot DTO to avoid cyclic references (no user/campaign fields)
+    @JsonAutoDetect(fieldVisibility = Visibility.ANY)
+    private static class PlayerCardSnapshot {
+        private Long id;
+        private com.dndwithai.model.game.HP hp;
+        private String hpLog;
+        private Integer currency;
+        private String currencyLog;
+        private String chargesLog;
+        private String name;
+        private String race;
+        @JsonProperty("class")
+        private String playerClass;
+        private String background;
+        private Integer level;
+        private Integer exp;
+        private String expLog;
+        private java.util.List<com.dndwithai.model.game.InventoryItem> loot;
+        private java.util.List<com.dndwithai.model.game.Spell> spells;
+        private com.dndwithai.model.game.Abilities abilities;
+        private java.util.Map<String, com.dndwithai.model.game.Skill> skills;
+        private java.util.Map<String, String> defensesManual;
+        private Boolean isUpdated;
+        private Boolean campaignOnly;
     }
 }
 
