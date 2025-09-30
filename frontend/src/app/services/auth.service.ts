@@ -1,6 +1,6 @@
 import { Injectable, inject, signal, WritableSignal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, BehaviorSubject, throwError } from 'rxjs';
+import { Observable, BehaviorSubject, throwError, of } from 'rxjs';
 import { tap, catchError, map } from 'rxjs/operators';
 import { environment } from '../../environment/environment';
 import { Router } from '@angular/router';
@@ -38,9 +38,12 @@ export class AuthService {
   private isAuthenticatedSignal: WritableSignal<boolean> = signal(this.hasValidToken());
 
   constructor() {
-    // Check token validity on init
-    if (this.getAccessToken() && !this.isTokenValid(this.getAccessToken()!)) {
-      this.logout();
+    // Attempt silent refresh on init if access token is invalid but a refresh token exists
+    const token = this.getAccessToken();
+    if (token && !this.isTokenValid(token) && this.getRefreshToken()) {
+      try {
+        this.refreshToken().subscribe({ next: () => {}, error: () => {} });
+      } catch {}
     }
   }
 
@@ -70,6 +73,22 @@ export class AuthService {
           return throwError(() => error);
         })
       );
+  }
+
+  // Ensures a valid access token is available, attempting a silent refresh if needed
+  ensureValidAccessToken(): Observable<boolean> {
+    const token = this.getAccessToken();
+    if (token && this.isTokenValid(token)) {
+      return of(true);
+    }
+    const refresh = this.getRefreshToken();
+    if (refresh) {
+      return this.refreshToken().pipe(
+        map(() => true),
+        catchError(() => of(false))
+      );
+    }
+    return of(false);
   }
 
   logout(): void {
