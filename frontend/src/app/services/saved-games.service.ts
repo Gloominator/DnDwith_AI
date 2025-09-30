@@ -5,7 +5,8 @@ import { SessionStorageService } from './session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 import { ChatMessage } from '../api/chat.service';
 import { of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, tap } from 'rxjs/operators';
+import { AuthService } from './auth.service';
 
 export interface SavedGame {
   id: string;
@@ -18,6 +19,7 @@ export class SavedGamesService {
   private http = inject(HttpClient);
   private apiUrl = environment.apiUrl;
   private session = inject(SessionStorageService);
+  private auth = inject(AuthService);
 
   private readonly STORAGE_KEY = 'SAVED_GAMES'; // legacy localseed for first run
   private readonly gamesState: WritableSignal<SavedGame[]> = signal<SavedGame[]>([]);
@@ -26,6 +28,35 @@ export class SavedGamesService {
   constructor() {
     this.seedIfEmpty();
     this.refresh();
+
+    // Refresh when auth state becomes authenticated (immediately after login)
+    try {
+      this.auth.currentUser$.subscribe(user => {
+        if (user) {
+          this.refresh();
+        } else {
+          // On logout, clear list for safety
+          this.gamesState.set([]);
+        }
+      });
+    } catch {}
+
+    // Lightweight realtime updates: focus/visibility/storage
+    try {
+      if (typeof window !== 'undefined') {
+        window.addEventListener('focus', () => this.refresh());
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            this.refresh();
+          }
+        });
+        window.addEventListener('storage', (ev: StorageEvent) => {
+          if (ev.key === 'SAVES_DIRTY' && ev.newValue && ev.newValue !== ev.oldValue) {
+            this.refresh();
+          }
+        });
+      }
+    } catch {}
   }
 
   list$() { return this.gamesState.asReadonly(); }
@@ -52,7 +83,12 @@ export class SavedGamesService {
     adventureSummary?: any;
     messages?: ChatMessage[];
   }) {
-    return this.http.post<any>(`${this.apiUrl}/saves/upsert`, payload);
+    return this.http.post<any>(`${this.apiUrl}/saves/upsert`, payload).pipe(
+      tap(() => {
+        this.broadcastSavesChanged();
+        this.refresh();
+      })
+    );
   }
 
   read(id: string) {
@@ -60,7 +96,12 @@ export class SavedGamesService {
   }
 
   delete(id: string) {
-    return this.http.delete<any>(`${this.apiUrl}/saves`, { params: { id } });
+    return this.http.delete<any>(`${this.apiUrl}/saves`, { params: { id } }).pipe(
+      tap(() => {
+        this.broadcastSavesChanged();
+        this.refresh();
+      })
+    );
   }
 
   exportAll() {
@@ -71,7 +112,12 @@ export class SavedGamesService {
     // Ensure correct Content-Type and body shape
     return this.http.post<any[]>(`${this.apiUrl}/saves/import`, json, {
       headers: { 'Content-Type': 'application/json' }
-    });
+    }).pipe(
+      tap(() => {
+        this.broadcastSavesChanged();
+        this.refresh();
+      })
+    );
   }
 
   touch(id: string): void {
@@ -92,6 +138,14 @@ export class SavedGamesService {
         const sorted = games.sort((a, b) => b.lastPlayed - a.lastPlayed);
         this.gamesState.set(sorted);
       });
+  }
+
+  private broadcastSavesChanged(): void {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('SAVES_DIRTY', Date.now().toString());
+      }
+    } catch {}
   }
 
   private getFromStorage(): SavedGame[] {

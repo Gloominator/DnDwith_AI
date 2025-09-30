@@ -52,6 +52,9 @@ export class StartJourneyComponent implements OnInit {
         this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, sessionId);
       }
     } catch {}
+
+    // Refresh list when landing on this screen
+    try { this.savedGames.refresh(); } catch {}
   }
   goToNew(): void { this.viewState.set('new'); }
   goBack(): void { this.viewState.set('saves'); }
