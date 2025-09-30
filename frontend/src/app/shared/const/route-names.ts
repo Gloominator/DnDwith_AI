@@ -3,5 +3,6 @@ export enum RouteNames {
   startJourney = 'start-journey',
   selectCharacter = 'select-character',
   sessionZeroQuiz = 'session-zero/quiz',
-  sessionZeroChat = 'session-zero/chat'
+  sessionZeroChat = 'session-zero/chat',
+  errorLogs = 'error-logs'
 }

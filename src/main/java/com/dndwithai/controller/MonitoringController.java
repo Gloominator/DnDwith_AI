@@ -1,6 +1,7 @@
 package com.dndwithai.controller;
 
 import com.dndwithai.model.ErrorLog;
+import com.dndwithai.model.dto.ErrorLogRow;
 import com.dndwithai.model.User;
 import com.dndwithai.repository.UserRepository;
 import com.dndwithai.service.ErrorLogService;
@@ -15,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/internal-monitoring-xyz123")
@@ -30,6 +32,16 @@ public class MonitoringController {
         log.info("Admin access: retrieving {} recent errors", limit);
         List<ErrorLog> errors = errorLogService.getRecentErrors(limit);
         return ResponseEntity.ok(errors);
+    }
+
+    @GetMapping("/errors/rows")
+    public ResponseEntity<List<ErrorLogRow>> getRecentErrorRows(@RequestParam(defaultValue = "50") int limit) {
+        log.info("Admin access: retrieving {} recent error rows", limit);
+        List<ErrorLog> errors = errorLogService.getRecentErrors(limit);
+        List<ErrorLogRow> rows = errors.stream()
+            .map(ErrorLogRow::fromEntity)
+            .collect(Collectors.toList());
+        return ResponseEntity.ok(rows);
     }
 
     @GetMapping("/errors/{id}")

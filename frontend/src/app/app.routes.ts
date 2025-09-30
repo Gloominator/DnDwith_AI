@@ -43,5 +43,11 @@ export const routes: Routes = [
       .then(m => m.SelectCharacterComponent),
     canActivate: [authGuard]
   },
+  {
+    path: RouteNames.errorLogs,
+    loadComponent: () => import('./components/error-logs/error-logs.component')
+      .then(m => m.ErrorLogsComponent),
+    canActivate: [authGuard]
+  },
   { path: '**', redirectTo: RouteNames.startJourney }
 ];
