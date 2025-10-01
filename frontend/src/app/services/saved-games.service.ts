@@ -12,6 +12,8 @@ export interface SavedGame {
   id: string;
   name: string;
   lastPlayed: number;
+  adventureSlug?: string;
+  sessionId?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -138,7 +140,7 @@ export class SavedGamesService {
       .subscribe(list => {
         console.debug('[Saves] Refresh success; count=', Array.isArray(list) ? list.length : 0);
         const games = list && Array.isArray(list)
-          ? list.map(s => ({ id: s.id, name: s.name, lastPlayed: s.lastPlayed as number }))
+          ? list.map(s => ({ id: s.id, name: s.name, lastPlayed: s.lastPlayed as number, adventureSlug: s.adventureSlug, sessionId: s.sessionId }))
           : [];
         const sorted = games.sort((a, b) => b.lastPlayed - a.lastPlayed);
         this.gamesState.set(sorted);

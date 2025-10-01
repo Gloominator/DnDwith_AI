@@ -1663,6 +1663,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         } else {
           console.warn('[Restore] Save has no sessionId!');
         }
+        // Persist adventure slug for future saves
+        if (typeof save?.adventureSlug === 'string' && save.adventureSlug.trim()) {
+          this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, save.adventureSlug.trim());
+          console.log('[Restore] Set ADVENTURE_SLUG to:', save.adventureSlug);
+        }
         
         // Restore messages
         const msgs = Array.isArray(save?.messages) ? save.messages : [];
