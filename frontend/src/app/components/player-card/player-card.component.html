@@ -132,24 +132,26 @@
       <p-divider />
 
       <div class="attributes-grid">
-        <ng-container *ngFor="let ability of (abilities() | keyvalue); trackBy: trackByAbilityKey">
+        <ng-container *ngFor="let ab of savingThrowKeys">
           <div class="attribute-card">
-            <span class="attribute-name">{{ ability.key | attrName | uppercase }}</span>
+            <span class="attribute-name">{{ abilitiesMap[ab] | uppercase }}</span>
 
             <button
               class="stat-button"
               type="button"
-              [disabled]="!ability.value"
-              (click)="rollAbilityCheck(ability.key)"
-              (contextmenu)="callModeDialog(ability.key, $event)"
-              [appValueChangeRipple]="abilityDisplayValue(ability.key)">
-              {{ abilityDisplayValue(ability.key) }}
+
+              [disabled]="!abilities()?.[ab]"
+              (click)="rollAbilityCheck(ab)"
+              (contextmenu)="callModeDialog(ab, $event)"
+              [appValueChangeRipple]="abilities()?.[ab]">
+              {{ abilities()?.[ab] }}
+
             </button>
 
             <span
               class="bonus-oval"
-              [ngClass]="{'bonus-oval-disabled': !ability.value}"
-            >{{ (equipmentBonuses()?.statsBonuses?.[ability.key] | statBonus)}}</span>
+              [ngClass]="{'bonus-oval-disabled': !abilities()?.[ab]}"
+            >{{ (equipmentBonuses()?.statsBonuses?.[ab] | statBonus)}}</span>
           </div>
         </ng-container>
       </div>
@@ -210,11 +212,6 @@
                       [appValueChangeRipple]="abilities()?.[ab]">
                       {{ savingThrowModifier(ab) >= 0 ? '+' : '' }}{{ savingThrowModifier(ab) }}
                     </button>
-
-                    <span
-                      class="bonus-oval"
-                      [ngClass]="{'bonus-oval-disabled': !abilities()?.[ab]}"
-                    >{{ (0 | statBonus)}}</span>
                   </div>
                 </ng-container>
               </div>

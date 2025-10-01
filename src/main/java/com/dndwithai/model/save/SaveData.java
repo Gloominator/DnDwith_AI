@@ -10,7 +10,8 @@ import java.util.List;
 
 @Data
 public class SaveData {
-    private String id;                // chatId / saveId (UUID)
+    private String id;                // campaign ID (database ID)
+    private String sessionId;         // frontend session identifier
     private String name;              // display name (e.g., "Wizard of Oz — Tin Woodman — 2025-09-19")
     private String adventureSlug;     // e.g., "Wizard of Oz"
     private long createdAt;           // epoch millis

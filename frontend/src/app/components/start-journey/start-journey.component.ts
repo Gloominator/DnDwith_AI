@@ -43,6 +43,24 @@ export class StartJourneyComponent implements OnInit {
   showingSaves(): boolean { return this.viewState() === 'saves'; }
   showingNew(): boolean { return this.viewState() === 'new'; }
 
+  // Saved list display helpers
+  private premadeBySlug(slug?: string | null): { slug: string; title?: string; blurb: string } | null {
+    if (!slug) return null;
+    const s = this.premades.find(p => (p.slug || '').toLowerCase() === String(slug).toLowerCase());
+    return s || null;
+  }
+
+  adventureTitle(g: SavedGame): string {
+    const pm = this.premadeBySlug((g as any).adventureSlug);
+    // Prefer explicit title from premade; fallback to slug; then legacy name
+    return (pm?.title || (g as any).adventureSlug || g.name || 'Adventure').toString();
+  }
+
+  adventureBlurb(g: SavedGame): string {
+    const pm = this.premadeBySlug((g as any).adventureSlug);
+    return pm?.blurb || '';
+  }
+
   ngOnInit(): void {
     // Ensure a session id exists on the start screen to avoid backend calls with sessionId=null
     try {
@@ -52,13 +70,18 @@ export class StartJourneyComponent implements OnInit {
         this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, sessionId);
       }
     } catch {}
+
+    // Refresh list when landing on this screen
+    try { this.savedGames.refresh(); } catch {}
   }
   goToNew(): void { this.viewState.set('new'); }
   goBack(): void { this.viewState.set('saves'); }
 
   continueGame(game: SavedGame): void {
     try { this.savedGames.touch(game.id); } catch {}
-    try { this.session.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, game.id); } catch {}
+    try { 
+      this.session.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, game.id);
+    } catch {}
     void this.router.navigate([RouteNames.campaign]);
   }
 

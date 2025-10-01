@@ -1,15 +1,20 @@
 package com.dndwithai.controller;
 
+import com.dndwithai.model.Campaign;
+import com.dndwithai.model.User;
+import com.dndwithai.service.CampaignService;
 import com.dndwithai.service.OnboardingService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @RestController
 @RequiredArgsConstructor
@@ -17,25 +22,42 @@ import java.util.Map;
 public class OnboardingController {
 
     private final OnboardingService onboardingService;
+    private final CampaignService campaignService;
     private final ObjectMapper objectMapper;
 
     @GetMapping("/onboarding")
-    public Map<String, Object> getOnboarding(@RequestParam String sessionId) {
+    public Map<String, Object> getOnboarding(@RequestParam String sessionId, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        
+        // Validate campaign ownership
+        if (!validateCampaignAccess(sessionId, user)) {
+            return Map.of("onboarding", false, "error", "Unauthorized");
+        }
+        
         Map<String, Object> out = new HashMap<>();
-        out.put("onboarding", onboardingService.isOnboardingCompleted(sessionId));
+        boolean completed = onboardingService.isOnboardingCompleted(sessionId);
+        out.put("onboarding", completed);
         return out;
     }
 
     @PostMapping("/onboarding/commit")
-    public ResponseEntity<?> commit(@RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> commit(@RequestBody Map<String, Object> body, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
         String sessionId = (String) body.get("sessionId");
         String characterName = (String) body.get("characterName");
         Boolean overwrite = (Boolean) body.getOrDefault("overwrite", Boolean.FALSE);
         Boolean skipSave = (Boolean) body.getOrDefault("skipSave", Boolean.FALSE);
         Object playerCard = body.get("playerCard");
+        
         if (sessionId == null || characterName == null || playerCard == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Missing required fields"));
         }
+        
+        // Validate campaign ownership
+        if (!validateCampaignAccess(sessionId, user)) {
+            return ResponseEntity.status(403).body(Map.of("error", "Unauthorized"));
+        }
+        
         try {
             String json = objectMapper.writeValueAsString(playerCard);
             // Minimal gate: required fields
@@ -68,10 +90,21 @@ public class OnboardingController {
             }
 
             if (!Boolean.TRUE.equals(skipSave)) {
-                if (!overwrite && onboardingService.characterExists(sessionId, characterName)) {
+                if (!overwrite && onboardingService.characterExists(user, characterName)) {
                     return ResponseEntity.status(409).body(Map.of("reason", "name_exists"));
                 }
-                onboardingService.saveCharacter(sessionId, characterName, json);
+                com.dndwithai.model.game.PlayerCard savedCard = onboardingService.saveCharacter(user, sessionId, characterName, json);
+                
+                // Set as active player card for this campaign
+                Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+                if (campaignOpt.isPresent() && savedCard != null) {
+                    try {
+                        campaignService.setActivePlayerCard(campaignOpt.get().getId(), savedCard.getId(), user);
+                        log.info("Set active player card {} for campaign {}", savedCard.getId(), campaignOpt.get().getId());
+                    } catch (Exception e) {
+                        log.warn("Failed to set active player card", e);
+                    }
+                }
             }
             onboardingService.markOnboardingCompleted(sessionId);
             return ResponseEntity.ok(Map.of("success", true));
@@ -82,22 +115,39 @@ public class OnboardingController {
     }
 
     @GetMapping("/characters")
-    public Map<String, Object> list(@RequestParam String sessionId) {
-        List<OnboardingService.CharacterMeta> list = onboardingService.listCharacters(sessionId);
+    public Map<String, Object> list(Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        List<OnboardingService.CharacterMeta> list = onboardingService.listCharacters(user);
         return Map.of("items", list);
     }
 
     @GetMapping("/characters/all")
-    public Map<String, Object> listAll() {
-        List<OnboardingService.GlobalCharacterMeta> list = onboardingService.listAllCharacters();
+    public Map<String, Object> listAll(Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        List<OnboardingService.CharacterMeta> list = onboardingService.listCharacters(user);
         return Map.of("items", list);
     }
 
     @GetMapping("/characters/read")
-    public ResponseEntity<?> read(@RequestParam String sessionId, @RequestParam String id) {
-        return onboardingService.readCharacter(sessionId, id)
-            .<ResponseEntity<?>>map(json -> ResponseEntity.ok(Map.of("id", id, "sessionId", sessionId, "playerCard", json)))
+    public ResponseEntity<?> read(@RequestParam String id, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return onboardingService.readCharacter(user, id)
+            .<ResponseEntity<?>>map(json -> ResponseEntity.ok(Map.of("id", id, "playerCard", json)))
             .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+    
+    private boolean validateCampaignAccess(String sessionId, User user) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return false;
+        }
+        
+        Optional<Campaign> campaign = campaignService.getCampaignBySessionId(sessionId);
+        if (campaign.isEmpty()) {
+            // Campaign doesn't exist yet - allow for new campaign creation
+            return true;
+        }
+        
+        return campaign.get().getUser().getId().equals(user.getId());
     }
 }
 

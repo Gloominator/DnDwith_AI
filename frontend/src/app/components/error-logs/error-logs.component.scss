@@ -1,0 +1,27 @@
+.logs-container {
+  padding: 16px;
+}
+
+.status {
+  margin: 8px 0;
+  &.error { color: #b00020; }
+}
+
+.logs-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.logs-table th,
+.logs-table td {
+  text-align: left;
+  border-bottom: 1px solid #e0e0e0;
+  padding: 8px;
+  vertical-align: top;
+}
+
+.wrap {
+  white-space: pre-wrap;
+}
+
+
