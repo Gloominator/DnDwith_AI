@@ -372,7 +372,6 @@ export class PlayerCardComponent implements OnInit {
 
       if (!pc) { return; }
       const lootLen = Array.isArray(pc?.loot) ? pc.loot.length : 0;
-      console.log('[PlayerCard] input playerCard changed', { lootLen });
       this.updateHeroForm(pc);
     });
   }
@@ -439,7 +438,6 @@ export class PlayerCardComponent implements OnInit {
     this.rollBus.onSkillRequested
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ key, mode }) => {
-        console.log('[PlayerCard] onSkillRequested', { key, mode });
         try {
           this.rollSkillCheckFromBus(key, mode);
         } catch (e) {
@@ -449,22 +447,18 @@ export class PlayerCardComponent implements OnInit {
     this.rollBus.onAbilityRequested
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ key, mode }) => {
-        console.log('[PlayerCard] onAbilityRequested', { key, mode });
         try {
-          console.log('[PlayerCard] rolling ability from bus', { ability: key, mode });
           this.rollAbilityCheck(key, mode);
         } catch {}
       });
     this.rollBus.onSavingThrowRequested
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ key, mode }) => {
-        console.log('[PlayerCard] onSavingThrowRequested', { key, mode });
         try { this.rollSavingThrow(key as any, mode); } catch {}
       });
     this.rollBus.onInitiativeRequested
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ mode }) => {
-        console.log('[PlayerCard] onInitiativeRequested', { mode });
         try { this.rollInitiative(mode); } catch {}
       });
   }
@@ -1359,7 +1353,6 @@ export class PlayerCardComponent implements OnInit {
   }
 
   handleItemAdded(newItem: InventoryItem): void {
-    console.log('[PlayerCard] handleItemAdded', { id: (newItem as any)?.item_id_suggestion || (newItem as any)?.id_suggestion, name: (newItem as any)?.name });
     this.playerCardStateService.addItemToInventory(newItem);
   }
 

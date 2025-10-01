@@ -764,7 +764,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         initCount++;
       }
       if (this.debug && initCount > 0) {
-        try { console.log('[Chat Tokens] Added initiative tokens:', initCount); } catch {}
+        try {  } catch {}
       }
     }
 
@@ -1568,13 +1568,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const now = Date.now();
     const slug = this.currentAdventureSlug();
     const snap = this.snapshotState();
-    this.saves.createOrUpdate({ id, name, adventureSlug: slug, createdAt: now, lastPlayed: now, ...snap }).subscribe(saved => {
+      this.saves.createOrUpdate({ id, name, adventureSlug: slug, createdAt: now, lastPlayed: now, ...snap }).subscribe(saved => {
       try {
         const newId = (saved && (saved as any).id) ? String((saved as any).id) : '';
         if (newId) {
           this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, newId);
           this.saves.setActiveSaveId(newId);
-          console.log('[InitialSave] Created campaign with id:', newId, 'slug:', slug);
         } else {
           console.warn('[InitialSave] Server returned no id for created campaign');
         }
@@ -1595,10 +1594,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         const list = this.saves.list();
         const match = Array.isArray(list) ? list.find((g: any) => (g?.sessionId || '') === sessionId) : null;
         if (match && match.id) {
-          console.log('[Autosave] Resolved active save id by session:', { sessionId, id: match.id });
+          
           this.saves.setActiveSaveId(match.id);
         } else {
-          console.log('[Autosave] No active save id yet; will retry later. Session:', sessionId);
+          
         }
       } catch {}
       return; // retry on next turn or event
@@ -1689,40 +1688,39 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private tryRestoreActiveSave(): void {
     const id = this.saves.activeSaveId();
-    console.log('[Restore] Attempting to restore save with ID:', id);
+    
     if (!id) return;
     this.saves.read(id).subscribe(save => {
-      console.log('[Restore] Received save data:', save);
-      console.log('[Restore] sessionId:', save?.sessionId);
-      console.log('[Restore] playerCardJson present?', !!save?.playerCardJson);
-      console.log('[Restore] playerCardJson length:', save?.playerCardJson?.length);
-      console.log('[Restore] messages count:', save?.messages?.length);
+      
+      
+      
+      
+      
       try {
         // Set the sessionId from the save so subsequent API calls work
         if (save?.sessionId) {
           this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, save.sessionId);
-          console.log('[Restore] Set SESSION_ID to:', save.sessionId);
+          
         } else {
           console.warn('[Restore] Save has no sessionId!');
         }
         // Persist adventure slug for future saves
         if (typeof save?.adventureSlug === 'string' && save.adventureSlug.trim()) {
           this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, save.adventureSlug.trim());
-          console.log('[Restore] Set ADVENTURE_SLUG to:', save.adventureSlug);
+          
         }
         
         // Restore messages
         const msgs = Array.isArray(save?.messages) ? save.messages : [];
         this.messages = msgs.map((m: any) => ({ role: m.role, content: m.content }));
         this.saveMessageToHistory(JSON.stringify(this.messages));
-        console.log('[Restore] Restored', this.messages.length, 'messages');
+        
         // Restore snapshots
         if (typeof save?.playerCardJson === 'string' && save.playerCardJson.length > 0) {
           try { 
             const parsed = JSON.parse(save.playerCardJson);
-            console.log('[Restore] Parsed player card:', parsed.name, 'level', parsed.level);
             this.playerCardStateService.updatePlayerCard(parsed);
-            console.log('[Restore] Player card updated successfully');
+            
           } catch (e) {
             console.error('[Restore] Failed to parse player card:', e);
           }

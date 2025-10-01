@@ -95,7 +95,6 @@ export class PlayerCardStateService {
     if (storedCard) {
       try {
         const parsedCard = JSON.parse(storedCard);
-        console.log('[State] loadFromSession: parsed HERO from session', { lootLen: Array.isArray(parsedCard?.loot) ? parsedCard.loot.length : 'n/a' });
         // One-time, idempotent spell normalization to new model
         if (parsedCard && Array.isArray(parsedCard.spells)) {
           parsedCard.spells = parsedCard.spells.map((s: any) => {
@@ -156,23 +155,16 @@ export class PlayerCardStateService {
       try {
         const parsed = JSON.parse(storedSummary);
         this.campaignSummaryState.set(parsed);
-        console.log('[Summary Debug] Loaded existing summary from storage:', {
-          adventureHistoryLength: parsed.adventureHistory?.length || 0,
-          keyRelationshipsLength: parsed.keyRelationships?.length || 0
-        });
       } catch (error) {
         console.error('[Summary Debug] Failed to load summary from storage:', error);
       }
     } else {
-      console.log('[Summary Debug] No existing summary found in storage');
+      
     }
   }
 
   updateCampaignSummary(updatedSummery: AdventureSummary): void {
-    console.log('[Summary Debug] Updating campaign summary:', {
-      adventureHistoryLength: updatedSummery.adventureHistory?.length || 0,
-      keyRelationshipsLength: updatedSummery.keyRelationships?.length || 0
-    });
+    
     this.campaignSummaryState.set(updatedSummery);
     // Persist entire summary object (v2-friendly), fallback to strings if needed
     try {
@@ -191,24 +183,20 @@ export class PlayerCardStateService {
     try {
       const parsed = JSON.parse(newSummary);
       const summary = parsed?.summary ?? parsed?.summery;
-      console.log('[Summary Debug] Parsed summary from API:', {
-        adventureHistoryLength: summary?.adventureHistory?.length || 0,
-        keyRelationshipsLength: summary?.keyRelationships?.length || 0
-      });
+      
 
       // Store whole object to preserve units and indices if present
       this.campaignSummaryState.set(summary as AdventureSummary);
       this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMARY, JSON.stringify(summary));
       try { sessionStorage.removeItem('SUMMERY'); } catch {}
-      console.log('[Summary Debug] Summary saved to session storage');
+      
     } catch (error) {
       console.error('[Summary Debug] Failed to parse and save summary:', error, 'Raw response:', newSummary);
     }
   }
 
   updatePlayerCard(updatedCard: PlayerCard): void {
-    const lootLen = Array.isArray(updatedCard?.loot) ? updatedCard.loot.length : 0;
-    console.log('[State] updatePlayerCard', { lootLen, name: (updatedCard as any)?.name, ts: Date.now() });
+    
     this.playerCardState.set(updatedCard);
     this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(updatedCard));
     try { this.refreshServerMechanics(updatedCard.level, (updatedCard as any).abilities || {}); } catch {}
@@ -261,14 +249,7 @@ export class PlayerCardStateService {
       if (!this.isItemIdMatch(it, itemId)) return it;
       const equippedNow = (it as any)?.equipped !== false; // default true
       const next = !equippedNow;
-      console.log('[State] toggleEquip', {
-        itemId,
-        name: (it as any).name,
-        type: (it as any).type,
-        fromEquipped: equippedNow,
-        toEquipped: next,
-        now
-      });
+      
       if (equippedNow) {
         return { ...it, equipped: false, equippedAt: undefined };
       } else {
@@ -289,13 +270,6 @@ export class PlayerCardStateService {
       if (currentId !== spellId) return spell;
       const current = (spell as any).armorAsMainEquipped;
       const next = (current === false) ? true : false; // flip; default/true -> false, false -> true
-      console.log('[State] toggleSpellArmorEquipped', {
-        spellId: currentId,
-        name: (spell as any).name,
-        from: current,
-        to: next,
-        now
-      });
       return next
         ? ({ ...spell, armorAsMainEquipped: next, armorAsMainEquippedAt: now } as any)
         : ({ ...spell, armorAsMainEquipped: next, armorAsMainEquippedAt: undefined } as any);
@@ -308,7 +282,7 @@ export class PlayerCardStateService {
     if (currentCard) {
       const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
       const updatedLoot = [...currentLoot, newItem];
-      console.log('[State] addItemToInventory', { before: currentLoot.length, after: updatedLoot.length, id: (newItem as any)?.item_id_suggestion || (newItem as any)?.id_suggestion, name: (newItem as any)?.name });
+      
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
     }
   }
@@ -324,7 +298,7 @@ export class PlayerCardStateService {
         const currentItemId = (item as any).item_id_suggestion || (item as any).id_suggestion;
         return currentItemId === updatedItemId ? updatedItem : item;
       });
-      console.log('[State] updateItemInInventory', { id: updatedItemId, before: currentLoot.length, after: updatedLoot.length });
+      
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
     }
   }
@@ -334,7 +308,7 @@ export class PlayerCardStateService {
     if (currentCard) {
       const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
       const updatedLoot = currentLoot.filter(item => ((item as any).item_id_suggestion || (item as any).id_suggestion) !== itemId);
-      console.log('[State] removeItemFromInventory', { id: itemId, before: currentLoot.length, after: updatedLoot.length });
+      
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
     }
   }
