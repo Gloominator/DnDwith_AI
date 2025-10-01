@@ -1,18 +1,23 @@
 package com.dndwithai.service;
 
+import com.dndwithai.model.Campaign;
 import com.dndwithai.model.ChatMessage;
+import com.dndwithai.model.ChatMessageEntity;
 import com.dndwithai.model.request.ChatRequest;
 import com.dndwithai.model.save.SaveData;
 import com.dndwithai.model.game.AdventureSummary;
 import com.dndwithai.model.game.AdventureUnit;
+import com.dndwithai.repository.ChatMessageRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,13 +33,15 @@ public class GameService {
     private final AIService aiService;
     private final ObjectMapper objectMapper;
     private final ResponseSanitizer responseSanitizer;
-    private final SavesService savesService;
+    private final CampaignService campaignService;
+    private final ChatMessageRepository chatMessageRepository;
     private static final int MAX_PREFERENCES_LEN = 60_000; // shared cap per tab
     private static final int MAX_SYNOPSIS_LEN = 60_000; // shared cap per tab
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
     private final Map<String, String> synopsisCache = new ConcurrentHashMap<>();
     private final Map<String, Boolean> sessionZeroCompleted = new ConcurrentHashMap<>();
     
+    @Transactional
     public String processGameChat(ChatRequest request) {
         try {
             String sessionId = request.getSessionId();
@@ -45,10 +52,18 @@ public class GameService {
             if (Boolean.TRUE.equals(request.getPreferencesUpdated())) {
                 String incoming = request.getPreferences() == null ? "" : request.getPreferences();
                 String normalized = normalizePreferences(incoming);
+                log.info("[Chat] sessionId={}, prefsUpdated=true, incomingLen={}, normalizedLen={}",
+                        sessionId, incoming == null ? "null" : incoming.length(), normalized.length());
                 if (normalized.isEmpty()) {
                     preferencesCache.remove(sessionId);
                 } else {
                     preferencesCache.put(sessionId, normalized);
+                }
+                // Persist to campaign immediately to avoid losing edits between saves
+                try {
+                    campaignService.updatePreferences(sessionId, normalized);
+                } catch (Exception e) {
+                    log.warn("[Chat] Failed to persist preferences for session {}", sessionId, e);
                 }
             }
 
@@ -56,48 +71,56 @@ public class GameService {
             if (Boolean.TRUE.equals(request.getSynopsisUpdated())) {
                 String incoming = request.getSynopsis() == null ? "" : request.getSynopsis();
                 String normalized = normalizeSynopsis(incoming);
+                log.info("[Chat] sessionId={}, synopsisUpdated=true, incomingLen={}, normalizedLen={}",
+                        sessionId, incoming == null ? "null" : incoming.length(), normalized.length());
                 if (normalized.isEmpty()) {
                     synopsisCache.remove(sessionId);
                 } else {
                     synopsisCache.put(sessionId, normalized);
                 }
+                // Persist to campaign immediately to avoid losing synopsis between saves
+                try {
+                    campaignService.updateSynopsis(sessionId, normalized);
+                } catch (Exception e) {
+                    log.warn("[Chat] Failed to persist synopsis for session {}", sessionId, e);
+                }
             }
 
             String cachedPreferences = preferencesCache.get(sessionId);
             String cachedSynopsis = synopsisCache.get(sessionId);
+            log.info("[Chat] sessionId={}, cachedPrefLen={}, cachedSynopsisLen={}",
+                    sessionId,
+                    cachedPreferences == null ? "null" : cachedPreferences.length(),
+                    cachedSynopsis == null ? "null" : cachedSynopsis.length());
             
 
             // Fallback hydration on first turn after restore/import: if caches are empty and
-            // this request did not include updates, hydrate from the latest save for this session
+            // this request did not include updates, hydrate from the campaign
             boolean noPrefsInReq = !Boolean.TRUE.equals(request.getPreferencesUpdated());
             boolean noSynopsisInReq = !Boolean.TRUE.equals(request.getSynopsisUpdated());
             if ((cachedPreferences == null || cachedPreferences.isBlank() || cachedSynopsis == null || cachedSynopsis.isBlank())
                     && (noPrefsInReq || noSynopsisInReq)) {
                 try {
-                    var saves = savesService.list(sessionId);
-                    if (saves != null && !saves.isEmpty()) {
-                        String latestId = saves.get(0).getId();
-                        var latestOpt = savesService.read(sessionId, latestId);
-                        if (latestOpt.isPresent()) {
-                            SaveData latest = latestOpt.get();
-                            if ((cachedPreferences == null || cachedPreferences.isBlank()) && noPrefsInReq) {
-                                String fromSave = latest.getPreferences();
-                                if (fromSave != null && !fromSave.isBlank()) {
-                                    String normalized = normalizePreferences(fromSave);
-                                    if (!normalized.isBlank()) {
-                                        preferencesCache.put(sessionId, normalized);
-                                        cachedPreferences = normalized;
-                                    }
+                    Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+                    if (campaignOpt.isPresent()) {
+                        Campaign campaign = campaignOpt.get();
+                        if ((cachedPreferences == null || cachedPreferences.isBlank()) && noPrefsInReq) {
+                            String fromCampaign = campaign.getPreferences();
+                            if (fromCampaign != null && !fromCampaign.isBlank()) {
+                                String normalized = normalizePreferences(fromCampaign);
+                                if (!normalized.isBlank()) {
+                                    preferencesCache.put(sessionId, normalized);
+                                    cachedPreferences = normalized;
                                 }
                             }
-                            if ((cachedSynopsis == null || cachedSynopsis.isBlank()) && noSynopsisInReq) {
-                                String fromSave = latest.getSynopsis();
-                                if (fromSave != null && !fromSave.isBlank()) {
-                                    String normalized = normalizeSynopsis(fromSave);
-                                    if (!normalized.isBlank()) {
-                                        synopsisCache.put(sessionId, normalized);
-                                        cachedSynopsis = normalized;
-                                    }
+                        }
+                        if ((cachedSynopsis == null || cachedSynopsis.isBlank()) && noSynopsisInReq) {
+                            String fromCampaign = campaign.getSynopsis();
+                            if (fromCampaign != null && !fromCampaign.isBlank()) {
+                                String normalized = normalizeSynopsis(fromCampaign);
+                                if (!normalized.isBlank()) {
+                                    synopsisCache.put(sessionId, normalized);
+                                    cachedSynopsis = normalized;
                                 }
                             }
                         }
@@ -294,21 +317,20 @@ public class GameService {
             // If no messages, return fallback minimal object
             if (messages == null) messages = java.util.Collections.emptyList();
 
-            // Try to load the most recent save for this session to maintain units
+            // Try to load the campaign for this session to maintain units
             AdventureSummary updated;
-            SaveData saveToUpdate = null;
+            Campaign campaignToUpdate = null;
             try {
-                var saves = savesService.list(sessionId);
-                if (saves != null && !saves.isEmpty()) {
-                    String latestId = saves.get(0).getId();
-                    saveToUpdate = savesService.read(sessionId, latestId).orElse(null);
+                Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+                if (campaignOpt.isPresent()) {
+                    campaignToUpdate = campaignOpt.get();
                 }
             } catch (Exception e) {
                 
             }
 
-            if (saveToUpdate == null) {
-                // Fallback to old behavior (stateless summarize) if no save exists
+            if (campaignToUpdate == null) {
+                // Fallback to old behavior (stateless summarize) if no campaign exists
                 
             String aiResponse = aiService.callSummarizeAI(sessionId, messages);
                 String fixed = attemptJsonFix(aiResponse);
@@ -318,7 +340,7 @@ public class GameService {
             }
 
             // Ensure summary object
-            AdventureSummary current = saveToUpdate.getAdventureSummary();
+            AdventureSummary current = campaignToUpdate.getAdventureSummary();
             if (current == null) current = AdventureSummary.createEmptyV2();
             if (current.getVersion() == null) current.setVersion(2);
             if (current.getHistoryUnits() == null) current.setHistoryUnits(new java.util.ArrayList<>());
@@ -395,10 +417,10 @@ public class GameService {
                 updated = aggregateAndCap(current);
             }
 
-            // Persist back to the latest save
-            saveToUpdate.setAdventureSummary(updated);
+            // Persist back to the campaign
+            campaignToUpdate.setAdventureSummary(updated);
             try {
-                savesService.createOrUpdate(sessionId, saveToUpdate);
+                campaignService.updateCampaign(campaignToUpdate);
             } catch (Exception e) {
                 
             }
@@ -1066,4 +1088,12 @@ public class GameService {
         dumpSanitizedResponse(sessionId, isSessionZero ? "session0" : kind, json);
         return json;
     }
+    
+    // NOTE: Chat message persistence is disabled for now
+    // The frontend manages chat history in sessionStorage
+    // Messages sent to backend include full player card JSON as context (mega-prompts)
+    // These are NOT user-displayable messages and should NOT be persisted
+    // TODO: Implement proper chat message persistence that separates:
+    //   1. Display messages (user's actual chat text)
+    //   2. AI context messages (includes player card JSON, history, etc.)
 }

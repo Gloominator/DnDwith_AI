@@ -1,62 +1,391 @@
 package com.dndwithai.controller;
 
+import com.dndwithai.model.Campaign;
+import com.dndwithai.model.ChatMessageEntity;
+import com.dndwithai.model.User;
 import com.dndwithai.model.save.SaveData;
-import com.dndwithai.service.SavesService;
+import com.dndwithai.model.game.PlayerCard;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
+import com.dndwithai.service.CampaignService;
+import com.dndwithai.repository.CampaignRepository;
+import com.dndwithai.repository.PlayerCardRepository;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @RestController
 @RequiredArgsConstructor
 @Slf4j
 public class SavesController {
 
-    private final SavesService savesService;
+    private final CampaignService campaignService;
+    private final CampaignRepository campaignRepository;
+    private final ObjectMapper objectMapper;
+    private final PlayerCardRepository playerCardRepository;
 
     @GetMapping("/saves")
-    public List<SaveData> list(@RequestParam String sessionId) {
-        return savesService.list(sessionId);
+    @Transactional(readOnly = true)
+    public List<SaveData> list(Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        log.info("Listing campaigns for user: {}", user.getUsername());
+        
+        List<Campaign> campaigns = campaignService.getUserCampaigns(user);
+        return campaigns.stream()
+                .map(this::convertCampaignToSaveData)
+                .collect(Collectors.toList());
     }
 
     @GetMapping("/saves/read")
-    public ResponseEntity<SaveData> read(@RequestParam String sessionId, @RequestParam String id) {
-        Optional<SaveData> data = savesService.read(sessionId, id);
-        return data.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+    @Transactional(readOnly = true)
+    public ResponseEntity<SaveData> read(Authentication authentication, @RequestParam String id) {
+        User user = (User) authentication.getPrincipal();
+        log.info("Reading campaign {} for user: {}", id, user.getUsername());
+        
+        try {
+            Long campaignId = Long.parseLong(id);
+            Optional<Campaign> campaignOpt = campaignService.getCampaignById(campaignId);
+            
+            if (campaignOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            
+            Campaign campaign = campaignOpt.get();
+            if (!campaign.getUser().getId().equals(user.getId())) {
+                return ResponseEntity.status(403).build();
+            }
+            
+            // Fallback: if active player card is not set, try to recover one and set it as active
+            if (campaign.getActivePlayerCard() == null) {
+                try {
+                    var pcs = playerCardRepository.findTopByCampaignAndCampaignOnlyTrueOrderByIdDesc(campaign);
+                    if (pcs.isPresent()) {
+                        campaign.setActivePlayerCard(pcs.get());
+                        campaignService.updateCampaign(campaign);
+                        log.info("[SaveData] Fallback: set latest campaign-only player card {} as active for campaign {}", pcs.get().getId(), campaign.getId());
+                    } else {
+                        log.warn("[SaveData] No campaign-only player card found for campaign {}", campaign.getId());
+                        // Try any player card linked to this campaign
+                        var anyCards = playerCardRepository.findByCampaignId(campaign.getId());
+                        if (anyCards != null && !anyCards.isEmpty()) {
+                            // Pick the highest id (most recent)
+                            var candidate = anyCards.stream().max(java.util.Comparator.comparingLong(pc -> pc.getId())).orElse(null);
+                            if (candidate != null) {
+                                campaign.setActivePlayerCard(candidate);
+                                campaignService.updateCampaign(campaign);
+                                log.info("[SaveData] Fallback-2: set latest player card {} as active for campaign {}", candidate.getId(), campaign.getId());
+                            }
+                        } else {
+                            log.warn("[SaveData] No player cards at all for campaign {}", campaign.getId());
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("[SaveData] Fallback failed to set active player card for campaign {}", campaign.getId(), e);
+                }
+            }
+
+            if (campaign.getActivePlayerCard() != null) {
+                try {
+                    log.info("[SaveData] Active player card for campaign {}: id={}, name={}",
+                            campaign.getId(),
+                            campaign.getActivePlayerCard().getId(),
+                            campaign.getActivePlayerCard().getName());
+                } catch (Exception e) {
+                    log.warn("[SaveData] Could not log active player card details for campaign {}", campaign.getId(), e);
+                }
+            } else {
+                log.warn("[SaveData] Campaign {} has no active player card before conversion", campaign.getId());
+            }
+
+            // First conversion attempt
+            SaveData result = convertCampaignToSaveData(campaign);
+            if (result.getPlayerCardJson() == null) {
+                log.warn("[SaveData] playerCardJson is NULL after first conversion for campaign {}. Inspecting repository for candidates...", campaign.getId());
+                try {
+                    var all = playerCardRepository.findByCampaignId(campaign.getId());
+                    log.info("[SaveData] Campaign {} has {} player cards in DB", campaign.getId(), all == null ? 0 : all.size());
+                    if (all != null && !all.isEmpty()) {
+                        var ids = all.stream().map(pc -> pc.getId().toString()).collect(java.util.stream.Collectors.joining(","));
+                        log.info("[SaveData] Player card IDs for campaign {} => [{}]", campaign.getId(), ids);
+                        // Choose the most recent (max id)
+                        var candidate = all.stream().max(java.util.Comparator.comparingLong(pc -> pc.getId())).orElse(null);
+                        if (candidate != null) {
+                            campaign.setActivePlayerCard(candidate);
+                            campaignService.updateCampaign(campaign);
+                            log.info("[SaveData] Repair: set active player card to id={} name='{}' for campaign {}", candidate.getId(), candidate.getName(), campaign.getId());
+                            // Convert again
+                            result = convertCampaignToSaveData(campaign);
+                            if (result.getPlayerCardJson() == null) {
+                                log.warn("[SaveData] playerCardJson is STILL NULL after repair for campaign {}", campaign.getId());
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("[SaveData] Exception while repairing player card for campaign {}", campaign.getId(), e);
+                }
+            }
+
+            // Final return
+            return ResponseEntity.ok(result);
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().build();
+        }
     }
 
     @PostMapping("/saves/upsert")
-    public ResponseEntity<SaveData> upsert(@RequestParam String sessionId, @RequestBody SaveData payload) {
+    public ResponseEntity<SaveData> upsert(Authentication authentication, @RequestBody SaveData payload) {
+        User user = (User) authentication.getPrincipal();
+        log.info("Upserting campaign '{}' for user: {}", payload.getName(), user.getUsername());
+        // Debug lengths of incoming text fields
         try {
-            SaveData saved = savesService.createOrUpdate(sessionId, payload);
-            return ResponseEntity.ok(saved);
+            String prefsLen = payload.getPreferences() == null ? "null" : String.valueOf(payload.getPreferences().length());
+            String synopsisLen = payload.getSynopsis() == null ? "null" : String.valueOf(payload.getSynopsis().length());
+            log.info("[Upsert] Incoming payload id={}, slug='{}', prefsLen={}, synopsisLen={}", payload.getId(), payload.getAdventureSlug(), prefsLen, synopsisLen);
         } catch (Exception e) {
+            log.warn("[Upsert] Failed to log incoming payload field lengths", e);
+        }
+        
+        try {
+            Campaign campaign;
+            if (payload.getId() != null && !payload.getId().isBlank()) {
+                // Update existing
+                try {
+                    Long campaignId = Long.parseLong(payload.getId());
+                    Optional<Campaign> existing = campaignService.getCampaignById(campaignId);
+                    if (existing.isPresent() && existing.get().getUser().getId().equals(user.getId())) {
+                        campaign = existing.get();
+                        updateCampaignFromSaveData(campaign, payload);
+                    } else {
+                        return ResponseEntity.status(403).build();
+                    }
+                } catch (NumberFormatException e) {
+                    return ResponseEntity.badRequest().build();
+                }
+            } else {
+                // Create new
+                campaign = new Campaign();
+                campaign.setSessionId(UUID.randomUUID().toString());
+                updateCampaignFromSaveData(campaign, payload);
+                campaign = campaignService.createCampaign(user, campaign);
+            }
+            
+            // After updates, log campaign field lengths before persisting
+            try {
+                String prefsLen = campaign.getPreferences() == null ? "null" : String.valueOf(campaign.getPreferences().length());
+                String synopsisLen = campaign.getSynopsis() == null ? "null" : String.valueOf(campaign.getSynopsis().length());
+                log.info("[Upsert] Before save campaign id={}, prefsLen={}, synopsisLen={}", campaign.getId(), prefsLen, synopsisLen);
+            } catch (Exception e) {
+                log.warn("[Upsert] Failed to log campaign field lengths before save", e);
+            }
+
+            campaign = campaignService.updateCampaign(campaign);
+            return ResponseEntity.ok(convertCampaignToSaveData(campaign));
+        } catch (Exception e) {
+            log.error("Failed to upsert campaign", e);
             return ResponseEntity.badRequest().build();
         }
     }
 
     @DeleteMapping("/saves")
-    public ResponseEntity<?> delete(@RequestParam String sessionId, @RequestParam String id) {
-        boolean ok = savesService.delete(sessionId, id);
-        return ok ? ResponseEntity.ok(Map.of("success", true)) : ResponseEntity.internalServerError().body(Map.of("success", false));
+    public ResponseEntity<?> delete(Authentication authentication, @RequestParam String id) {
+        User user = (User) authentication.getPrincipal();
+        log.info("Deleting campaign {} for user: {}", id, user.getUsername());
+        
+        try {
+            Long campaignId = Long.parseLong(id);
+            Optional<Campaign> campaign = campaignService.getCampaignById(campaignId);
+            
+            if (campaign.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            
+            if (!campaign.get().getUser().getId().equals(user.getId())) {
+                return ResponseEntity.status(403).build();
+            }
+            
+            campaignService.deleteCampaign(campaignId);
+            return ResponseEntity.ok(Map.of("success", true));
+        } catch (Exception e) {
+            log.error("Failed to delete campaign", e);
+            return ResponseEntity.internalServerError().body(Map.of("success", false));
+        }
     }
 
     @GetMapping("/saves/export")
-    public ResponseEntity<String> exportAll(@RequestParam String sessionId) {
-        return ResponseEntity.ok(savesService.exportAll(sessionId));
+    @Transactional(readOnly = true)
+    public ResponseEntity<String> exportAll(Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        log.info("Exporting all campaigns for user: {}", user.getUsername());
+        
+        try {
+            List<Campaign> campaigns = campaignService.getUserCampaigns(user);
+            List<SaveData> saveDataList = campaigns.stream()
+                    .map(this::convertCampaignToSaveData)
+                    .collect(Collectors.toList());
+            String json = objectMapper.writeValueAsString(saveDataList);
+            return ResponseEntity.ok(json);
+        } catch (Exception e) {
+            log.error("Failed to export campaigns", e);
+            return ResponseEntity.ok("[]");
+        }
     }
 
     @PostMapping("/saves/import")
-    public ResponseEntity<List<SaveData>> importAll(@RequestParam String sessionId, @RequestBody String json) {
+    public ResponseEntity<List<SaveData>> importAll(Authentication authentication, @RequestBody String json) {
+        User user = (User) authentication.getPrincipal();
+        log.info("Importing campaigns for user: {}", user.getUsername());
+        
         try {
-            return ResponseEntity.ok(savesService.importAll(sessionId, json));
+            List<SaveData> incoming = objectMapper.readValue(
+                json == null ? "[]" : json, 
+                new TypeReference<List<SaveData>>(){}
+            );
+            
+            for (SaveData saveData : incoming) {
+                Campaign campaign = new Campaign();
+                campaign.setSessionId(UUID.randomUUID().toString());
+                updateCampaignFromSaveData(campaign, saveData);
+                campaignService.createCampaign(user, campaign);
+            }
+            
+            List<Campaign> allCampaigns = campaignService.getUserCampaigns(user);
+            List<SaveData> result = allCampaigns.stream()
+                    .map(this::convertCampaignToSaveData)
+                    .collect(Collectors.toList());
+            return ResponseEntity.ok(result);
         } catch (Exception e) {
+            log.error("Failed to import campaigns", e);
             return ResponseEntity.badRequest().body(List.of());
         }
+    }
+
+    private SaveData convertCampaignToSaveData(Campaign campaign) {
+        SaveData data = new SaveData();
+        data.setId(campaign.getId().toString());
+        data.setSessionId(campaign.getSessionId());  // Include sessionId for frontend
+        data.setName(campaign.getName());
+        data.setAdventureSlug(campaign.getAdventureSlug());
+        data.setCreatedAt(campaign.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
+        data.setLastPlayed(campaign.getLastPlayed().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
+        data.setPreferences(campaign.getPreferences());
+        data.setSynopsis(campaign.getSynopsis());
+        data.setAdventureSummary(campaign.getAdventureSummary());
+        
+        // Get active player card if exists
+        if (campaign.getActivePlayerCard() != null) {
+            try {
+                String playerCardJson = serializePlayerCardSnapshot(campaign.getActivePlayerCard());
+                if (playerCardJson != null && !playerCardJson.isBlank()) {
+                    data.setPlayerCardJson(playerCardJson);
+                    log.info("[SaveData] Campaign {} has activePlayerCard: {} (length: {})",
+                            campaign.getId(),
+                            campaign.getActivePlayerCard().getName(),
+                            playerCardJson.length());
+                } else {
+                    log.warn("[SaveData] Player card snapshot for campaign {} serialized to empty/null", campaign.getId());
+                }
+            } catch (Exception e) {
+                log.warn("[SaveData] Failed to serialize player card snapshot for campaign {}", campaign.getId(), e);
+            }
+        } else {
+            log.warn("[SaveData] Campaign {} has NO activePlayerCard set!", campaign.getId());
+        }
+        
+        // Get chat messages if exists (NOTE: These are database messages, not the display messages)
+        if (campaign.getChatMessages() != null && !campaign.getChatMessages().isEmpty()) {
+            log.info("[SaveData] Campaign {} has {} chat messages in database", campaign.getId(), campaign.getChatMessages().size());
+            List<com.dndwithai.model.ChatMessage> messages = campaign.getChatMessages().stream()
+                    .map(msg -> new com.dndwithai.model.ChatMessage(msg.getRole(), msg.getContent()))
+                    .collect(Collectors.toList());
+            data.setMessages(messages);
+        } else {
+            log.info("[SaveData] Campaign {} has NO chat messages in database", campaign.getId());
+        }
+        
+        return data;
+    }
+
+    private void updateCampaignFromSaveData(Campaign campaign, SaveData data) {
+        if (data.getName() != null) campaign.setName(data.getName());
+        if (data.getAdventureSlug() != null) campaign.setAdventureSlug(data.getAdventureSlug());
+        if (data.getPreferences() != null) campaign.setPreferences(data.getPreferences());
+        if (data.getSynopsis() != null) campaign.setSynopsis(data.getSynopsis());
+        if (data.getAdventureSummary() != null) campaign.setAdventureSummary(data.getAdventureSummary());
+        
+        // Note: playerCardJson and messages are handled separately through other services
+    }
+
+    /**
+     * Serialize a player card into a safe JSON snapshot for the save data.
+     * Removes back-references to avoid infinite recursion and lazy proxy issues.
+     */
+    private String serializePlayerCardSnapshot(PlayerCard card) {
+        try {
+            PlayerCardSnapshot s = new PlayerCardSnapshot();
+            s.id = card.getId();
+            s.hp = card.getHp();
+            s.hpLog = card.getHpLog();
+            s.currency = card.getCurrency();
+            s.currencyLog = card.getCurrencyLog();
+            s.chargesLog = card.getChargesLog();
+            s.name = card.getName();
+            s.race = card.getRace();
+            s.playerClass = card.getPlayerClass();
+            s.background = card.getBackground();
+            s.level = card.getLevel();
+            s.exp = card.getExp();
+            s.expLog = card.getExpLog();
+            s.loot = card.getLoot();
+            s.spells = card.getSpells();
+            s.abilities = card.getAbilities();
+            s.skills = card.getSkills();
+            s.defensesManual = card.getDefensesManual();
+            s.isUpdated = card.getIsUpdated();
+            s.campaignOnly = card.getCampaignOnly();
+            return objectMapper.writeValueAsString(s);
+        } catch (Exception e) {
+            log.warn("[SaveData] serializePlayerCardSnapshot failed", e);
+            return null;
+        }
+    }
+
+    // Minimal snapshot DTO to avoid cyclic references (no user/campaign fields)
+    @JsonAutoDetect(fieldVisibility = Visibility.ANY)
+    private static class PlayerCardSnapshot {
+        private Long id;
+        private com.dndwithai.model.game.HP hp;
+        private String hpLog;
+        private Integer currency;
+        private String currencyLog;
+        private String chargesLog;
+        private String name;
+        private String race;
+        @JsonProperty("class")
+        private String playerClass;
+        private String background;
+        private Integer level;
+        private Integer exp;
+        private String expLog;
+        private java.util.List<com.dndwithai.model.game.InventoryItem> loot;
+        private java.util.List<com.dndwithai.model.game.Spell> spells;
+        private com.dndwithai.model.game.Abilities abilities;
+        private java.util.Map<String, com.dndwithai.model.game.Skill> skills;
+        private java.util.Map<String, String> defensesManual;
+        private Boolean isUpdated;
+        private Boolean campaignOnly;
     }
 }
 

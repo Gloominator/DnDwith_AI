@@ -1,0 +1,64 @@
+<div class="login-container">
+  <div class="login-card">
+    <div class="login-header">
+      <h1 class="login-title">RPG AI</h1>
+      <p class="login-subtitle">Sign in to continue your adventure</p>
+    </div>
+
+    <form class="login-form" (ngSubmit)="onLogin()">
+      <div class="form-field">
+        <label for="username">Username</label>
+        <input 
+          pInputText 
+          id="username" 
+          type="text" 
+          [(ngModel)]="username"
+          name="username"
+          placeholder="Enter your username"
+          [disabled]="loading()"
+          autocomplete="username"
+        />
+      </div>
+
+      <div class="form-field">
+        <label for="password">Password</label>
+        <p-password
+          [(ngModel)]="password"
+          name="password"
+          [feedback]="false"
+          [toggleMask]="true"
+          placeholder="Enter your password"
+          [disabled]="loading()"
+          inputId="password"
+          styleClass="w-full"
+          inputStyleClass="w-full"
+        ></p-password>
+      </div>
+
+      <div class="form-field-checkbox">
+        <p-checkbox 
+          [(ngModel)]="rememberMe" 
+          [binary]="true"
+          name="rememberMe"
+          inputId="rememberMe"
+          [disabled]="loading()"
+        ></p-checkbox>
+        <label for="rememberMe">Remember me</label>
+      </div>
+
+      @if (errorMessage()) {
+        <div class="error-message">
+          {{ errorMessage() }}
+        </div>
+      }
+
+      <button 
+        pButton 
+        type="submit" 
+        [label]="loading() ? 'Signing in...' : 'Sign In'"
+        [disabled]="loading()"
+        class="login-button"
+      ></button>
+    </form>
+  </div>
+</div>

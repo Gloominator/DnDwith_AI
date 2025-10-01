@@ -36,6 +36,15 @@
   gap: 1rem;
 }
 
+.back-button.p-button {
+  border: 1px solid var(--header-border);
+  color: var(--header-text-secondary);
+  &:hover {
+    background-color: var(--header-button-hover-bg);
+    border-color: var(--header-text-secondary);
+  }
+}
+
 .header-title {
   font-size: 1.25rem;
   font-weight: 600;

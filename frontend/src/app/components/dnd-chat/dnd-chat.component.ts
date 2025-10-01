@@ -142,7 +142,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
     // Only attempt restore when not in Session 0
     if (!this.sessionZeroMode()) {
-      queueMicrotask(() => this.tryRestoreActiveSave());
+      queueMicrotask(() => {
+        this.tryRestoreActiveSave();
+        // Guarantee a save exists as soon as we enter Campaign
+        this.triggerInitialSaveIfMissing();
+      });
     }
   }
 
@@ -760,7 +764,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         initCount++;
       }
       if (this.debug && initCount > 0) {
-        try { console.log('[Chat Tokens] Added initiative tokens:', initCount); } catch {}
+        try {  } catch {}
       }
     }
 
@@ -950,6 +954,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       });
       this.saveMessageToHistory(JSON.stringify(this.messages));
       this.autoSaveSnapshot();
+      // Persist display message and current player card snapshot to backend
+      try {
+        const userText = this.messages.length >= 2 ? this.messages[this.messages.length - 2]?.content : '';
+        const assistantText = parsedAnswer.message || '';
+        const snapshot = this.playerCard();
+        this.chatService.logTurn(userText, assistantText, snapshot).subscribe({ next: () => {}, error: () => {} });
+      } catch {}
 
       const newCardFromAI = parsedAnswer.playerCard;
       const playerCardDelta = parsedAnswer.playerCardDelta;
@@ -1520,8 +1531,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
         // Persist current transcript into campaign history without erasing Session 0 history
         this.saveMessageToHistory(JSON.stringify(this.messages));
-        // Create a save when switching from Session 0 to game
-        this.createInitialSave();
+        // Do NOT create a new save here. Campaign is already created on /session0/chat
+        // and saving is handled by backend + autosave snapshot on turns.
         // Append a visible kickoff message and send a normal turn to the Narrative agent
         const kickoff = "Session 0 is complete. Let's start the game now. Please begin the opening scene.";
         this.pushMessage({ role: 'user', content: kickoff });
@@ -1552,26 +1563,63 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private createInitialSave(): void {
-    const id = this.saves.activeSaveId() || this.randomId();
+    const id = this.saves.activeSaveId() || '';
     const name = this.buildSaveName();
     const now = Date.now();
     const slug = this.currentAdventureSlug();
     const snap = this.snapshotState();
-    this.saves.createOrUpdate({ id, name, adventureSlug: slug, createdAt: now, lastPlayed: now, ...snap }).subscribe(saved => {
-      try { this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, id); } catch {}
-      this.saves.setActiveSaveId(id);
+      this.saves.createOrUpdate({ id, name, adventureSlug: slug, createdAt: now, lastPlayed: now, ...snap }).subscribe(saved => {
+      try {
+        const newId = (saved && (saved as any).id) ? String((saved as any).id) : '';
+        if (newId) {
+          this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, newId);
+          this.saves.setActiveSaveId(newId);
+        } else {
+          console.warn('[InitialSave] Server returned no id for created campaign');
+        }
+      } catch {}
       this.saves.refresh();
     });
   }
 
   private autoSaveSnapshot(): void {
     const id = this.saves.activeSaveId();
-    if (!id) return; // only after initial save exists
+    if (!id) {
+      // Attempt to resolve campaign id by current session from the saves list
+      try {
+        this.saves.refresh();
+      } catch {}
+      try {
+        const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+        const list = this.saves.list();
+        const match = Array.isArray(list) ? list.find((g: any) => (g?.sessionId || '') === sessionId) : null;
+        if (match && match.id) {
+          
+          this.saves.setActiveSaveId(match.id);
+        } else {
+          
+        }
+      } catch {}
+      return; // retry on next turn or event
+    }
     const now = Date.now();
     const name = this.buildSaveName();
     const slug = this.currentAdventureSlug();
     const snap = this.snapshotState();
     this.saves.createOrUpdate({ id, name, adventureSlug: slug, lastPlayed: now, ...snap }).subscribe({ next: () => this.saves.refresh(), error: () => {} });
+  }
+
+  private _initialSaveAttempted = false;
+  private triggerInitialSaveIfMissing(): void {
+    if (this._initialSaveAttempted) return;
+    this._initialSaveAttempted = true;
+    if (this.sessionZeroMode()) return;
+    const hasId = !!this.saves.activeSaveId();
+    if (!hasId) {
+      this.createInitialSave();
+    } else {
+      this.autoSaveSnapshot();
+    }
   }
 
   private randomId(): string {
@@ -1640,16 +1688,44 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private tryRestoreActiveSave(): void {
     const id = this.saves.activeSaveId();
+    
     if (!id) return;
     this.saves.read(id).subscribe(save => {
+      
+      
+      
+      
+      
       try {
+        // Set the sessionId from the save so subsequent API calls work
+        if (save?.sessionId) {
+          this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, save.sessionId);
+          
+        } else {
+          console.warn('[Restore] Save has no sessionId!');
+        }
+        // Persist adventure slug for future saves
+        if (typeof save?.adventureSlug === 'string' && save.adventureSlug.trim()) {
+          this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, save.adventureSlug.trim());
+          
+        }
+        
         // Restore messages
         const msgs = Array.isArray(save?.messages) ? save.messages : [];
         this.messages = msgs.map((m: any) => ({ role: m.role, content: m.content }));
         this.saveMessageToHistory(JSON.stringify(this.messages));
+        
         // Restore snapshots
         if (typeof save?.playerCardJson === 'string' && save.playerCardJson.length > 0) {
-          try { this.playerCardStateService.updatePlayerCard(JSON.parse(save.playerCardJson)); } catch {}
+          try { 
+            const parsed = JSON.parse(save.playerCardJson);
+            this.playerCardStateService.updatePlayerCard(parsed);
+            
+          } catch (e) {
+            console.error('[Restore] Failed to parse player card:', e);
+          }
+        } else {
+          console.warn('[Restore] No playerCardJson in save data!');
         }
         if (typeof save?.adventureSummary === 'string' && save.adventureSummary.length > 0) {
           try { this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: JSON.parse(save.adventureSummary) })); } catch {}

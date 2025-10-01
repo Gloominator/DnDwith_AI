@@ -131,17 +131,17 @@ export class ChatService {
     return this.http.get<{ ttlSeconds: number; inputUsdPerMillion: number; outputUsdPerMillion: number; explicitCacheIngestUsdPerMillion: number; explicitCacheStorageUsdPerMillionPerHour: number; }>(`${this.apiUrl}/usage/meta`);
   }
 
-  // Characters API
-  listCharacters(sessionId: string): Observable<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }> {
-    return this.http.get<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }>(`${this.apiUrl}/characters`, { params: { sessionId } });
+  // Characters API (JWT auth provides user context)
+  listCharacters(): Observable<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }> {
+    return this.http.get<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }>(`${this.apiUrl}/characters`);
   }
 
-  listAllCharacters(): Observable<{ items: Array<{ sessionId: string; id: string; name: string; cls: string; lvl: number; updatedAt: string }> }> {
-    return this.http.get<{ items: Array<{ sessionId: string; id: string; name: string; cls: string; lvl: number; updatedAt: string }> }>(`${this.apiUrl}/characters/all`);
+  listAllCharacters(): Observable<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }> {
+    return this.http.get<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }>(`${this.apiUrl}/characters/all`);
   }
 
-  readCharacter(sessionId: string, id: string): Observable<{ id: string; sessionId: string; playerCard: string }> {
-    return this.http.get<{ id: string; sessionId: string; playerCard: string }>(`${this.apiUrl}/characters/read`, { params: { sessionId, id } });
+  readCharacter(id: string): Observable<{ id: string; playerCard: string }> {
+    return this.http.get<{ id: string; playerCard: string }>(`${this.apiUrl}/characters/read`, { params: { id } });
   }
 
   resetUsage(): Observable<void> {
@@ -167,6 +167,22 @@ export class ChatService {
       }
     } catch {}
     return this.http.post<{ success?: boolean; missing?: string[]; reason?: string; error?: string; }>(`${this.apiUrl}/onboarding/commit`, body);
+  }
+
+  // Set active character for the current session
+  setActiveCharacter(playerCardId: number): Observable<{ success?: boolean; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    return this.http.post<{ success?: boolean; error?: string }>(`${this.apiUrl}/set-active-character`, { sessionId, playerCardId });
+  }
+
+  // Log a turn: persist display messages and optional character snapshot
+  logTurn(userText: string, assistantText: string | null, playerCardSnapshot?: any): Observable<{ success?: boolean; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    const payload: any = { sessionId, userText, assistantText };
+    if (playerCardSnapshot) {
+      try { payload.playerCardJson = JSON.stringify(playerCardSnapshot); } catch {}
+    }
+    return this.http.post<{ success?: boolean; error?: string }>(`${this.apiUrl}/log-turn`, payload);
   }
 
   private handleError(error: HttpErrorResponse) {

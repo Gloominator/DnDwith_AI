@@ -10,6 +10,14 @@
 
     <div class="header-right">
       <button
+        *ngIf="showBackToMainMenu()"
+        pButton
+        type="button"
+        label="Back to main menu"
+        class="p-button-text p-button-secondary back-button"
+        (click)="goBackToMainMenu()">
+      </button>
+      <button
         pButton
         type="button"
         icon="pi pi-chart-bar"
@@ -22,8 +30,10 @@
         type="button"
         icon="pi pi-user"
         class="p-button-rounded p-button-text p-button-secondary profile-button"
-        (click)="toggleProfile()">
+        (click)="toggleProfile($event, userMenu)"
+        [label]="currentUsername">
       </button>
+      <p-menu #userMenu [model]="userMenuItems" [popup]="true"></p-menu>
     </div>
 
   </div>

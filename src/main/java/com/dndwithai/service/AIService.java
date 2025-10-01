@@ -1,12 +1,12 @@
 package com.dndwithai.service;
 
 import com.dndwithai.config.GeminiConfig;
+import com.dndwithai.model.Campaign;
 import com.dndwithai.model.ChatMessage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import com.dndwithai.service.llm.LlmRouter;
-import com.dndwithai.service.OnboardingService;
 import com.dndwithai.service.llm.LlmClient;
 import com.dndwithai.service.llm.LlmRequest;
 import com.dndwithai.service.llm.LlmResponse;
@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Slf4j

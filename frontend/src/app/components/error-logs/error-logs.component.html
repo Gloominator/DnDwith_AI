@@ -1,0 +1,35 @@
+<div class="logs-container">
+  <h2>Error Logs</h2>
+
+  <div *ngIf="loading()" class="status">Loading…</div>
+  <div *ngIf="!loading() && error()" class="status error">{{ error() }}</div>
+
+  <table *ngIf="!loading() && !error()" class="logs-table">
+    <thead>
+      <tr>
+        <th>Time</th>
+        <th>User</th>
+        <th>Method</th>
+        <th>Endpoint</th>
+        <th>Error Type</th>
+        <th>Message</th>
+        <th>Session</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let row of rows()">
+        <td>{{ row.createdAt }}</td>
+        <td>{{ row.username || 'anonymous' }}</td>
+        <td>{{ row.httpMethod }}</td>
+        <td>{{ row.endpoint }}</td>
+        <td>{{ row.errorType }}</td>
+        <td class="wrap">{{ row.errorMessage }}</td>
+        <td>{{ row.sessionId }}</td>
+        <td>{{ row.httpStatus }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+
