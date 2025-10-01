@@ -153,7 +153,7 @@ public class SavesController {
         try {
             String prefsLen = payload.getPreferences() == null ? "null" : String.valueOf(payload.getPreferences().length());
             String synopsisLen = payload.getSynopsis() == null ? "null" : String.valueOf(payload.getSynopsis().length());
-            log.info("[Upsert] Incoming payload id={}, prefsLen={}, synopsisLen={}", payload.getId(), prefsLen, synopsisLen);
+            log.info("[Upsert] Incoming payload id={}, slug='{}', prefsLen={}, synopsisLen={}", payload.getId(), payload.getAdventureSlug(), prefsLen, synopsisLen);
         } catch (Exception e) {
             log.warn("[Upsert] Failed to log incoming payload field lengths", e);
         }

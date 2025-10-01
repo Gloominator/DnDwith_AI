@@ -28,7 +28,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { DiceRollerComponent } from '../dice-roller/dice-roller.component';
 import { DiceRollerService } from '../dice-roller/dice-roller.service';
 import { InventoryDisplayComponent } from '../inventory-display/inventory-display.component';
-import { AttributeNamePipe } from './attribute-name.pipe';
 import { CalculatedBonuses, InventoryItem } from '../../shared/interfaces/inventory.interface';
 import { Spell } from '../../shared/interfaces/spell.interface';
 import { SpellbookDisplayComponent } from '../spellbook-display/spellbook-display.component';
@@ -88,7 +87,6 @@ interface CharacterBase {
     ValueChangeRippleDirective,
     DiceRollerComponent,
     InventoryDisplayComponent,
-    AttributeNamePipe,
     SpellbookDisplayComponent,
     ConfirmPopup,
     RollOptionsPanelComponent,

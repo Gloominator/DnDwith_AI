@@ -142,7 +142,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
     // Only attempt restore when not in Session 0
     if (!this.sessionZeroMode()) {
-      queueMicrotask(() => this.tryRestoreActiveSave());
+      queueMicrotask(() => {
+        this.tryRestoreActiveSave();
+        // Guarantee a save exists as soon as we enter Campaign
+        this.triggerInitialSaveIfMissing();
+      });
     }
   }
 
@@ -1559,26 +1563,64 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private createInitialSave(): void {
-    const id = this.saves.activeSaveId() || this.randomId();
+    const id = this.saves.activeSaveId() || '';
     const name = this.buildSaveName();
     const now = Date.now();
     const slug = this.currentAdventureSlug();
     const snap = this.snapshotState();
     this.saves.createOrUpdate({ id, name, adventureSlug: slug, createdAt: now, lastPlayed: now, ...snap }).subscribe(saved => {
-      try { this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, id); } catch {}
-      this.saves.setActiveSaveId(id);
+      try {
+        const newId = (saved && (saved as any).id) ? String((saved as any).id) : '';
+        if (newId) {
+          this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, newId);
+          this.saves.setActiveSaveId(newId);
+          console.log('[InitialSave] Created campaign with id:', newId, 'slug:', slug);
+        } else {
+          console.warn('[InitialSave] Server returned no id for created campaign');
+        }
+      } catch {}
       this.saves.refresh();
     });
   }
 
   private autoSaveSnapshot(): void {
     const id = this.saves.activeSaveId();
-    if (!id) return; // only after initial save exists
+    if (!id) {
+      // Attempt to resolve campaign id by current session from the saves list
+      try {
+        this.saves.refresh();
+      } catch {}
+      try {
+        const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+        const list = this.saves.list();
+        const match = Array.isArray(list) ? list.find((g: any) => (g?.sessionId || '') === sessionId) : null;
+        if (match && match.id) {
+          console.log('[Autosave] Resolved active save id by session:', { sessionId, id: match.id });
+          this.saves.setActiveSaveId(match.id);
+        } else {
+          console.log('[Autosave] No active save id yet; will retry later. Session:', sessionId);
+        }
+      } catch {}
+      return; // retry on next turn or event
+    }
     const now = Date.now();
     const name = this.buildSaveName();
     const slug = this.currentAdventureSlug();
     const snap = this.snapshotState();
     this.saves.createOrUpdate({ id, name, adventureSlug: slug, lastPlayed: now, ...snap }).subscribe({ next: () => this.saves.refresh(), error: () => {} });
+  }
+
+  private _initialSaveAttempted = false;
+  private triggerInitialSaveIfMissing(): void {
+    if (this._initialSaveAttempted) return;
+    this._initialSaveAttempted = true;
+    if (this.sessionZeroMode()) return;
+    const hasId = !!this.saves.activeSaveId();
+    if (!hasId) {
+      this.createInitialSave();
+    } else {
+      this.autoSaveSnapshot();
+    }
   }
 
   private randomId(): string {

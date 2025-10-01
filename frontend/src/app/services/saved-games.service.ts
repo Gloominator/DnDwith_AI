@@ -31,6 +31,14 @@ export class SavedGamesService {
     this.seedIfEmpty();
     this.refresh();
 
+    // Initialize active save id from session storage if present (e.g., set on Start screen)
+    try {
+      const existing = this.session.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
+      if (existing) {
+        this.activeSaveIdState.set(existing);
+      }
+    } catch {}
+
     // Refresh when auth state becomes authenticated (immediately after login)
     try {
       this.auth.currentUser$.subscribe(user => {
