@@ -139,11 +139,13 @@
             <button
               class="stat-button"
               type="button"
+
               [disabled]="!abilities()?.[ab]"
               (click)="rollAbilityCheck(ab)"
               (contextmenu)="callModeDialog(ab, $event)"
               [appValueChangeRipple]="abilities()?.[ab]">
               {{ abilities()?.[ab] }}
+
             </button>
 
             <span

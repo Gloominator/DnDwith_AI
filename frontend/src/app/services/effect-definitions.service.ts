@@ -46,6 +46,16 @@ export class EffectDefinitionsService {
       outputTemplate: (props: EffectProperties) => `${props.buffValue > 0 ? '+' : ''}${props.buffValue} to ${props.stat?.toUpperCase()}`
     },
 
+    SET_ABILITY_SCORE: {
+      name: 'Set Ability Score',
+      description: 'Sets an ability score to at least the specified value (does not reduce if higher).',
+      fields: [
+        { key: 'ability', label: 'Ability', type: 'select', required: true, options: ['str','dex','con','int','wis','cha'], tooltip: 'Which ability score to set (as a floor)' },
+        { key: 'targetScore', label: 'Target Score', type: 'number', required: true, tooltip: 'Minimum ability score while effect is active' }
+      ],
+      outputTemplate: (props: EffectProperties) => `${props.ability?.toUpperCase()} → ${props.targetScore}`
+    },
+
     CONDITION: {
       name: 'Condition',
       description: 'Applies a condition to a target.',

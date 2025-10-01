@@ -37,6 +37,7 @@ export type EffectType =
   | 'GREAT_WEAPON_FIGHTING'
   | 'ELEMENTAL_ADEPT'
   | 'BUFF_STAT'
+  | 'SET_ABILITY_SCORE'
   | 'CONDITION'
   | 'DEFENSE'
   // System Effects (don't appear in preview)

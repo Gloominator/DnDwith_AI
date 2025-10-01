@@ -501,7 +501,8 @@ export class EffectEditorComponent implements OnInit, OnChanges {
 
   private generateDefaultTemplate(): string {
     if (this.isSpell) {
-      return `{{name}} ${this.effects.filter(e => !e.isSystemEffect).map(e => `{{${e.id}}}`).join(' and ')}.`;
+      // Do not force a trailing period; author controls punctuation
+      return `{{name}} ${this.effects.filter(e => !e.isSystemEffect).map(e => `{{${e.id}}}`).join(' and ')}`;
     } else {
       // For weapons, create a more comprehensive template
       const nonSystemEffects = this.effects.filter(e => !e.isSystemEffect);
@@ -537,7 +538,7 @@ export class EffectEditorComponent implements OnInit, OnChanges {
         template += ` and ${otherEffects.map(e => `{{${e.id}}}`).join(' and ')}`;
       }
 
-      template += '.';
+      // Do not force a trailing period; author controls punctuation
       return template;
     }
   }

@@ -1413,7 +1413,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   setDiceRollResult(rollEvent: {[key: string]: string}): void {
-    const newRollMarker = `${rollEvent.description}.`;
+    const raw = String(rollEvent?.description || '').trim();
+    const needsPunctuation = raw.length > 0 && !/[.!?]$/.test(raw);
+    const newRollMarker = needsPunctuation ? `${raw}.` : raw;
 
     this.userInput = this.userInput.trim()
       ? `${this.userInput.trim()} ${newRollMarker}`
@@ -1684,6 +1686,41 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     a.download = name.replace(/\s+/g, '_');
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  // Export only the character's loot as a JSON array
+  exportLoot(): void {
+    try {
+      const card = this.playerCard();
+      const loot = Array.isArray(card?.loot) ? card!.loot : [];
+      // Deep clone to strip any reactive proxies and ensure plain JSON
+      const clean = JSON.parse(JSON.stringify(loot || []));
+      const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const who = String(card?.name || 'character').trim() || 'character';
+      a.download = `${who.replace(/\s+/g, '_')}_loot.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {}
+  }
+
+  // Export only the character's spells as a JSON array
+  exportSpells(): void {
+    try {
+      const card = this.playerCard();
+      const spells = Array.isArray(card?.spells) ? card!.spells : [];
+      const clean = JSON.parse(JSON.stringify(spells || []));
+      const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const who = String(card?.name || 'character').trim() || 'character';
+      a.download = `${who.replace(/\s+/g, '_')}_spells.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {}
   }
 
   private tryRestoreActiveSave(): void {

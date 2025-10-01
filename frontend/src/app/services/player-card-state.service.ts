@@ -203,7 +203,17 @@ export class PlayerCardStateService {
   }
 
   private refreshServerMechanics(level: number, abilities: any): void {
-    const plain: { [k: string]: number } = {
+    // Compute effective abilities with item/spell SET_ABILITY_SCORE floors applied before sending to server
+    const effective = this.computeEffectiveAbilitiesWithFloors(abilities);
+    const plain: { [k: string]: number } = effective;
+    this.mechanics.compute(level ?? 1, plain).pipe(take(1)).subscribe({
+      next: res => this.serverMechanics$.set(res),
+      error: () => this.serverMechanics$.set(null)
+    });
+  }
+
+  private computeEffectiveAbilitiesWithFloors(abilities: any): { [k: string]: number } {
+    const base: { [k: string]: number } = {
       str: Number(abilities?.str ?? 0),
       dex: Number(abilities?.dex ?? 0),
       con: Number(abilities?.con ?? 0),
@@ -211,10 +221,48 @@ export class PlayerCardStateService {
       wis: Number(abilities?.wis ?? 0),
       cha: Number(abilities?.cha ?? 0)
     };
-    this.mechanics.compute(level ?? 1, plain).pipe(take(1)).subscribe({
-      next: res => this.serverMechanics$.set(res),
-      error: () => this.serverMechanics$.set(null)
-    });
+
+    const floors: { [k: string]: number } = {};
+    const card = this.playerCardState();
+    const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
+    const spells = Array.isArray(card?.spells) ? card!.spells : [];
+
+    // Items: equipped only
+    for (const it of items) {
+      const equipped = (it?.equipped !== false);
+      if (!equipped) continue;
+      const effects = Array.isArray((it as any)?.properties?.effects) ? (it as any).properties.effects : [];
+      for (const e of effects) {
+        if (e?.type !== 'SET_ABILITY_SCORE') continue;
+        const abil = String(e?.properties?.ability || '').toLowerCase();
+        const target = Number(e?.properties?.targetScore ?? 0);
+        if (!abil || !Number.isFinite(target)) continue;
+        floors[abil] = Math.max(floors[abil] || 0, target);
+      }
+    }
+
+    // Spells: passive only
+    for (const sp of spells) {
+      const isPassive = !!(sp as any)?.isPassive;
+      if (!isPassive) continue;
+      const effects = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
+      for (const e of effects) {
+        if (e?.type !== 'SET_ABILITY_SCORE') continue;
+        const abil = String(e?.properties?.ability || '').toLowerCase();
+        const target = Number(e?.properties?.targetScore ?? 0);
+        if (!abil || !Number.isFinite(target)) continue;
+        floors[abil] = Math.max(floors[abil] || 0, target);
+      }
+    }
+
+    return {
+      str: Math.max(base.str, floors.str || 0),
+      dex: Math.max(base.dex, floors.dex || 0),
+      con: Math.max(base.con, floors.con || 0),
+      int: Math.max(base.int, floors.int || 0),
+      wis: Math.max(base.wis, floors.wis || 0),
+      cha: Math.max(base.cha, floors.cha || 0)
+    };
   }
 
   // Equip/Unequip helpers
