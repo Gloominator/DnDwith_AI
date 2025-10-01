@@ -149,6 +149,14 @@ public class SavesController {
     public ResponseEntity<SaveData> upsert(Authentication authentication, @RequestBody SaveData payload) {
         User user = (User) authentication.getPrincipal();
         log.info("Upserting campaign '{}' for user: {}", payload.getName(), user.getUsername());
+        // Debug lengths of incoming text fields
+        try {
+            String prefsLen = payload.getPreferences() == null ? "null" : String.valueOf(payload.getPreferences().length());
+            String synopsisLen = payload.getSynopsis() == null ? "null" : String.valueOf(payload.getSynopsis().length());
+            log.info("[Upsert] Incoming payload id={}, prefsLen={}, synopsisLen={}", payload.getId(), prefsLen, synopsisLen);
+        } catch (Exception e) {
+            log.warn("[Upsert] Failed to log incoming payload field lengths", e);
+        }
         
         try {
             Campaign campaign;
@@ -174,6 +182,15 @@ public class SavesController {
                 campaign = campaignService.createCampaign(user, campaign);
             }
             
+            // After updates, log campaign field lengths before persisting
+            try {
+                String prefsLen = campaign.getPreferences() == null ? "null" : String.valueOf(campaign.getPreferences().length());
+                String synopsisLen = campaign.getSynopsis() == null ? "null" : String.valueOf(campaign.getSynopsis().length());
+                log.info("[Upsert] Before save campaign id={}, prefsLen={}, synopsisLen={}", campaign.getId(), prefsLen, synopsisLen);
+            } catch (Exception e) {
+                log.warn("[Upsert] Failed to log campaign field lengths before save", e);
+            }
+
             campaign = campaignService.updateCampaign(campaign);
             return ResponseEntity.ok(convertCampaignToSaveData(campaign));
         } catch (Exception e) {

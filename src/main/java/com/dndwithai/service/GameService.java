@@ -52,10 +52,18 @@ public class GameService {
             if (Boolean.TRUE.equals(request.getPreferencesUpdated())) {
                 String incoming = request.getPreferences() == null ? "" : request.getPreferences();
                 String normalized = normalizePreferences(incoming);
+                log.info("[Chat] sessionId={}, prefsUpdated=true, incomingLen={}, normalizedLen={}",
+                        sessionId, incoming == null ? "null" : incoming.length(), normalized.length());
                 if (normalized.isEmpty()) {
                     preferencesCache.remove(sessionId);
                 } else {
                     preferencesCache.put(sessionId, normalized);
+                }
+                // Persist to campaign immediately to avoid losing edits between saves
+                try {
+                    campaignService.updatePreferences(sessionId, normalized);
+                } catch (Exception e) {
+                    log.warn("[Chat] Failed to persist preferences for session {}", sessionId, e);
                 }
             }
 
@@ -63,15 +71,27 @@ public class GameService {
             if (Boolean.TRUE.equals(request.getSynopsisUpdated())) {
                 String incoming = request.getSynopsis() == null ? "" : request.getSynopsis();
                 String normalized = normalizeSynopsis(incoming);
+                log.info("[Chat] sessionId={}, synopsisUpdated=true, incomingLen={}, normalizedLen={}",
+                        sessionId, incoming == null ? "null" : incoming.length(), normalized.length());
                 if (normalized.isEmpty()) {
                     synopsisCache.remove(sessionId);
                 } else {
                     synopsisCache.put(sessionId, normalized);
                 }
+                // Persist to campaign immediately to avoid losing synopsis between saves
+                try {
+                    campaignService.updateSynopsis(sessionId, normalized);
+                } catch (Exception e) {
+                    log.warn("[Chat] Failed to persist synopsis for session {}", sessionId, e);
+                }
             }
 
             String cachedPreferences = preferencesCache.get(sessionId);
             String cachedSynopsis = synopsisCache.get(sessionId);
+            log.info("[Chat] sessionId={}, cachedPrefLen={}, cachedSynopsisLen={}",
+                    sessionId,
+                    cachedPreferences == null ? "null" : cachedPreferences.length(),
+                    cachedSynopsis == null ? "null" : cachedSynopsis.length());
             
 
             // Fallback hydration on first turn after restore/import: if caches are empty and
