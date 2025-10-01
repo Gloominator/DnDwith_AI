@@ -86,14 +86,17 @@ public class AuthController {
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(@Valid @RequestBody RefreshRequest request) {
         String refreshToken = request.getRefreshToken();
+        log.debug("[AUTH] Refresh attempt");
 
         if (!jwtUtil.validateToken(refreshToken)) {
+            log.debug("[AUTH] Refresh failed: invalid token");
             return ResponseEntity.badRequest()
                 .body("Error: Invalid refresh token!");
         }
 
         String tokenType = jwtUtil.getTokenType(refreshToken);
         if (!"refresh".equals(tokenType)) {
+            log.debug("[AUTH] Refresh failed: wrong token type={}", tokenType);
             return ResponseEntity.badRequest()
                 .body("Error: Invalid token type!");
         }
@@ -103,6 +106,7 @@ public class AuthController {
 
         Optional<User> userOptional = userRepository.findByUsername(username);
         if (userOptional.isEmpty()) {
+            log.debug("[AUTH] Refresh failed: user not found: {}", username);
             return ResponseEntity.badRequest()
                 .body("Error: User not found!");
         }
@@ -112,7 +116,7 @@ public class AuthController {
         String newAccessToken = jwtUtil.generateAccessToken(user.getUsername(), user.getId());
         String newRefreshToken = jwtUtil.generateRefreshToken(user.getUsername(), user.getId());
 
-        log.info("Tokens refreshed for user: {}", username);
+        log.info("[AUTH] Tokens refreshed for user: {}", username);
 
         return ResponseEntity.ok(new AuthResponse(
             newAccessToken,

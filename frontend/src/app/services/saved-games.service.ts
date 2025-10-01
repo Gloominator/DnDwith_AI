@@ -129,9 +129,14 @@ export class SavedGamesService {
 
   refresh(): void {
     // Fetch campaigns from backend (JWT auth provides user context)
+    console.debug('[Saves] Refresh list start');
     this.http.get<any[]>(`${this.apiUrl}/saves`)
-      .pipe(catchError(() => of([] as any[])))
+      .pipe(catchError((e) => {
+        console.debug('[Saves] Refresh failed', e);
+        return of([] as any[]);
+      }))
       .subscribe(list => {
+        console.debug('[Saves] Refresh success; count=', Array.isArray(list) ? list.length : 0);
         const games = list && Array.isArray(list)
           ? list.map(s => ({ id: s.id, name: s.name, lastPlayed: s.lastPlayed as number }))
           : [];

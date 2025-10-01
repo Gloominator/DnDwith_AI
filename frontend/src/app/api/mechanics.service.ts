@@ -20,6 +20,7 @@ export class MechanicsService {
       level: level ?? 1,
       abilities: abilities || {}
     };
+    console.debug('[Mechanics] compute start', { level: body.level, abilities: Object.keys(body.abilities).length });
     return this.http.post<MechanicsComputeResponse>(`${this.apiUrl}/mechanics/compute`, body);
   }
 }

@@ -1,5 +1,5 @@
 import { Injectable, inject, signal, WritableSignal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpBackend } from '@angular/common/http';
 import { Observable, BehaviorSubject, throwError, of } from 'rxjs';
 import { tap, catchError, map } from 'rxjs/operators';
 import { environment } from '../../environment/environment';
@@ -24,9 +24,10 @@ export interface User {
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private http = inject(HttpClient);
+  private httpBackend = inject(HttpBackend);
   private router = inject(Router);
   private apiUrl = environment.apiUrl;
+  private authHttp!: HttpClient; // raw client bypassing interceptors for auth endpoints
 
   private readonly ACCESS_TOKEN_KEY = 'access_token';
   private readonly REFRESH_TOKEN_KEY = 'refresh_token';
@@ -38,17 +39,21 @@ export class AuthService {
   private isAuthenticatedSignal: WritableSignal<boolean> = signal(this.hasValidToken());
 
   constructor() {
+    // Create raw HttpClient that bypasses interceptors to avoid DI cycles in interceptors
+    this.authHttp = new HttpClient(this.httpBackend);
     // Attempt silent refresh on init if access token is invalid but a refresh token exists
     const token = this.getAccessToken();
     if (token && !this.isTokenValid(token) && this.getRefreshToken()) {
       try {
-        this.refreshToken().subscribe({ next: () => {}, error: () => {} });
+        console.debug('[Auth] Init: access expired, attempting silent refresh');
+        this.refreshToken().subscribe({ next: () => console.debug('[Auth] Init: silent refresh success'), error: (e) => console.debug('[Auth] Init: silent refresh failed', e) });
       } catch {}
     }
   }
 
   login(username: string, password: string): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/auth/login`, { username, password })
+    console.debug('[Auth] Login request');
+    return this.authHttp.post<AuthResponse>(`${this.apiUrl}/auth/login`, { username, password })
       .pipe(
         tap(response => this.handleAuthResponse(response)),
         catchError(error => {
@@ -64,9 +69,13 @@ export class AuthService {
       return throwError(() => new Error('No refresh token available'));
     }
 
-    return this.http.post<AuthResponse>(`${this.apiUrl}/auth/refresh`, { refreshToken })
+    console.debug('[Auth] Refresh request started');
+    return this.authHttp.post<AuthResponse>(`${this.apiUrl}/auth/refresh`, { refreshToken })
       .pipe(
-        tap(response => this.handleAuthResponse(response)),
+        tap(response => {
+          console.debug('[Auth] Refresh success, updating tokens');
+          this.handleAuthResponse(response);
+        }),
         catchError(error => {
           console.error('Token refresh failed:', error);
           this.logout();
@@ -79,15 +88,18 @@ export class AuthService {
   ensureValidAccessToken(): Observable<boolean> {
     const token = this.getAccessToken();
     if (token && this.isTokenValid(token)) {
+      console.debug('[Auth] ensureValidAccessToken: access token valid');
       return of(true);
     }
     const refresh = this.getRefreshToken();
     if (refresh) {
+      console.debug('[Auth] ensureValidAccessToken: access invalid, trying refresh');
       return this.refreshToken().pipe(
         map(() => true),
         catchError(() => of(false))
       );
     }
+    console.debug('[Auth] ensureValidAccessToken: no refresh token present');
     return of(false);
   }
 
@@ -138,6 +150,7 @@ export class AuthService {
     
     this.currentUserSubject.next(user);
     this.isAuthenticatedSignal.set(true);
+    console.debug('[Auth] Tokens and user stored; auth state set to true');
   }
 
   private getUserFromStorage(): User | null {

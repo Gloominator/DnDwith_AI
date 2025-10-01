@@ -56,9 +56,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authentication);
 
-                    log.debug("Set authentication for user: {}", username);
+                    log.debug("[JWT] Authenticated request. user={}, method={}, uri={}", username, request.getMethod(), request.getRequestURI());
                 }
+            } else {
+                log.debug("[JWT] Skipping non-access token for uri={}: type={}", request.getRequestURI(), tokenType);
             }
+        } else if (StringUtils.hasText(jwt)) {
+            log.debug("[JWT] Invalid or expired token for method={}, uri={}", request.getMethod(), request.getRequestURI());
         }
 
         filterChain.doFilter(request, response);

@@ -24,7 +24,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   // Handle the request and catch 401 errors
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 && !req.url.includes('/auth/refresh')) {
+      if ((error.status === 401 || error.status === 403) && !req.url.includes('/auth/refresh')) {
+        console.debug('[HTTP] Auth error status', error.status, 'for', req.url, '— attempting refresh');
         // Try to refresh token
         return authService.refreshToken().pipe(
           switchMap(() => {
@@ -35,10 +36,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
                 Authorization: `Bearer ${newToken}`
               }
             });
+            console.debug('[HTTP] Retrying original request after refresh:', req.url);
             return next(retryReq);
           }),
           catchError((refreshError) => {
             // Refresh failed, logout user
+            console.debug('[HTTP] Refresh failed for', req.url, refreshError);
             authService.logout();
             return throwError(() => refreshError);
           })
