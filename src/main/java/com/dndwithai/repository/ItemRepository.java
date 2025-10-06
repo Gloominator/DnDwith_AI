@@ -114,6 +114,38 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
             @Param("playerCardId") Long playerCardId);
 
     /**
+     * Full-text search for system items only.
+     * Searches for items where ALL words from the query appear in the name (in any order).
+     */
+    @Query(value = """
+        SELECT i.*, si.srd, NULL as campaign_id, NULL as player_card_id, NULL as updated_at
+        FROM items i
+        LEFT JOIN system_items si ON i.id = si.id
+        WHERE to_tsvector('english', i.name) @@ plainto_tsquery('english', :searchText)
+          AND i.item_type = 'SYSTEM'
+        """, nativeQuery = true)
+    List<Item> searchSystemItemsByName(@Param("searchText") String searchText);
+
+    /**
+     * Full-text search for items available in a campaign (System + Campaign items).
+     * Searches for items where ALL words from the query appear in the name (in any order).
+     */
+    @Query(value = """
+        SELECT i.*, si.srd, ci.campaign_id, NULL as player_card_id, NULL as updated_at
+        FROM items i
+        LEFT JOIN system_items si ON i.id = si.id
+        LEFT JOIN campaign_items ci ON i.id = ci.id
+        WHERE to_tsvector('english', i.name) @@ plainto_tsquery('english', :searchText)
+          AND (
+              i.item_type = 'SYSTEM'
+              OR (i.item_type = 'CAMPAIGN' AND ci.campaign_id = :campaignId)
+          )
+        """, nativeQuery = true)
+    List<Item> searchCampaignItemsByName(
+            @Param("searchText") String searchText,
+            @Param("campaignId") Long campaignId);
+
+    /**
      * Get all items of a specific type
      */
     @Query("SELECT i FROM Item i WHERE i.type = :type")

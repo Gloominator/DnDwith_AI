@@ -195,6 +195,34 @@ public class InventoryItemController {
         return ResponseEntity.ok(results);
     }
 
+    @GetMapping("/search/system")
+    public ResponseEntity<List<Item>> searchSystemItems(@RequestParam String q) {
+        log.info("Searching system items by name: {}", q);
+
+        if (q == null || q.isBlank()) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        List<Item> results = itemService.searchSystemItemsByName(q);
+        return ResponseEntity.ok(results);
+    }
+
+    @GetMapping("/search/campaign")
+    public ResponseEntity<List<Item>> searchCampaignItems(@RequestParam String q,
+                                                           @RequestParam Long campaignId) {
+        log.info("Searching campaign items by name: {} (campaign: {})", q, campaignId);
+
+        if (q == null || q.isBlank()) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        Campaign campaign = campaignService.getCampaignById(campaignId)
+                .orElseThrow(() -> new IllegalArgumentException("Campaign not found: " + campaignId));
+
+        List<Item> results = itemService.searchCampaignItemsByName(q, campaign);
+        return ResponseEntity.ok(results);
+    }
+
     @GetMapping("/available")
     public ResponseEntity<List<Item>> getAvailableItems(@RequestParam Long campaignId,
                                                         @RequestParam Long playerCardId) {

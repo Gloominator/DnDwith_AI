@@ -96,6 +96,16 @@ public interface ItemService {
     List<Item> searchItemsByName(String searchText, Campaign campaign, PlayerCard playerCard);
 
     /**
+     * Search system items by name (full-text search)
+     */
+    List<Item> searchSystemItemsByName(String searchText);
+
+    /**
+     * Search items available in a campaign by name (full-text search, System + Campaign items)
+     */
+    List<Item> searchCampaignItemsByName(String searchText, Campaign campaign);
+
+    /**
      * Get items by type (WEAPON, ARMOR, etc.)
      */
     List<Item> getItemsByType(String type);

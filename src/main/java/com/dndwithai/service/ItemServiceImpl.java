@@ -203,6 +203,20 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Item> searchSystemItemsByName(String searchText) {
+        log.debug("Searching system items by name: {}", searchText);
+        return itemRepository.searchSystemItemsByName(searchText);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Item> searchCampaignItemsByName(String searchText, Campaign campaign) {
+        log.debug("Searching campaign items by name: {} (campaign: {})", searchText, campaign.getId());
+        return itemRepository.searchCampaignItemsByName(searchText, campaign.getId());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Item> getItemsByType(String type) {
         log.debug("Getting items by type: {}", type);
         return itemRepository.findByType(type);
