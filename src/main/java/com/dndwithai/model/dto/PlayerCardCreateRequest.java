@@ -51,4 +51,6 @@ public class PlayerCardCreateRequest {
     private Map<String, Skill> skills;
 
     private Map<String, String> defensesManual;
+
+    private Long campaignId;
 }

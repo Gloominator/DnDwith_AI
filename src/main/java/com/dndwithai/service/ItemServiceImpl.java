@@ -166,7 +166,7 @@ public class ItemServiceImpl implements ItemService {
     public List<Item> getAvailableItems(Campaign campaign, PlayerCard playerCard) {
         log.debug("Getting available items for player card: {} in campaign: {}",
                 playerCard.getId(), campaign.getId());
-        return itemRepository.findAllAvailableItems(campaign, playerCard);
+        return itemRepository.findAllAvailableItems(campaign.getId(), playerCard.getId());
     }
 
     @Override
@@ -195,9 +195,10 @@ public class ItemServiceImpl implements ItemService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Item> searchItemsByName(String searchText) {
-        log.debug("Searching items by name: {}", searchText);
-        return itemRepository.searchByName(searchText);
+    public List<Item> searchItemsByName(String searchText, Campaign campaign, PlayerCard playerCard) {
+        log.debug("Searching items by name: {} (campaign: {}, player: {})",
+                searchText, campaign.getId(), playerCard.getId());
+        return itemRepository.searchByName(searchText, campaign.getId(), playerCard.getId());
     }
 
     @Override

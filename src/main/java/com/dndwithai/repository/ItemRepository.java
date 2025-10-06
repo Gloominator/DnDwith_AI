@@ -83,10 +83,35 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
             @Param("playerCard") PlayerCard playerCard);
 
     /**
-     * Search items by name (case-insensitive, partial match)
+     * Full-text search in item names using PostgreSQL's tsvector.
+     * Searches for items where ALL words from the query appear in the name (in any order).
+     * Only returns items available to the player:
+     *   - All SYSTEM items
+     *   - CAMPAIGN items for the specified campaign
+     *   - CUSTOM items for the specified player card
+     *
+     * Examples:
+     *   - "Black Dragon" finds "Black Dragon Scalemail", "Dragon Black Armor"
+     *   - "Dragon Scalemail" finds "Black Dragon Scalemail", "Gold Dragon Scalemail"
+     *   - "Scalemail Black" finds "Black Dragon Scalemail"
      */
-    @Query("SELECT i FROM Item i WHERE LOWER(i.name) LIKE LOWER(CONCAT('%', :searchText, '%'))")
-    List<Item> searchByName(@Param("searchText") String searchText);
+    @Query(value = """
+        SELECT i.*, si.srd, ci.campaign_id, cu.player_card_id, cu.updated_at
+        FROM items i
+        LEFT JOIN system_items si ON i.id = si.id
+        LEFT JOIN campaign_items ci ON i.id = ci.id
+        LEFT JOIN custom_items cu ON i.id = cu.id
+        WHERE to_tsvector('english', i.name) @@ plainto_tsquery('english', :searchText)
+          AND (
+              i.item_type = 'SYSTEM'
+              OR (i.item_type = 'CAMPAIGN' AND ci.campaign_id = :campaignId)
+              OR (i.item_type = 'CUSTOM' AND cu.player_card_id = :playerCardId)
+          )
+        """, nativeQuery = true)
+    List<Item> searchByName(
+            @Param("searchText") String searchText,
+            @Param("campaignId") Long campaignId,
+            @Param("playerCardId") Long playerCardId);
 
     /**
      * Get all items of a specific type
@@ -95,17 +120,20 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
     List<Item> findByType(@Param("type") String type);
 
     /**
-     * Get all available items for a player (System + Campaign + Custom for this player)
-     * Uses UNION to combine System items (global), Campaign items (campaign-scoped), and Custom items (player-scoped)
+     * Get all available items for a player (System + Campaign + Custom for this player).
+     * Uses native SQL query to combine items from different inheritance tables.
      */
-    @Query("""
-        SELECT i FROM SystemItem i
-        UNION
-        SELECT i FROM CampaignItem i WHERE i.campaign = :campaign
-        UNION
-        SELECT i FROM CustomItem i WHERE i.playerCard = :playerCard
-        """)
+    @Query(value = """
+        SELECT i.*, si.srd, ci.campaign_id, cu.player_card_id, cu.updated_at
+        FROM items i
+        LEFT JOIN system_items si ON i.id = si.id
+        LEFT JOIN campaign_items ci ON i.id = ci.id
+        LEFT JOIN custom_items cu ON i.id = cu.id
+        WHERE i.item_type = 'SYSTEM'
+           OR (i.item_type = 'CAMPAIGN' AND ci.campaign_id = :campaignId)
+           OR (i.item_type = 'CUSTOM' AND cu.player_card_id = :playerCardId)
+        """, nativeQuery = true)
     List<Item> findAllAvailableItems(
-            @Param("campaign") Campaign campaign,
-            @Param("playerCard") PlayerCard playerCard);
+            @Param("campaignId") Long campaignId,
+            @Param("playerCardId") Long playerCardId);
 }

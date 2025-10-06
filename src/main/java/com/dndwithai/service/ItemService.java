@@ -91,9 +91,9 @@ public interface ItemService {
     Optional<Item> findItemByIdSuggestion(String itemIdSuggestion, Campaign campaign, PlayerCard playerCard);
 
     /**
-     * Search items by name (case-insensitive, partial match)
+     * Search items by name (full-text search, only available items for the player)
      */
-    List<Item> searchItemsByName(String searchText);
+    List<Item> searchItemsByName(String searchText, Campaign campaign, PlayerCard playerCard);
 
     /**
      * Get items by type (WEAPON, ARMOR, etc.)

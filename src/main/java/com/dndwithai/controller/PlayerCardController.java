@@ -1,9 +1,11 @@
 package com.dndwithai.controller;
 
+import com.dndwithai.model.Campaign;
 import com.dndwithai.model.User;
 import com.dndwithai.model.dto.PlayerCardCreateRequest;
 import com.dndwithai.model.dto.PlayerCardResponse;
 import com.dndwithai.model.game.PlayerCard;
+import com.dndwithai.service.CampaignService;
 import com.dndwithai.service.PlayerCardService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ import java.util.Optional;
 public class PlayerCardController {
 
     private final PlayerCardService playerCardService;
+    private final CampaignService campaignService;
 
     @GetMapping
     public ResponseEntity<List<PlayerCardResponse>> getUserPlayerCards(Authentication authentication) {
@@ -161,6 +164,14 @@ public class PlayerCardController {
         playerCard.setSpells(request.getSpells());
         playerCard.setSkills(request.getSkills());
         playerCard.setDefensesManual(request.getDefensesManual());
+
+        // Set campaign if campaignId is provided
+        if (request.getCampaignId() != null) {
+            Campaign campaign = campaignService.getCampaignById(request.getCampaignId())
+                    .orElseThrow(() -> new IllegalArgumentException("Campaign not found: " + request.getCampaignId()));
+            playerCard.setCampaign(campaign);
+        }
+
         return playerCard;
     }
 
