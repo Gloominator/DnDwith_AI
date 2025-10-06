@@ -379,7 +379,7 @@ public class SavesController {
         private Integer level;
         private Integer exp;
         private String expLog;
-        private java.util.List<com.dndwithai.model.game.InventoryItem> loot;
+        private java.util.List<com.dndwithai.model.game.InventorySlot> loot;
         private java.util.List<com.dndwithai.model.game.Spell> spells;
         private com.dndwithai.model.game.Abilities abilities;
         private java.util.Map<String, com.dndwithai.model.game.Skill> skills;

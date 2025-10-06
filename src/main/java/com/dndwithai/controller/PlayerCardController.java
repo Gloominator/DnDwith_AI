@@ -50,7 +50,7 @@ public class PlayerCardController {
         PlayerCard playerCard = playerCardOpt.get();
 
         // Проверить, что персонаж принадлежит пользователю
-        if (!playerCardService.isPlayerCardOwnedByUser(id, user)) {
+        if (!playerCardService.isPlayerCardOwnedByUser(id, user.getId())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 

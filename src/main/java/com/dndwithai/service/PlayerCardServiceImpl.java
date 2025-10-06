@@ -135,15 +135,16 @@ public class PlayerCardServiceImpl implements PlayerCardService {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean isPlayerCardOwnedByUser(Long playerCardId, User user) {
-        Optional<PlayerCard> playerCard = playerCardRepository.findById(playerCardId);
-        return playerCard.isPresent() && playerCard.get().getUser().getId().equals(user.getId());
+    public boolean existsPlayerCardWithName(User user, String name) {
+        return playerCardRepository.existsByUserAndName(user, name);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public boolean existsPlayerCardWithName(User user, String name) {
-        return playerCardRepository.existsByUserAndName(user, name);
+    public boolean isPlayerCardOwnedByUser(Long playerCardId, Long userId) {
+        log.debug("Checking if player card {} belongs to user {}", playerCardId, userId);
+        Optional<PlayerCard> playerCardOpt = playerCardRepository.findById(playerCardId);
+        return playerCardOpt.isPresent() && playerCardOpt.get().getUser().getId().equals(userId);
     }
 
     @Override
