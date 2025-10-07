@@ -583,6 +583,13 @@ NEW CAMPAIGN / CHARACTER CREATION:
         prompt.append("- Unmentioned entries remain unchanged.\n");
         prompt.append("- Loot id: item_id_suggestion (required). Spell id: id_suggestion (required).\n");
         prompt.append("- All id matching is case-insensitive; trim whitespace.\n");
+        prompt.append("\nDB HINTS (IMPORTANT):\n");
+        prompt.append("- The EDIT REQUEST may include a 'Database items found' list with entries like: '- Name | suggestion=greataxe | id=45'.\n");
+        prompt.append("- When a requested item matches a DB hint, DO NOT generate item properties. Prefer referencing the DB item.\n");
+        prompt.append("- You may reference a DB item inside lootUpsert by including either 'item_db_id' (number) or 'item_db_suggestion' (string).\n");
+        prompt.append("- You can also include any overrides on top of the DB item (e.g., name, description, template, properties, quantity).\n");
+        prompt.append("- Example upsert using DB reference with overrides: { item_db_suggestion: \"greataxe\", name: \"Lumberjack Axe\", quantity: 1 }.\n");
+        prompt.append("- If you cannot find a relevant DB hint for an item, you may output a fully specified loot object as before.\n");
         prompt.append("\nSTRICT OUTPUT HYGIENE:\n");
         prompt.append("- Do NOT return empty JSON objects ({}). If there are no valid changes, return {\"playerCard\": null, \"playerCardDelta\": null}.\n");
         prompt.append("- Only include \"playerCard\" if you set at least one concrete field (e.g., name, class, abilities, loot/spells arrays with entries).\n");
