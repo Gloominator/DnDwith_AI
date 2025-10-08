@@ -192,7 +192,42 @@ public class PlayerCardController {
         response.setChargesLog(playerCard.getChargesLog());
         response.setExpLog(playerCard.getExpLog());
         response.setLoot(playerCard.getLoot());
-        response.setSpells(playerCard.getSpells());
+        // Build spells array: prefer flattening from spellSlots if present; fallback to legacy JSON spells
+        List<com.dndwithai.model.game.SpellSlot> slots = playerCard.getSpellSlots();
+        if (slots != null && !slots.isEmpty()) {
+            List<com.dndwithai.model.game.Spell> flat = slots.stream().map(slot -> {
+                com.dndwithai.model.game.Item it = slot.getItem();
+                com.dndwithai.model.game.Spell s = new com.dndwithai.model.game.Spell();
+                s.setId_suggestion(it != null ? it.getItemIdSuggestion() : null);
+                s.setName(it != null ? it.getName() : null);
+                s.setType(it != null ? it.getType() : null);
+                s.setDescription(it != null ? it.getDescription() : null);
+                s.setTemplate(it != null ? it.getTemplate() : null);
+                try {
+                    java.util.Map<String, Object> props = it != null ? it.getProperties() : null;
+                    if (props != null) {
+                        Object lvl = props.get("level");
+                        if (lvl instanceof Number) s.setLevel(((Number) lvl).intValue());
+                        Object pas = props.get("isPassive");
+                        if (pas instanceof Boolean) s.setIsPassive((Boolean) pas);
+                        Object ctype = props.get("castType");
+                        if (ctype instanceof String) s.setCastType((String) ctype);
+                        Object eff = props.get("effects");
+                        if (eff instanceof java.util.List<?>) {
+                            @SuppressWarnings("unchecked")
+                            java.util.List<com.dndwithai.model.game.Effect> list = (java.util.List<com.dndwithai.model.game.Effect>) eff;
+                            s.setEffects(list);
+                        }
+                    }
+                } catch (Exception ignore) {}
+                s.setArmorAsMainEquipped(Boolean.TRUE.equals(slot.getArmorAsMainEquipped()));
+                s.setArmorAsMainEquippedAt(null);
+                return s;
+            }).toList();
+            response.setSpells(flat);
+        } else {
+            response.setSpells(playerCard.getSpells());
+        }
         response.setSkills(playerCard.getSkills());
         response.setDefensesManual(playerCard.getDefensesManual());
         response.setIsUpdated(playerCard.getIsUpdated());

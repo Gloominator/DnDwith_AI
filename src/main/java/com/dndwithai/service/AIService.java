@@ -587,9 +587,11 @@ NEW CAMPAIGN / CHARACTER CREATION:
         prompt.append("- The EDIT REQUEST may include a 'Database items found' list with entries like: '- Name | suggestion=greataxe | id=45'.\n");
         prompt.append("- When a requested item matches a DB hint, DO NOT generate item properties. Prefer referencing the DB item.\n");
         prompt.append("- You may reference a DB item inside lootUpsert by including either 'item_db_id' (number) or 'item_db_suggestion' (string).\n");
-        prompt.append("- You can also include any overrides on top of the DB item (e.g., name, description, template, properties, quantity).\n");
-        prompt.append("- Example upsert using DB reference with overrides: { item_db_suggestion: \"greataxe\", name: \"Lumberjack Axe\", quantity: 1 }.\n");
-        prompt.append("- If you cannot find a relevant DB hint for an item, you may output a fully specified loot object as before.\n");
+        prompt.append("- You may reference a DB spell/ability inside spellsUpsert using the same keys ('item_db_id' or 'item_db_suggestion'); 'spell_db_id'/'spell_db_suggestion' are also accepted aliases.\n");
+        prompt.append("- You can include overrides on top of the DB base (e.g., name, description, template, properties, quantity for loot; level, isPassive, castType, effects for spells).\n");
+        prompt.append("- Example item upsert: { item_db_suggestion: \"greataxe\", name: \"Lumberjack Axe\", quantity: 1 }.\n");
+        prompt.append("- Example spell upsert: { item_db_suggestion: \"acid_splash\", level: 0 }.\n");
+        prompt.append("- If you cannot find a relevant DB hint, you may output a fully specified object as before.\n");
         prompt.append("\nSTRICT OUTPUT HYGIENE:\n");
         prompt.append("- Do NOT return empty JSON objects ({}). If there are no valid changes, return {\"playerCard\": null, \"playerCardDelta\": null}.\n");
         prompt.append("- Only include \"playerCard\" if you set at least one concrete field (e.g., name, class, abilities, loot/spells arrays with entries).\n");

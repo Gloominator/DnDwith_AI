@@ -217,6 +217,12 @@ public class GameService {
                 } catch (Exception e) {
                     
                 }
+                // Materialize DB spell references in spellsUpsert with override support
+                try {
+                    materializeDbSpellReferences(sessionId, editorNode);
+                } catch (Exception e) {
+                    
+                }
                 var playerCardNode = editorNode.get("playerCard");
                 var playerCardDeltaNode = editorNode.get("playerCardDelta");
                 var baseResult = buildResultNode(messageOut, playerCardNode, playerCardDeltaNode);
@@ -1301,6 +1307,122 @@ public class GameService {
         } catch (Exception e) {
             
         }
+    }
+
+    private void materializeDbSpellReferences(String sessionId, JsonNode editorNode) {
+        if (editorNode == null || editorNode.isNull() || !editorNode.isObject()) return;
+        try {
+            var campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+            if (campaignOpt.isEmpty()) return;
+            Campaign campaign = campaignOpt.get();
+            PlayerCard active = campaign.getActivePlayerCard();
+            if (active == null) return;
+
+            JsonNode delta = editorNode.get("playerCardDelta");
+            if (delta == null || delta.isNull() || !delta.isObject()) return;
+            ObjectNode deltaObj = (ObjectNode) delta;
+            JsonNode spellsUpsert = deltaObj.get("spellsUpsert");
+            if (spellsUpsert == null || spellsUpsert.isNull() || !spellsUpsert.isArray()) return;
+            ArrayNode spellsArr = (ArrayNode) spellsUpsert;
+
+            ArrayNode next = objectMapper.createArrayNode();
+            StringBuilder matLog = new StringBuilder();
+            matLog.append("Spell materialization results:\n");
+            for (JsonNode raw : spellsArr) {
+                if (raw == null || raw.isNull() || !raw.isObject()) { next.add(raw); continue; }
+                ObjectNode obj = (ObjectNode) raw;
+                // Support both item_db_* and spell_db_* aliases
+                JsonNode idNode = obj.get("item_db_id");
+                if (idNode == null) idNode = obj.get("spell_db_id");
+                JsonNode suggNode = obj.get("item_db_suggestion");
+                if (suggNode == null) suggNode = obj.get("spell_db_suggestion");
+                boolean hasDbRef = (idNode != null && idNode.isNumber()) || (suggNode != null && suggNode.isTextual() && !suggNode.asText().isBlank());
+                if (!hasDbRef) { next.add(raw); continue; }
+
+                Item source = null;
+                try {
+                    if (idNode != null && idNode.isNumber()) {
+                        source = itemService.findItemById(idNode.asLong()).orElse(null);
+                    }
+                    if (source == null && suggNode != null && suggNode.isTextual()) {
+                        String sugg = suggNode.asText().trim();
+                        source = itemService.findItemByIdSuggestion(sugg, campaign, active).orElse(null);
+                    }
+                } catch (Exception ignore) {}
+
+                if (source == null) {
+                    try {
+                        matLog.append("- FAIL resolve ")
+                              .append(idNode != null && idNode.isNumber() ? ("id=" + idNode.asLong()) : "")
+                              .append(suggNode != null && suggNode.isTextual() ? (" suggestion=" + suggNode.asText()) : "")
+                              .append("\n");
+                    } catch (Exception ignore) {}
+                    next.add(raw); continue; }
+
+                // Only accept SPELL/ABILITY types
+                String srcType = String.valueOf(source.getType());
+                if (!("SPELL".equalsIgnoreCase(srcType) || "ABILITY".equalsIgnoreCase(srcType))) {
+                    next.add(raw); continue;
+                }
+
+                ObjectNode base = buildSpellObjectFromDb(source);
+                // Remove internal ref keys before merge
+                obj.remove("item_db_id");
+                obj.remove("item_db_suggestion");
+                obj.remove("spell_db_id");
+                obj.remove("spell_db_suggestion");
+                // Deep-merge overrides (allow any field to replace/override)
+                deepMerge(base, obj);
+                try {
+                    java.util.List<String> overrideKeys = new java.util.ArrayList<>();
+                    obj.fieldNames().forEachRemaining(overrideKeys::add);
+                    matLog.append("- OK materialized spell suggestion=")
+                          .append(safe(source.getItemIdSuggestion()))
+                          .append(" id=")
+                          .append(String.valueOf(source.getId()))
+                          .append(" overrides=")
+                          .append(overrideKeys.toString())
+                          .append("\n");
+                } catch (Exception ignore) {}
+                next.add(base);
+            }
+            deltaObj.set("spellsUpsert", next);
+            try {
+                String ts = java.time.ZonedDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+                String fileName = String.format("db_materialization_%s_%s.txt", sessionId, ts);
+                writeDumpFile("db materialization", fileName, matLog.toString());
+            } catch (Exception ignore) {}
+        } catch (Exception e) {
+            
+        }
+    }
+
+    private ObjectNode buildSpellObjectFromDb(Item item) {
+        ObjectNode out = objectMapper.createObjectNode();
+        // Spells/abilities use id_suggestion (not item_id_suggestion)
+        out.put("id_suggestion", safe(item.getItemIdSuggestion()));
+        out.put("name", safe(item.getName()));
+        out.put("type", safe(item.getType()));
+        if (item.getDescription() != null) out.put("description", item.getDescription());
+        if (item.getTemplate() != null) out.put("template", item.getTemplate());
+        try {
+            if (item.getProperties() != null) {
+                JsonNode props = objectMapper.valueToTree(item.getProperties());
+                if (props != null && props.isObject()) {
+                    // Lift common spell fields when present
+                    JsonNode level = props.get("level");
+                    if (level != null && level.isInt()) out.put("level", level.asInt());
+                    JsonNode isPassive = props.get("isPassive");
+                    if (isPassive != null && isPassive.isBoolean()) out.put("isPassive", isPassive.asBoolean());
+                    JsonNode castType = props.get("castType");
+                    if (castType != null && castType.isTextual()) out.put("castType", castType.asText());
+                    JsonNode effects = props.get("effects");
+                    if (effects != null && effects.isArray()) out.set("effects", effects);
+                    out.set("properties", props);
+                }
+            }
+        } catch (Exception ignore) {}
+        return out;
     }
 
     private ObjectNode buildItemObjectFromDb(Item item) {

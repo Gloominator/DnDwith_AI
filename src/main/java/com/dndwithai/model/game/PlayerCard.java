@@ -64,6 +64,10 @@ public class PlayerCard {
     @Column(columnDefinition = "jsonb")
     private List<Spell> spells;
 
+    // Player's spells/abilities as slots linking to Item (type SPELL/ABILITY)
+    @OneToMany(mappedBy = "playerCard", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<SpellSlot> spellSlots;
+
     @Embedded
     private Abilities abilities;
 
