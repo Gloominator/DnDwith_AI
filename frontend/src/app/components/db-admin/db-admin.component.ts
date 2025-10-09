@@ -1,37 +1,38 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environment/environment';
 
 @Component({
   standalone: true,
   selector: 'app-db-admin',
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   template: `
   <div class="page">
     <h2>DB Admin</h2>
     <div class="filters">
       <label>Scope:
-        <select [(ngModel)]="scope()" (ngModelChange)="load()">
+        <select [(ngModel)]="scope" (ngModelChange)="load()">
           <option value="system">System</option>
           <option value="campaign">Campaign</option>
         </select>
       </label>
       <label>Type:
-        <input [value]="type()" (input)="type.set(($event.target as HTMLInputElement).value); load()" placeholder="WEAPON|ARMOR|SPELL|ABILITY" />
+        <input [(ngModel)]="type" (ngModelChange)="load()" placeholder="WEAPON|ARMOR|SPELL|ABILITY" />
       </label>
       <label>Search:
-        <input [value]="q()" (input)="q.set(($event.target as HTMLInputElement).value); load()" placeholder="Search by name" />
+        <input [(ngModel)]="q" (ngModelChange)="load()" placeholder="Search by name" />
       </label>
       <button (click)="load()">Refresh</button>
     </div>
-    <div *ngIf="error()" class="error">{{error()}}</div>
-    <table class="grid" *ngIf="items().length">
+    <div *ngIf="error" class="error">{{error}}</div>
+    <table class="grid" *ngIf="items.length">
       <thead>
         <tr><th>Name</th><th>Suggestion</th><th>Type</th><th>Actions</th></tr>
       </thead>
       <tbody>
-        <tr *ngFor="let it of items()">
+        <tr *ngFor="let it of items">
           <td>{{it.name}}</td>
           <td>{{it.itemIdSuggestion}}</td>
           <td>{{it.type}}</td>
@@ -56,11 +57,11 @@ export class DbAdminComponent {
   private http = inject(HttpClient);
   private apiUrl = environment.apiUrl;
 
-  items = signal<any[]>([]);
-  q = signal<string>('');
-  type = signal<string>('');
-  scope = signal<string>('system');
-  error = signal<string>('');
+  items: any[] = [];
+  q: string = '';
+  type: string = '';
+  scope: string = 'system';
+  error: string = '';
 
   constructor(){
     this.load();
@@ -68,25 +69,25 @@ export class DbAdminComponent {
 
   load(){
     const params: any = {};
-    if (this.q()) params.q = this.q();
-    if (this.type()) params.type = this.type();
-    if (this.scope()) params.scope = this.scope();
+    if (this.q) params.q = this.q;
+    if (this.type) params.type = this.type;
+    if (this.scope) params.scope = this.scope;
     this.http.get<any>(`${this.apiUrl}/api/db/items`, { params }).subscribe({
-      next: (res) => { this.items.set(res?.items || []); this.error.set(''); },
-      error: (e) => { this.error.set('Failed to load items'); }
+      next: (res) => { this.items = res?.items || []; this.error = ''; },
+      error: () => { this.error = 'Failed to load items'; }
     });
   }
 
   duplicate(it:any){
     const newSuggestion = `${it.itemIdSuggestion}_copy`;
     this.http.post<any>(`${this.apiUrl}/api/db/items/${it.id}/duplicate`, null, { params: { newSuggestionId: newSuggestion }})
-      .subscribe({ next: () => this.load(), error: () => this.error.set('Duplicate failed') });
+      .subscribe({ next: () => this.load(), error: () => this.error = 'Duplicate failed' });
   }
 
   remove(it:any){
     if (!confirm('Delete?')) return;
     this.http.delete<any>(`${this.apiUrl}/api/db/items/${it.id}`)
-      .subscribe({ next: () => this.load(), error: (e) => this.error.set(e?.error?.message || 'Delete failed') });
+      .subscribe({ next: () => this.load(), error: (e) => this.error = (e?.error?.message || 'Delete failed') });
   }
 }
 

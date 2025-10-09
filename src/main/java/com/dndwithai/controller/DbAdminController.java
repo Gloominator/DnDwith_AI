@@ -195,9 +195,11 @@ public class DbAdminController {
             @RequestParam(required = false) Long campaignId
     ) {
         // Simplified export using same list logic but without paging
-        return list(null, type, scope, campaignId, 0, Integer.MAX_VALUE)
-                .map(body -> ResponseEntity.ok((List<Item>) body.get("items")))
-                .orElse(ResponseEntity.ok(java.util.Collections.emptyList()));
+        ResponseEntity<Map<String, Object>> resp = list(null, type, scope, campaignId, 0, Integer.MAX_VALUE);
+        Map<String, Object> body = resp.getBody();
+        @SuppressWarnings("unchecked")
+        List<Item> items = body != null ? (List<Item>) body.getOrDefault("items", java.util.Collections.emptyList()) : java.util.Collections.emptyList();
+        return ResponseEntity.ok(items);
     }
 
     @Data
