@@ -178,8 +178,8 @@ public class GameService {
             // Augment edit request with DB item hints
             String editRequestWithHints = appendDbHints(sessionId, editRequestText);
 
-            // Dump the natural-language editor request to logs
-            dumpEditorRequest(sessionId, editRequestText);
+            // Dump the natural-language editor request to logs (with hints if appended)
+            dumpEditorRequest(sessionId, editRequestWithHints);
 
             // Build short context: last 3 messages and optional adventure summary
             String summary = request.getSummary();
@@ -1205,6 +1205,11 @@ public class GameService {
                 if (foundBySuggestion.size() >= 15) break;
             }
             dump.append("\nResolved unique suggestions count=").append(foundBySuggestion.size()).append("\n");
+            dump.append("Found items details:\n");
+            for (Item it : foundBySuggestion.values()) {
+                dump.append("- name='").append(safe(it.getName())).append("', suggestion='").append(safe(it.getItemIdSuggestion())).append("', id=").append(it.getId()).append(", type=").append(safe(String.valueOf(it.getType()))).append("\n");
+            }
+            dump.append("\n");
 
             boolean appended = !foundBySuggestion.isEmpty();
             if (!appended) {
@@ -1224,9 +1229,12 @@ public class GameService {
                     .append(String.valueOf(it.getId()))
                     .append("\n");
             }
+            String editRequestWithHints = (editRequestText + hints.toString()).trim();
             dump.append("hints_appended=true\n");
+            dump.append("Final editRequestWithHints length: ").append(editRequestWithHints.length()).append("\n");
+            dump.append("Final editRequestWithHints preview: ").append(editRequestWithHints.substring(0, Math.min(200, editRequestWithHints.length()))).append("\n");
             writeDumpFile("db hints", fileName, dump.toString());
-            return (editRequestText + hints.toString()).trim();
+            return editRequestWithHints;
         } catch (Exception e) {
             dump.append("Unexpected error: ").append(e.getClass().getSimpleName()).append(". hints_appended=false\n");
             try { writeDumpFile("db hints", fileName, dump.toString()); } catch (Exception ignore) {}
@@ -1282,15 +1290,22 @@ public class GameService {
                     next.add(raw); continue; }
 
                 ObjectNode base = buildItemObjectFromDb(source);
-                // Preserve quantity if provided
+                // Check if DB references were present (to determine if we should ignore editor's item_id_suggestion)
+                boolean hadDbSuggestion = obj.has("item_db_suggestion") || obj.has("item_db_id");
+                // Remove internal ref keys BEFORE merge to avoid conflicts
+                obj.remove("item_db_id");
+                obj.remove("item_db_suggestion");
+                // If DB suggestion was present, ignore editor's item_id_suggestion override
+                if (hadDbSuggestion && obj.has("item_id_suggestion")) {
+                    matLog.append("- IGNORED editor's item_id_suggestion override (using DB item's instead)\n");
+                    obj.remove("item_id_suggestion");
+                }
+                // Deep-merge overrides (allow any field to replace/override)
+                deepMerge(base, obj);
+                // Preserve quantity if provided (after merge to allow override)
                 if (obj.has("quantity") && obj.get("quantity").canConvertToInt()) {
                     base.put("quantity", obj.get("quantity").asInt());
                 }
-                // Remove internal ref keys before merge
-                obj.remove("item_db_id");
-                obj.remove("item_db_suggestion");
-                // Deep-merge overrides (allow any field to replace/override)
-                deepMerge(base, obj);
                 try {
                     java.util.List<String> overrideKeys = new java.util.ArrayList<>();
                     obj.fieldNames().forEachRemaining(overrideKeys::add);
@@ -1372,11 +1387,19 @@ public class GameService {
                 }
 
                 ObjectNode base = buildSpellObjectFromDb(source);
+                // Check if DB references were present (to determine if we should ignore editor's id_suggestion)
+                boolean hadDbSuggestion = obj.has("item_db_suggestion") || obj.has("item_db_id") ||
+                                        obj.has("spell_db_suggestion") || obj.has("spell_db_id");
                 // Remove internal ref keys before merge
                 obj.remove("item_db_id");
                 obj.remove("item_db_suggestion");
                 obj.remove("spell_db_id");
                 obj.remove("spell_db_suggestion");
+                // If DB suggestion was present, ignore editor's id_suggestion override
+                if (hadDbSuggestion && obj.has("id_suggestion")) {
+                    matLog.append("- IGNORED editor's id_suggestion override (using DB item's instead)\n");
+                    obj.remove("id_suggestion");
+                }
                 // Deep-merge overrides (allow any field to replace/override)
                 deepMerge(base, obj);
                 try {
