@@ -25,6 +25,8 @@ import { environment } from '../../../environment/environment';
         <input [(ngModel)]="q" (ngModelChange)="load()" placeholder="Search by name" />
       </label>
       <button (click)="load()">Refresh</button>
+      <button (click)="addNew()">Add</button>
+      <button (click)="openBulk()">Bulk Import</button>
     </div>
     <div *ngIf="error" class="error">{{error}}</div>
     <table class="grid" *ngIf="items.length">
@@ -37,6 +39,7 @@ import { environment } from '../../../environment/environment';
           <td>{{it.itemIdSuggestion}}</td>
           <td>{{it.type}}</td>
           <td>
+            <button (click)="edit(it)">Edit</button>
             <button (click)="duplicate(it)">Duplicate</button>
             <button (click)="remove(it)">Delete</button>
           </td>
@@ -63,9 +66,7 @@ export class DbAdminComponent {
   scope: string = 'system';
   error: string = '';
 
-  constructor(){
-    this.load();
-  }
+  constructor(){ this.load(); }
 
   load(){
     const params: any = {};
@@ -78,6 +79,47 @@ export class DbAdminComponent {
     });
   }
 
+  openBulk(){
+    const raw = prompt('Paste JSON array of items/spells:');
+    if (!raw) return;
+    let arr: any[] = [];
+    try { const parsed = JSON.parse(raw); arr = Array.isArray(parsed) ? parsed : [parsed]; } catch { this.error = 'Invalid JSON'; return; }
+    // Normalize samples: spells use id_suggestion and flat effects; items use item_id_suggestion
+    const items = arr.map(x => {
+      if (!x || typeof x !== 'object') return null;
+      const isSpell = x.type === 'SPELL' || x.type === 'ABILITY';
+      if (isSpell) {
+        return {
+          itemIdSuggestion: x.id_suggestion || x.item_id_suggestion || x.name?.toLowerCase()?.replace(/[^a-z0-9_-]/g,'_'),
+          name: x.name,
+          type: x.type,
+          description: x.description,
+          template: x.template,
+          properties: {
+            level: x.level,
+            isPassive: x.isPassive,
+            castType: x.castType,
+            effects: x.effects || (x.properties?.effects || [])
+          }
+        };
+      } else {
+        return {
+          itemIdSuggestion: x.item_id_suggestion || x.id_suggestion || x.name?.toLowerCase()?.replace(/[^a-z0-9_-]/g,'_'),
+          name: x.name,
+          type: x.type,
+          description: x.description,
+          template: x.template,
+          properties: x.properties || { effects: [] }
+        };
+      }
+    }).filter(Boolean);
+
+    const scope = this.scope || 'system';
+    const payload = { scope, campaignId: undefined, items } as any;
+    this.http.post<any>(`${this.apiUrl}/api/db/items/bulk`, payload)
+      .subscribe({ next: () => this.load(), error: () => this.error = 'Bulk import failed' });
+  }
+
   duplicate(it:any){
     const newSuggestion = `${it.itemIdSuggestion}_copy`;
     this.http.post<any>(`${this.apiUrl}/api/db/items/${it.id}/duplicate`, null, { params: { newSuggestionId: newSuggestion }})
@@ -88,6 +130,30 @@ export class DbAdminComponent {
     if (!confirm('Delete?')) return;
     this.http.delete<any>(`${this.apiUrl}/api/db/items/${it.id}`)
       .subscribe({ next: () => this.load(), error: (e) => this.error = (e?.error?.message || 'Delete failed') });
+  }
+
+  addNew(){
+    // Minimal prompt-driven add (system scope by default)
+    const name = prompt('Name:'); if (!name) return;
+    const suggestion = prompt('Suggestion ID:'); if (!suggestion) return;
+    const type = prompt('Type (e.g., WEAPON|ARMOR|SPELL|ABILITY):') || 'OTHER';
+    const body = { itemIdSuggestion: suggestion, name, type, description: '', template: '', properties: { effects: [] }};
+    this.http.post<any>(`${this.apiUrl}/api/db/items/system`, body)
+      .subscribe({ next: () => this.load(), error: () => this.error = 'Add failed' });
+  }
+
+  edit(it:any){
+    const name = prompt('Name:', it.name) ?? it.name;
+    const type = prompt('Type:', it.type) ?? it.type;
+    const description = prompt('Description:', it.description || '') ?? it.description;
+    const template = prompt('Template:', it.template || '') ?? it.template;
+    const itemType = it.itemType || 'SYSTEM';
+    const propertiesStr = prompt('Properties JSON (effects etc):', JSON.stringify(it.properties || { effects: [] })) || JSON.stringify(it.properties || { effects: [] });
+    let properties: any = it.properties || { effects: [] };
+    try { properties = JSON.parse(propertiesStr); } catch {}
+    const body = { name, type, description, template, properties, itemType };
+    this.http.put<any>(`${this.apiUrl}/api/db/items/${it.id}`, body)
+      .subscribe({ next: () => this.load(), error: () => this.error = 'Update failed' });
   }
 }
 

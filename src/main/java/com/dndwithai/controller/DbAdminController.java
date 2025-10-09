@@ -88,21 +88,35 @@ public class DbAdminController {
 
     @PutMapping("/{id}")
     public ResponseEntity<Item> update(@PathVariable Long id, @RequestBody ItemUpdateRequest req) {
-        // Only CustomItem updates are supported via ItemService (system/campaign are immutable by design)
-        if (req.custom != null && Boolean.TRUE.equals(req.custom)) {
-            CustomItem ci = new CustomItem();
-            ci.setName(req.name);
-            ci.setType(req.type);
-            ci.setDescription(req.description);
-            ci.setTemplate(req.template);
-            ci.setProperties(req.properties);
-            try {
-                return ResponseEntity.ok(itemService.updateCustomItem(id, ci));
-            } catch (IllegalArgumentException e) {
-                return ResponseEntity.notFound().build();
+        try {
+            if ("SYSTEM".equalsIgnoreCase(req.itemType)) {
+                SystemItem si = new SystemItem();
+                si.setName(req.name);
+                si.setType(req.type);
+                si.setDescription(req.description);
+                si.setTemplate(req.template);
+                si.setProperties(req.properties);
+                return ResponseEntity.ok(itemService.updateSystemItem(id, si));
+            } else if ("CAMPAIGN".equalsIgnoreCase(req.itemType)) {
+                CampaignItem ci = new CampaignItem();
+                ci.setName(req.name);
+                ci.setType(req.type);
+                ci.setDescription(req.description);
+                ci.setTemplate(req.template);
+                ci.setProperties(req.properties);
+                return ResponseEntity.ok(itemService.updateCampaignItem(id, ci));
+            } else {
+                CustomItem cu = new CustomItem();
+                cu.setName(req.name);
+                cu.setType(req.type);
+                cu.setDescription(req.description);
+                cu.setTemplate(req.template);
+                cu.setProperties(req.properties);
+                return ResponseEntity.ok(itemService.updateCustomItem(id, cu));
             }
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.status(HttpStatus.CONFLICT).build();
     }
 
     @PostMapping("/{id}/duplicate")
@@ -128,20 +142,8 @@ public class DbAdminController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Map<String, Object>> delete(@PathVariable Long id) {
         try {
-            if (!itemService.canDeleteItem(id)) {
-                return ResponseEntity.status(HttpStatus.CONFLICT)
-                        .body(Map.of("success", false, "message", "Item is referenced by player slots"));
-            }
-            // Only custom items can be deleted via service. For system/campaign, skip for now.
-            Item i = itemService.findItemById(id).orElse(null);
-            if (i == null) return ResponseEntity.notFound().build();
-            if (i instanceof CustomItem) {
-                itemService.deleteCustomItem(id);
-                return ResponseEntity.ok(Map.of("success", true));
-            } else {
-                return ResponseEntity.status(HttpStatus.CONFLICT)
-                        .body(Map.of("success", false, "message", "Only custom items can be deleted in this API"));
-            }
+            itemService.deleteItemAny(id);
+            return ResponseEntity.ok(Map.of("success", true));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         } catch (IllegalStateException e) {
@@ -205,11 +207,11 @@ public class DbAdminController {
     @Data
     public static class ItemUpdateRequest {
         public String name;
-        public String type;
+        public String type; // WEAPON|ARMOR|SPELL|ABILITY|...
         public String description;
         public String template;
         public java.util.Map<String, Object> properties;
-        public Boolean custom; // to route via CustomItem update
+        public String itemType; // SYSTEM|CAMPAIGN|CUSTOM
     }
 
     @Data

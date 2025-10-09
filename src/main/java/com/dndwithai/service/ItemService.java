@@ -62,6 +62,12 @@ public interface ItemService {
      */
     CustomItem updateCustomItem(Long id, CustomItem updatedItem);
 
+    /** Update a system item (admin). */
+    SystemItem updateSystemItem(Long id, SystemItem updatedItem);
+
+    /** Update a campaign item (admin). */
+    CampaignItem updateCampaignItem(Long id, CampaignItem updatedItem);
+
     /**
      * Find custom item by itemIdSuggestion and player card
      */
@@ -114,4 +120,7 @@ public interface ItemService {
      * Check if item can be deleted (not in any inventory slots)
      */
     boolean canDeleteItem(Long itemId);
+
+    /** Delete any item (system/campaign/custom) if not referenced by slots. */
+    void deleteItemAny(Long id);
 }

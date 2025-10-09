@@ -74,6 +74,36 @@ public class ItemServiceImpl implements ItemService {
     }
 
     @Override
+    public SystemItem updateSystemItem(Long id, SystemItem updatedItem) {
+        log.info("[ADMIN] Updating system item: {}", id);
+        SystemItem existing = itemRepository.findById(id)
+                .filter(item -> item instanceof SystemItem)
+                .map(item -> (SystemItem) item)
+                .orElseThrow(() -> new IllegalArgumentException("System item not found: " + id));
+        if (updatedItem.getName() != null) existing.setName(updatedItem.getName());
+        if (updatedItem.getType() != null) existing.setType(updatedItem.getType());
+        if (updatedItem.getDescription() != null) existing.setDescription(updatedItem.getDescription());
+        if (updatedItem.getTemplate() != null) existing.setTemplate(updatedItem.getTemplate());
+        if (updatedItem.getProperties() != null) existing.setProperties(updatedItem.getProperties());
+        return itemRepository.save(existing);
+    }
+
+    @Override
+    public CampaignItem updateCampaignItem(Long id, CampaignItem updatedItem) {
+        log.info("[ADMIN] Updating campaign item: {}", id);
+        CampaignItem existing = itemRepository.findById(id)
+                .filter(item -> item instanceof CampaignItem)
+                .map(item -> (CampaignItem) item)
+                .orElseThrow(() -> new IllegalArgumentException("Campaign item not found: " + id));
+        if (updatedItem.getName() != null) existing.setName(updatedItem.getName());
+        if (updatedItem.getType() != null) existing.setType(updatedItem.getType());
+        if (updatedItem.getDescription() != null) existing.setDescription(updatedItem.getDescription());
+        if (updatedItem.getTemplate() != null) existing.setTemplate(updatedItem.getTemplate());
+        if (updatedItem.getProperties() != null) existing.setProperties(updatedItem.getProperties());
+        return itemRepository.save(existing);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<CampaignItem> findCampaignItemByIdSuggestion(String itemIdSuggestion, Campaign campaign) {
         log.debug("Finding campaign item by itemIdSuggestion: {} in campaign: {}",
@@ -149,6 +179,17 @@ public class ItemServiceImpl implements ItemService {
             throw new IllegalStateException("Cannot delete item: it is in use in inventory slots");
         }
 
+        itemRepository.deleteById(id);
+    }
+
+    @Override
+    public void deleteItemAny(Long id) {
+        log.info("[ADMIN] Deleting item (any type): {}", id);
+        Item item = itemRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Item not found: " + id));
+        if (!canDeleteItem(id)) {
+            throw new IllegalStateException("Cannot delete item: it is in use in inventory slots");
+        }
         itemRepository.deleteById(id);
     }
 
