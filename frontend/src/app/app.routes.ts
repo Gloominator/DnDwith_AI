@@ -49,5 +49,11 @@ export const routes: Routes = [
       .then(m => m.ErrorLogsComponent),
     canActivate: [authGuard]
   },
+  {
+    path: RouteNames.db,
+    loadComponent: () => import('./components/db-admin/db-admin.component')
+      .then(m => m.DbAdminComponent),
+    canActivate: [authGuard]
+  },
   { path: '**', redirectTo: RouteNames.startJourney }
 ];

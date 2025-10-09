@@ -46,11 +46,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (userOptional.isPresent()) {
                     User user = userOptional.get();
 
+                    // Very simple admin detection: username 'admin' gets ROLE_ADMIN (temporary until roles are modeled)
+                    boolean isAdmin = "admin".equalsIgnoreCase(user.getUsername());
+                    java.util.List<SimpleGrantedAuthority> roles = new java.util.ArrayList<>();
+                    roles.add(new SimpleGrantedAuthority("ROLE_USER"));
+                    if (isAdmin) roles.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+
                     UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(
                             user,
                             null,
-                            Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER"))
+                            roles
                         );
 
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
