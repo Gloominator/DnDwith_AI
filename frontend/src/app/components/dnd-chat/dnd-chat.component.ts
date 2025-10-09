@@ -965,6 +965,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       const newCardFromAI = parsedAnswer.playerCard;
       const playerCardDelta = parsedAnswer.playerCardDelta;
       const hasDelta = playerCardDelta && typeof playerCardDelta === 'object';
+
+      // Ensure player card state is up to date before applying delta
+      this.ensurePlayerCardInitialized();
+
       const currentCard = this.playerCard();
       const finalUpdatedCard = { ...currentCard } as PlayerCard;
 
@@ -1557,7 +1561,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private snapshotState(): { preferences: string; synopsis: string; playerCardJson: string; adventureSummary: any; messages: any[] } {
     const prefs = (this.preferencesService.getPreferences() || '');
     const synopsis = (this.synopsisService.getSynopsis() || '');
-    const playerCardJson = JSON.stringify(this.playerCard());
+    const currentCard = this.playerCard();
+
+    // Validate player card before saving
+    let playerCardJson = '{}';
+    if (currentCard && typeof currentCard === 'object' && (currentCard.name || currentCard.class || currentCard.level)) {
+      playerCardJson = JSON.stringify(currentCard);
+    } else {
+      console.warn('[Save] Player card is invalid, using empty object');
+    }
+
     const summary = this.campaignSummary();
     return { preferences: prefs, synopsis, playerCardJson, adventureSummary: summary, messages: this.messages.map(m => ({ role: m.role, content: m.content })) };
   }
@@ -1717,15 +1730,22 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         
         // Restore snapshots
         if (typeof save?.playerCardJson === 'string' && save.playerCardJson.length > 0) {
-          try { 
+          try {
             const parsed = JSON.parse(save.playerCardJson);
-            this.playerCardStateService.updatePlayerCard(parsed);
-            
+            // Validate that it's a proper player card (has required fields)
+            if (parsed && typeof parsed === 'object' && (parsed.name || parsed.class || parsed.level)) {
+              this.playerCardStateService.updatePlayerCard(parsed);
+            } else {
+              console.warn('[Restore] Save has invalid playerCardJson, falling back to session storage');
+              this.loadFromSessionAndSaveToDatabase();
+            }
           } catch (e) {
             console.error('[Restore] Failed to parse player card:', e);
+            this.loadFromSessionAndSaveToDatabase();
           }
         } else {
-          console.warn('[Restore] No playerCardJson in save data!');
+          console.warn('[Restore] No playerCardJson in save data, using session storage');
+          this.loadFromSessionAndSaveToDatabase();
         }
         if (typeof save?.adventureSummary === 'string' && save.adventureSummary.length > 0) {
           try { this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: JSON.parse(save.adventureSummary) })); } catch {}
@@ -1748,5 +1768,85 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         try { void this.router.navigate([RouteNames.campaign], { replaceUrl: true }); } catch {}
       } catch {}
     });
+  }
+
+  private ensurePlayerCardInitialized(): void {
+    const currentCard = this.playerCard();
+
+    // If player card is already initialized, do nothing
+    if (currentCard && typeof currentCard === 'object' && (currentCard.name || currentCard.class || currentCard.level)) {
+      return;
+    }
+
+    console.log('[Delta] Player card not initialized, attempting to initialize from session storage');
+
+    // Try to load from session storage
+    const sessionCardJson = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+
+    if (sessionCardJson && sessionCardJson !== 'null' && sessionCardJson !== '{}') {
+      try {
+        const sessionCard = JSON.parse(sessionCardJson);
+
+        // Validate it's a proper player card
+        if (sessionCard && typeof sessionCard === 'object' && (sessionCard.name || sessionCard.class || sessionCard.level)) {
+          console.log('[Delta] Initializing player card from session storage');
+          this.playerCardStateService.updatePlayerCard(sessionCard);
+          return;
+        }
+      } catch (e) {
+        console.error('[Delta] Failed to parse session player card:', e);
+      }
+    }
+
+    // If no valid player card available, log warning but don't create default
+    console.warn('[Delta] No valid player card found - delta application may fail');
+  }
+
+  private loadFromSessionAndSaveToDatabase(): void {
+    // Load player card from session storage
+    const sessionCardJson = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+
+    if (sessionCardJson && sessionCardJson !== 'null' && sessionCardJson !== '{}') {
+      try {
+        const sessionCard = JSON.parse(sessionCardJson);
+
+        // Validate it's a proper player card
+        if (sessionCard && typeof sessionCard === 'object' && (sessionCard.name || sessionCard.class || sessionCard.level)) {
+          console.log('[Restore] Loading player card from session storage and saving to database');
+
+          // Update local state
+          this.playerCardStateService.updatePlayerCard(sessionCard);
+
+          // Update the current save with the valid player card
+          const currentSaveId = this.saves.activeSaveId();
+          if (currentSaveId) {
+            const now = Date.now();
+            const name = this.buildSaveName();
+            const slug = this.currentAdventureSlug();
+
+            this.saves.createOrUpdate({
+              id: currentSaveId,
+              name,
+              adventureSlug: slug,
+              lastPlayed: now,
+              playerCardJson: sessionCardJson,
+              preferences: this.preferencesService.getPreferences() || '',
+              synopsis: this.synopsisService.getSynopsis() || '',
+              adventureSummary: this.campaignSummary(),
+              messages: this.messages.map(m => ({ role: m.role, content: m.content }))
+            }).subscribe({
+              next: () => console.log('[Restore] Successfully updated save with session player card'),
+              error: (err) => console.error('[Restore] Failed to update save:', err)
+            });
+          }
+        } else {
+          console.warn('[Restore] Session storage has invalid player card, cannot restore');
+        }
+      } catch (e) {
+        console.error('[Restore] Failed to parse session player card:', e);
+      }
+    } else {
+      console.warn('[Restore] No valid player card in session storage');
+    }
   }
 }

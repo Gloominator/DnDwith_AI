@@ -1262,12 +1262,24 @@ public class GameService {
             StringBuilder matLog = new StringBuilder();
             matLog.append("Materialization results:\n");
             for (JsonNode raw : lootArr) {
-                if (raw == null || raw.isNull() || !raw.isObject()) { next.add(raw); continue; }
+                if (raw == null || raw.isNull() || !raw.isObject()) {
+                    matLog.append("- SKIP: null or not object\n");
+                    next.add(raw); continue; }
                 ObjectNode obj = (ObjectNode) raw;
+
+                // Log original editor object
+                try {
+                    matLog.append("- EDITOR OBJECT: ").append(obj.toString()).append("\n");
+                } catch (Exception e) {
+                    matLog.append("- EDITOR OBJECT: [error serializing]\n");
+                }
+
                 JsonNode idNode = obj.get("item_db_id");
                 JsonNode suggNode = obj.get("item_db_suggestion");
                 boolean hasDbRef = (idNode != null && idNode.isNumber()) || (suggNode != null && suggNode.isTextual() && !suggNode.asText().isBlank());
-                if (!hasDbRef) { next.add(raw); continue; }
+                if (!hasDbRef) {
+                    matLog.append("- SKIP: no DB reference found\n");
+                    next.add(raw); continue; }
 
                 Item source = null;
                 try {
@@ -1289,32 +1301,53 @@ public class GameService {
                     } catch (Exception ignore) {}
                     next.add(raw); continue; }
 
+                // Log found DB item
+                matLog.append("- FOUND DB ITEM: ").append(safe(source.getName())).append(" | ")
+                      .append(safe(source.getItemIdSuggestion())).append(" | id=").append(source.getId()).append("\n");
+
                 ObjectNode base = buildItemObjectFromDb(source);
+                // Log base object from DB
+                try {
+                    matLog.append("- BASE FROM DB: ").append(base.toString()).append("\n");
+                } catch (Exception e) {
+                    matLog.append("- BASE FROM DB: [error serializing]\n");
+                }
                 // Check if DB references were present (to determine if we should ignore editor's item_id_suggestion)
                 boolean hadDbSuggestion = obj.has("item_db_suggestion") || obj.has("item_db_id");
+                matLog.append("- HAD DB REF: ").append(hadDbSuggestion).append("\n");
+
                 // Remove internal ref keys BEFORE merge to avoid conflicts
                 obj.remove("item_db_id");
                 obj.remove("item_db_suggestion");
+
                 // If DB suggestion was present, ignore editor's item_id_suggestion override
                 if (hadDbSuggestion && obj.has("item_id_suggestion")) {
                     matLog.append("- IGNORED editor's item_id_suggestion override (using DB item's instead)\n");
                     obj.remove("item_id_suggestion");
                 }
+
+                // Log overrides being applied
+                try {
+                    java.util.List<String> overrideKeys = new java.util.ArrayList<>();
+                    obj.fieldNames().forEachRemaining(overrideKeys::add);
+                    matLog.append("- APPLYING OVERRIDES: ").append(overrideKeys.toString()).append("\n");
+                } catch (Exception ignore) {}
+
                 // Deep-merge overrides (allow any field to replace/override)
                 deepMerge(base, obj);
+
                 // Preserve quantity if provided (after merge to allow override)
                 if (obj.has("quantity") && obj.get("quantity").canConvertToInt()) {
                     base.put("quantity", obj.get("quantity").asInt());
                 }
+
+                // Log final result
                 try {
-                    java.util.List<String> overrideKeys = new java.util.ArrayList<>();
-                    obj.fieldNames().forEachRemaining(overrideKeys::add);
+                    matLog.append("- FINAL RESULT: ").append(base.toString()).append("\n");
                     matLog.append("- OK materialized suggestion=")
                           .append(safe(source.getItemIdSuggestion()))
                           .append(" id=")
                           .append(String.valueOf(source.getId()))
-                          .append(" overrides=")
-                          .append(overrideKeys.toString())
                           .append("\n");
                 } catch (Exception ignore) {}
                 next.add(base);
@@ -1350,15 +1383,26 @@ public class GameService {
             StringBuilder matLog = new StringBuilder();
             matLog.append("Spell materialization results:\n");
             for (JsonNode raw : spellsArr) {
-                if (raw == null || raw.isNull() || !raw.isObject()) { next.add(raw); continue; }
+                if (raw == null || raw.isNull() || !raw.isObject()) {
+                    matLog.append("- SKIP: null or not object\n");
+                    next.add(raw); continue; }
                 ObjectNode obj = (ObjectNode) raw;
+
+                // Log original editor object
+                try {
+                    matLog.append("- EDITOR OBJECT: ").append(obj.toString()).append("\n");
+                } catch (Exception e) {
+                    matLog.append("- EDITOR OBJECT: [error serializing]\n");
+                }
                 // Support both item_db_* and spell_db_* aliases
                 JsonNode idNode = obj.get("item_db_id");
                 if (idNode == null) idNode = obj.get("spell_db_id");
                 JsonNode suggNode = obj.get("item_db_suggestion");
                 if (suggNode == null) suggNode = obj.get("spell_db_suggestion");
                 boolean hasDbRef = (idNode != null && idNode.isNumber()) || (suggNode != null && suggNode.isTextual() && !suggNode.asText().isBlank());
-                if (!hasDbRef) { next.add(raw); continue; }
+                if (!hasDbRef) {
+                    matLog.append("- SKIP: no DB reference found\n");
+                    next.add(raw); continue; }
 
                 Item source = null;
                 try {
@@ -1383,34 +1427,58 @@ public class GameService {
                 // Only accept SPELL/ABILITY types
                 String srcType = String.valueOf(source.getType());
                 if (!("SPELL".equalsIgnoreCase(srcType) || "ABILITY".equalsIgnoreCase(srcType))) {
+                    matLog.append("- SKIP: not SPELL or ABILITY type\n");
                     next.add(raw); continue;
                 }
 
+                // Log found DB item
+                matLog.append("- FOUND DB ITEM: ").append(safe(source.getName())).append(" | ")
+                      .append(safe(source.getItemIdSuggestion())).append(" | id=").append(source.getId())
+                      .append(" | type=").append(srcType).append("\n");
+
                 ObjectNode base = buildSpellObjectFromDb(source);
+
+                // Log base object from DB
+                try {
+                    matLog.append("- BASE FROM DB: ").append(base.toString()).append("\n");
+                } catch (Exception e) {
+                    matLog.append("- BASE FROM DB: [error serializing]\n");
+                }
+
                 // Check if DB references were present (to determine if we should ignore editor's id_suggestion)
                 boolean hadDbSuggestion = obj.has("item_db_suggestion") || obj.has("item_db_id") ||
                                         obj.has("spell_db_suggestion") || obj.has("spell_db_id");
+                matLog.append("- HAD DB REF: ").append(hadDbSuggestion).append("\n");
+
                 // Remove internal ref keys before merge
                 obj.remove("item_db_id");
                 obj.remove("item_db_suggestion");
                 obj.remove("spell_db_id");
                 obj.remove("spell_db_suggestion");
+
                 // If DB suggestion was present, ignore editor's id_suggestion override
                 if (hadDbSuggestion && obj.has("id_suggestion")) {
                     matLog.append("- IGNORED editor's id_suggestion override (using DB item's instead)\n");
                     obj.remove("id_suggestion");
                 }
-                // Deep-merge overrides (allow any field to replace/override)
-                deepMerge(base, obj);
+
+                // Log overrides being applied
                 try {
                     java.util.List<String> overrideKeys = new java.util.ArrayList<>();
                     obj.fieldNames().forEachRemaining(overrideKeys::add);
+                    matLog.append("- APPLYING OVERRIDES: ").append(overrideKeys.toString()).append("\n");
+                } catch (Exception ignore) {}
+
+                // Deep-merge overrides (allow any field to replace/override)
+                deepMerge(base, obj);
+
+                // Log final result
+                try {
+                    matLog.append("- FINAL RESULT: ").append(base.toString()).append("\n");
                     matLog.append("- OK materialized spell suggestion=")
                           .append(safe(source.getItemIdSuggestion()))
                           .append(" id=")
                           .append(String.valueOf(source.getId()))
-                          .append(" overrides=")
-                          .append(overrideKeys.toString())
                           .append("\n");
                 } catch (Exception ignore) {}
                 next.add(base);
