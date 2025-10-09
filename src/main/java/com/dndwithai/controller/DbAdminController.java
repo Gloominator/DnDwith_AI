@@ -155,39 +155,75 @@ public class DbAdminController {
     @PostMapping("/bulk")
     public ResponseEntity<Map<String, Object>> bulk(@RequestBody BulkImportRequest req) {
         int created = 0, failed = 0;
-        for (Item in : req.items) {
+        if (req == null || req.items == null) {
+            return ResponseEntity.badRequest().body(Map.of("created", 0, "failed", 0));
+        }
+        boolean toSystem = "system".equalsIgnoreCase(req.scope) || req.scope == null;
+        Campaign campaign = null;
+        if ("campaign".equalsIgnoreCase(req.scope)) {
+            if (req.campaignId == null) return ResponseEntity.badRequest().body(Map.of("error", "campaignId required for campaign scope"));
+            campaign = campaignService.getCampaignById(req.campaignId)
+                    .orElseThrow(() -> new IllegalArgumentException("Campaign not found: " + req.campaignId));
+        }
+
+        for (Map<String, Object> m : req.items) {
             try {
-                if ("system".equalsIgnoreCase(req.scope)) {
+                if (m == null) { failed++; continue; }
+                String suggestion = str(m, "itemIdSuggestion");
+                if (suggestion == null) suggestion = str(m, "item_id_suggestion");
+                String name = str(m, "name");
+                String type = str(m, "type");
+                String description = str(m, "description");
+                String template = str(m, "template");
+                @SuppressWarnings("unchecked")
+                Map<String, Object> properties = (Map<String, Object>) m.get("properties");
+                if (properties == null) {
+                    // Some spell rows may provide effects/level/castType at root
+                    properties = new java.util.HashMap<>();
+                    Object effects = m.get("effects");
+                    if (effects instanceof java.util.List<?>) properties.put("effects", (java.util.List<?>) effects);
+                    Object level = m.get("level"); if (level instanceof Number) properties.put("level", level);
+                    Object isPassive = m.get("isPassive"); if (isPassive instanceof Boolean) properties.put("isPassive", isPassive);
+                    Object castType = m.get("castType"); if (castType instanceof String) properties.put("castType", castType);
+                }
+
+                if (toSystem) {
                     SystemItem s = new SystemItem();
-                    s.setItemIdSuggestion(in.getItemIdSuggestion());
-                    s.setName(in.getName());
-                    s.setType(in.getType());
-                    s.setDescription(in.getDescription());
-                    s.setTemplate(in.getTemplate());
-                    s.setProperties(in.getProperties());
+                    s.setItemIdSuggestion(suggestion != null ? suggestion : safeSuggest(name));
+                    s.setName(name);
+                    s.setType(type);
+                    s.setDescription(description);
+                    s.setTemplate(template);
+                    s.setProperties(properties != null ? properties : new java.util.HashMap<>());
                     itemService.createSystemItem(s);
                     created++;
-                } else if ("campaign".equalsIgnoreCase(req.scope) && req.campaignId != null) {
-                    Campaign c = campaignService.getCampaignById(req.campaignId)
-                            .orElseThrow(() -> new IllegalArgumentException("Campaign not found: " + req.campaignId));
+                } else {
                     CampaignItem ci = new CampaignItem();
-                    ci.setCampaign(c);
-                    ci.setItemIdSuggestion(in.getItemIdSuggestion());
-                    ci.setName(in.getName());
-                    ci.setType(in.getType());
-                    ci.setDescription(in.getDescription());
-                    ci.setTemplate(in.getTemplate());
-                    ci.setProperties(in.getProperties());
+                    ci.setCampaign(campaign);
+                    ci.setItemIdSuggestion(suggestion != null ? suggestion : safeSuggest(name));
+                    ci.setName(name);
+                    ci.setType(type);
+                    ci.setDescription(description);
+                    ci.setTemplate(template);
+                    ci.setProperties(properties != null ? properties : new java.util.HashMap<>());
                     itemService.createCampaignItem(ci);
                     created++;
-                } else {
-                    failed++;
                 }
             } catch (Exception ex) {
                 failed++;
             }
         }
         return ResponseEntity.ok(Map.of("created", created, "failed", failed));
+    }
+
+    private static String str(Map<String, Object> m, String key) {
+        Object v = m.get(key);
+        return v instanceof String ? (String) v : null;
+    }
+
+    private static String safeSuggest(String name) {
+        if (name == null) return "item_" + System.currentTimeMillis();
+        return name.toLowerCase().replaceAll("[^a-z0-9_-]", "_");
     }
 
     @GetMapping("/export")
@@ -218,8 +254,8 @@ public class DbAdminController {
     public static class BulkImportRequest {
         public String scope; // system|campaign
         public Long campaignId;
-        public List<Item> items;
-        public String upsertMode; // skip|update|duplicate (not fully implemented; default skip on conflict)
+        public List<Map<String, Object>> items; // accept loose DTOs to avoid Item polymorphic issues
+        public String upsertMode; // skip|update|duplicate (not implemented)
     }
 }
 

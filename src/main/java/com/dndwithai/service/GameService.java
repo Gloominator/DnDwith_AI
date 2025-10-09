@@ -1131,9 +1131,7 @@ public class GameService {
             dump.append("campaignId=").append(campaign.getId()).append(", activePlayerCardId=")
                 .append(active == null ? "null" : String.valueOf(active.getId())).append("\n");
             if (active == null) {
-                dump.append("Reason: active player card is null. hints_appended=false\n");
-                writeDumpFile("db hints", fileName, dump.toString());
-                return editRequestText;
+                dump.append("Note: active player card is null; proceeding with System+Campaign search only.\n");
             }
 
             java.util.Set<String> candidates = new java.util.LinkedHashSet<>();
@@ -1178,7 +1176,14 @@ public class GameService {
                 int resultCount = 0;
                 java.util.List<String> tops = new java.util.ArrayList<>();
                 try {
-                    var results = itemService.searchItemsByName(q, campaign, active);
+                    java.util.List<Item> results;
+                    if (active != null) {
+                        results = itemService.searchItemsByName(q, campaign, active);
+                    } else {
+                        results = new java.util.ArrayList<>();
+                        results.addAll(itemService.searchSystemItemsByName(q));
+                        results.addAll(itemService.searchCampaignItemsByName(q, campaign));
+                    }
                     resultCount = results == null ? 0 : results.size();
                     int limit = 0;
                     for (Item it : results) {
@@ -1192,7 +1197,8 @@ public class GameService {
                     }
                 } catch (Exception ex) {
                     dump.append("Search error for candidate '").append(q).append("': ")
-                        .append(ex.getClass().getSimpleName()).append("\n");
+                        .append(ex.getClass().getSimpleName()).append(" -> ")
+                        .append(String.valueOf(ex.getMessage())).append("\n");
                 }
                 dump.append("Candidate '").append(q).append("' -> results=").append(resultCount)
                     .append(", kept=").append(tops.size()).append(" top=[").append(String.join(", ", tops)).append("]\n");

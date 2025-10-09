@@ -80,10 +80,10 @@ export class DbAdminComponent {
   }
 
   openBulk(){
-    const raw = prompt('Paste JSON array of items/spells:');
+    const raw = prompt('Paste items/spells (raw JSON or Google Sheets-quoted objects, multiple allowed):');
     if (!raw) return;
-    let arr: any[] = [];
-    try { const parsed = JSON.parse(raw); arr = Array.isArray(parsed) ? parsed : [parsed]; } catch { this.error = 'Invalid JSON'; return; }
+    let arr: any[] = this.parseBulk(raw);
+    if (!arr.length) { this.error = 'Invalid JSON'; return; }
     // Normalize samples: spells use id_suggestion and flat effects; items use item_id_suggestion
     const items = arr.map(x => {
       if (!x || typeof x !== 'object') return null;
@@ -118,6 +118,42 @@ export class DbAdminComponent {
     const payload = { scope, campaignId: undefined, items } as any;
     this.http.post<any>(`${this.apiUrl}/api/db/items/bulk`, payload)
       .subscribe({ next: () => this.load(), error: () => this.error = 'Bulk import failed' });
+  }
+
+  private parseBulk(raw: string): any[] {
+    const out: any[] = [];
+    const trimmed = (raw || '').trim();
+    if (!trimmed) return out;
+    // 1) Try direct JSON first
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) return parsed;
+      if (parsed && typeof parsed === 'object') return [parsed];
+    } catch {}
+    // 2) Extract Google Sheets style: each object is quoted, inner quotes doubled
+    try {
+      const re = /"\s*(\{[\s\S]*?\})\s*"/g; // matches "{ ... }"
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(trimmed)) !== null) {
+        const inner = m[1].replace(/""/g, '"');
+        try { out.push(JSON.parse(inner)); } catch {}
+      }
+      if (out.length) return out;
+    } catch {}
+    // 3) One big quoted blob containing multiple objects: remove outer quotes, unescape, then split at "}\s*\n*\s*\"\{"
+    try {
+      let s = trimmed;
+      if (s.startsWith('"') && s.endsWith('"')) s = s.slice(1, -1);
+      s = s.replace(/""/g, '"');
+      // insert commas between end/start of objects when separated by quotes or newlines
+      s = s.replace(/}"\s*\n*\s*"\{/g, '},{');
+      // also handle objects back-to-back without quotes: }{ -> },{
+      s = s.replace(/}\s*{\s*/g, '},{');
+      const maybeArray = s.trim().startsWith('[') ? s : `[${s}]`;
+      const parsed = JSON.parse(maybeArray);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {}
+    return out;
   }
 
   duplicate(it:any){
