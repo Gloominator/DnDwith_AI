@@ -59,7 +59,7 @@
     </div>
     <div class="chat-container">
       <div class="messages-area" #messagesArea>
-        @for(message of messages; track message) {
+        @for(message of messages; track message.id || $index) {
           <div class="message" [ngClass]="message.role">
 
             @if (!message.isEditing) {

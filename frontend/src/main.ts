@@ -10,7 +10,8 @@ if (!environment.production) {
   const noisyWarnPatterns = [
     /AccordionTab is deprecated/i,
     /OverlayPanel is deprecated/i,
-    /Dropdown component is deprecated/i
+    /Dropdown component is deprecated/i,
+    /The configured tracking expression/i
   ];
   const noisyLogPatterns = [
     /Angular is running in development mode\./i

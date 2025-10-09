@@ -583,18 +583,26 @@ NEW CAMPAIGN / CHARACTER CREATION:
         prompt.append("- Unmentioned entries remain unchanged.\n");
         prompt.append("- Loot id: item_id_suggestion (required). Spell id: id_suggestion (required).\n");
         prompt.append("- All id matching is case-insensitive; trim whitespace.\n");
-        prompt.append("\nDB HINTS (CRITICAL - READ CAREFULLY):\n");
-        prompt.append("- The EDIT REQUEST may include a 'Database items found' list with entries like: '- Name | suggestion=greataxe | id=45'.\n");
-        prompt.append("- CRITICAL: When a requested item matches a DB hint, DO NOT generate full item/spell properties, only use the db_suggestion.\n");
-        prompt.append("- Instead, use MINIMAL references: { item_db_suggestion: \"suggestion_name\" } + ONLY override fields you want to change.\n");
+        prompt.append("\n*** CRITICAL DB HINTS INSTRUCTIONS - PRIMARY PRIORITY ***\n");
+        prompt.append("**DECISION-MAKING PROCESS:**\n");
+        prompt.append("1. FIRST: Check if the edit request includes ANY 'Database items found' list.\n");
+        prompt.append("2. IF DB hints are present: Use MINIMAL reference format ONLY. DO NOT generate full item/spell properties.\n");
+        prompt.append("3. IF NO DB hints: THEN proceed with manual generation using effect system.\n\n");
+        prompt.append("*** WHEN DB HINTS ARE PRESENT - MANDATORY RULES ***\n");
+        prompt.append("- CRITICAL: If item_db_suggestion, item_db_id, spell_db_suggestion, or spell_db_id is present in lootUpsert/spellsUpsert, you MUST use MINIMAL references.\n");
+        prompt.append("- FORBIDDEN: DO NOT include properties, effects, template, description, or type fields unless they are explicit overrides.\n");
+        prompt.append("- FORBIDDEN: DO NOT generate full item definitions with the effect system when DB hints are available.\n");
+        prompt.append("- MINIMAL FORMAT: { item_db_suggestion: \"suggestion_name\" } + ONLY override fields you want to change.\n");
         prompt.append("- item_id_suggestion/id_suggestion: These will be auto-generated from the DB item. Only include if you want to override.\n");
         prompt.append("- You may reference a DB item inside lootUpsert by including either 'item_db_id' (number) or 'item_db_suggestion' (string).\n");
         prompt.append("- You may reference a DB spell/ability inside spellsUpsert using the same keys ('item_db_id' or 'item_db_suggestion'); 'spell_db_id'/'spell_db_suggestion' are also accepted aliases.\n");
         prompt.append("- OVERRIDES ONLY: You can include overrides on top of the DB base (e.g., name, description, template, properties, quantity for loot; level, isPassive, castType, effects for spells).\n");
         prompt.append("- Example item upsert: { item_db_suggestion: \"greataxe\", name: \"Lumberjack Axe\", quantity: 1 }.\n");
         prompt.append("- Example spell upsert: { item_db_suggestion: \"acid_splash\", level: 0 }.\n");
-        prompt.append("- If there's no db id provided, generate the objects yourself fully.\n");
-        prompt.append("- CRITICAL: When using DB hints, generate ONLY the db_suggestion + overrides.\n");
+        prompt.append("- CRITICAL CONSTRAINT: When using DB hints, generate ONLY the db_suggestion + overrides. NOTHING ELSE.\n\n");
+        prompt.append("*** WHEN NO DB HINTS ARE PRESENT - MANUAL GENERATION ***\n");
+        prompt.append("- ONLY if no DB hints are available for an item/spell, THEN generate full definitions using the effect system.\n");
+        prompt.append("- Follow all effect system guidelines for manual generation (see EFFECT SYSTEM GUIDELINES section below).\n");
         prompt.append("\nSTRICT OUTPUT HYGIENE:\n");
         prompt.append("- Do NOT return empty JSON objects ({}). If there are no valid changes, return {\"playerCard\": null, \"playerCardDelta\": null}.\n");
         prompt.append("- Only include \"playerCard\" if you set at least one concrete field (e.g., name, class, abilities, loot/spells arrays with entries).\n");
@@ -604,12 +612,20 @@ NEW CAMPAIGN / CHARACTER CREATION:
         prompt.append("{\n  \"message\": \"You find a longsword.\",\n  \"playerCard\": null,\n  \"playerCardDelta\": {\n    \"lootUpsert\": [{ \"item_id_suggestion\": \"longsword_001\", \"name\": \"Longsword\", \"type\": \"WEAPON\", \"quantity\": 1, \"template\": \"{{name}} {{attack_stat}} deals {{damage_1}}.\", \"properties\": { \"effects\": [ { \"id\": \"attack_stat\", \"type\": \"ATTACK_STAT\", \"properties\": { \"attackStat\": \"str\" } }, { \"id\": \"damage_1\", \"type\": \"DAMAGE\", \"properties\": { \"dice\": \"1d8\", \"damageType\": \"slashing\" } } ] } }],\n    \"lootDeleteIds\": [],\n    \"spellsUpsert\": [],\n    \"spellsDeleteIds\": []\n  }\n}\n");
         prompt.append("{\n  \"message\": \"Drop the broken dagger.\",\n  \"playerCard\": null,\n  \"playerCardDelta\": { \"lootUpsert\": [], \"lootDeleteIds\": [\"broken_dagger\"], \"spellsUpsert\": [], \"spellsDeleteIds\": [] }\n}\n");
         // Append legacy JSON schema prompt (with examples) from the chat system prompt so the Editor has full authoritative guidance
+        // NOTE: We exclude the final instruction that conflicts with DB hint rules
         try {
             String legacy = buildChatSystemPrompt(null);
             int start = legacy.indexOf("CRITICAL OUTPUT REQUIREMENT:");
+            int end = legacy.indexOf("**FINAL INSTRUCTION: Use the effect system for ALL items and spells");
             if (start >= 0) {
                 prompt.append("\n");
-                prompt.append(legacy.substring(start));
+                if (end >= 0 && end > start) {
+                    // Exclude the conflicting final instruction
+                    prompt.append(legacy.substring(start, end));
+                } else {
+                    // Fallback to full legacy if we can't find the end marker
+                    prompt.append(legacy.substring(start));
+                }
             }
         } catch (Exception ignored) {}
         return prompt.toString();
@@ -944,7 +960,7 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
 Represent passive features as spells entries (type: "ABILITY", isPassive: true, level: -1, no castType); mirror mechanical impacts in skills/abilities; add nuances to notes.
  add a passive spell for spellcasters to track spell slots; rage for barbarians; ki for monks, lay on hands for paladins, etc. Racial/class abilities should get charges too if they have a cooldown.
 
-**FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect is modular and reusable. The template string determines how the item appears to players, and effect IDs must match placeholders exactly.**
+**FINAL INSTRUCTION: Use the effect system for all items and spells except if it matches a DB hint - then use the DB hint. Each effect is modular and reusable. The template string determines how the item appears to players, and effect IDs must match placeholders exactly.**
 """);
         
         // Strict constraints to reduce verbosity and runaway fields

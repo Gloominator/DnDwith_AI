@@ -1835,7 +1835,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
               adventureSummary: this.campaignSummary(),
               messages: this.messages.map(m => ({ role: m.role, content: m.content }))
             }).subscribe({
-              next: () => console.log('[Restore] Successfully updated save with session player card'),
+              next: () => {
+                console.log('[Restore] Successfully updated save with session player card');
+                // Also commit the player card as a character to ensure it's properly linked
+                const characterName = sessionCard.name || 'Restored Character';
+                this.chatService.commitOnboarding(characterName, true).subscribe({
+                  next: () => console.log('[Restore] Successfully committed player card as character'),
+                  error: (err) => console.warn('[Restore] Failed to commit player card as character (non-fatal):', err)
+                });
+              },
               error: (err) => console.error('[Restore] Failed to update save:', err)
             });
           }
