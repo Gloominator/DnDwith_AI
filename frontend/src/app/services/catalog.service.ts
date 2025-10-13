@@ -9,11 +9,11 @@ export class CatalogService {
   private apiUrl = environment.apiUrl;
 
   getById(id: number): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/api/items/${id}`);
+    return this.http.get<any>(`${this.apiUrl}/api/items/${id}/dto`);
   }
 
   getBySuggestion(suggestionId: string, campaignId: string | number, playerCardId: number): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/api/items/by-suggestion/${encodeURIComponent(suggestionId)}`, {
+    return this.http.get<any>(`${this.apiUrl}/api/items/by-suggestion/${encodeURIComponent(suggestionId)}/dto`, {
       params: { campaignId: String(campaignId), playerCardId: String(playerCardId) }
     });
   }

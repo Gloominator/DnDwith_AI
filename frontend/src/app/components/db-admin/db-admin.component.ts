@@ -31,11 +31,18 @@ import { environment } from '../../../environment/environment';
     <div *ngIf="error" class="error">{{error}}</div>
     <table class="grid" *ngIf="items.length">
       <thead>
-        <tr><th>Name</th><th>Suggestion</th><th>Type</th><th>Actions</th></tr>
+        <tr>
+          <th (click)="sort('name')" style="cursor:pointer">Name <span *ngIf="sortBy==='name'">{{ sortDir==='asc' ? '▲' : '▼' }}</span></th>
+          <th (click)="sort('id')" style="cursor:pointer">DB ID <span *ngIf="sortBy==='id'">{{ sortDir==='asc' ? '▲' : '▼' }}</span></th>
+          <th>Suggestion</th>
+          <th>Type</th>
+          <th>Actions</th>
+        </tr>
       </thead>
       <tbody>
         <tr *ngFor="let it of items">
           <td>{{it.name}}</td>
+          <td>{{it.id}}</td>
           <td>{{it.itemIdSuggestion}}</td>
           <td>{{it.type}}</td>
           <td>
@@ -65,6 +72,8 @@ export class DbAdminComponent {
   type: string = '';
   scope: string = 'system';
   error: string = '';
+  sortBy: 'name' | 'id' | '' = '';
+  sortDir: 'asc' | 'desc' = 'asc';
 
   constructor(){ this.load(); }
 
@@ -74,8 +83,34 @@ export class DbAdminComponent {
     if (this.type) params.type = this.type;
     if (this.scope) params.scope = this.scope;
     this.http.get<any>(`${this.apiUrl}/api/db/items`, { params }).subscribe({
-      next: (res) => { this.items = res?.items || []; this.error = ''; },
+      next: (res) => { this.items = res?.items || []; this.applySort(); this.error = ''; },
       error: () => { this.error = 'Failed to load items'; }
+    });
+  }
+
+  sort(field: 'name' | 'id'){
+    if (this.sortBy === field) {
+      this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.sortBy = field;
+      this.sortDir = 'asc';
+    }
+    this.applySort();
+  }
+
+  private applySort(){
+    if (!this.sortBy) return;
+    const dir = this.sortDir === 'asc' ? 1 : -1;
+    const key = this.sortBy;
+    this.items = [...this.items].sort((a,b) => {
+      const av = a?.[key];
+      const bv = b?.[key];
+      if (key === 'name') {
+        return String(av || '').localeCompare(String(bv || '')) * dir;
+      }
+      const an = Number(av) || 0;
+      const bn = Number(bv) || 0;
+      return (an - bn) * dir;
     });
   }
 

@@ -155,8 +155,43 @@ public class InventoryItemController {
         log.info("Getting item by ID: {}", id);
 
         Optional<Item> itemOpt = itemService.findItemById(id);
+        itemOpt.ifPresent(it -> {
+            try {
+                String tpl = it.getTemplate();
+                int tlen = tpl != null ? tpl.length() : 0;
+                int effLen = 0;
+                try {
+                    Object eff = it.getProperties() != null ? it.getProperties().get("effects") : null;
+                    if (eff instanceof java.util.List<?>) effLen = ((java.util.List<?>) eff).size();
+                } catch (Exception ignore) {}
+                log.debug("[API/items/{}/get] name='{}' type='{}' tplLen={} tplPreview='{}' effectsLen={}",
+                        id, it.getName(), it.getType(), tlen,
+                        tpl != null ? tpl.substring(0, Math.min(60, tpl.length())) : "",
+                        effLen);
+            } catch (Exception ignore) {}
+        });
         return itemOpt.map(ResponseEntity::ok)
                       .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{id}/dto")
+    public ResponseEntity<Map<String, Object>> getItemByIdDto(@PathVariable Long id) {
+        log.info("Getting item DTO by ID: {}", id);
+
+        Optional<Item> itemOpt = itemService.findItemById(id);
+        if (itemOpt.isEmpty()) return ResponseEntity.notFound().build();
+        Item it = itemOpt.get();
+        try {
+            String tpl = it.getTemplate();
+            int effLen = 0;
+            Object eff = it.getProperties() != null ? it.getProperties().get("effects") : null;
+            if (eff instanceof java.util.List<?>) effLen = ((java.util.List<?>) eff).size();
+            log.debug("[API/items/{}/dto] name='{}' type='{}' tplLen={} tplPreview='{}' effectsLen={}",
+                    id, it.getName(), it.getType(), tpl != null ? tpl.length() : 0,
+                    tpl != null ? tpl.substring(0, Math.min(60, tpl.length())) : "",
+                    effLen);
+        } catch (Exception ignore) {}
+        return ResponseEntity.ok(toDto(it));
     }
 
     @GetMapping("/by-suggestion/{itemIdSuggestion}")
@@ -172,8 +207,68 @@ public class InventoryItemController {
                 .orElseThrow(() -> new IllegalArgumentException("Player card not found: " + playerCardId));
 
         Optional<Item> itemOpt = itemService.findItemByIdSuggestion(itemIdSuggestion, campaign, playerCard);
+        itemOpt.ifPresent(it -> {
+            try {
+                String tpl = it.getTemplate();
+                int tlen = tpl != null ? tpl.length() : 0;
+                int effLen = 0;
+                try {
+                    Object eff = it.getProperties() != null ? it.getProperties().get("effects") : null;
+                    if (eff instanceof java.util.List<?>) effLen = ((java.util.List<?>) eff).size();
+                } catch (Exception ignore) {}
+                log.debug("[API/items/by-suggestion] sugg='{}' -> id={} name='{}' type='{}' tplLen={} tplPreview='{}' effectsLen={}",
+                        itemIdSuggestion, it.getId(), it.getName(), it.getType(), tlen,
+                        tpl != null ? tpl.substring(0, Math.min(60, tpl.length())) : "",
+                        effLen);
+            } catch (Exception ignore) {}
+        });
         return itemOpt.map(ResponseEntity::ok)
                       .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/by-suggestion/{itemIdSuggestion}/dto")
+    public ResponseEntity<Map<String, Object>> getItemByIdSuggestionDto(@PathVariable String itemIdSuggestion,
+                                                       @RequestParam Long campaignId,
+                                                       @RequestParam Long playerCardId) {
+        log.info("Getting item DTO by itemIdSuggestion: {} (campaign: {}, player: {})",
+                itemIdSuggestion, campaignId, playerCardId);
+
+        Campaign campaign = campaignService.getCampaignById(campaignId)
+                .orElseThrow(() -> new IllegalArgumentException("Campaign not found: " + campaignId));
+        PlayerCard playerCard = playerCardService.getPlayerCardById(playerCardId)
+                .orElseThrow(() -> new IllegalArgumentException("Player card not found: " + playerCardId));
+
+        Optional<Item> itemOpt = itemService.findItemByIdSuggestion(itemIdSuggestion, campaign, playerCard);
+        if (itemOpt.isEmpty()) return ResponseEntity.notFound().build();
+        Item it = itemOpt.get();
+        try {
+            String tpl = it.getTemplate();
+            int effLen = 0;
+            Object eff = it.getProperties() != null ? it.getProperties().get("effects") : null;
+            if (eff instanceof java.util.List<?>) effLen = ((java.util.List<?>) eff).size();
+            log.debug("[API/items/by-suggestion/dto] sugg='{}' -> id={} name='{}' type='{}' tplLen={} tplPreview='{}' effectsLen={}",
+                    itemIdSuggestion, it.getId(), it.getName(), it.getType(), tpl != null ? tpl.length() : 0,
+                    tpl != null ? tpl.substring(0, Math.min(60, tpl.length())) : "",
+                    effLen);
+        } catch (Exception ignore) {}
+        return ResponseEntity.ok(toDto(it));
+    }
+
+    private Map<String, Object> toDto(Item it) {
+        Map<String, Object> dto = new java.util.HashMap<>();
+        dto.put("id", it.getId());
+        dto.put("itemIdSuggestion", it.getItemIdSuggestion());
+        dto.put("name", it.getName());
+        dto.put("type", it.getType());
+        if (it.getDescription() != null) dto.put("description", it.getDescription());
+        if (it.getTemplate() != null) dto.put("template", it.getTemplate());
+        dto.put("createdAt", it.getCreatedAt() != null ? it.getCreatedAt().toString() : null);
+        // include properties as-is
+        if (it.getProperties() != null) dto.put("properties", it.getProperties());
+        // polymorphic hints
+        try { dto.put("itemType", it.getItemType()); } catch (Exception ignore) {}
+        try { dto.put("editable", it.isEditable()); } catch (Exception ignore) {}
+        return dto;
     }
 
     @GetMapping("/search")

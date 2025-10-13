@@ -386,6 +386,12 @@ export class PlayerCardStateService {
       const pendingItemUpgrades: Array<Promise<any>> = [];
 
       const nextSpells = Array.isArray(current.spells) ? [...current.spells] : [];
+      try {
+        const dbg = nextSpells
+          .map((s: any, idx: number) => ({ idx, id: s?.id_suggestion, derived: !!(s as any)?.grantedBy?.isDerived, tlen: (s?.template ? String(s.template).length : 0) }))
+          .filter(x => x.derived);
+        console.log('[Derived/DB] current derived spells before upgrade', dbg);
+      } catch {}
       const nextItems = Array.isArray(current.loot) ? [...current.loot] : [];
 
       // Build upgrade tasks
@@ -435,12 +441,23 @@ export class PlayerCardStateService {
             const preservedMeta = (old as any)?.grantedBy;
             const resolvedId = (res.db as any)?.id_suggestion || (res.db as any)?.item_id_suggestion || (res.db as any)?.itemIdSuggestion || (old as any)?.id_suggestion;
             const resolvedEffects = Array.isArray((res.db as any)?.effects) ? (res.db as any).effects : (Array.isArray((res.db as any)?.properties?.effects) ? (res.db as any).properties.effects : []);
+            const oldTpl = String((old as any)?.template || '');
+            const newTpl = String((res.db as any)?.template || '');
             console.log('[Derived/DB] merging spell idx=', res.idx, {
               resolvedId,
               type: (res.db as any)?.type,
-              effectsLen: Array.isArray(resolvedEffects) ? resolvedEffects.length : -1
+              effectsLen: Array.isArray(resolvedEffects) ? resolvedEffects.length : -1,
+              oldTemplateLen: oldTpl.length,
+              newTemplateLen: newTpl.length,
+              oldTemplatePreview: oldTpl.slice(0, 60),
+              newTemplatePreview: newTpl.slice(0, 60)
             });
-            const merged = { ...res.db, id_suggestion: resolvedId, effects: resolvedEffects, grantedBy: preservedMeta } as any;
+            try { console.log('[Derived/DB] spell raw keys', Object.keys(res.db || {})); } catch {}
+            const incomingTemplate = (res.db as any)?.template;
+            const safeTemplate = (typeof incomingTemplate === 'string' && incomingTemplate.length > 0)
+              ? incomingTemplate
+              : (typeof (old as any)?.template === 'string' ? (old as any).template : undefined);
+            const merged = { ...res.db, id_suggestion: resolvedId, template: safeTemplate, effects: resolvedEffects, grantedBy: preservedMeta } as any;
             // Preserve armor pills toggles
             if (typeof (old as any)?.armorAsMainEquipped !== 'undefined') merged.armorAsMainEquipped = (old as any).armorAsMainEquipped;
             if (typeof (old as any)?.armorAsMainEquippedAt !== 'undefined') merged.armorAsMainEquippedAt = (old as any).armorAsMainEquippedAt;

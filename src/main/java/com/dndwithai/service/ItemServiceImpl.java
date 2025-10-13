@@ -220,6 +220,13 @@ public class ItemServiceImpl implements ItemService {
         Optional<Item> systemItem = itemRepository.findSystemItemByIdSuggestion(itemIdSuggestion)
                 .map(item -> (Item) item);
         if (systemItem.isPresent()) {
+            try {
+                Item it = systemItem.get();
+                String tpl = it.getTemplate();
+                log.debug("[Service] system match sugg='{}' id={} tplLen={} tplPreview='{}'",
+                        itemIdSuggestion, it.getId(), tpl != null ? tpl.length() : 0,
+                        tpl != null ? tpl.substring(0, Math.min(60, tpl.length())) : "");
+            } catch (Exception ignore) {}
             return systemItem;
         }
 
@@ -227,6 +234,13 @@ public class ItemServiceImpl implements ItemService {
                         itemIdSuggestion, campaign)
                 .map(item -> (Item) item);
         if (campaignItem.isPresent()) {
+            try {
+                Item it = campaignItem.get();
+                String tpl = it.getTemplate();
+                log.debug("[Service] campaign match sugg='{}' id={} tplLen={} tplPreview='{}'",
+                        itemIdSuggestion, it.getId(), tpl != null ? tpl.length() : 0,
+                        tpl != null ? tpl.substring(0, Math.min(60, tpl.length())) : "");
+            } catch (Exception ignore) {}
             return campaignItem;
         }
 
