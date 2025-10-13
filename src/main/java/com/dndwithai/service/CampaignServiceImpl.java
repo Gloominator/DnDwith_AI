@@ -44,9 +44,18 @@ public class CampaignServiceImpl implements CampaignService {
             throw new IllegalArgumentException("Campaign with sessionId already exists: " + campaign.getSessionId());
         }
 
-        // Check for duplicate name for this user
+        // Check for duplicate name for this user: if exists, convert to an update instead of throwing
         if (campaign.getName() != null && existsByNameAndUser(campaign.getName(), user)) {
-            throw new IllegalArgumentException("Campaign with this name already exists for user");
+            return campaignRepository.findTopByUserAndNameOrderByIdDesc(user, campaign.getName())
+                    .map(existing -> {
+                        existing.setAdventureSlug(campaign.getAdventureSlug());
+                        existing.setPreferences(campaign.getPreferences());
+                        existing.setSynopsis(campaign.getSynopsis());
+                        existing.setAdventureSummary(campaign.getAdventureSummary());
+                        existing.setLastPlayed(LocalDateTime.now());
+                        return campaignRepository.save(existing);
+                    })
+                    .orElseThrow(() -> new IllegalArgumentException("Campaign with this name already exists for user"));
         }
 
         campaign.setUser(user);

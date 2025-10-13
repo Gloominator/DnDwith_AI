@@ -106,8 +106,10 @@ export class SavedGamesService {
       console.log('[Saves] Upsert request debug:', dbg);
     } catch {}
     // Ensure backend-friendly id: only numeric ids are allowed for update; else send blank to create new
+    // Also, avoid duplicate-name 500s on create by generating a unique name when id is blank
     const cleanId = payload?.id && /^\d+$/.test(payload.id) ? payload.id : '';
-    const body = { ...payload, id: cleanId } as any;
+    const uniqueName = cleanId ? payload.name : `${payload.name || 'Unnamed Character'} — ${new Date().toISOString().slice(0,10)}`;
+    const body = { ...payload, id: cleanId, name: uniqueName } as any;
     return this.http.post<any>(`${this.apiUrl}/saves/upsert`, body).pipe(
       tap({
         next: (res) => {

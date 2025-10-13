@@ -414,7 +414,31 @@ public class SavesController {
             s.level = card.getLevel();
             s.exp = card.getExp();
             s.expLog = card.getExpLog();
-            s.loot = card.getLoot();
+            // Flatten loot to a simple serializable structure to avoid lazy proxies and recursion
+            try {
+                java.util.List<SimpleLootEntry> lootOut = new java.util.ArrayList<>();
+                if (card.getLoot() != null) {
+                    for (com.dndwithai.model.game.InventorySlot slot : card.getLoot()) {
+                        if (slot == null) continue;
+                        com.dndwithai.model.game.Item it = null;
+                        try { it = slot.getItem(); } catch (Exception ignore) {}
+                        if (it == null) continue;
+                        SimpleLootEntry e = new SimpleLootEntry();
+                        try { e.item_id_suggestion = it.getItemIdSuggestion(); } catch (Exception ignore) {}
+                        try { e.name = it.getName(); } catch (Exception ignore) {}
+                        try { e.type = it.getType(); } catch (Exception ignore) {}
+                        try { e.description = it.getDescription(); } catch (Exception ignore) {}
+                        try { e.template = it.getTemplate(); } catch (Exception ignore) {}
+                        try { e.properties = it.getProperties(); } catch (Exception ignore) {}
+                        try { e.quantity = slot.getQuantity() != null ? slot.getQuantity() : 1; } catch (Exception ignore) {}
+                        try { e.equipped = slot.getIsEquipped() != null ? slot.getIsEquipped() : Boolean.TRUE; } catch (Exception ignore) {}
+                        lootOut.add(e);
+                    }
+                }
+                s.loot = lootOut;
+            } catch (Exception ex) {
+                log.warn("[SaveData] Failed to flatten loot for snapshot", ex);
+            }
             s.spells = card.getSpells();
             s.abilities = card.getAbilities();
             s.skills = card.getSkills();
@@ -445,13 +469,26 @@ public class SavesController {
         private Integer level;
         private Integer exp;
         private String expLog;
-        private java.util.List<com.dndwithai.model.game.InventorySlot> loot;
+        private java.util.List<SimpleLootEntry> loot;
         private java.util.List<com.dndwithai.model.game.Spell> spells;
         private com.dndwithai.model.game.Abilities abilities;
         private java.util.Map<String, com.dndwithai.model.game.Skill> skills;
         private java.util.Map<String, String> defensesManual;
         private Boolean isUpdated;
         private Boolean campaignOnly;
+    }
+
+    // Minimal serializable loot entry compatible with FE shape
+    @JsonAutoDetect(fieldVisibility = Visibility.ANY)
+    private static class SimpleLootEntry {
+        private String item_id_suggestion;
+        private String name;
+        private Integer quantity;
+        private String type;
+        private String description;
+        private String template;
+        private java.util.Map<String, Object> properties;
+        private Boolean equipped;
     }
 }
 
