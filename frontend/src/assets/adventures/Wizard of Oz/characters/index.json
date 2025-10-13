@@ -15,13 +15,6 @@
       "file": "dorothy.json"
     },
     {
-      "id": "dorothy-save-import",
-      "name": "dorothy-save-import",
-      "class": "",
-      "level": 1,
-      "file": "dorothy-save-import.json"
-    },
-    {
       "id": "strawman",
       "name": "Strawman",
       "class": "Wizard",

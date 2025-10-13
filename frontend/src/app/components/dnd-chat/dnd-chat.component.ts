@@ -1753,7 +1753,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             // Validate that it's a proper player card (has required fields)
             if (parsed && typeof parsed === 'object' && (parsed.name || parsed.class || parsed.level)) {
               console.log('[Restore] Applying playerCard from save. Keys=', Object.keys(parsed).length);
-              this.playerCardStateService.updatePlayerCard(parsed);
+              const merged = this.mergeWithLocalIfThin(parsed);
+              this.playerCardStateService.updatePlayerCard(merged as any);
             } else {
               console.warn('[Restore] Save has invalid playerCardJson, falling back to session storage');
               this.loadFromSessionAndSaveToDatabase();
@@ -1875,6 +1876,33 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       }
     } else {
       console.warn('[Restore] No valid player card in session storage');
+    }
+  }
+  /**
+   * If incoming snapshot lacks relational content (loot/spells), preserve local HERO content.
+   */
+  private mergeWithLocalIfThin(incoming: any): any {
+    try {
+      const current = this.playerCard();
+      if (!incoming || typeof incoming !== 'object') return incoming;
+      const out: any = { ...incoming };
+      const incomingLoot = Array.isArray(incoming.loot) ? incoming.loot : [];
+      const incomingSpells = Array.isArray(incoming.spells) ? incoming.spells : [];
+      const currentLoot = Array.isArray((current as any)?.loot) ? (current as any).loot : [];
+      const currentSpells = Array.isArray((current as any)?.spells) ? (current as any).spells : [];
+      // Preserve HERO.loot if snapshot has none
+      if (incomingLoot.length === 0 && currentLoot.length > 0) {
+        out.loot = currentLoot;
+        console.log('[Restore] Preserved local HERO.loot because save snapshot had no loot');
+      }
+      // Preserve HERO.spells if snapshot has none
+      if (incomingSpells.length === 0 && currentSpells.length > 0) {
+        out.spells = currentSpells;
+        console.log('[Restore] Preserved local HERO.spells because save snapshot had no spells');
+      }
+      return out;
+    } catch {
+      return incoming;
     }
   }
 }

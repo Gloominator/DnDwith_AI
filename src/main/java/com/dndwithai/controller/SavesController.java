@@ -140,6 +140,19 @@ public class SavesController {
                 }
             }
 
+            // If snapshot appears thin (no loot and no spells), suppress playerCardJson so FE can fall back to session HERO
+            try {
+                if (result != null && result.getPlayerCardJson() != null && !result.getPlayerCardJson().isBlank()) {
+                    var node = objectMapper.readTree(result.getPlayerCardJson());
+                    boolean hasLoot = node.has("loot") && node.get("loot").isArray() && node.get("loot").size() > 0;
+                    boolean hasSpells = node.has("spells") && node.get("spells").isArray() && node.get("spells").size() > 0;
+                    if (!hasLoot && !hasSpells) {
+                        log.info("[SaveData] Suppressing thin playerCardJson for campaign {} to preserve FE session HERO", campaign.getId());
+                        result.setPlayerCardJson(null);
+                    }
+                }
+            } catch (Exception ignore) {}
+
             // Final return with debug summary
             try {
                 String pcLen = result.getPlayerCardJson() == null ? "null" : String.valueOf(result.getPlayerCardJson().length());

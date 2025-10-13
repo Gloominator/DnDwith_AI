@@ -132,8 +132,53 @@ public class OnboardingService {
             PlayerCard active = campaign.getActivePlayerCard();
             if (active == null) return Optional.empty();
 
-            // Merge incoming JSON into existing entity
-            objectMapper.readerForUpdating(active).readValue(playerCardJson);
+            // Parse once and copy only safe scalar/JSONB fields; ignore relational collections (loot/customItems/spellSlots)
+            var root = objectMapper.readTree(playerCardJson);
+
+            // Scalars
+            if (root.has("name")) active.setName(nullSafeText(root.get("name")));
+            if (root.has("race")) active.setRace(nullSafeText(root.get("race")));
+            if (root.has("class")) active.setPlayerClass(nullSafeText(root.get("class")));
+            if (root.has("background")) active.setBackground(nullSafeText(root.get("background")));
+            if (root.has("level") && root.get("level").canConvertToInt()) active.setLevel(root.get("level").asInt());
+            if (root.has("exp") && root.get("exp").canConvertToInt()) active.setExp(root.get("exp").asInt());
+            if (root.has("expLog")) active.setExpLog(nullSafeText(root.get("expLog")));
+            if (root.has("currency") && root.get("currency").canConvertToInt()) active.setCurrency(root.get("currency").asInt());
+            if (root.has("currencyLog")) active.setCurrencyLog(nullSafeText(root.get("currencyLog")));
+            if (root.has("chargesLog")) active.setChargesLog(nullSafeText(root.get("chargesLog")));
+            if (root.has("hpLog")) active.setHpLog(nullSafeText(root.get("hpLog")));
+            if (root.has("isUpdated")) active.setIsUpdated(root.get("isUpdated").asBoolean(false));
+
+            // Embedded structs
+            if (root.has("hp") && root.get("hp").isObject()) {
+                var hp = objectMapper.treeToValue(root.get("hp"), com.dndwithai.model.game.HP.class);
+                active.setHp(hp);
+            }
+            if (root.has("abilities") && root.get("abilities").isObject()) {
+                var abilities = objectMapper.treeToValue(root.get("abilities"), com.dndwithai.model.game.Abilities.class);
+                active.setAbilities(abilities);
+            }
+
+            // JSONB maps/collections
+            if (root.has("skills") && root.get("skills").isObject()) {
+                com.fasterxml.jackson.databind.JavaType t = objectMapper.getTypeFactory()
+                        .constructMapType(java.util.Map.class, String.class, com.dndwithai.model.game.Skill.class);
+                java.util.Map<String, com.dndwithai.model.game.Skill> skills = objectMapper.convertValue(root.get("skills"), t);
+                active.setSkills(skills);
+            }
+            if (root.has("defensesManual") && root.get("defensesManual").isObject()) {
+                com.fasterxml.jackson.databind.JavaType t2 = objectMapper.getTypeFactory()
+                        .constructMapType(java.util.Map.class, String.class, String.class);
+                java.util.Map<String, String> def = objectMapper.convertValue(root.get("defensesManual"), t2);
+                active.setDefensesManual(def);
+            }
+            if (root.has("spells") && root.get("spells").isArray()) {
+                com.fasterxml.jackson.databind.JavaType lt = objectMapper.getTypeFactory()
+                        .constructCollectionType(java.util.List.class, com.dndwithai.model.game.Spell.class);
+                java.util.List<com.dndwithai.model.game.Spell> spells = objectMapper.convertValue(root.get("spells"), lt);
+                active.setSpells(spells);
+            }
+
             if (active.getCampaignOnly() == null) active.setCampaignOnly(Boolean.TRUE);
             PlayerCard saved = playerCardRepository.save(active);
             return Optional.of(saved);
@@ -141,6 +186,12 @@ public class OnboardingService {
             log.warn("Failed to update active player card from JSON for session {}", sessionId, e);
             return Optional.empty();
         }
+    }
+
+    private String nullSafeText(com.fasterxml.jackson.databind.JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        String s = node.asText();
+        return (s == null || s.isBlank()) ? null : s;
     }
 
     /**
