@@ -7,7 +7,7 @@
     <div *ngFor="let categoryName of objectKeys(categorizedItems)" class="inventory-section">
       <h3>{{ categoryName }}</h3>
       <ul class="item-list">
-        <li *ngFor="let item of categorizedItems[categoryName]" class="item-entry">
+        <li *ngFor="let item of categorizedItems[categoryName]; trackBy: trackByItemId" class="item-entry">
         <div class="item-top-line">
           <div class="item-info">
             <span class="item-name" [ngClass]="{ 'child-entity': item.grantedBy?.isDerived }">

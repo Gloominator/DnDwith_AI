@@ -1001,6 +1001,10 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     return m === 'unlimited' ? 0 : (m as number);
   }
 
+  trackByItemId(index: number, item: InventoryItem): string {
+    return (item as any).item_id_suggestion || (item as any).id_suggestion || index.toString();
+  }
+
   addNewItem(itemType: 'WEAPON' | 'ARMOR' | 'MISC_ITEM'): void {
     const newItem: InventoryItem = {
       item_id_suggestion: `new-${Math.random().toString(36).substring(2, 9)}`,
