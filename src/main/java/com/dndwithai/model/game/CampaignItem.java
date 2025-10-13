@@ -35,6 +35,7 @@ public class CampaignItem extends Item {
     private Campaign campaign;
 
     @Override
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isTemplate() {
         return true; // Campaign items are templates
     }

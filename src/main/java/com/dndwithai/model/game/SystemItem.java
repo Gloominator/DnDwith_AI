@@ -1,6 +1,7 @@
 package com.dndwithai.model.game;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -30,6 +31,7 @@ public class SystemItem extends Item {
     private Boolean srd = true;
 
     @Override
+    @JsonIgnore
     public boolean isTemplate() {
         return true; // System items are templates
     }

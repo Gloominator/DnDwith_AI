@@ -48,6 +48,7 @@ public class CustomItem extends Item {
     }
 
     @Override
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isTemplate() {
         return false; // Custom items are instances, not templates
     }
