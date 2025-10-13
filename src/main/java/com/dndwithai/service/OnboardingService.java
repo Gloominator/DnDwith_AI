@@ -125,15 +125,38 @@ public class OnboardingService {
     @Transactional
     public Optional<PlayerCard> updateActivePlayerCardFromJson(User user, String sessionId, String playerCardJson) {
         try {
+            log.info("[Onboarding] updateActivePlayerCardFromJson: session={}, jsonLen={}", sessionId, playerCardJson != null ? playerCardJson.length() : 0);
             Optional<Campaign> campaignOpt = campaignRepository.findBySessionId(sessionId);
-            if (campaignOpt.isEmpty()) return Optional.empty();
+            if (campaignOpt.isEmpty()) {
+                log.warn("[Onboarding] Campaign not found for session {}", sessionId);
+                return Optional.empty();
+            }
             Campaign campaign = campaignOpt.get();
-            if (!campaign.getUser().getId().equals(user.getId())) return Optional.empty();
+            if (!campaign.getUser().getId().equals(user.getId())) {
+                log.warn("[Onboarding] User mismatch for campaign {}", campaign.getId());
+                return Optional.empty();
+            }
             PlayerCard active = campaign.getActivePlayerCard();
-            if (active == null) return Optional.empty();
+            if (active == null) {
+                log.warn("[Onboarding] No active player card for campaign {}", campaign.getId());
+                return Optional.empty();
+            }
 
             // Parse once and copy only safe scalar/JSONB fields; ignore relational collections (loot/customItems/spellSlots)
             var root = objectMapper.readTree(playerCardJson);
+            int lootCount = root.has("loot") && root.get("loot").isArray() ? root.get("loot").size() : 0;
+            int spellsCount = root.has("spells") && root.get("spells").isArray() ? root.get("spells").size() : 0;
+            log.info("[Onboarding] Updating existing player card id={}: incoming loot={}, spells={}", active.getId(), lootCount, spellsCount);
+            
+            // Log loot structure to understand what we're receiving
+            if (lootCount > 0) {
+                try {
+                    var firstLoot = root.get("loot").get(0);
+                    log.info("[Onboarding] First loot item structure: {}", firstLoot.toString());
+                } catch (Exception e) {
+                    log.warn("[Onboarding] Failed to log loot structure", e);
+                }
+            }
 
             // Scalars
             if (root.has("name")) active.setName(nullSafeText(root.get("name")));
@@ -181,6 +204,7 @@ public class OnboardingService {
 
             if (active.getCampaignOnly() == null) active.setCampaignOnly(Boolean.TRUE);
             PlayerCard saved = playerCardRepository.save(active);
+            log.info("[Onboarding] Updated player card id={}, spells now={}", saved.getId(), saved.getSpells() != null ? saved.getSpells().size() : 0);
             return Optional.of(saved);
         } catch (Exception e) {
             log.warn("Failed to update active player card from JSON for session {}", sessionId, e);
@@ -202,28 +226,62 @@ public class OnboardingService {
     @Transactional
     public Optional<PlayerCard> ensureActivePlayerCardFromJson(User user, String sessionId, String playerCardJson) {
         try {
+            log.info("[Onboarding] ensureActivePlayerCardFromJson: session={}, jsonLen={}", sessionId, playerCardJson != null ? playerCardJson.length() : 0);
             Optional<Campaign> campaignOpt = campaignRepository.findBySessionId(sessionId);
-            if (campaignOpt.isEmpty()) return Optional.empty();
+            if (campaignOpt.isEmpty()) {
+                log.warn("[Onboarding] Campaign not found for session {}", sessionId);
+                return Optional.empty();
+            }
             Campaign campaign = campaignOpt.get();
-            if (!campaign.getUser().getId().equals(user.getId())) return Optional.empty();
+            if (!campaign.getUser().getId().equals(user.getId())) {
+                log.warn("[Onboarding] User mismatch for campaign {}", campaign.getId());
+                return Optional.empty();
+            }
 
             // If active exists, delegate to merge path
             if (campaign.getActivePlayerCard() != null) {
+                log.info("[Onboarding] Active player card exists (id={}), delegating to update path", campaign.getActivePlayerCard().getId());
                 return updateActivePlayerCardFromJson(user, sessionId, playerCardJson);
             }
 
-            // Create a minimal PlayerCard from JSON, but DO NOT persist loot/spellSlots/customItems from JSON
+            // Parse JSON to inspect what we're receiving
+            var root = objectMapper.readTree(playerCardJson);
+            int lootCount = root.has("loot") && root.get("loot").isArray() ? root.get("loot").size() : 0;
+            int spellsCount = root.has("spells") && root.get("spells").isArray() ? root.get("spells").size() : 0;
+            log.info("[Onboarding] Creating NEW player card from JSON: loot={}, spells={}", lootCount, spellsCount);
+            
+            // Log loot structure to understand what we're receiving
+            if (lootCount > 0) {
+                try {
+                    var firstLoot = root.get("loot").get(0);
+                    log.info("[Onboarding] First loot item structure: {}", firstLoot.toString());
+                } catch (Exception e) {
+                    log.warn("[Onboarding] Failed to log loot structure", e);
+                }
+            }
+
+            // Create PlayerCard from JSON, preserving JSONB fields (spells) but clearing relational collections (loot)
             PlayerCard parsed = objectMapper.readValue(playerCardJson, PlayerCard.class);
-            // Sanitize collections that map to relational tables to avoid null FKs
+            
+            // Log what was parsed
+            int parsedLootSize = parsed.getLoot() != null ? parsed.getLoot().size() : 0;
+            int parsedSpellsSize = parsed.getSpells() != null ? parsed.getSpells().size() : 0;
+            log.info("[Onboarding] Parsed PlayerCard: loot={}, spells={}", parsedLootSize, parsedSpellsSize);
+            
+            // Sanitize relational collections (loot uses @OneToMany and can't be directly imported)
+            // But KEEP spells (JSONB column, safe to import)
             parsed.setLoot(null);           // InventorySlot relations – don't import from JSON here
             parsed.setCustomItems(null);    // Custom items – create later via editor flow
             parsed.setSpellSlots(null);     // Slot entities – not imported from JSON
+            // spells is JSONB, keep it
 
             parsed.setUser(user);
             parsed.setCampaign(campaign);
             parsed.setCampaignOnly(Boolean.TRUE);
 
             PlayerCard saved = playerCardRepository.save(parsed);
+            log.info("[Onboarding] Saved new player card id={}, spells={}", saved.getId(), saved.getSpells() != null ? saved.getSpells().size() : 0);
+            
             try {
                 campaignService.setActivePlayerCard(campaign.getId(), saved.getId(), user);
                 log.info("[Onboarding] Created and set active player card {} for campaign {} (session {})", saved.getId(), campaign.getId(), sessionId);

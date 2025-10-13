@@ -167,6 +167,7 @@ public class SavesController {
     }
 
     @PostMapping("/saves/upsert")
+    @Transactional
     public ResponseEntity<SaveData> upsert(Authentication authentication, @RequestBody SaveData payload) {
         User user = (User) authentication.getPrincipal();
         log.info("Upserting campaign '{}' for user: {}", payload.getName(), user.getUsername());
@@ -316,7 +317,11 @@ public class SavesController {
         }
     }
 
+    @Transactional(readOnly = true)
     private SaveData convertCampaignToSaveData(Campaign campaign) {
+        try {
+            log.info("[SaveData] convertCampaignToSaveData start for campaign id={}, hasActivePC={}", campaign.getId(), campaign.getActivePlayerCard() != null);
+        } catch (Exception ignore) {}
         SaveData data = new SaveData();
         data.setId(campaign.getId().toString());
         data.setSessionId(campaign.getSessionId());  // Include sessionId for frontend
@@ -331,6 +336,14 @@ public class SavesController {
         // Get active player card if exists
         if (campaign.getActivePlayerCard() != null) {
             try {
+                try {
+                    // Log sizes to verify initialization state before snapshot
+                    int lootSize = 0;
+                    int spellsSize = 0;
+                    try { if (campaign.getActivePlayerCard().getLoot() != null) lootSize = campaign.getActivePlayerCard().getLoot().size(); } catch (Exception e) { log.warn("[SaveData] loot size read failed before snapshot", e); }
+                    try { if (campaign.getActivePlayerCard().getSpells() != null) spellsSize = campaign.getActivePlayerCard().getSpells().size(); } catch (Exception e) { log.warn("[SaveData] spells size read failed before snapshot", e); }
+                    log.info("[SaveData] Active PC sizes before snapshot: loot={}, spells={}", lootSize, spellsSize);
+                } catch (Exception ignore) {}
                 String playerCardJson = serializePlayerCardSnapshot(campaign.getActivePlayerCard());
                 if (playerCardJson != null && !playerCardJson.isBlank()) {
                     data.setPlayerCardJson(playerCardJson);
@@ -378,6 +391,15 @@ public class SavesController {
      */
     private String serializePlayerCardSnapshot(PlayerCard card) {
         try {
+            // Ensure lazy collections are initialized within the transactional scope
+            try { if (card.getLoot() != null) { card.getLoot().size(); } } catch (Exception ignore) {}
+            try {
+                int lootSize = card.getLoot() == null ? -1 : card.getLoot().size();
+                int spellsSize = card.getSpells() == null ? -1 : card.getSpells().size();
+                log.info("[SaveData] serialize snapshot: pcId={}, lootSize={}, spellsSize={}", card.getId(), lootSize, spellsSize);
+            } catch (Exception e) {
+                log.warn("[SaveData] snapshot pre-log failed", e);
+            }
             PlayerCardSnapshot s = new PlayerCardSnapshot();
             s.id = card.getId();
             s.hp = card.getHp();

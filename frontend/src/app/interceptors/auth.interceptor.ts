@@ -24,7 +24,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   // Handle the request and catch 401 errors
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if ((error.status === 401 || error.status === 403) && !req.url.includes('/auth/refresh')) {
+      // Don't treat 403 on saves/upsert as auth failure (campaign may have been deleted)
+      const isSavesUpsert = req.url.includes('/saves/upsert');
+      const shouldRetryAuth = (error.status === 401 || (error.status === 403 && !isSavesUpsert)) && !req.url.includes('/auth/refresh');
+      
+      if (shouldRetryAuth) {
         console.debug('[HTTP] Auth error status', error.status, 'for', req.url, '— attempting refresh');
         // Try to refresh token
         return authService.refreshToken().pipe(
@@ -46,6 +50,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             return throwError(() => refreshError);
           })
         );
+      }
+      
+      // For saves/upsert 403, just log and pass through (don't logout)
+      if (error.status === 403 && isSavesUpsert) {
+        console.warn('[HTTP] 403 on saves/upsert (campaign may be deleted), not treating as auth failure');
       }
       
       return throwError(() => error);

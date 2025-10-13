@@ -6,6 +6,9 @@ import { InventoryItem } from '../shared/interfaces/inventory.interface';
 import { AdventureSummary } from '../shared/interfaces/sammery';
 import { MechanicsService } from '../api/mechanics.service';
 import { CatalogService } from './catalog.service';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../environment/environment';
+import { AuthService } from './auth.service';
 import { take } from 'rxjs/operators';
 import { SavedGamesService } from './saved-games.service';
 
@@ -88,17 +91,24 @@ export class PlayerCardStateService {
   private mechanics = inject(MechanicsService);
   private catalog = inject(CatalogService);
   private saves = inject(SavedGamesService);
+  private http = inject(HttpClient);
+  private auth = inject(AuthService);
+  
+  private isHydrating = true; // Suppress autosave during initial load
   constructor(private sessionStorageService: SessionStorageService) {
     this.loadFromSession();
   }
 
 
   private loadFromSession(): void {
+    try { console.log('[Hydrate] loadFromSession START'); } catch {}
     const storedCard = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+    try { console.log('[Hydrate] loadFromSession HERO length=', storedCard ? storedCard.length : 'null'); } catch {}
 
     if (storedCard) {
       try {
         const parsedCard = JSON.parse(storedCard);
+        try { console.log('[Hydrate] Parsed HERO loot=', Array.isArray(parsedCard?.loot) ? parsedCard.loot.length : 'n/a', 'spells=', Array.isArray(parsedCard?.spells) ? parsedCard.spells.length : 'n/a'); } catch {}
         // One-time, idempotent spell normalization to new model
         if (parsedCard && Array.isArray(parsedCard.spells)) {
           parsedCard.spells = parsedCard.spells.map((s: any) => {
@@ -140,23 +150,108 @@ export class PlayerCardStateService {
         // Normalize derived children on load as well
         const normalizedOnLoad = this.applyDerivedEntities(parsedCard);
         this.playerCardState.set(normalizedOnLoad);
+        try { console.log('[Hydrate] Normalized on load loot=', Array.isArray(normalizedOnLoad?.loot) ? normalizedOnLoad.loot.length : 'n/a', 'spells=', Array.isArray(normalizedOnLoad?.spells) ? normalizedOnLoad.spells.length : 'n/a'); } catch {}
         this.refreshServerMechanics(normalizedOnLoad.level, normalizedOnLoad.abilities);
         queueMicrotask(() => this.upgradeDerivedFromDb());
+        // Don't autosave on initial load - only save on session 0 complete or user edits
       } catch (error) {
         const def = this.createDefaultPlayerCard();
         const normalizedDefault = this.applyDerivedEntities(def);
         this.playerCardState.set(normalizedDefault);
+        try { console.log('[Hydrate] Default load loot=', Array.isArray(normalizedDefault?.loot) ? normalizedDefault.loot.length : 'n/a', 'spells=', Array.isArray(normalizedDefault?.spells) ? normalizedDefault.spells.length : 'n/a'); } catch {}
         this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalizedDefault));
         this.refreshServerMechanics(normalizedDefault.level, normalizedDefault.abilities);
         queueMicrotask(() => this.upgradeDerivedFromDb());
+        // Don't autosave on initial load - only save on session 0 complete or user edits
       }
     } else {
       const def = this.createDefaultPlayerCard();
       const normalizedDefault = this.applyDerivedEntities(def);
       this.playerCardState.set(normalizedDefault);
+      try { console.log('[Hydrate] No HERO; default card loot=', Array.isArray(normalizedDefault?.loot) ? normalizedDefault.loot.length : 'n/a', 'spells=', Array.isArray(normalizedDefault?.spells) ? normalizedDefault.spells.length : 'n/a'); } catch {}
       this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalizedDefault));
       this.refreshServerMechanics(normalizedDefault.level, normalizedDefault.abilities);
       queueMicrotask(() => this.upgradeDerivedFromDb());
+      // Don't autosave on initial load - only save on session 0 complete or user edits
+    }
+
+    // If a backend save exists, hydrate from it; else fallback to active player card id
+    try {
+      const activeSaveId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
+      try { console.log('[Hydrate] ACTIVE_SAVE_ID=', activeSaveId || 'none'); } catch {}
+      if (activeSaveId && this.auth.isAuthenticated()) {
+        // Pull latest save from backend and hydrate HERO
+        const savesService = (this as any).saves as SavedGamesService;
+        if (savesService && typeof savesService.read === 'function') {
+          savesService.read(activeSaveId).subscribe({
+            next: (res: any) => {
+              try {
+                const pcJson = res?.playerCardJson;
+                try { console.log('[Hydrate] saves/read returned playerCardJson len=', pcJson ? pcJson.length : 'null'); } catch {}
+                if (pcJson && typeof pcJson === 'string' && pcJson.trim()) {
+                  const parsed = JSON.parse(pcJson);
+                  try { console.log('[Hydrate] Parsed server playerCard loot=', Array.isArray(parsed?.loot) ? parsed.loot.length : 'n/a', 'spells=', Array.isArray(parsed?.spells) ? parsed.spells.length : 'n/a'); } catch {}
+                  // If server snapshot contains id, persist it for future lookups
+                  try {
+                    const parsedId = (parsed as any)?.id;
+                    if (typeof parsedId === 'number' && Number.isFinite(parsedId)) {
+                      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.PLAYER_CARD_ID, String(parsedId));
+                    }
+                  } catch {}
+                  this.updatePlayerCard(parsed);
+                  try { console.log('[Hydrate] Hydration from backend complete, enabling autosave'); } catch {}
+                  this.isHydrating = false; // Enable autosave after successful hydration
+                } else {
+                  // Fallback to active player card id stored in session
+                  const playerCardIdStr = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
+                  try { console.warn('[Hydrate] No playerCardJson in save; PLAYER_CARD_ID=', playerCardIdStr || 'none'); } catch {}
+                  const playerCardId = playerCardIdStr ? Number(playerCardIdStr) : NaN;
+                  if (Number.isFinite(playerCardId)) {
+                    this.http.get<{ id: string; playerCard: string }>(`${environment.apiUrl}/characters/read`, { params: { id: String(playerCardId) } }).subscribe({
+                      next: (resp: any) => {
+                        try {
+                          const parsed = resp && typeof resp.playerCard === 'string' ? JSON.parse(resp.playerCard) : null;
+                          if (parsed) {
+                            try { console.log('[Hydrate] Fallback readCharacter parsed loot=', Array.isArray(parsed?.loot) ? parsed.loot.length : 'n/a', 'spells=', Array.isArray(parsed?.spells) ? parsed.spells.length : 'n/a'); } catch {}
+                            this.updatePlayerCard(parsed);
+                            try { console.log('[Hydrate] Fallback hydration complete, enabling autosave'); } catch {}
+                            this.isHydrating = false;
+                          } else {
+                            console.warn('[Hydrate] Fallback readCharacter returned empty');
+                            this.isHydrating = false; // Enable autosave even if fallback failed
+                          }
+                        } catch (e) { 
+                          console.warn('[Hydrate] Fallback readCharacter parse error', e);
+                          this.isHydrating = false;
+                        }
+                      },
+                      error: (e: any) => {
+                        try { console.warn('[Hydrate] Fallback readCharacter failed', e); } catch {}
+                        this.isHydrating = false; // Enable autosave even if fallback failed
+                      }
+                    });
+                  } else {
+                    // No backend data available, enable autosave
+                    this.isHydrating = false;
+                  }
+                }
+              } catch {}
+            },
+            error: () => {
+              // Backend read failed, enable autosave
+              this.isHydrating = false;
+            }
+          });
+        } else {
+          // No saves service, enable autosave
+          this.isHydrating = false;
+        }
+      } else {
+        // Not authenticated or no active save, enable autosave
+        this.isHydrating = false;
+      }
+    } catch {
+      this.isHydrating = false;
     }
 
     // Read from new key, fallback to legacy key for migration
@@ -216,6 +311,7 @@ export class PlayerCardStateService {
     const normalized = this.applyDerivedEntities(updatedCard);
     this.playerCardState.set(normalized);
     this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalized));
+    try { console.log('[Autosave] updatePlayerCard -> stored HERO len=', JSON.stringify(normalized).length); } catch {}
     try { this.refreshServerMechanics(normalized.level, (normalized as any).abilities || {}); } catch {}
     // Fire and forget: upgrade derived placeholders from DB when possible
     queueMicrotask(() => this.upgradeDerivedFromDb());
@@ -523,7 +619,16 @@ export class PlayerCardStateService {
     try { if (this._autosaveTimer) clearTimeout(this._autosaveTimer); } catch {}
     this._autosaveTimer = setTimeout(() => {
       try {
+        if (this.isHydrating) {
+          try { console.log('[Autosave] skip: still hydrating from backend'); } catch {}
+          return;
+        }
+        if (!this.auth.isAuthenticated()) {
+          try { console.log('[Autosave] skip: not authenticated'); } catch {}
+          return;
+        }
         const activeSaveId = this.saves.activeSaveId();
+        try { console.log('[Autosave] firing. activeSaveId=', activeSaveId || 'none'); } catch {}
         const payload = {
           id: activeSaveId || (typeof crypto !== 'undefined' && (crypto as any).randomUUID ? (crypto as any).randomUUID() : ('id-' + Math.random().toString(36).slice(2) + Date.now().toString(36))),
           name: (card as any)?.name || 'Unnamed Character',
@@ -535,7 +640,16 @@ export class PlayerCardStateService {
         }
         this.saves.createOrUpdate(payload).subscribe({
           next: () => {},
-          error: () => {}
+          error: (err: any) => {
+            // If 403, the campaign was likely deleted; clear stale ACTIVE_SAVE_ID
+            if (err?.status === 403) {
+              try {
+                console.warn('[Autosave] 403 error, clearing stale ACTIVE_SAVE_ID');
+                sessionStorage.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID as any);
+                this.saves.setActiveSaveId(null);
+              } catch {}
+            }
+          }
         });
       } catch {}
     }, 750);
