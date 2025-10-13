@@ -93,10 +93,28 @@ export class SavedGamesService {
     adventureSummary?: any;
     messages?: ChatMessage[];
   }) {
+    try {
+      const dbg = {
+        id: payload?.id,
+        nameLen: (payload?.name || '').length,
+        slug: payload?.adventureSlug,
+        prefsLen: (payload?.preferences || '').length,
+        synopsisLen: (payload?.synopsis || '').length,
+        pcLen: (payload?.playerCardJson || '').length,
+        messages: Array.isArray(payload?.messages) ? payload?.messages.length : 0
+      } as any;
+      console.log('[Saves] Upsert request debug:', dbg);
+    } catch {}
     return this.http.post<any>(`${this.apiUrl}/saves/upsert`, payload).pipe(
-      tap(() => {
-        this.broadcastSavesChanged();
-        this.refresh();
+      tap({
+        next: (res) => {
+          try { console.log('[Saves] Upsert response OK. Returned id=', res?.id); } catch {}
+          this.broadcastSavesChanged();
+          this.refresh();
+        },
+        error: (e) => {
+          console.error('[Saves] Upsert request failed:', e);
+        }
       })
     );
   }
@@ -139,14 +157,14 @@ export class SavedGamesService {
 
   refresh(): void {
     // Fetch campaigns from backend (JWT auth provides user context)
-    
+    console.log('[Saves] Refreshing saves list...');
     this.http.get<any[]>(`${this.apiUrl}/saves`)
       .pipe(catchError((e) => {
-        
+        console.warn('[Saves] Refresh failed, returning empty list:', e?.message || e);
         return of([] as any[]);
       }))
       .subscribe(list => {
-        
+        try { console.log('[Saves] Refresh received', Array.isArray(list) ? list.length : 0, 'items'); } catch {}
         const games = list && Array.isArray(list)
           ? list.map(s => ({ id: s.id, name: s.name, lastPlayed: s.lastPlayed as number, adventureSlug: s.adventureSlug, sessionId: s.sessionId }))
           : [];

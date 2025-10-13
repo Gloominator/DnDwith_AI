@@ -295,12 +295,9 @@ public class GameController {
 
             String cardJson = request.getCurrentPlayerCard();
             if (cardJson == null || cardJson.isBlank() || "{}".equals(cardJson.trim())) return;
-            // Create a campaign-only PlayerCard via service and set it active
-            com.dndwithai.model.game.PlayerCard saved = onboardingService.saveCampaignOnlyCharacter(user, sessionId, cardJson);
-            if (saved != null) {
-                campaignService.setActivePlayerCard(campaign.getId(), saved.getId(), user);
-                log.info("Created campaign-only player card {} and set active for campaign {}", saved.getId(), campaign.getId());
-            }
+            // Safe path: ensure active card from JSON (sanitizes relational collections)
+            var ensured = onboardingService.ensureActivePlayerCardFromJson(user, sessionId, cardJson);
+            ensured.ifPresent(pc -> log.info("Created/ensured campaign-only player card {} and set active for campaign {}", pc.getId(), campaign.getId()));
         } catch (Exception e) {
             log.warn("Failed to ensure active player card for premade", e);
         }

@@ -26,6 +26,8 @@ if (!environment.production) {
     if (noisyLogPatterns.some(r => r.test(text))) { return; }
     originalLog(...args);
   };
+  // Minimal startup breadcrumb for debugging env and logging overrides
+  try { originalLog('[Boot] Frontend starting in DEV mode. Log filtering enabled for noisy framework messages.'); } catch {}
 }
 
 bootstrapApplication(AppComponent, appConfig)

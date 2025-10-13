@@ -142,6 +142,49 @@ public class OnboardingService {
             return Optional.empty();
         }
     }
+
+    /**
+     * Ensure the campaign has an active player card. If one exists, merge JSON into it.
+     * If none exists, create a campaign-only PlayerCard from JSON while sanitizing fields that
+     * could violate constraints (e.g., loot -> InventorySlot with null item_id). Sets the card active.
+     */
+    @Transactional
+    public Optional<PlayerCard> ensureActivePlayerCardFromJson(User user, String sessionId, String playerCardJson) {
+        try {
+            Optional<Campaign> campaignOpt = campaignRepository.findBySessionId(sessionId);
+            if (campaignOpt.isEmpty()) return Optional.empty();
+            Campaign campaign = campaignOpt.get();
+            if (!campaign.getUser().getId().equals(user.getId())) return Optional.empty();
+
+            // If active exists, delegate to merge path
+            if (campaign.getActivePlayerCard() != null) {
+                return updateActivePlayerCardFromJson(user, sessionId, playerCardJson);
+            }
+
+            // Create a minimal PlayerCard from JSON, but DO NOT persist loot/spellSlots/customItems from JSON
+            PlayerCard parsed = objectMapper.readValue(playerCardJson, PlayerCard.class);
+            // Sanitize collections that map to relational tables to avoid null FKs
+            parsed.setLoot(null);           // InventorySlot relations – don't import from JSON here
+            parsed.setCustomItems(null);    // Custom items – create later via editor flow
+            parsed.setSpellSlots(null);     // Slot entities – not imported from JSON
+
+            parsed.setUser(user);
+            parsed.setCampaign(campaign);
+            parsed.setCampaignOnly(Boolean.TRUE);
+
+            PlayerCard saved = playerCardRepository.save(parsed);
+            try {
+                campaignService.setActivePlayerCard(campaign.getId(), saved.getId(), user);
+                log.info("[Onboarding] Created and set active player card {} for campaign {} (session {})", saved.getId(), campaign.getId(), sessionId);
+            } catch (Exception e) {
+                log.warn("[Onboarding] Failed to set active player card after create", e);
+            }
+            return Optional.of(saved);
+        } catch (Exception e) {
+            log.warn("Failed to ensure active player card from JSON for session {}", sessionId, e);
+            return Optional.empty();
+        }
+    }
 }
 
 

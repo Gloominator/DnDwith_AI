@@ -11,6 +11,7 @@ import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import com.dndwithai.service.CampaignService;
 import com.dndwithai.repository.CampaignRepository;
 import com.dndwithai.repository.PlayerCardRepository;
+import com.dndwithai.service.OnboardingService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,7 @@ public class SavesController {
     private final CampaignRepository campaignRepository;
     private final ObjectMapper objectMapper;
     private final PlayerCardRepository playerCardRepository;
+    private final OnboardingService onboardingService;
 
     @GetMapping("/saves")
     @Transactional(readOnly = true)
@@ -138,7 +140,13 @@ public class SavesController {
                 }
             }
 
-            // Final return
+            // Final return with debug summary
+            try {
+                String pcLen = result.getPlayerCardJson() == null ? "null" : String.valueOf(result.getPlayerCardJson().length());
+                int msgs = result.getMessages() == null ? 0 : result.getMessages().size();
+                log.info("[SaveData] Returning campaign {} -> sessionId={}, playerCardLen={}, messages={} ",
+                        campaign.getId(), result.getSessionId(), pcLen, msgs);
+            } catch (Exception ignore) {}
             return ResponseEntity.ok(result);
         } catch (NumberFormatException e) {
             return ResponseEntity.badRequest().build();
@@ -153,7 +161,9 @@ public class SavesController {
         try {
             String prefsLen = payload.getPreferences() == null ? "null" : String.valueOf(payload.getPreferences().length());
             String synopsisLen = payload.getSynopsis() == null ? "null" : String.valueOf(payload.getSynopsis().length());
-            log.info("[Upsert] Incoming payload id={}, slug='{}', prefsLen={}, synopsisLen={}", payload.getId(), payload.getAdventureSlug(), prefsLen, synopsisLen);
+            String pcLen = payload.getPlayerCardJson() == null ? "null" : String.valueOf(payload.getPlayerCardJson().length());
+            int msgs = payload.getMessages() == null ? 0 : payload.getMessages().size();
+            log.info("[Upsert] Incoming payload id={}, slug='{}', prefsLen={}, synopsisLen={}, playerCardLen={}, messages={}", payload.getId(), payload.getAdventureSlug(), prefsLen, synopsisLen, pcLen, msgs);
         } catch (Exception e) {
             log.warn("[Upsert] Failed to log incoming payload field lengths", e);
         }
@@ -192,7 +202,28 @@ public class SavesController {
             }
 
             campaign = campaignService.updateCampaign(campaign);
-            return ResponseEntity.ok(convertCampaignToSaveData(campaign));
+            // Ensure active player card if snapshot provided
+            try {
+                String sessionId = campaign.getSessionId();
+                String pcJson = payload.getPlayerCardJson();
+                if (pcJson != null && !pcJson.isBlank() && sessionId != null && !sessionId.isBlank()) {
+                    var ensured = onboardingService.ensureActivePlayerCardFromJson(user, sessionId, pcJson);
+                    if (ensured.isPresent()) {
+                        log.info("[Upsert] Ensured active player card id={} for campaign {}", ensured.get().getId(), campaign.getId());
+                    } else {
+                        log.warn("[Upsert] Failed to ensure active player card for campaign {}", campaign.getId());
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("[Upsert] Exception ensuring active player card from JSON", e);
+            }
+            SaveData out = convertCampaignToSaveData(campaign);
+            try {
+                String pcLen = out.getPlayerCardJson() == null ? "null" : String.valueOf(out.getPlayerCardJson().length());
+                int msgs = out.getMessages() == null ? 0 : out.getMessages().size();
+                log.info("[Upsert] Persisted campaign id={}, sessionId={}, playerCardLen={}, messages={}", campaign.getId(), out.getSessionId(), pcLen, msgs);
+            } catch (Exception ignore) {}
+            return ResponseEntity.ok(out);
         } catch (Exception e) {
             log.error("Failed to upsert campaign", e);
             return ResponseEntity.badRequest().build();
