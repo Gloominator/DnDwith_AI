@@ -60,6 +60,26 @@
   font-weight: 600;
 }
 
+.item-name {
+  color: var(--text-color, #333);
+  font-weight: 600;
+
+  &.child-entity {
+    color: var(--green-600, #059669);
+  }
+}
+
+.parent-label {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0.1rem 0.4rem;
+  border-radius: 8px;
+  background-color: var(--green-50, #ecfdf5);
+  color: var(--green-700, #047857);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
 .charges-row {
   display: flex;
   align-items: center;

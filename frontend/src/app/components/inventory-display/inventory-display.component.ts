@@ -981,6 +981,21 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     return Array.from({ length: count }, (_, i) => i);
   }
 
+  getParentName(parent: { kind: 'ITEM' | 'SPELL'; id: string }): string {
+    const playerCard = this.playerCardStateService.playerCard$();
+    if (!playerCard || !parent) return 'Unknown';
+
+    if (parent.kind === 'SPELL') {
+      const spell = (playerCard.spells || []).find(s => s.id_suggestion === parent.id);
+      return spell?.name || 'Unknown Spell';
+    } else if (parent.kind === 'ITEM') {
+      const item = (playerCard.loot || []).find(i => i.item_id_suggestion === parent.id);
+      return item?.name || 'Unknown Item';
+    }
+
+    return 'Unknown';
+  }
+
   maxCharges(item: InventoryItem, effect: Effect): number {
     const m = this.computeMaxCharges(item, effect);
     return m === 'unlimited' ? 0 : (m as number);

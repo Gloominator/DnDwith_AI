@@ -13,8 +13,11 @@
           <li class="item-entry">
             <div class="item-top-line">
               <div class="item-info">
-                <span class="item-name">
+                <span class="item-name" [ngClass]="{ 'child-entity': spell.grantedBy?.isDerived }">
                   {{ spell.name }}
+                </span>
+                <span *ngIf="spell.grantedBy?.isDerived && spell.grantedBy?.parents?.length > 0" class="parent-label">
+                  Added by: {{ getParentName(spell.grantedBy.parents[0]) }}
                 </span>
                 <!-- Using armor toggle for spells that provide main-armor AC -->
                 <ng-container *ngIf="hasMainArmorArmorClass(spell)">
