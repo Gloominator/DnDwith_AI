@@ -1740,11 +1740,29 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           console.log('[Restore] Applied adventureSlug from save:', save.adventureSlug);
         }
         
-        // Restore messages
+        // Restore messages with safety: prefer local history if it has more messages
         const msgs = Array.isArray(save?.messages) ? save.messages : [];
-        this.messages = msgs.map((m: any) => ({ role: m.role, content: m.content }));
-        console.log('[Restore] Restored messages:', this.messages.length);
-        this.saveMessageToHistory(JSON.stringify(this.messages));
+        const serverMessages = msgs.map((m: any) => ({ role: m.role, content: m.content }));
+        // Read local history (from session/local storage)
+        let localMessages: any[] = [];
+        try {
+          const localStr = this.getCampaignMessages();
+          localMessages = localStr ? JSON.parse(localStr) : [];
+        } catch {}
+        const localCount = Array.isArray(localMessages) ? localMessages.length : 0;
+        const serverCount = serverMessages.length;
+        if (localCount > serverCount) {
+          console.log('[Restore] Keeping local history (local > server). local=', localCount, 'server=', serverCount);
+          // Keep existing local messages and persist; also push snapshot to server
+          this.messages = localMessages as any;
+          this.saveMessageToHistory(JSON.stringify(this.messages));
+          // Push the longer local transcript to backend so future restores include it
+          this.autoSaveSnapshot();
+        } else {
+          this.messages = serverMessages;
+          console.log('[Restore] Restored messages:', this.messages.length);
+          this.saveMessageToHistory(JSON.stringify(this.messages));
+        }
         
         // Restore snapshots
         if (typeof save?.playerCardJson === 'string' && save.playerCardJson.length > 0) {
