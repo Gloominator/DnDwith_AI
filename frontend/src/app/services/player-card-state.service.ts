@@ -139,12 +139,14 @@ export class PlayerCardStateService {
         const normalizedOnLoad = this.applyDerivedEntities(parsedCard);
         this.playerCardState.set(normalizedOnLoad);
         this.refreshServerMechanics(normalizedOnLoad.level, normalizedOnLoad.abilities);
+        queueMicrotask(() => this.upgradeDerivedFromDb());
       } catch (error) {
         const def = this.createDefaultPlayerCard();
         const normalizedDefault = this.applyDerivedEntities(def);
         this.playerCardState.set(normalizedDefault);
         this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalizedDefault));
         this.refreshServerMechanics(normalizedDefault.level, normalizedDefault.abilities);
+        queueMicrotask(() => this.upgradeDerivedFromDb());
       }
     } else {
       const def = this.createDefaultPlayerCard();
@@ -152,6 +154,7 @@ export class PlayerCardStateService {
       this.playerCardState.set(normalizedDefault);
       this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalizedDefault));
       this.refreshServerMechanics(normalizedDefault.level, normalizedDefault.abilities);
+      queueMicrotask(() => this.upgradeDerivedFromDb());
     }
 
     // Read from new key, fallback to legacy key for migration
@@ -202,6 +205,11 @@ export class PlayerCardStateService {
   }
 
   updatePlayerCard(updatedCard: PlayerCard): void {
+    console.log('[Derived] updatePlayerCard', {
+      level: (updatedCard as any)?.level,
+      lootCount: Array.isArray((updatedCard as any)?.loot) ? (updatedCard as any).loot.length : 0,
+      spellsCount: Array.isArray((updatedCard as any)?.spells) ? (updatedCard as any).spells.length : 0
+    });
     // Normalize derived children from ADD_CHILD_ENTITY effects (idempotent)
     const normalized = this.applyDerivedEntities(updatedCard);
     this.playerCardState.set(normalized);
@@ -220,6 +228,7 @@ export class PlayerCardStateService {
       const level = Number(card?.level ?? 1) || 1;
       const currentLoot: any[] = Array.isArray(card?.loot) ? [...card.loot as any[]] : [];
       const currentSpells: any[] = Array.isArray(card?.spells) ? [...card.spells as any[]] : [];
+      console.log('[Derived] applyDerivedEntities start', { level, equippedItems: currentLoot.filter(i => (i?.equipped !== false)).length, spells: currentSpells.length });
 
       // Helpers
       const isEquipped = (item: any) => (item?.equipped !== false);
@@ -259,6 +268,7 @@ export class PlayerCardStateService {
         // Prefer DB key if available to dedupe precisely
         const key = typeof p?.uniqueKey === 'string' && p.uniqueKey.trim() ? p.uniqueKey.trim() : (dbId != null ? `${target}:db:${dbId}` : toKey(target, childId, inline));
         const quantity = Number(p?.quantity ?? 1) || 1;
+        console.log('[Derived] intent', { parent, target, childId, dbId, minLevel, whileEquipped: p?.whileEquipped, key, quantity });
         const prior = intents.get(key);
         if (prior) {
           // accumulate parents
@@ -288,6 +298,7 @@ export class PlayerCardStateService {
         const sid = String((sp?.id_suggestion || '')).trim();
         if (!sid) continue;
         const effs = getEffects(sp);
+        if (!effs.length) console.log('[Derived] spell has no effects ->', sid);
         for (const e of effs) maybeAddIntent({ kind: 'SPELL', id: sid }, e);
       }
 
@@ -326,28 +337,36 @@ export class PlayerCardStateService {
       const nextItems: any[] = [...nonDerivedItems];
 
       // Apply intents (dedup by key; update parents for existing derived; create missing)
+      console.log('[Derived] intents count', intents.size);
       intents.forEach((intent: any) => {
         if (intent.target === 'SPELL') {
           const existing = byKeySpells.get(intent.key);
           if (existing) {
+            console.log('[Derived] keep existing derived spell for key', intent.key);
             nextSpells.push({ ...existing, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
           } else {
-            const base = resolveSpell(intent.id, intent.inline);
+            const base = resolveSpell(intent.id, intent.inline)
+              || (intent.dbId != null ? { id_suggestion: `db:${intent.dbId}`, name: intent.id || 'Derived Spell', type: 'SPELL', level: 0, isPassive: true, template: '{{name}}', effects: [] } : null);
+            console.log('[Derived] create derived spell placeholder for key', intent.key, '->', !!base);
             if (base) nextSpells.push({ ...base, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
           }
         } else {
           const existing = byKeyItems.get(intent.key);
           if (existing) {
             const qty = Number(intent.quantity ?? (existing as any)?.quantity ?? 1) || 1;
+            console.log('[Derived] keep existing derived item for key', intent.key, 'qty=', qty);
             nextItems.push({ ...existing, quantity: qty, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
           } else {
-            const base = resolveItem(intent.id, intent.inline, intent.quantity);
+            const base = resolveItem(intent.id, intent.inline, intent.quantity)
+              || (intent.dbId != null ? { item_id_suggestion: `db:${intent.dbId}`, name: intent.id || 'Derived Item', type: 'OTHER', quantity: Number(intent.quantity ?? 1) || 1, properties: { effects: [] } } : null);
+            console.log('[Derived] create derived item placeholder for key', intent.key, 'qty=', intent.quantity, '->', !!base);
             if (base) nextItems.push({ ...base, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
           }
         }
       });
 
       // Return normalized card
+      console.log('[Derived] normalized counts', { spells: nextSpells.length, items: nextItems.length });
       return { ...card, loot: nextItems, spells: nextSpells } as PlayerCard;
     } catch {
       return card;
@@ -362,7 +381,7 @@ export class PlayerCardStateService {
       const campaignId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
       const playerCardIdStr = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
       const playerCardId = playerCardIdStr ? Number(playerCardIdStr) : NaN;
-      if (!campaignId || !Number.isFinite(playerCardId)) return;
+      console.log('[Derived/DB] upgrade start', { campaignId, playerCardId, hasCampaignId: !!campaignId, hasPlayerCardId: Number.isFinite(playerCardId) });
       const pendingSpellUpgrades: Array<Promise<any>> = [];
       const pendingItemUpgrades: Array<Promise<any>> = [];
 
@@ -376,7 +395,11 @@ export class PlayerCardStateService {
         if (typeof meta?.dbId === 'number' && Number.isFinite(meta.dbId)) {
           pendingSpellUpgrades.push(this.catalog.getById(meta.dbId).toPromise().then(db => ({ kind: 'SPELL', idx, db })).catch(() => null));
         } else if (typeof meta?.suggestionId === 'string' && meta.suggestionId) {
-          pendingSpellUpgrades.push(this.catalog.getBySuggestion(meta.suggestionId, campaignId, playerCardId).toPromise().then(db => ({ kind: 'SPELL', idx, db })).catch(() => null));
+          if (!campaignId || !Number.isFinite(playerCardId)) {
+            console.warn('[Derived/DB] skip suggestion lookup for spell (missing ids)', { idx, suggestionId: meta.suggestionId });
+          } else {
+            pendingSpellUpgrades.push(this.catalog.getBySuggestion(meta.suggestionId, campaignId, playerCardId).toPromise().then(db => ({ kind: 'SPELL', idx, db })).catch(() => null));
+          }
         }
       });
       nextItems.forEach((it, idx) => {
@@ -385,11 +408,16 @@ export class PlayerCardStateService {
         if (typeof meta?.dbId === 'number' && Number.isFinite(meta.dbId)) {
           pendingItemUpgrades.push(this.catalog.getById(meta.dbId).toPromise().then(db => ({ kind: 'ITEM', idx, db })).catch(() => null));
         } else if (typeof meta?.suggestionId === 'string' && meta.suggestionId) {
-          pendingItemUpgrades.push(this.catalog.getBySuggestion(meta.suggestionId, campaignId, playerCardId).toPromise().then(db => ({ kind: 'ITEM', idx, db })).catch(() => null));
+          if (!campaignId || !Number.isFinite(playerCardId)) {
+            console.warn('[Derived/DB] skip suggestion lookup for item (missing ids)', { idx, suggestionId: meta.suggestionId });
+          } else {
+            pendingItemUpgrades.push(this.catalog.getBySuggestion(meta.suggestionId, campaignId, playerCardId).toPromise().then(db => ({ kind: 'ITEM', idx, db })).catch(() => null));
+          }
         }
       });
 
       const all = [...pendingSpellUpgrades, ...pendingItemUpgrades];
+      console.log('[Derived/DB] planned upgrades', { spells: pendingSpellUpgrades.length, items: pendingItemUpgrades.length });
       if (!all.length) return;
 
       Promise.all(all).then(results => {
@@ -405,7 +433,14 @@ export class PlayerCardStateService {
             if (!old) return;
             // Preserve grantedBy and UI-only flags
             const preservedMeta = (old as any)?.grantedBy;
-            const merged = { ...res.db, effects: Array.isArray(res.db?.effects) ? res.db.effects : (Array.isArray(res.db?.properties?.effects) ? res.db.properties.effects : []), grantedBy: preservedMeta } as any;
+            const resolvedId = (res.db as any)?.id_suggestion || (res.db as any)?.item_id_suggestion || (res.db as any)?.itemIdSuggestion || (old as any)?.id_suggestion;
+            const resolvedEffects = Array.isArray((res.db as any)?.effects) ? (res.db as any).effects : (Array.isArray((res.db as any)?.properties?.effects) ? (res.db as any).properties.effects : []);
+            console.log('[Derived/DB] merging spell idx=', res.idx, {
+              resolvedId,
+              type: (res.db as any)?.type,
+              effectsLen: Array.isArray(resolvedEffects) ? resolvedEffects.length : -1
+            });
+            const merged = { ...res.db, id_suggestion: resolvedId, effects: resolvedEffects, grantedBy: preservedMeta } as any;
             // Preserve armor pills toggles
             if (typeof (old as any)?.armorAsMainEquipped !== 'undefined') merged.armorAsMainEquipped = (old as any).armorAsMainEquipped;
             if (typeof (old as any)?.armorAsMainEquippedAt !== 'undefined') merged.armorAsMainEquippedAt = (old as any).armorAsMainEquippedAt;
@@ -415,7 +450,14 @@ export class PlayerCardStateService {
             if (!old) return;
             const preservedMeta = (old as any)?.grantedBy;
             const qty = typeof old?.quantity === 'number' ? old.quantity : 1;
-            const merged = { ...res.db, quantity: qty, properties: { ...(res.db?.properties || {}), effects: Array.isArray(res.db?.properties?.effects) ? res.db.properties.effects : [] }, grantedBy: preservedMeta } as any;
+            const resolvedId = (res.db as any)?.item_id_suggestion || (res.db as any)?.id_suggestion || (res.db as any)?.itemIdSuggestion || (old as any)?.item_id_suggestion;
+            const resolvedEffects = Array.isArray((res.db as any)?.properties?.effects) ? (res.db as any).properties.effects : [];
+            console.log('[Derived/DB] merging item idx=', res.idx, {
+              resolvedId,
+              type: (res.db as any)?.type,
+              effectsLen: Array.isArray(resolvedEffects) ? resolvedEffects.length : -1
+            });
+            const merged = { ...res.db, item_id_suggestion: resolvedId, quantity: qty, properties: { ...(res.db as any)?.properties || {}, effects: resolvedEffects }, grantedBy: preservedMeta } as any;
             // Preserve equipped flags
             if (typeof old?.equipped !== 'undefined') merged.equipped = old.equipped;
             if (typeof old?.equippedAt !== 'undefined') merged.equippedAt = old.equippedAt;
@@ -426,6 +468,7 @@ export class PlayerCardStateService {
         // Save upgraded state only if anything changed
         this.playerCardState.set({ ...cur, spells, loot: items });
         this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify({ ...cur, spells, loot: items }));
+        console.log('[Derived/DB] upgrade complete', { spells: spells.length, items: items.length });
       }).catch(() => {});
     } catch {}
   }

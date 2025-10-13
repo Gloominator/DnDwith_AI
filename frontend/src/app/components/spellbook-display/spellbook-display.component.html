@@ -9,7 +9,7 @@
     <div class="inventory-section">
       <h3>{{ categoryName }}</h3>
       <ul class="item-list">
-        @for(spell of categorizedSpells()[categoryName]; track spell.id_suggestion) {
+        @for(spell of categorizedSpells()[categoryName]; track (spell.grantedBy?.isDerived ? (spell.id_suggestion + ':' + spell.grantedBy.key) : spell.id_suggestion)) {
           <li class="item-entry">
             <div class="item-top-line">
               <div class="item-info">
