@@ -71,5 +71,7 @@ export interface InventoryItem {
     parents: Array<{ kind: 'ITEM' | 'SPELL'; id: string }>;
     dbId?: number;
     suggestionId?: string;
+    /** If true, the user manually edited this derived entry; skip DB upgrades */
+    userEdited?: boolean;
   };
 }

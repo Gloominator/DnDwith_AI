@@ -7,6 +7,7 @@ import { AdventureSummary } from '../shared/interfaces/sammery';
 import { MechanicsService } from '../api/mechanics.service';
 import { CatalogService } from './catalog.service';
 import { take } from 'rxjs/operators';
+import { SavedGamesService } from './saved-games.service';
 
 @Injectable({
   providedIn: 'root'
@@ -86,6 +87,7 @@ export class PlayerCardStateService {
 
   private mechanics = inject(MechanicsService);
   private catalog = inject(CatalogService);
+  private saves = inject(SavedGamesService);
   constructor(private sessionStorageService: SessionStorageService) {
     this.loadFromSession();
   }
@@ -217,6 +219,8 @@ export class PlayerCardStateService {
     try { this.refreshServerMechanics(normalized.level, (normalized as any).abilities || {}); } catch {}
     // Fire and forget: upgrade derived placeholders from DB when possible
     queueMicrotask(() => this.upgradeDerivedFromDb());
+    // Debounced persist to backend save so state survives restarts
+    this.scheduleAutosave(normalized);
   }
 
   /**
@@ -228,6 +232,7 @@ export class PlayerCardStateService {
       const level = Number(card?.level ?? 1) || 1;
       const currentLoot: any[] = Array.isArray(card?.loot) ? [...card.loot as any[]] : [];
       const currentSpells: any[] = Array.isArray(card?.spells) ? [...card.spells as any[]] : [];
+      const suppressed: Set<string> = new Set(Array.isArray((card as any)?.suppressedDerivedKeys) ? (card as any).suppressedDerivedKeys : []);
       console.log('[Derived] applyDerivedEntities start', { level, equippedItems: currentLoot.filter(i => (i?.equipped !== false)).length, spells: currentSpells.length });
 
       // Helpers
@@ -339,11 +344,13 @@ export class PlayerCardStateService {
       // Apply intents (dedup by key; update parents for existing derived; create missing)
       console.log('[Derived] intents count', intents.size);
       intents.forEach((intent: any) => {
+        // Skip creating suppressed derived children until parent is re-equipped (handled by clearing suppressions on re-equip elsewhere)
+        if (suppressed.has(intent.key)) return;
         if (intent.target === 'SPELL') {
           const existing = byKeySpells.get(intent.key);
           if (existing) {
             console.log('[Derived] keep existing derived spell for key', intent.key);
-            nextSpells.push({ ...existing, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
+            nextSpells.push({ ...existing, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id, userEdited: (existing as any)?.grantedBy?.userEdited === true } });
           } else {
             const base = resolveSpell(intent.id, intent.inline)
               || (intent.dbId != null ? { id_suggestion: `db:${intent.dbId}`, name: intent.id || 'Derived Spell', type: 'SPELL', level: 0, isPassive: true, template: '{{name}}', effects: [] } : null);
@@ -355,7 +362,7 @@ export class PlayerCardStateService {
           if (existing) {
             const qty = Number(intent.quantity ?? (existing as any)?.quantity ?? 1) || 1;
             console.log('[Derived] keep existing derived item for key', intent.key, 'qty=', qty);
-            nextItems.push({ ...existing, quantity: qty, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
+            nextItems.push({ ...existing, quantity: qty, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id, userEdited: (existing as any)?.grantedBy?.userEdited === true } });
           } else {
             const base = resolveItem(intent.id, intent.inline, intent.quantity)
               || (intent.dbId != null ? { item_id_suggestion: `db:${intent.dbId}`, name: intent.id || 'Derived Item', type: 'OTHER', quantity: Number(intent.quantity ?? 1) || 1, properties: { effects: [] } } : null);
@@ -378,6 +385,7 @@ export class PlayerCardStateService {
     try {
       const current = this.playerCardState();
       if (!current) return;
+      const suppressed: Set<string> = new Set(Array.isArray((current as any)?.suppressedDerivedKeys) ? (current as any).suppressedDerivedKeys : []);
       const campaignId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
       const playerCardIdStr = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
       const playerCardId = playerCardIdStr ? Number(playerCardIdStr) : NaN;
@@ -398,6 +406,8 @@ export class PlayerCardStateService {
       nextSpells.forEach((sp, idx) => {
         const meta: any = (sp as any)?.grantedBy;
         if (!meta?.isDerived) return;
+        if (meta?.userEdited === true) return; // do not upgrade user-edited derived entries
+        if (typeof meta?.key === 'string' && suppressed.has(meta.key)) return; // suppressed
         if (typeof meta?.dbId === 'number' && Number.isFinite(meta.dbId)) {
           pendingSpellUpgrades.push(this.catalog.getById(meta.dbId).toPromise().then(db => ({ kind: 'SPELL', idx, db })).catch(() => null));
         } else if (typeof meta?.suggestionId === 'string' && meta.suggestionId) {
@@ -411,6 +421,8 @@ export class PlayerCardStateService {
       nextItems.forEach((it, idx) => {
         const meta: any = (it as any)?.grantedBy;
         if (!meta?.isDerived) return;
+        if (meta?.userEdited === true) return; // do not upgrade user-edited derived entries
+        if (typeof meta?.key === 'string' && suppressed.has(meta.key)) return; // suppressed
         if (typeof meta?.dbId === 'number' && Number.isFinite(meta.dbId)) {
           pendingItemUpgrades.push(this.catalog.getById(meta.dbId).toPromise().then(db => ({ kind: 'ITEM', idx, db })).catch(() => null));
         } else if (typeof meta?.suggestionId === 'string' && meta.suggestionId) {
@@ -505,6 +517,30 @@ export class PlayerCardStateService {
     });
   }
 
+  // ===== Autosave (debounced) =====
+  private _autosaveTimer: any = null;
+  private scheduleAutosave(card: PlayerCard): void {
+    try { if (this._autosaveTimer) clearTimeout(this._autosaveTimer); } catch {}
+    this._autosaveTimer = setTimeout(() => {
+      try {
+        const activeSaveId = this.saves.activeSaveId();
+        const payload = {
+          id: activeSaveId || (typeof crypto !== 'undefined' && (crypto as any).randomUUID ? (crypto as any).randomUUID() : ('id-' + Math.random().toString(36).slice(2) + Date.now().toString(36))),
+          name: (card as any)?.name || 'Unnamed Character',
+          lastPlayed: Date.now(),
+          playerCardJson: JSON.stringify(card)
+        } as any;
+        if (!activeSaveId) {
+          this.saves.setActiveSaveId(payload.id);
+        }
+        this.saves.createOrUpdate(payload).subscribe({
+          next: () => {},
+          error: () => {}
+        });
+      } catch {}
+    }, 750);
+  }
+
   // Equip/Unequip helpers
   private isItemIdMatch(item: any, targetId: string): boolean {
     const currentItemId = (item as any).item_id_suggestion || (item as any).id_suggestion;
@@ -517,7 +553,10 @@ export class PlayerCardStateService {
     const now = Date.now();
     const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
     const updatedLoot = currentLoot.map(it => this.isItemIdMatch(it, itemId) ? { ...it, equipped: true, equippedAt: now } : it);
-    this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
+    // Clear suppressions for derived children of this parent upon re-equip
+    const parent = currentLoot.find(it => this.isItemIdMatch(it, itemId)) as any;
+    const cleared = this.clearSuppressionsForParent(currentCard as any, parent);
+    this.updatePlayerCard({ ...(cleared as any), loot: updatedLoot });
   }
 
   unequipItem(itemId: string): void {
@@ -544,7 +583,12 @@ export class PlayerCardStateService {
         return { ...it, equipped: true, equippedAt: now };
       }
     });
-    this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
+    // If transitioning to equipped, clear suppressions for this parent
+    const parent = currentLoot.find(it => this.isItemIdMatch(it, itemId)) as any;
+    const wasEquipped = (parent as any)?.equipped !== false;
+    const willBeEquipped = !wasEquipped;
+    const baseCard: any = willBeEquipped ? this.clearSuppressionsForParent(currentCard as any, parent) : currentCard;
+    this.updatePlayerCard({ ...(baseCard as any), loot: updatedLoot });
   }
 
   /** Toggle whether a passive spell/ability with main-armor AC is considered equipped for AC calc. */
@@ -581,10 +625,15 @@ export class PlayerCardStateService {
       const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
       // Handle both property names for compatibility
       const updatedItemId = (updatedItem as any).item_id_suggestion || (updatedItem as any).id_suggestion;
+      // If this is a derived item, mark as userEdited to skip DB upgrades
+      const gb = (updatedItem as any)?.grantedBy;
+      const patchedUpdated: any = (gb && gb.isDerived)
+        ? ({ ...updatedItem, grantedBy: { ...gb, userEdited: true } } as any)
+        : updatedItem;
 
       const updatedLoot = currentLoot.map(item => {
         const currentItemId = (item as any).item_id_suggestion || (item as any).id_suggestion;
-        return currentItemId === updatedItemId ? updatedItem : item;
+        return currentItemId === updatedItemId ? patchedUpdated : item;
       });
       
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
@@ -595,9 +644,18 @@ export class PlayerCardStateService {
     const currentCard = this.playerCardState();
     if (currentCard) {
       const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
+      const toRemove = currentLoot.find(item => ((item as any).item_id_suggestion || (item as any).id_suggestion) === itemId) as any;
       const updatedLoot = currentLoot.filter(item => ((item as any).item_id_suggestion || (item as any).id_suggestion) !== itemId);
-      
-      this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
+      // If removed item was a derived child, persist suppression key so it stays deleted
+      let nextSuppressed: string[] | undefined = Array.isArray((currentCard as any).suppressedDerivedKeys) ? ([...(currentCard as any).suppressedDerivedKeys] as string[]) : undefined;
+      const gb = (toRemove as any)?.grantedBy;
+      if (gb && gb.isDerived && typeof gb.key === 'string' && gb.key) {
+        if (!nextSuppressed) nextSuppressed = [];
+        if (!nextSuppressed.includes(gb.key)) nextSuppressed.push(gb.key);
+      }
+      const nextCard: any = { ...currentCard, loot: updatedLoot };
+      if (nextSuppressed) nextCard.suppressedDerivedKeys = nextSuppressed;
+      this.updatePlayerCard(nextCard);
     }
   }
 
@@ -649,9 +707,45 @@ export class PlayerCardStateService {
         wis: { proficient: false, doubleprof: false },
         cha: { proficient: false, doubleprof: false }
       },
+      suppressedDerivedKeys: [],
       isUpdated: false,
       loot: [],
       spells: []
     };
+  }
+
+  /** Clear suppressed derived keys that originate from the given parent item. */
+  private clearSuppressionsForParent(card: any, parentItem: any): PlayerCard {
+    try {
+      if (!card || !parentItem) return card;
+      const effects = Array.isArray(parentItem?.properties?.effects) ? parentItem.properties.effects : [];
+      if (!effects.length) return card;
+      const level = Number(card?.level ?? 1) || 1;
+      const toKey = (target: 'SPELL' | 'ITEM', id?: string, inline?: any): string => {
+        if (typeof id === 'string' && id.trim()) return `${target}:${id.trim().toLowerCase()}`;
+        try { return `${target}:inline:${btoa(unescape(encodeURIComponent(JSON.stringify(inline || {}))).slice(0,64))}`; } catch { return `${target}:inline:unknown`; }
+      };
+      const keysFromParent: string[] = [];
+      effects.forEach((eff: any) => {
+        if (!eff || String(eff?.type) !== 'ADD_CHILD_ENTITY') return;
+        const p = eff?.properties || {};
+        const target = (p?.target === 'ITEM' ? 'ITEM' : 'SPELL') as 'SPELL' | 'ITEM';
+        const minLevel = Number(p?.minLevel ?? 0) || 0;
+        if (level < minLevel) return;
+        const childId = typeof p?.id === 'string' ? p.id : undefined;
+        const dbId = (typeof p?.dbId === 'number' && Number.isFinite(p.dbId)) ? p.dbId : undefined;
+        const inline = p?.inline;
+        const key = typeof p?.uniqueKey === 'string' && p.uniqueKey.trim() ? p.uniqueKey.trim() : (dbId != null ? `${target}:db:${dbId}` : toKey(target, childId, inline));
+        if (key) keysFromParent.push(key);
+      });
+      if (!keysFromParent.length) return card;
+      const prev: string[] = Array.isArray(card?.suppressedDerivedKeys) ? card.suppressedDerivedKeys : [];
+      if (!prev.length) return card;
+      const next = prev.filter(k => !keysFromParent.includes(k));
+      if (next.length === prev.length) return card;
+      return { ...card, suppressedDerivedKeys: next } as PlayerCard;
+    } catch {
+      return card;
+    }
   }
 }

@@ -50,8 +50,11 @@ export class SpellEditorComponent implements OnInit {
     if (!currentCard) return;
 
     if (Array.isArray(currentCard.spells)) {
+      // If derived, mark as userEdited to prevent DB upgrade overriding local edits
+      const gb = (this.spell as any)?.grantedBy;
+      const patched = (gb && gb.isDerived) ? ({ ...this.spell, grantedBy: { ...gb, userEdited: true } } as any) : this.spell;
       const updatedSpells = currentCard.spells.map(spell =>
-        spell.id_suggestion === this.spell.id_suggestion ? this.spell : spell
+        spell.id_suggestion === this.spell.id_suggestion ? patched : spell
       );
       const updatedPlayerCard = { ...currentCard, spells: updatedSpells };
       this.playerCardStateService.updatePlayerCard(updatedPlayerCard);
@@ -69,7 +72,16 @@ export class SpellEditorComponent implements OnInit {
     const currentCard = this.playerCardStateService.playerCard$();
     if (!currentCard) { this.dialogRef.close({ deleted: true }); return; }
     const updated = Array.isArray(currentCard.spells) ? currentCard.spells.filter(s => s.id_suggestion !== this.spell.id_suggestion) : [];
-    this.playerCardStateService.updatePlayerCard({ ...currentCard, spells: updated });
+    // If derived, suppress its key so it stays deleted until parent re-equipped
+    const gb = (this.spell as any)?.grantedBy;
+    let nextSuppressed: string[] | undefined = Array.isArray((currentCard as any).suppressedDerivedKeys) ? ([...(currentCard as any).suppressedDerivedKeys] as string[]) : undefined;
+    if (gb && gb.isDerived && typeof gb.key === 'string' && gb.key) {
+      if (!nextSuppressed) nextSuppressed = [];
+      if (!nextSuppressed.includes(gb.key)) nextSuppressed.push(gb.key);
+    }
+    const nextCard: any = { ...currentCard, spells: updated };
+    if (nextSuppressed) nextCard.suppressedDerivedKeys = nextSuppressed;
+    this.playerCardStateService.updatePlayerCard(nextCard);
     this.dialogRef.close({ deleted: true });
   }
 }
