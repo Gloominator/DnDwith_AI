@@ -172,6 +172,8 @@ export class ChatService {
   // Set active character for the current session
   setActiveCharacter(playerCardId: number): Observable<{ success?: boolean; error?: string }> {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    // Persist playerCardId for downstream DB lookups
+    try { this.sessionService.saveItemToSessionStorage(sessionStorageKeys.PLAYER_CARD_ID, String(playerCardId)); } catch {}
     return this.http.post<{ success?: boolean; error?: string }>(`${this.apiUrl}/set-active-character`, { sessionId, playerCardId });
   }
 

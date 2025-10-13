@@ -270,6 +270,30 @@ export class EffectDefinitionsService {
       ],
       outputTemplate: () => '',
       isSystemEffect: true
+    },
+
+    // New: Add Child Entity (system orchestrated)
+    ADD_CHILD_ENTITY: {
+      name: 'Add Child Entity',
+      description: 'Grants a spell/ability or an item while conditions hold (min level, equipped).',
+      fields: [
+        { key: 'target', label: 'Target', type: 'select', required: true, options: ['SPELL','ITEM'], tooltip: 'What to grant' },
+        { key: 'id', label: 'Suggested ID', type: 'text', placeholder: 'fire_bolt or club', tooltip: 'Catalog id_suggestion (SPELL) or item_id_suggestion (ITEM)' },
+        { key: 'dbId', label: 'DB ID (optional)', type: 'number', tooltip: 'Prefer when known; avoids ambiguity' },
+        { key: 'whileEquipped', label: 'While Equipped (items only)', type: 'checkbox', tooltip: 'If on, grant only while the parent item is equipped' },
+        { key: 'minLevel', label: 'Min Level', type: 'number', tooltip: 'Grant becomes active at this level or higher' },
+        { key: 'quantity', label: 'Quantity (items only)', type: 'number', tooltip: 'Only for item targets' },
+        { key: 'uniqueKey', label: 'Unique Key (optional)', type: 'text', tooltip: 'Override dedupe key; default is target:id' },
+        { key: 'inline', label: 'Inline JSON (optional)', type: 'text', tooltip: 'JSON for inline definition when no catalog id exists' }
+      ],
+      outputTemplate: (props: EffectProperties) => {
+        const tgt = (props as any)?.target || '';
+        const id = (props as any)?.id || '';
+        const lvl = (props as any)?.minLevel != null ? ` @ L${(props as any).minLevel}` : '';
+        const cond = (props as any)?.whileEquipped ? ' (equipped)' : '';
+        return `Grant ${tgt}${id ? ':' + id : ''}${lvl}${cond}`;
+      },
+      isSystemEffect: true
     }
   };
 

@@ -5,6 +5,7 @@ import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 import { InventoryItem } from '../shared/interfaces/inventory.interface';
 import { AdventureSummary } from '../shared/interfaces/sammery';
 import { MechanicsService } from '../api/mechanics.service';
+import { CatalogService } from './catalog.service';
 import { take } from 'rxjs/operators';
 
 @Injectable({
@@ -84,6 +85,7 @@ export class PlayerCardStateService {
   });
 
   private mechanics = inject(MechanicsService);
+  private catalog = inject(CatalogService);
   constructor(private sessionStorageService: SessionStorageService) {
     this.loadFromSession();
   }
@@ -133,19 +135,23 @@ export class PlayerCardStateService {
           };
           parsedCard.savingThrows = ensureSaves(parsedCard);
         } catch {}
-        this.playerCardState.set(parsedCard);
-        this.refreshServerMechanics(parsedCard.level, parsedCard.abilities);
+        // Normalize derived children on load as well
+        const normalizedOnLoad = this.applyDerivedEntities(parsedCard);
+        this.playerCardState.set(normalizedOnLoad);
+        this.refreshServerMechanics(normalizedOnLoad.level, normalizedOnLoad.abilities);
       } catch (error) {
         const def = this.createDefaultPlayerCard();
-        this.playerCardState.set(def);
-        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(def));
-        this.refreshServerMechanics(def.level, def.abilities);
+        const normalizedDefault = this.applyDerivedEntities(def);
+        this.playerCardState.set(normalizedDefault);
+        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalizedDefault));
+        this.refreshServerMechanics(normalizedDefault.level, normalizedDefault.abilities);
       }
     } else {
       const def = this.createDefaultPlayerCard();
-      this.playerCardState.set(def);
-      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(def));
-      this.refreshServerMechanics(def.level, def.abilities);
+      const normalizedDefault = this.applyDerivedEntities(def);
+      this.playerCardState.set(normalizedDefault);
+      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalizedDefault));
+      this.refreshServerMechanics(normalizedDefault.level, normalizedDefault.abilities);
     }
 
     // Read from new key, fallback to legacy key for migration
@@ -196,10 +202,232 @@ export class PlayerCardStateService {
   }
 
   updatePlayerCard(updatedCard: PlayerCard): void {
-    
-    this.playerCardState.set(updatedCard);
-    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(updatedCard));
-    try { this.refreshServerMechanics(updatedCard.level, (updatedCard as any).abilities || {}); } catch {}
+    // Normalize derived children from ADD_CHILD_ENTITY effects (idempotent)
+    const normalized = this.applyDerivedEntities(updatedCard);
+    this.playerCardState.set(normalized);
+    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalized));
+    try { this.refreshServerMechanics(normalized.level, (normalized as any).abilities || {}); } catch {}
+    // Fire and forget: upgrade derived placeholders from DB when possible
+    queueMicrotask(() => this.upgradeDerivedFromDb());
+  }
+
+  /**
+   * Pure, idempotent normalization that materializes/removes derived children
+   * based on ADD_CHILD_ENTITY effects on equipped items and all spells.
+   */
+  private applyDerivedEntities(card: PlayerCard): PlayerCard {
+    try {
+      const level = Number(card?.level ?? 1) || 1;
+      const currentLoot: any[] = Array.isArray(card?.loot) ? [...card.loot as any[]] : [];
+      const currentSpells: any[] = Array.isArray(card?.spells) ? [...card.spells as any[]] : [];
+
+      // Helpers
+      const isEquipped = (item: any) => (item?.equipped !== false);
+      const getEffects = (host: any): any[] => {
+        if (!host) return [];
+        // Items: effects under properties.effects; Spells: effects flat
+        if (Array.isArray(host?.effects)) return host.effects;
+        const propsEff = host?.properties?.effects;
+        return Array.isArray(propsEff) ? propsEff : [];
+      };
+      const ensureArray = <T>(arr: T[] | undefined | null): T[] => Array.isArray(arr) ? arr : [];
+      const toKey = (target: 'SPELL' | 'ITEM', id?: string, inline?: any): string => {
+        if (typeof id === 'string' && id.trim()) return `${target}:${id.trim().toLowerCase()}`;
+        try { return `${target}:inline:${btoa(unescape(encodeURIComponent(JSON.stringify(inline || {}))).slice(0,64))}`; } catch { return `${target}:inline:unknown`; }
+      };
+
+      // 1) Collect active parents and their ADD_CHILD_ENTITY intents
+      type ParentRef = { kind: 'ITEM' | 'SPELL'; id: string };
+      type Intent = { key: string; target: 'SPELL' | 'ITEM'; id?: string; inline?: any; quantity?: number; parents: ParentRef[] };
+      const intents = new Map<string, Intent>();
+
+      const maybeAddIntent = (parent: ParentRef, eff: any) => {
+        if (!eff || String(eff?.type) !== 'ADD_CHILD_ENTITY') return;
+        const p = eff?.properties || {};
+        const target = (p?.target === 'ITEM' ? 'ITEM' : 'SPELL') as 'SPELL' | 'ITEM';
+        const minLevel = Number(p?.minLevel ?? 0) || 0;
+        if (level < minLevel) return;
+        if (parent.kind === 'ITEM') {
+          const we = (p?.whileEquipped !== false); // default true
+          if (we) {
+            // parent item must be equipped; enforced by caller selecting equipped items only
+          }
+        }
+        const childId = typeof p?.id === 'string' ? p.id : undefined;
+        const dbId = (typeof p?.dbId === 'number' && Number.isFinite(p.dbId)) ? p.dbId : undefined;
+        const inline = p?.inline;
+        // Prefer DB key if available to dedupe precisely
+        const key = typeof p?.uniqueKey === 'string' && p.uniqueKey.trim() ? p.uniqueKey.trim() : (dbId != null ? `${target}:db:${dbId}` : toKey(target, childId, inline));
+        const quantity = Number(p?.quantity ?? 1) || 1;
+        const prior = intents.get(key);
+        if (prior) {
+          // accumulate parents
+          prior.parents.push(parent);
+          // prefer explicit id, keep first inline fallback
+          if (!prior.id && childId) prior.id = childId;
+          if (!(prior as any).dbId && dbId != null) (prior as any).dbId = dbId;
+          if (!prior.inline && inline) prior.inline = inline;
+          if (target === 'ITEM') prior.quantity = Math.max(prior.quantity || 1, quantity);
+        } else {
+          const payload: any = { key, target, id: childId, inline, quantity: target === 'ITEM' ? quantity : undefined, parents: [parent] };
+          if (dbId != null) payload.dbId = dbId;
+          intents.set(key, payload as Intent);
+        }
+      };
+
+      // Items as parents: only equipped items are active parents
+      for (const it of currentLoot) {
+        if (!isEquipped(it)) continue;
+        const pid = String((it?.item_id_suggestion || it?.id_suggestion || '')).trim();
+        if (!pid) continue;
+        const effs = getEffects(it);
+        for (const e of effs) maybeAddIntent({ kind: 'ITEM', id: pid }, e);
+      }
+      // Spells as parents: all spells are active parents (ignore whileEquipped)
+      for (const sp of currentSpells) {
+        const sid = String((sp?.id_suggestion || '')).trim();
+        if (!sid) continue;
+        const effs = getEffects(sp);
+        for (const e of effs) maybeAddIntent({ kind: 'SPELL', id: sid }, e);
+      }
+
+      // 2) Materialize derived children set: spells and items separately
+      const byKeySpells = new Map<string, any>();
+      const byKeyItems = new Map<string, any>();
+
+      // Index existing derived by key
+      for (const sp of ensureArray(card.spells)) {
+        const key: string | undefined = (sp as any)?.grantedBy?.key;
+        if (key && typeof key === 'string') byKeySpells.set(key, sp);
+      }
+      for (const it of ensureArray(card.loot)) {
+        const key: string | undefined = (it as any)?.grantedBy?.key;
+        if (key && typeof key === 'string') byKeyItems.set(key, it);
+      }
+
+      // DB lookup placeholder: leverage inline when present; otherwise keep minimal shell
+      const resolveSpell = (id?: string, inline?: any) => {
+        if (inline && typeof inline === 'object') return { ...inline };
+        if (id) return { id_suggestion: id, name: inline?.name || id, type: 'SPELL', level: 0, isPassive: true, template: '{{name}}', effects: [] };
+        return null;
+      };
+      const resolveItem = (id?: string, inline?: any, quantity?: number) => {
+        const qty = Number(quantity ?? 1) || 1;
+        if (inline && typeof inline === 'object') return { ...inline, quantity: inline.quantity ?? qty };
+        if (id) return { item_id_suggestion: id, name: inline?.name || id, type: 'OTHER', quantity: qty, properties: { effects: [] }, template: inline?.template };
+        return null;
+      };
+
+      // 3) Build next arrays: start from non-derived + derived that still have parents; then apply intents
+      const nonDerivedSpells = ensureArray(card.spells).filter(s => !(s as any)?.grantedBy?.isDerived);
+      const nonDerivedItems = ensureArray(card.loot).filter(i => !(i as any)?.grantedBy?.isDerived);
+
+      const nextSpells: any[] = [...nonDerivedSpells];
+      const nextItems: any[] = [...nonDerivedItems];
+
+      // Apply intents (dedup by key; update parents for existing derived; create missing)
+      intents.forEach((intent: any) => {
+        if (intent.target === 'SPELL') {
+          const existing = byKeySpells.get(intent.key);
+          if (existing) {
+            nextSpells.push({ ...existing, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
+          } else {
+            const base = resolveSpell(intent.id, intent.inline);
+            if (base) nextSpells.push({ ...base, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
+          }
+        } else {
+          const existing = byKeyItems.get(intent.key);
+          if (existing) {
+            const qty = Number(intent.quantity ?? (existing as any)?.quantity ?? 1) || 1;
+            nextItems.push({ ...existing, quantity: qty, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
+          } else {
+            const base = resolveItem(intent.id, intent.inline, intent.quantity);
+            if (base) nextItems.push({ ...base, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
+          }
+        }
+      });
+
+      // Return normalized card
+      return { ...card, loot: nextItems, spells: nextSpells } as PlayerCard;
+    } catch {
+      return card;
+    }
+  }
+
+  /** After saving, asynchronously upgrade derived placeholders with DB-backed definitions when possible. */
+  private upgradeDerivedFromDb(): void {
+    try {
+      const current = this.playerCardState();
+      if (!current) return;
+      const campaignId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
+      const playerCardIdStr = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
+      const playerCardId = playerCardIdStr ? Number(playerCardIdStr) : NaN;
+      if (!campaignId || !Number.isFinite(playerCardId)) return;
+      const pendingSpellUpgrades: Array<Promise<any>> = [];
+      const pendingItemUpgrades: Array<Promise<any>> = [];
+
+      const nextSpells = Array.isArray(current.spells) ? [...current.spells] : [];
+      const nextItems = Array.isArray(current.loot) ? [...current.loot] : [];
+
+      // Build upgrade tasks
+      nextSpells.forEach((sp, idx) => {
+        const meta: any = (sp as any)?.grantedBy;
+        if (!meta?.isDerived) return;
+        if (typeof meta?.dbId === 'number' && Number.isFinite(meta.dbId)) {
+          pendingSpellUpgrades.push(this.catalog.getById(meta.dbId).toPromise().then(db => ({ kind: 'SPELL', idx, db })).catch(() => null));
+        } else if (typeof meta?.suggestionId === 'string' && meta.suggestionId) {
+          pendingSpellUpgrades.push(this.catalog.getBySuggestion(meta.suggestionId, campaignId, playerCardId).toPromise().then(db => ({ kind: 'SPELL', idx, db })).catch(() => null));
+        }
+      });
+      nextItems.forEach((it, idx) => {
+        const meta: any = (it as any)?.grantedBy;
+        if (!meta?.isDerived) return;
+        if (typeof meta?.dbId === 'number' && Number.isFinite(meta.dbId)) {
+          pendingItemUpgrades.push(this.catalog.getById(meta.dbId).toPromise().then(db => ({ kind: 'ITEM', idx, db })).catch(() => null));
+        } else if (typeof meta?.suggestionId === 'string' && meta.suggestionId) {
+          pendingItemUpgrades.push(this.catalog.getBySuggestion(meta.suggestionId, campaignId, playerCardId).toPromise().then(db => ({ kind: 'ITEM', idx, db })).catch(() => null));
+        }
+      });
+
+      const all = [...pendingSpellUpgrades, ...pendingItemUpgrades];
+      if (!all.length) return;
+
+      Promise.all(all).then(results => {
+        const cur = this.playerCardState();
+        if (!cur) return;
+        let spells = Array.isArray(cur.spells) ? [...cur.spells] : [];
+        let items = Array.isArray(cur.loot) ? [...cur.loot] : [];
+
+        results.forEach(res => {
+          if (!res || !res.db) return;
+          if (res.kind === 'SPELL') {
+            const old = spells[res.idx] as any;
+            if (!old) return;
+            // Preserve grantedBy and UI-only flags
+            const preservedMeta = (old as any)?.grantedBy;
+            const merged = { ...res.db, effects: Array.isArray(res.db?.effects) ? res.db.effects : (Array.isArray(res.db?.properties?.effects) ? res.db.properties.effects : []), grantedBy: preservedMeta } as any;
+            // Preserve armor pills toggles
+            if (typeof (old as any)?.armorAsMainEquipped !== 'undefined') merged.armorAsMainEquipped = (old as any).armorAsMainEquipped;
+            if (typeof (old as any)?.armorAsMainEquippedAt !== 'undefined') merged.armorAsMainEquippedAt = (old as any).armorAsMainEquippedAt;
+            spells[res.idx] = merged;
+          } else {
+            const old = items[res.idx] as any;
+            if (!old) return;
+            const preservedMeta = (old as any)?.grantedBy;
+            const qty = typeof old?.quantity === 'number' ? old.quantity : 1;
+            const merged = { ...res.db, quantity: qty, properties: { ...(res.db?.properties || {}), effects: Array.isArray(res.db?.properties?.effects) ? res.db.properties.effects : [] }, grantedBy: preservedMeta } as any;
+            // Preserve equipped flags
+            if (typeof old?.equipped !== 'undefined') merged.equipped = old.equipped;
+            if (typeof old?.equippedAt !== 'undefined') merged.equippedAt = old.equippedAt;
+            items[res.idx] = merged;
+          }
+        });
+
+        // Save upgraded state only if anything changed
+        this.playerCardState.set({ ...cur, spells, loot: items });
+        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify({ ...cur, spells, loot: items }));
+      }).catch(() => {});
+    } catch {}
   }
 
   private refreshServerMechanics(level: number, abilities: any): void {

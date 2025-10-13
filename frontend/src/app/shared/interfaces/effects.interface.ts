@@ -65,7 +65,9 @@ export type EffectType =
   // Charges tracking (system-like UI effect)
   | 'CHARGES'
   // New: generic bonus to checks/attacks
-  | 'CHECK_BONUS';
+  | 'CHECK_BONUS'
+  // New: grant child entity (spell/item)
+  | 'ADD_CHILD_ENTITY';
 
 export interface ItemWithEffects {
   id_suggestion: string;
@@ -85,3 +87,24 @@ export interface SpellWithEffects {
   effects: Effect[];
   template: string; // Template for preview generation
 } 
+
+// --- New: ADD_CHILD_ENTITY effect properties ---
+export type AddChildEntityTarget = 'SPELL' | 'ITEM';
+
+export interface AddChildEntityProperties {
+  target: AddChildEntityTarget;
+  /** Suggested id of the child (preferred). For spells uses `id_suggestion`, for items uses `item_id_suggestion`. */
+  id?: string;
+  /** Numeric database id of the child (preferred when available). */
+  dbId?: number;
+  /** Inline fallback definition when catalog lookup is unavailable. */
+  inline?: any;
+  /** If true (default for item parents), grant only while the parent item is equipped. Ignored for spell parents. */
+  whileEquipped?: boolean;
+  /** Lower bound for when this grant becomes active. */
+  minLevel?: number;
+  /** Quantity for item children (default 1). */
+  quantity?: number;
+  /** Optional explicit dedupe key for the derived child. Defaults to `${target}:${id}` or a hash of `inline`. */
+  uniqueKey?: string;
+}

@@ -63,4 +63,13 @@ export interface InventoryItem {
   template?: string;
   equipped?: boolean; // optional; treat missing as equipped
   equippedAt?: number; // UI-only: timestamp when equipped
+
+  /** Runtime-only metadata for system-spawned children. Manual copies typically omit this. */
+  grantedBy?: {
+    isDerived: boolean;
+    key: string;
+    parents: Array<{ kind: 'ITEM' | 'SPELL'; id: string }>;
+    dbId?: number;
+    suggestionId?: string;
+  };
 }

@@ -38,4 +38,13 @@ export interface Spell {
   defensesEquipped?: boolean;
   /** UI-only: timestamp when defensesEquipped was last turned on. */
   defensesEquippedAt?: number;
+
+  /** Runtime-only metadata for system-spawned children. Manual copies typically omit this. */
+  grantedBy?: {
+    isDerived: boolean;
+    key: string;
+    parents: Array<{ kind: 'ITEM' | 'SPELL'; id: string }>;
+    dbId?: number;
+    suggestionId?: string;
+  };
 } 

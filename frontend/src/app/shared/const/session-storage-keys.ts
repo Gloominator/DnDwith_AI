@@ -8,4 +8,5 @@ export enum sessionStorageKeys {
   SESSION_ID = "SESSION_ID",
   ADVENTURE_SLUG = "ADVENTURE_SLUG",
   ACTIVE_SAVE_ID = "ACTIVE_SAVE_ID",
+  PLAYER_CARD_ID = "PLAYER_CARD_ID",
 }
