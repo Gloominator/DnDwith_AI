@@ -308,10 +308,14 @@ export class PlayerCardStateService {
       lootCount: Array.isArray((updatedCard as any)?.loot) ? (updatedCard as any).loot.length : 0,
       spellsCount: Array.isArray((updatedCard as any)?.spells) ? (updatedCard as any).spells.length : 0
     });
-    // First compute effective tags for items/spells, then apply derived entities.
-    const withTags = this.withEffectiveTags(updatedCard);
+    // Capture suppressions for removed derived child effects before recompute
+    const withCapturedSuppression = this.captureSuppressedChildEffects(this.playerCardState(), updatedCard);
+    // First compute effective tags for items/spells, then apply derived entities and derived child effects.
+    const withTags = this.withEffectiveTags(withCapturedSuppression);
     // Normalize derived children from ADD_CHILD_ENTITY effects (idempotent)
-    const normalized = this.applyDerivedEntities(withTags);
+    const afterEntities = this.applyDerivedEntities(withTags);
+    // Normalize derived child effects (idempotent)
+    const normalized = this.applyDerivedChildEffects(afterEntities);
     this.playerCardState.set(normalized);
     this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalized));
     try { console.log('[Autosave] updatePlayerCard -> stored HERO len=', JSON.stringify(normalized).length); } catch {}
@@ -522,6 +526,207 @@ export class PlayerCardStateService {
       return { ...card, loot: nextItems, spells: nextSpells } as PlayerCard;
     } catch {
       return card;
+    }
+  }
+
+  /**
+   * Idempotently attach/remove child effects onto items/spells based on ADD_CHILD_EFFECT intents
+   * found on equipped items and all spells. Mirrors ADD_CHILD_ENTITY but targets Effect arrays.
+   */
+  private applyDerivedChildEffects(card: PlayerCard): PlayerCard {
+    try {
+      if (!card) return card;
+      const level = Number((card as any)?.level ?? 1) || 1;
+      const suppressed: Set<string> = new Set(Array.isArray((card as any)?.suppressedDerivedKeys) ? (card as any).suppressedDerivedKeys : []);
+
+      const currentLoot: any[] = Array.isArray((card as any)?.loot) ? [...(card as any).loot] : [];
+      const currentSpells: any[] = Array.isArray((card as any)?.spells) ? [...(card as any).spells] : [];
+
+      // Helpers
+      const isEquipped = (item: any) => (item?.equipped !== false);
+      const getEffects = (host: any): any[] => {
+        if (!host) return [];
+        if (Array.isArray(host?.effects)) return host.effects;
+        const propsEff = host?.properties?.effects;
+        return Array.isArray(propsEff) ? propsEff : [];
+      };
+      const setEffects = (host: any, next: any[]): any => {
+        if (!host) return host;
+        if (Array.isArray(host?.effects)) return { ...host, effects: next };
+        const props = { ...(host?.properties || {}), effects: next };
+        return { ...host, properties: props };
+      };
+      const entityId = (host: any): string => String((host?.item_id_suggestion || host?.id_suggestion || '')).trim();
+      const getTags = (host: any): string[] => Array.isArray((host as any)?._effectiveTags) ? (host as any)._effectiveTags : [];
+
+      type ParentRef = { kind: 'ITEM' | 'SPELL'; id: string };
+      type Intent = {
+        uniqueBaseKey: string; // base key per effect identity
+        whileEquipped: boolean;
+        minLevel: number;
+        target: 'ITEM' | 'SPELL' | 'BOTH';
+        match: { anyOf?: string[]; allOf?: string[]; noneOf?: string[] };
+        child: { type: string; properties?: any; id?: string; isSystemEffect?: boolean };
+        parents: ParentRef[];
+      };
+
+      const intents: Intent[] = [];
+      const normTags = (arr: any): string[] => (Array.isArray(arr) ? arr : []).map((t: any) => String(t || '').trim().toLowerCase());
+
+      const pushIntent = (parent: ParentRef, eff: any) => {
+        if (!eff || String(eff?.type) !== 'ADD_CHILD_EFFECT') return;
+        const p = eff?.properties || {};
+        const target = (p?.target === 'ITEM' || p?.target === 'SPELL' || p?.target === 'BOTH') ? p.target : 'ITEM';
+        const minLevel = Number(p?.minLevel ?? 0) || 0;
+        if (level < minLevel) return;
+        if (parent.kind === 'ITEM') {
+          const we = (p?.whileEquipped !== false); // default true for items
+          if (we) {
+            // require equipped; enforcement by selecting only equipped parents below
+          }
+        }
+        const match = {
+          anyOf: normTags(p?.match?.anyOf),
+          allOf: normTags(p?.match?.allOf),
+          noneOf: normTags(p?.match?.noneOf)
+        };
+        const child = {
+          type: String(p?.child?.type || ''),
+          properties: p?.child?.properties || {},
+          id: p?.child?.id,
+          isSystemEffect: !!p?.child?.isSystemEffect
+        };
+        if (!child.type) return;
+        const baseKey = typeof p?.uniqueKey === 'string' && p.uniqueKey.trim()
+          ? p.uniqueKey.trim()
+          : `EFF:${child.type}:${btoa(unescape(encodeURIComponent(JSON.stringify(child.properties || {}))).slice(0,64))}`;
+        // Accumulate intents by same base identity
+        const prior = intents.find(i => i.uniqueBaseKey === baseKey && i.target === target);
+        if (prior) {
+          prior.parents.push(parent);
+        } else {
+          intents.push({ uniqueBaseKey: baseKey, whileEquipped: (p?.whileEquipped !== false), minLevel, target, match, child, parents: [parent] });
+        }
+      };
+
+      // Collect intents from equipped items
+      for (const it of currentLoot) {
+        if (!isEquipped(it)) continue;
+        const pid = entityId(it);
+        if (!pid) continue;
+        const effs = getEffects(it);
+        for (const e of effs) pushIntent({ kind: 'ITEM', id: pid }, e);
+      }
+      // Collect intents from all spells
+      for (const sp of currentSpells) {
+        const sid = entityId(sp);
+        if (!sid) continue;
+        const effs = getEffects(sp);
+        for (const e of effs) pushIntent({ kind: 'SPELL', id: sid }, e);
+      }
+
+      const matchesSpec = (tags: string[], spec: { anyOf?: string[]; allOf?: string[]; noneOf?: string[] }): boolean => {
+        const set = new Set(tags || []);
+        if (Array.isArray(spec?.allOf) && spec.allOf.length) {
+          for (const t of spec.allOf) { if (!set.has(t)) return false; }
+        }
+        if (Array.isArray(spec?.noneOf) && spec.noneOf.length) {
+          for (const t of spec.noneOf) { if (set.has(t)) return false; }
+        }
+        if (Array.isArray(spec?.anyOf) && spec.anyOf.length) {
+          let ok = false; for (const t of spec.anyOf) { if (set.has(t)) { ok = true; break; } }
+          if (!ok) return false;
+        }
+        return true;
+      };
+
+      // For each target entity, build next effects array
+      const rebuild = (host: any): any => {
+        const eid = entityId(host);
+        if (!eid) return host;
+        const tags = getTags(host);
+        const baseEffs = getEffects(host);
+        const nonDerived = baseEffs.filter((e: any) => !(e?.grantedBy?.isDerivedEffect));
+        const existingDerivedByKey = new Map<string, any>();
+        baseEffs.forEach((e: any) => { const k = e?.grantedBy?.key; if (e?.grantedBy?.isDerivedEffect && typeof k === 'string') existingDerivedByKey.set(k, e); });
+
+        const fromIntents: any[] = [];
+        intents.forEach(intent => {
+          const appliesHere = (intent.target === 'BOTH')
+            || (intent.target === 'ITEM' && !!host?.properties)
+            || (intent.target === 'SPELL' && Array.isArray(host?.effects));
+          if (!appliesHere) return;
+          if (!matchesSpec(tags, intent.match)) return;
+          const key = `${intent.uniqueBaseKey}::${eid}`;
+          if (suppressed.has(key)) return;
+          const existing = existingDerivedByKey.get(key);
+          if (existing) {
+            // Keep existing, update parents list; preserve userEdited
+            fromIntents.push({ ...existing, grantedBy: { ...existing.grantedBy, parents: intent.parents } });
+          } else {
+            const childId = intent.child.id || `derived_${intent.child.type}_${Date.now()}_${Math.random().toString(36).slice(2,7)}`;
+            fromIntents.push({
+              id: childId,
+              name: intent.child.type,
+              type: intent.child.type,
+              description: '',
+              properties: intent.child.properties || {},
+              isSystemEffect: intent.child.isSystemEffect !== false,
+              order: (nonDerived.length + fromIntents.length + 1),
+              grantedBy: { isDerivedEffect: true, key, parents: intent.parents }
+            });
+          }
+        });
+
+        const nextEffects = [...nonDerived, ...fromIntents];
+        return setEffects(host, nextEffects);
+      };
+
+      const nextLoot = currentLoot.map(rebuild);
+      const nextSpells = currentSpells.map(rebuild);
+      return { ...(card as any), loot: nextLoot, spells: nextSpells } as PlayerCard;
+    } catch {
+      return card;
+    }
+  }
+
+  /** Capture suppression when user deletes a derived child effect from an entity. */
+  private captureSuppressedChildEffects(prev: PlayerCard | null, next: PlayerCard): PlayerCard {
+    try {
+      if (!prev || !next) return next;
+      const prevLoot: any[] = Array.isArray((prev as any).loot) ? (prev as any).loot : [];
+      const nextLoot: any[] = Array.isArray((next as any).loot) ? (next as any).loot : [];
+      const prevSpells: any[] = Array.isArray((prev as any).spells) ? (prev as any).spells : [];
+      const nextSpells: any[] = Array.isArray((next as any).spells) ? (next as any).spells : [];
+      const suppressed: Set<string> = new Set(Array.isArray((prev as any)?.suppressedDerivedKeys) ? (prev as any).suppressedDerivedKeys : []);
+
+      const indexById = (arr: any[]) => {
+        const map = new Map<string, any>();
+        for (const h of arr) { const id = String((h?.item_id_suggestion || h?.id_suggestion || '')).trim(); if (id) map.set(id, h); }
+        return map;
+      };
+      const prevItems = indexById(prevLoot); const nextItems = indexById(nextLoot);
+      const prevSpMap = indexById(prevSpells); const nextSpMap = indexById(nextSpells);
+
+      const collectSuppressed = (before: any, after: any) => {
+        if (!before || !after) return;
+        const beforeEff = Array.isArray(before?.effects) ? before.effects : (Array.isArray(before?.properties?.effects) ? before.properties.effects : []);
+        const afterEff = Array.isArray(after?.effects) ? after.effects : (Array.isArray(after?.properties?.effects) ? after.properties.effects : []);
+        const beforeKeys = new Set((beforeEff || []).map((e: any) => (e?.grantedBy?.isDerivedEffect && typeof e?.grantedBy?.key === 'string') ? e.grantedBy.key : null).filter(Boolean));
+        const afterKeys = new Set((afterEff || []).map((e: any) => (e?.grantedBy?.isDerivedEffect && typeof e?.grantedBy?.key === 'string') ? e.grantedBy.key : null).filter(Boolean));
+        beforeKeys.forEach(k => { if (!afterKeys.has(k)) suppressed.add(k as string); });
+      };
+
+      // Compare items
+      nextItems.forEach((after, id) => collectSuppressed(prevItems.get(id), after));
+      // Compare spells
+      nextSpMap.forEach((after, id) => collectSuppressed(prevSpMap.get(id), after));
+
+      const out: any = { ...next };
+      out.suppressedDerivedKeys = Array.from(suppressed);
+      return out as PlayerCard;
+    } catch {
+      return next;
     }
   }
 

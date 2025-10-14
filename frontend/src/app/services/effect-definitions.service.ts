@@ -295,6 +295,33 @@ export class EffectDefinitionsService {
       },
       isSystemEffect: true
     }
+    ,
+    // New: Add Child Effect (system orchestrated)
+    ADD_CHILD_EFFECT: {
+      name: 'Add Child Effect',
+      description: 'Attaches an effect to matching items/spells based on tags while conditions hold (min level, equipped).',
+      fields: [
+        { key: 'target', label: 'Target', type: 'select', required: true, options: ['ITEM','SPELL','BOTH'], tooltip: 'Where to attach the effect' },
+        { key: 'whileEquipped', label: 'While Equipped (item parents only)', type: 'checkbox', tooltip: 'If on, attach only while the parent item is equipped' },
+        { key: 'minLevel', label: 'Min Level', type: 'number', tooltip: 'Attach becomes active at this level or higher' },
+        // Match spec
+        { key: 'match.anyOf', label: 'Match: Any Of (tags)', type: 'text', placeholder: 'comma-separated e.g., melee_wep, two_handed_wep', tooltip: 'Normalize to snake_case; match passes if any tag is present' },
+        { key: 'match.allOf', label: 'Match: All Of (tags)', type: 'text', placeholder: 'comma-separated', tooltip: 'All tags must be present' },
+        { key: 'match.noneOf', label: 'Match: None Of (tags)', type: 'text', placeholder: 'comma-separated', tooltip: 'None of these tags may be present' },
+        // Child effect blueprint (shallow editor—advanced users may edit via JSON elsewhere)
+        { key: 'child.type', label: 'Child Effect Type', type: 'select', required: true, options: (Object.keys(this.effectDefinitions) as EffectType[]).filter(t => t !== 'ADD_CHILD_ENTITY' && t !== 'ADD_CHILD_EFFECT'), tooltip: 'Effect to attach' },
+        { key: 'child.properties', label: 'Child Properties (JSON)', type: 'text', placeholder: '{"dice":"+2"}', tooltip: 'JSON of effect properties' },
+        { key: 'child.id', label: 'Child Effect ID (optional)', type: 'text', placeholder: 'auto-generated if empty', tooltip: 'Custom id to help with templates (optional)' },
+        { key: 'child.isSystemEffect', label: 'Child Hidden (system)', type: 'checkbox', tooltip: 'Mark as system/hidden in preview' },
+        { key: 'uniqueKey', label: 'Unique Key (optional)', type: 'text', tooltip: 'Override dedupe key; default is based on child.type+properties' }
+      ],
+      outputTemplate: (props: EffectProperties) => {
+        const tgt = (props as any)?.target || '';
+        const lvl = (props as any)?.minLevel != null ? ` @ L${(props as any).minLevel}` : '';
+        return `Attach child effect → ${tgt}${lvl}`;
+      },
+      isSystemEffect: true
+    }
   };
 
   getEffectDefinition(type: EffectType): EffectDefinition {

@@ -416,6 +416,12 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     // Add or update effect in list
     const existingIndex = this.effects.findIndex(e => e.id === this.editingEffect!.id);
     if (existingIndex >= 0) {
+      const prev = this.effects[existingIndex];
+      // Preserve derived-effect userEdited flag if present
+      const gb = (prev as any)?.grantedBy;
+      if (gb && (gb as any).isDerivedEffect) {
+        (this.editingEffect as any).grantedBy = { ...(gb as any), userEdited: true };
+      }
       this.effects[existingIndex] = this.editingEffect;
     } else {
       this.effects.push(this.editingEffect);
