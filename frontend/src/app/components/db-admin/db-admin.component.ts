@@ -219,7 +219,7 @@ export class DbAdminComponent {
     const description = prompt('Description:', it.description || '') ?? it.description;
     const template = prompt('Template:', it.template || '') ?? it.template;
     const itemType = it.itemType || 'SYSTEM';
-    const propertiesStr = prompt('Properties JSON (effects etc):', JSON.stringify(it.properties || { effects: [] })) || JSON.stringify(it.properties || { effects: [] });
+    const propertiesStr = prompt('Properties JSON (effects, tags etc):', JSON.stringify(it.properties || { effects: [], tags: [] })) || JSON.stringify(it.properties || { effects: [], tags: [] });
     let properties: any = it.properties || { effects: [] };
     try { properties = JSON.parse(propertiesStr); } catch {}
     const body = { name, type, description, template, properties, itemType };

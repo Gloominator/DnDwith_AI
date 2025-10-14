@@ -24,6 +24,8 @@ import { MultiSelectModule } from 'primeng/multiselect';
 import { Effect, EffectType, ItemWithEffects, SpellWithEffects } from '../../shared/interfaces/effects.interface';
 import { EffectDefinitionsService } from '../../services/effect-definitions.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { effectiveItemTags } from '../../shared/utils/tags.util';
+import { effectiveItemTags } from '../../shared/utils/tags.util';
 
 @Component({
   selector: 'app-effect-editor',
@@ -78,7 +80,8 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     quantity: [1],
     level: [0],
     isPassive: [false],
-    castType: ['utility']
+    castType: ['utility'],
+    tags: [''] // comma or space separated entry for explicit tags
   });
 
   // Menu options for adding effects
@@ -87,6 +90,8 @@ export class EffectEditorComponent implements OnInit, OnChanges {
   // Preview
   previewHtml: SafeHtml = '';
   editableTemplate: string = '';
+  // For chip coloring: explicit vs inferred
+  explicitTagSet: Set<string> | null = null;
 
   // Drag state
   private dragEffectId: string | null = null;
@@ -125,6 +130,16 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     
     // Initialize editable template string for rendering/preview purposes
     this.editableTemplate = (this.item as any)?.template || '';
+    // Compose tag preview: explicit from item (spell.tags or item.properties.tags) + inferred runtime
+    const explicitTags: string[] = this.isSpell
+      ? (Array.isArray((this.item as any)?.tags) ? (this.item as any).tags : [])
+      : (Array.isArray((this.item as any)?.properties?.tags) ? (this.item as any).properties.tags : []);
+    const inferredTags: string[] = this.isSpell
+      ? []
+      : effectiveItemTags(this.item as any);
+    const mergedForDisplay = Array.from(new Set([...(explicitTags || []), ...(inferredTags || [])]));
+    this.explicitTagSet = new Set((explicitTags || []).map(x => String(x).trim()));
+
     this.itemForm.patchValue({
       name: this.item.name,
       description: this.item.description,
@@ -133,7 +148,9 @@ export class EffectEditorComponent implements OnInit, OnChanges {
       quantity: 'quantity' in this.item ? (this.item as any).quantity : 1,
       level: this.isSpell ? (((this.item as any).level ?? 0) < 0 ? -1 : (this.item as any).level ?? 0) : 0,
       isPassive: this.isSpell ? (this.item as any).isPassive ?? false : false,
-      castType: this.isSpell ? (this.item as any).castType ?? 'utility' : 'utility'
+      castType: this.isSpell ? (this.item as any).castType ?? 'utility' : 'utility',
+      // Show explicit + inferred in input; we will only persist explicit on save
+      tags: mergedForDisplay.join(', ')
     });
 
     this.updatePreview();
@@ -653,6 +670,12 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     if (!this.item) return;
 
     const formValue = this.itemForm.value;
+    // Parse explicit tags: split by comma or whitespace, snake_case normalization happens in inference
+    const tags: string[] = String(formValue.tags || '')
+      .split(/[,\s]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    this.explicitTagSet = new Set(tags);
     // Clamp any negative level to -1
     const normalizedLevel = typeof formValue.level === 'number' && formValue.level < 0 ? -1 : formValue.level;
     const updatedItem = {
@@ -666,8 +689,9 @@ export class EffectEditorComponent implements OnInit, OnChanges {
       ...(this.isSpell ? {
         level: normalizedLevel,
         isPassive: formValue.isPassive,
-        castType: formValue.castType
-      } : { quantity: formValue.quantity })
+        castType: formValue.castType,
+        tags
+      } : { quantity: formValue.quantity, properties: { ...(this.item as any)?.properties, tags } })
     };
 
     try {

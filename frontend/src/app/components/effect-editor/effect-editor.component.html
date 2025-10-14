@@ -37,6 +37,20 @@
         <textarea pInputTextarea id="description" formControlName="description" rows="3"
                   placeholder="Describe the item or spell..."></textarea>
       </div>
+
+      <div class="field">
+        <label for="tags">Tags (explicit + inferred)</label>
+        <div class="tags-chips">
+          <ng-container *ngFor="let t of (itemForm.get('tags')?.value || '').split(/[,\s]+/).filter((x:string)=>!!x)">
+            <span class="chip chip-explicit" *ngIf="explicitTagSet?.has(t); else inferredTpl">{{t}}</span>
+            <ng-template #inferredTpl>
+              <span class="chip chip-inferred">{{t}}</span>
+            </ng-template>
+          </ng-container>
+        </div>
+        <input pInputText id="tags" formControlName="tags" placeholder="Type to add/remove explicit tags (comma or space separated)" />
+        <small class="hint-text">Purple = explicit (saved). Blue = inferred (runtime only).</small>
+      </div>
     </form>
   </p-card>
 

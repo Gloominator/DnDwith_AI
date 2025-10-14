@@ -11,6 +11,7 @@ import { environment } from '../../environment/environment';
 import { AuthService } from './auth.service';
 import { take } from 'rxjs/operators';
 import { SavedGamesService } from './saved-games.service';
+import { effectiveItemTags, effectiveSpellTags } from '../shared/utils/tags.util';
 
 @Injectable({
   providedIn: 'root'
@@ -307,8 +308,10 @@ export class PlayerCardStateService {
       lootCount: Array.isArray((updatedCard as any)?.loot) ? (updatedCard as any).loot.length : 0,
       spellsCount: Array.isArray((updatedCard as any)?.spells) ? (updatedCard as any).spells.length : 0
     });
+    // First compute effective tags for items/spells, then apply derived entities.
+    const withTags = this.withEffectiveTags(updatedCard);
     // Normalize derived children from ADD_CHILD_ENTITY effects (idempotent)
-    const normalized = this.applyDerivedEntities(updatedCard);
+    const normalized = this.applyDerivedEntities(withTags);
     this.playerCardState.set(normalized);
     this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalized));
     try { console.log('[Autosave] updatePlayerCard -> stored HERO len=', JSON.stringify(normalized).length); } catch {}
@@ -317,6 +320,23 @@ export class PlayerCardStateService {
     queueMicrotask(() => this.upgradeDerivedFromDb());
     // Debounced persist to backend save so state survives restarts
     this.scheduleAutosave(normalized);
+  }
+
+  /** Compute runtime effective tags for items and spells (union of explicit and inferred). */
+  private withEffectiveTags(card: PlayerCard): PlayerCard {
+    const nextLoot = Array.isArray((card as any)?.loot)
+      ? (card as any).loot.map((it: any) => {
+          const tags = effectiveItemTags(it);
+          return { ...it, _effectiveTags: tags };
+        })
+      : [];
+    const nextSpells = Array.isArray((card as any)?.spells)
+      ? (card as any).spells.map((sp: any) => {
+          const tags = effectiveSpellTags(sp);
+          return { ...sp, _effectiveTags: tags };
+        })
+      : [];
+    return { ...(card as any), loot: nextLoot, spells: nextSpells } as PlayerCard;
   }
 
   /**

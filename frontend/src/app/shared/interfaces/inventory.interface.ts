@@ -3,6 +3,10 @@ export interface ItemProperties {
   effects: any;
   attunement_required?: boolean;
   magic_bonus?: number;
+  /**
+   * Optional explicit tags for items (snake_case). Inferred tags are computed at runtime.
+   */
+  tags?: string[];
 
   // WEAPON
   damage_dice?: string;

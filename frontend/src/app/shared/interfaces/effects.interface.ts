@@ -77,6 +77,8 @@ export interface ItemWithEffects {
   quantity?: number;
   effects: Effect[];
   template: string; // Template for preview generation
+  /** Optional explicit tags for items (snake_case) */
+  tags?: string[];
 }
 
 export interface SpellWithEffects {
@@ -86,6 +88,8 @@ export interface SpellWithEffects {
   description: string;
   effects: Effect[];
   template: string; // Template for preview generation
+  /** Optional explicit tags for spells/abilities (snake_case) */
+  tags?: string[];
 } 
 
 // --- New: ADD_CHILD_ENTITY effect properties ---

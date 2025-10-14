@@ -21,6 +21,11 @@ public class Spell {
     private String castType;
     private String template;
     private List<Effect> effects;
+    /**
+     * Optional explicit tags for spells/abilities, persisted as JSON in player card.
+     * Frontend may compute additional inferred tags at runtime.
+     */
+    private List<String> tags;
     private Boolean armorAsMainEquipped;
     private Long armorAsMainEquippedAt;
 
