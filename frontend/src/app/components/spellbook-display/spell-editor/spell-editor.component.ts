@@ -5,6 +5,7 @@ import { Spell } from '../../../shared/interfaces/spell.interface';
 import { PlayerCardStateService } from '../../../services/player-card-state.service';
 import { EffectEditorComponent } from '../../effect-editor/effect-editor.component';
 import { ItemWithEffects, Effect } from '../../../shared/interfaces/effects.interface';
+import { effectiveSpellTags } from '../../../shared/utils/tags.util';
 
 @Component({
   selector: 'app-spell-editor',
@@ -50,20 +51,25 @@ export class SpellEditorComponent implements OnInit {
     if (!currentCard) return;
 
     if (Array.isArray(currentCard.spells)) {
+      // Merge explicit + inferred tags for persistence
+      const explicit: string[] = Array.isArray((this.spell as any)?.tags) ? ((this.spell as any).tags as string[]) : [];
+      const inferred: string[] = effectiveSpellTags(this.spell as any);
+      const mergedTags = Array.from(new Set([...(explicit || []), ...(inferred || [])]));
+      const withTags = { ...this.spell, tags: mergedTags } as any;
       // If derived, mark as userEdited to prevent DB upgrade overriding local edits
-      const gb = (this.spell as any)?.grantedBy;
-      const patched = (gb && gb.isDerived) ? ({ ...this.spell, grantedBy: { ...gb, userEdited: true } } as any) : this.spell;
+      const gb = (withTags as any)?.grantedBy;
+      const patched = (gb && gb.isDerived) ? ({ ...withTags, grantedBy: { ...gb, userEdited: true } } as any) : withTags;
       try {
         console.log('[SpellEditor][Save] Persist spell', {
-          id: this.spell?.id_suggestion,
-          name: this.spell?.name,
+          id: withTags?.id_suggestion,
+          name: withTags?.name,
           wasDerived: !!(gb && gb.isDerived),
           keepKey: gb?.key || null,
           userEdited: true
         });
       } catch {}
       const updatedSpells = currentCard.spells.map(spell =>
-        spell.id_suggestion === this.spell.id_suggestion ? patched : spell
+        spell.id_suggestion === withTags.id_suggestion ? patched : spell
       );
       const updatedPlayerCard = { ...currentCard, spells: updatedSpells };
       this.playerCardStateService.updatePlayerCard(updatedPlayerCard);

@@ -5,6 +5,7 @@ import { InventoryItem } from '../../../shared/interfaces/inventory.interface';
 import { PlayerCardStateService } from '../../../services/player-card-state.service';
 import { EffectEditorComponent } from '../../effect-editor/effect-editor.component';
 import { ItemWithEffects, Effect } from '../../../shared/interfaces/effects.interface';
+import { effectiveItemTags } from '../../../shared/utils/tags.util';
 
 @Component({
   selector: 'app-item-editor',
@@ -230,6 +231,15 @@ export class ItemEditorComponent implements OnInit {
 
     // Preserve full effects array in the saved item to support the new renderer
     properties.effects = newItem.effects;
+
+    // Persist tags as explicit + inferred union
+    const explicitTags: string[] = Array.isArray((newItem as any)?.tags) ? ((newItem as any).tags as string[]) : [];
+    const inferred: string[] = effectiveItemTags({
+      type: newItem.type,
+      properties: { ...(properties || {}), tags: explicitTags, effects: newItem.effects }
+    } as any);
+    const merged = Array.from(new Set([...(explicitTags || []), ...(inferred || [])]));
+    if (merged.length) properties.tags = merged;
 
     // Handle both property names for compatibility - use the original item's ID
     const originalId = (this.item as any).item_id_suggestion || (this.item as any).id_suggestion;
