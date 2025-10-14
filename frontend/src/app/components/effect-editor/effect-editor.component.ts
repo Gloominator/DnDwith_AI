@@ -25,7 +25,6 @@ import { Effect, EffectType, ItemWithEffects, SpellWithEffects } from '../../sha
 import { EffectDefinitionsService } from '../../services/effect-definitions.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { effectiveItemTags } from '../../shared/utils/tags.util';
-import { effectiveItemTags } from '../../shared/utils/tags.util';
 
 @Component({
   selector: 'app-effect-editor',
@@ -520,6 +519,16 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     });
 
     this.previewHtml = this.sanitizer.bypassSecurityTrustHtml(newPreviewHtml);
+  }
+
+  // Helper for template: split explicit tags input safely (Angular template cannot use regex literals)
+  splitTagsInput(input: any): string[] {
+    try {
+      const raw = typeof input === 'string' ? input : '';
+      return raw.split(/[\,\s]+/).map(s => s.trim()).filter(Boolean);
+    } catch {
+      return [];
+    }
   }
 
   private generateDefaultTemplate(): string {

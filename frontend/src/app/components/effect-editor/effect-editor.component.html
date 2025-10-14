@@ -41,7 +41,7 @@
       <div class="field">
         <label for="tags">Tags (explicit + inferred)</label>
         <div class="tags-chips">
-          <ng-container *ngFor="let t of (itemForm.get('tags')?.value || '').split(/[,\s]+/).filter((x:string)=>!!x)">
+          <ng-container *ngFor="let t of splitTagsInput(itemForm.get('tags')?.value)">
             <span class="chip chip-explicit" *ngIf="explicitTagSet?.has(t); else inferredTpl">{{t}}</span>
             <ng-template #inferredTpl>
               <span class="chip chip-inferred">{{t}}</span>

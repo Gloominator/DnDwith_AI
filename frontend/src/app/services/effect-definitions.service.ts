@@ -309,7 +309,7 @@ export class EffectDefinitionsService {
         { key: 'match.allOf', label: 'Match: All Of (tags)', type: 'text', placeholder: 'comma-separated', tooltip: 'All tags must be present' },
         { key: 'match.noneOf', label: 'Match: None Of (tags)', type: 'text', placeholder: 'comma-separated', tooltip: 'None of these tags may be present' },
         // Child effect blueprint (shallow editor—advanced users may edit via JSON elsewhere)
-        { key: 'child.type', label: 'Child Effect Type', type: 'select', required: true, options: (Object.keys(this.effectDefinitions) as EffectType[]).filter(t => t !== 'ADD_CHILD_ENTITY' && t !== 'ADD_CHILD_EFFECT'), tooltip: 'Effect to attach' },
+        { key: 'child.type', label: 'Child Effect Type', type: 'select', required: true, options: ['DAMAGE','HEALING','BUFF_STAT','CONDITION','DEFENSE','ARMOR_CLASS','ATTACK_STAT','MAGIC_BONUS','PROFICIENCY','SAVE_THROW','STATIC_TEXT','CONDITIONAL_EFFECT','D20_ROLL','HALFLING_LUCKY','IMPROVED_CRITICAL','GREAT_WEAPON_MASTER','SHARPSHOOTER','SAVAGE_ATTACKER','SAVAGE_ATTACKS','CHARGES','CHECK_BONUS','GREAT_WEAPON_FIGHTING','ELEMENTAL_ADEPT'].filter(t => t !== 'ADD_CHILD_ENTITY' && t !== 'ADD_CHILD_EFFECT'), tooltip: 'Effect to attach' },
         { key: 'child.properties', label: 'Child Properties (JSON)', type: 'text', placeholder: '{"dice":"+2"}', tooltip: 'JSON of effect properties' },
         { key: 'child.id', label: 'Child Effect ID (optional)', type: 'text', placeholder: 'auto-generated if empty', tooltip: 'Custom id to help with templates (optional)' },
         { key: 'child.isSystemEffect', label: 'Child Hidden (system)', type: 'checkbox', tooltip: 'Mark as system/hidden in preview' },
