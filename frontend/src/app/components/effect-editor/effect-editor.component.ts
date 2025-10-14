@@ -91,6 +91,10 @@ export class EffectEditorComponent implements OnInit, OnChanges {
   editableTemplate: string = '';
   // For chip coloring: explicit vs inferred
   explicitTagSet: Set<string> | null = null;
+  // Tags shown as chips (explicit + inferred)
+  displayTags: string[] = [];
+  // Cache of inferred tags for current item to keep chips updated while typing
+  private inferredTagCache: string[] = [];
 
   // Drag state
   private dragEffectId: string | null = null;
@@ -111,6 +115,20 @@ export class EffectEditorComponent implements OnInit, OnChanges {
         if (typeof v === 'number' && v < 0) {
           levelControl.setValue(-1, { emitEvent: false });
         }
+      });
+    }
+
+    // Keep explicit/inferred distinction live while user edits tags
+    const tagsControl = this.itemForm.get('tags');
+    if (tagsControl) {
+      tagsControl.valueChanges.subscribe((raw: any) => {
+        const explicit = String(raw || '')
+          .split(/[\,\s]+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+        this.explicitTagSet = new Set(explicit);
+        const merged = Array.from(new Set([...(explicit || []), ...(this.inferredTagCache || [])]));
+        this.displayTags = merged;
       });
     }
   }
@@ -136,7 +154,8 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     const inferredTags: string[] = this.isSpell
       ? []
       : effectiveItemTags(this.item as any);
-    const mergedForDisplay = Array.from(new Set([...(explicitTags || []), ...(inferredTags || [])]));
+    this.inferredTagCache = inferredTags;
+    this.displayTags = Array.from(new Set([...(explicitTags || []), ...(inferredTags || [])]));
     this.explicitTagSet = new Set((explicitTags || []).map(x => String(x).trim()));
 
     this.itemForm.patchValue({
@@ -148,8 +167,8 @@ export class EffectEditorComponent implements OnInit, OnChanges {
       level: this.isSpell ? (((this.item as any).level ?? 0) < 0 ? -1 : (this.item as any).level ?? 0) : 0,
       isPassive: this.isSpell ? (this.item as any).isPassive ?? false : false,
       castType: this.isSpell ? (this.item as any).castType ?? 'utility' : 'utility',
-      // Show explicit + inferred in input; we will only persist explicit on save
-      tags: mergedForDisplay.join(', ')
+      // Show only explicit in the input; chips will include inferred for context
+      tags: (explicitTags || []).join(', ')
     });
 
     this.updatePreview();
@@ -723,7 +742,15 @@ export class EffectEditorComponent implements OnInit, OnChanges {
 
   onSave(): void {
     if (this.itemForm.invalid) return;
+    try {
+      const raw = this.itemForm.get('tags')?.value;
+      console.log('[EffectEditor] onSave rawInput=', raw);
+    } catch {}
     this.emitItemChanged();
+    try {
+      const tagsAfterEmit = Array.from(this.explicitTagSet || []);
+      console.log('[EffectEditor] onSave tagsAfterEmit=', tagsAfterEmit);
+    } catch {}
     this.save.emit();
   }
 

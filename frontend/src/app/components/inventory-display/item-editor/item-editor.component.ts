@@ -53,7 +53,8 @@ export class ItemEditorComponent implements OnInit {
 
     // Check if we have the new effects format
     if (oldItem.properties && oldItem.properties.effects && Array.isArray(oldItem.properties.effects)) {
-      return {
+      const explicitTags = Array.isArray((oldItem as any)?.properties?.tags) ? ((oldItem as any).properties.tags as string[]) : [];
+      const converted: any = {
         id_suggestion: itemId,
         name: oldItem.name || '',
         description: oldItem.description || '',
@@ -62,6 +63,12 @@ export class ItemEditorComponent implements OnInit {
         quantity: oldItem.quantity || 1,
         effects: oldItem.properties.effects
       };
+      // Pass-through properties.tags so the editor can read explicit tags on load
+      if (explicitTags && explicitTags.length) {
+        converted.properties = { tags: [...explicitTags] };
+      }
+      try { console.log('[ItemEditor] convertOldItemToNewFormat (new format) id=', itemId, 'explicitTags=', explicitTags); } catch {}
+      return converted as ItemWithEffects;
     }
 
     // Convert old properties to effects
@@ -170,11 +177,21 @@ export class ItemEditorComponent implements OnInit {
       effects: effects,
       template: oldItem.template || ''
     };
+    // If legacy carried tags, pass them along under properties for the editor to pick up
+    try {
+      const legacyTags = Array.isArray((oldItem as any)?.properties?.tags) ? ((oldItem as any).properties.tags as string[]) : [];
+      if (legacyTags && legacyTags.length) (newFormatItem as any).properties = { tags: [...legacyTags] };
+      console.log('[ItemEditor] convertOldItemToNewFormat (legacy->new) id=', itemId, 'legacyTags=', legacyTags);
+    } catch {}
 
     return newFormatItem;
   }
 
   onItemChanged(newItem: ItemWithEffects): void {
+    try {
+      const t = Array.isArray((newItem as any)?.tags) ? (newItem as any).tags : (Array.isArray((newItem as any)?.properties?.tags) ? (newItem as any).properties.tags : []);
+      console.log('[ItemEditor] onItemChanged explicitTags=', t);
+    } catch {}
     this.convertedItem = newItem;
   }
 
@@ -185,6 +202,7 @@ export class ItemEditorComponent implements OnInit {
 
     // Convert back to old format for compatibility
     const updatedOldItem = this.convertNewItemToOldFormat(this.convertedItem);
+    try { console.log('[ItemEditor] save() updatedOldItem.properties.tags=', (updatedOldItem as any)?.properties?.tags); } catch {}
     const currentLoot = this.playerCardStateService.playerCard$().loot;
 
     const isNew = Array.isArray(currentLoot) && !currentLoot.some(i => {
@@ -232,14 +250,18 @@ export class ItemEditorComponent implements OnInit {
     // Preserve full effects array in the saved item to support the new renderer
     properties.effects = newItem.effects;
 
-    // Persist tags as explicit + inferred union
-    const explicitTags: string[] = Array.isArray((newItem as any)?.tags) ? ((newItem as any).tags as string[]) : [];
-    const inferred: string[] = effectiveItemTags({
-      type: newItem.type,
-      properties: { ...(properties || {}), tags: explicitTags, effects: newItem.effects }
-    } as any);
-    const merged = Array.from(new Set([...(explicitTags || []), ...(inferred || [])]));
-    if (merged.length) properties.tags = merged;
+    // Persist only explicit tags on the item; inferred are computed at runtime
+    const explicitTags: string[] = (() => {
+      const topLevel = Array.isArray((newItem as any)?.tags) ? ((newItem as any).tags as string[]) : [];
+      const propLevel = Array.isArray((newItem as any)?.properties?.tags) ? ((newItem as any).properties.tags as string[]) : [];
+      return (topLevel && topLevel.length ? topLevel : propLevel) || [];
+    })();
+    try { console.log('[ItemEditor] convertNewItemToOldFormat explicitTags=', explicitTags); } catch {}
+    if (explicitTags.length) {
+      properties.tags = [...new Set(explicitTags.map(t => String(t).trim()).filter(Boolean))];
+    } else {
+      delete properties.tags;
+    }
 
     // Handle both property names for compatibility - use the original item's ID
     const originalId = (this.item as any).item_id_suggestion || (this.item as any).id_suggestion;

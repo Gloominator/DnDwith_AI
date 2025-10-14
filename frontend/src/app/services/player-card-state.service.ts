@@ -303,20 +303,42 @@ export class PlayerCardStateService {
   }
 
   updatePlayerCard(updatedCard: PlayerCard): void {
-    console.log('[Derived] updatePlayerCard', {
-      level: (updatedCard as any)?.level,
-      lootCount: Array.isArray((updatedCard as any)?.loot) ? (updatedCard as any).loot.length : 0,
-      spellsCount: Array.isArray((updatedCard as any)?.spells) ? (updatedCard as any).spells.length : 0
-    });
+    try {
+      const lootTags = Array.isArray((updatedCard as any)?.loot)
+        ? (updatedCard as any).loot.map((it: any, idx: number) => ({
+            idx,
+            id: (it?.item_id_suggestion || it?.id_suggestion),
+            explicitTags: Array.isArray(it?.properties?.tags) ? it.properties.tags : undefined
+          }))
+        : [];
+      console.log('[Derived] updatePlayerCard', {
+        level: (updatedCard as any)?.level,
+        lootCount: Array.isArray((updatedCard as any)?.loot) ? (updatedCard as any).loot.length : 0,
+        spellsCount: Array.isArray((updatedCard as any)?.spells) ? (updatedCard as any).spells.length : 0,
+        lootExplicitTags: lootTags
+      });
+    } catch {}
     // Capture suppressions for removed derived child effects before recompute
     const withCapturedSuppression = this.captureSuppressedChildEffects(this.playerCardState(), updatedCard);
     // First compute effective tags for items/spells, then apply derived entities and derived child effects.
     const withTags = this.withEffectiveTags(withCapturedSuppression);
+    try {
+      const dbg = Array.isArray((withTags as any)?.loot)
+        ? (withTags as any).loot.map((it: any, idx: number) => ({ idx, id: (it?.item_id_suggestion || it?.id_suggestion), explicitTags: it?.properties?.tags, effectiveTags: (it as any)?._effectiveTags }))
+        : [];
+      console.log('[Tags] after withEffectiveTags', dbg);
+    } catch {}
     // Normalize derived children from ADD_CHILD_ENTITY effects (idempotent)
     const afterEntities = this.applyDerivedEntities(withTags);
     // Normalize derived child effects (idempotent)
     const normalized = this.applyDerivedChildEffects(afterEntities);
     this.playerCardState.set(normalized);
+    try {
+      const beforeStore = Array.isArray((normalized as any)?.loot)
+        ? (normalized as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), explicitTags: it?.properties?.tags, effectiveTags: (it as any)?._effectiveTags }))
+        : [];
+      console.log('[Store] HERO about to save, loot meta=', beforeStore);
+    } catch {}
     this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalized));
     try { console.log('[Autosave] updatePlayerCard -> stored HERO len=', JSON.stringify(normalized).length); } catch {}
     try { this.refreshServerMechanics(normalized.level, (normalized as any).abilities || {}); } catch {}
