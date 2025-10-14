@@ -143,6 +143,12 @@ export class SavedGamesService {
       tap(() => {
         this.broadcastSavesChanged();
         this.refresh();
+        // If the deleted id was active, clear it to avoid mismatched restore
+        try {
+          if (this.activeSaveId() === id) {
+            this.setActiveSaveId(null);
+          }
+        } catch {}
       })
     );
   }

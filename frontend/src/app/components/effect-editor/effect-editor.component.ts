@@ -670,6 +670,15 @@ export class EffectEditorComponent implements OnInit, OnChanges {
       } : { quantity: formValue.quantity })
     };
 
+    try {
+      const gb: any = (updatedItem as any)?.grantedBy;
+      if (gb && gb.isDerived) {
+        // Do not drop the derived metadata; ensure userEdited is sticky once the user edits
+        (updatedItem as any).grantedBy = { ...gb, userEdited: true };
+        console.log('[EffectEditor][Changed] Editing derived entity -> mark userEdited; keep key', gb?.key);
+      }
+    } catch {}
+
     this.itemChanged.emit(updatedItem);
   }
 

@@ -330,6 +330,18 @@ export class PlayerCardStateService {
       const currentSpells: any[] = Array.isArray(card?.spells) ? [...card.spells as any[]] : [];
       const suppressed: Set<string> = new Set(Array.isArray((card as any)?.suppressedDerivedKeys) ? (card as any).suppressedDerivedKeys : []);
       console.log('[Derived] applyDerivedEntities start', { level, equippedItems: currentLoot.filter(i => (i?.equipped !== false)).length, spells: currentSpells.length });
+      try {
+        // Snapshot current spell meta to detect lost derived flags
+        const dbgSpells = currentSpells.map((s: any, idx: number) => ({
+          idx,
+          id: String((s?.id_suggestion || '')).trim(),
+          name: String((s?.name || '')).trim(),
+          isDerived: !!(s?.grantedBy?.isDerived),
+          derivedKey: (s?.grantedBy?.key || null),
+          userEdited: !!(s?.grantedBy?.userEdited)
+        }));
+        console.log('[Derived][DBG] spells snapshot', dbgSpells);
+      } catch {}
 
       // Helpers
       const isEquipped = (item: any) => (item?.equipped !== false);
@@ -416,6 +428,12 @@ export class PlayerCardStateService {
         const key: string | undefined = (it as any)?.grantedBy?.key;
         if (key && typeof key === 'string') byKeyItems.set(key, it);
       }
+      try {
+        console.log('[Derived][DBG] existing derived keys', {
+          spells: Array.from(byKeySpells.keys()),
+          items: Array.from(byKeyItems.keys())
+        });
+      } catch {}
 
       // DB lookup placeholder: leverage inline when present; otherwise keep minimal shell
       const resolveSpell = (id?: string, inline?: any) => {
@@ -439,6 +457,17 @@ export class PlayerCardStateService {
 
       // Apply intents (dedup by key; update parents for existing derived; create missing)
       console.log('[Derived] intents count', intents.size);
+      try {
+        // Warn if any non-derived spell matches an intent id (likely lost grantedBy)
+        const intentById = new Map<string, any>();
+        intents.forEach((v: any) => { if (v.target === 'SPELL' && typeof v.id === 'string') intentById.set(String(v.id).trim().toLowerCase(), v); });
+        const suspects = nonDerivedSpells
+          .map((s: any, idx: number) => ({ idx, id: String((s?.id_suggestion || '')).trim().toLowerCase(), name: s?.name }))
+          .filter(x => !!x.id && intentById.has(x.id));
+        if (suspects.length) {
+          console.warn('[Derived][WARN] Found non-derived spells that match derived intents (possible lost grantedBy):', suspects);
+        }
+      } catch {}
       intents.forEach((intent: any) => {
         // Skip creating suppressed derived children until parent is re-equipped (handled by clearing suppressions on re-equip elsewhere)
         if (suppressed.has(intent.key)) return;

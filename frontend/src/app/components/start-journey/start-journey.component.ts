@@ -89,7 +89,16 @@ export class StartJourneyComponent implements OnInit {
     const sure = confirm(`Delete save "${game.name}"? This cannot be undone.`);
     if (!sure) return;
     this.savedGames.delete(game.id).subscribe({
-      next: () => this.savedGames.refresh(),
+      next: () => {
+        // If we deleted the currently active save, ensure all session pointers are cleared
+        try {
+          const active = sessionStorage.getItem(sessionStorageKeys.ACTIVE_SAVE_ID as any);
+          if (active === game.id) {
+            sessionStorage.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID as any);
+          }
+        } catch {}
+        this.savedGames.refresh();
+      },
       error: () => this.savedGames.refresh()
     });
   }

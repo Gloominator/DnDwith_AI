@@ -53,6 +53,15 @@ export class SpellEditorComponent implements OnInit {
       // If derived, mark as userEdited to prevent DB upgrade overriding local edits
       const gb = (this.spell as any)?.grantedBy;
       const patched = (gb && gb.isDerived) ? ({ ...this.spell, grantedBy: { ...gb, userEdited: true } } as any) : this.spell;
+      try {
+        console.log('[SpellEditor][Save] Persist spell', {
+          id: this.spell?.id_suggestion,
+          name: this.spell?.name,
+          wasDerived: !!(gb && gb.isDerived),
+          keepKey: gb?.key || null,
+          userEdited: true
+        });
+      } catch {}
       const updatedSpells = currentCard.spells.map(spell =>
         spell.id_suggestion === this.spell.id_suggestion ? patched : spell
       );
