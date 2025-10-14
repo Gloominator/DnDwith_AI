@@ -5,6 +5,8 @@ import com.dndwithai.model.User;
 import com.dndwithai.model.game.PlayerCard;
 import com.dndwithai.repository.CampaignRepository;
 import com.dndwithai.repository.PlayerCardRepository;
+import com.dndwithai.repository.InventorySlotRepository;
+import com.dndwithai.repository.SpellSlotRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -24,6 +26,8 @@ public class CampaignServiceImpl implements CampaignService {
 
     private final CampaignRepository campaignRepository;
     private final PlayerCardRepository playerCardRepository;
+    private final InventorySlotRepository inventorySlotRepository;
+    private final SpellSlotRepository spellSlotRepository;
 
     @Override
     public Campaign createCampaign(User user, Campaign campaign) {
@@ -93,7 +97,58 @@ public class CampaignServiceImpl implements CampaignService {
     @Override
     public void deleteCampaign(Long id) {
         log.info("Deleting campaign: {}", id);
+
+        // Load campaign and related player cards explicitly to control delete order
+        Optional<Campaign> campaignOpt = campaignRepository.findById(id);
+        if (campaignOpt.isEmpty()) {
+            log.warn("Delete skipped: campaign {} not found", id);
+            return;
+        }
+
+        Campaign campaign = campaignOpt.get();
+
+        // Break active player card reference to avoid constraint issues during deletion
+        if (campaign.getActivePlayerCard() != null) {
+            Long activePcId = null;
+            try { activePcId = campaign.getActivePlayerCard().getId(); } catch (Exception ignore) {}
+            log.debug("Clearing active player card reference (id={}) for campaign {}", activePcId, id);
+            campaign.setActivePlayerCard(null);
+            campaignRepository.save(campaign);
+        }
+
+        // Gather player cards for this campaign
+        List<PlayerCard> playerCards = playerCardRepository.findByCampaignId(id);
+        log.info("Found {} player card(s) to delete for campaign {}", playerCards.size(), id);
+
+        // For each player card, delete dependent slots first to avoid FK nulling on not-null columns
+        for (PlayerCard pc : playerCards) {
+            Long pcId = pc.getId();
+            int invCount = 0;
+            int spellCount = 0;
+            try { invCount = inventorySlotRepository.findByPlayerCardId(pcId).size(); } catch (Exception ignore) {}
+            try { spellCount = spellSlotRepository.findByPlayerCardId(pcId).size(); } catch (Exception ignore) {}
+            log.debug("Deleting dependencies for playerCard {}: inventorySlots={}, spellSlots={}", pcId, invCount, spellCount);
+
+            // Delete spell slots first
+            try { spellSlotRepository.deleteByPlayerCard(pc); } catch (Exception e) {
+                log.warn("Failed deleting spell slots for playerCard {}: {}", pcId, e.getMessage());
+            }
+
+            // Then delete inventory slots (they reference items; must go before any custom item delete via player card cascade)
+            try { inventorySlotRepository.deleteByPlayerCard(pc); } catch (Exception e) {
+                log.warn("Failed deleting inventory slots for playerCard {}: {}", pcId, e.getMessage());
+            }
+        }
+
+        // Now delete player cards themselves (their custom items will cascade)
+        if (!playerCards.isEmpty()) {
+            log.debug("Deleting {} player card(s) for campaign {}", playerCards.size(), id);
+            playerCardRepository.deleteAll(playerCards);
+        }
+
+        // Finally, delete the campaign
         campaignRepository.deleteById(id);
+        log.info("Deleted campaign {} successfully", id);
     }
 
     @Override
