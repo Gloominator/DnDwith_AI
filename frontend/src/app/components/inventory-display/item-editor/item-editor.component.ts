@@ -202,7 +202,17 @@ export class ItemEditorComponent implements OnInit {
 
     // Convert back to old format for compatibility
     const updatedOldItem = this.convertNewItemToOldFormat(this.convertedItem);
-    try { console.log('[ItemEditor] save() updatedOldItem.properties.tags=', (updatedOldItem as any)?.properties?.tags); } catch {}
+    try {
+      const effs: any[] = Array.isArray((updatedOldItem as any)?.properties?.effects) ? (updatedOldItem as any).properties.effects : [];
+      const sig = effs.map(e => ({ id: e?.id, type: e?.type })).slice(0, 10);
+      console.log('[ItemEditor] save()', {
+        id: (updatedOldItem as any)?.item_id_suggestion,
+        name: (updatedOldItem as any)?.name,
+        effectsCount: effs.length,
+        effectsSig: sig,
+        tags: (updatedOldItem as any)?.properties?.tags
+      });
+    } catch {}
     const currentLoot = this.playerCardStateService.playerCard$().loot;
 
     const isNew = Array.isArray(currentLoot) && !currentLoot.some(i => {

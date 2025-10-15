@@ -105,12 +105,51 @@ export class PlayerCardStateService {
   constructor(private sessionStorageService: SessionStorageService) {
     this.loadFromSession();
   }
+  /**
+   * Reconcile an incoming server snapshot against session HERO using lastLocalEditAt, then apply the newer one.
+   * If session wins and user is authenticated, schedule an autosave to push it to backend.
+   */
+  reconcileWithServerSnapshot(serverJson: string | null | undefined): void {
+    try {
+      const serverCard = (serverJson && typeof serverJson === 'string' && serverJson.trim()) ? JSON.parse(serverJson) : null;
+      const sessionRaw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+      const sessionCard = sessionRaw ? (() => { try { return JSON.parse(sessionRaw); } catch { return null; } })() : null;
+      const serverTs = Number((serverCard as any)?.lastLocalEditAt || 0) || 0;
+      const localTs = Number((sessionCard as any)?.lastLocalEditAt || 0) || 0;
+      const preferLocal = localTs > serverTs;
+      try {
+        const summarizeEffects = (host: any): Array<{ id?: string; type?: string }> => {
+          try {
+            const effs = Array.isArray(host?.effects) ? host.effects : (Array.isArray(host?.properties?.effects) ? host.properties.effects : []);
+            return (effs || []).map((e: any) => ({ id: e?.id, type: e?.type })).slice(0, 10);
+          } catch { return []; }
+        };
+        const serverLootSig = Array.isArray((serverCard as any)?.loot) ? (serverCard as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
+        const sessionLootSig = Array.isArray((sessionCard as any)?.loot) ? (sessionCard as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
+        console.log('[Reconcile] Compare timestamps', { serverTs, localTs, preferLocal, serverLootSig, sessionLootSig });
+      } catch {}
+
+      const chosen = preferLocal && sessionCard ? sessionCard : (serverCard || sessionCard);
+      if (!chosen) return;
+      this.updatePlayerCard(chosen as any);
+      if (preferLocal) {
+        try { this.scheduleAutosave(chosen as any); } catch {}
+      }
+    } catch {}
+  }
 
 
   private loadFromSession(): void {
     try { console.log('[Hydrate] loadFromSession START'); } catch {}
     const storedCard = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
     try { console.log('[Hydrate] loadFromSession HERO length=', storedCard ? storedCard.length : 'null'); } catch {}
+    // Helper: summarize effects of an entity array for debug logs
+    const summarizeEffects = (host: any): Array<{ id?: string; type?: string }> => {
+      try {
+        const effs = Array.isArray(host?.effects) ? host.effects : (Array.isArray(host?.properties?.effects) ? host.properties.effects : []);
+        return (effs || []).map((e: any) => ({ id: e?.id, type: e?.type })).slice(0, 10);
+      } catch { return []; }
+    };
 
     if (storedCard) {
       try {
@@ -167,6 +206,10 @@ export class PlayerCardStateService {
         } catch {}
         // Normalize derived children on load as well
         const normalizedOnLoad = this.applyDerivedEntities(parsedCard);
+        try {
+          const lootSig = Array.isArray(normalizedOnLoad?.loot) ? normalizedOnLoad.loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
+          console.log('[Hydrate] Session snapshot summary', { lastLocalEditAt: (parsedCard as any)?.lastLocalEditAt, lootSig });
+        } catch {}
         this.playerCardState.set(normalizedOnLoad);
         try { console.log('[Hydrate] Normalized on load loot=', Array.isArray(normalizedOnLoad?.loot) ? normalizedOnLoad.loot.length : 'n/a', 'spells=', Array.isArray(normalizedOnLoad?.spells) ? normalizedOnLoad.spells.length : 'n/a'); } catch {}
         this.refreshServerMechanics(normalizedOnLoad.level, normalizedOnLoad.abilities);
@@ -213,7 +256,11 @@ export class PlayerCardStateService {
                   const serverTs = Number((serverCard as any)?.lastLocalEditAt || 0) || 0;
                   const localTs = Number((sessionCard as any)?.lastLocalEditAt || 0) || 0;
                   const preferLocal = localTs > serverTs;
-                  try { console.log('[Hydrate] Compare timestamps', { serverTs, localTs, preferLocal }); } catch {}
+                  try {
+                    const serverLootSig = Array.isArray((serverCard as any)?.loot) ? (serverCard as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
+                    const sessionLootSig = Array.isArray((sessionCard as any)?.loot) ? (sessionCard as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
+                    console.log('[Hydrate] Compare timestamps', { serverTs, localTs, preferLocal, serverLootSig, sessionLootSig });
+                  } catch {}
                   const chosen = preferLocal && sessionCard ? sessionCard : serverCard;
                   // Persist id from chosen snapshot if present
                   try {
@@ -1114,6 +1161,19 @@ export class PlayerCardStateService {
       const patchedUpdated: any = (gb && gb.isDerived)
         ? ({ ...updatedItem, grantedBy: { ...gb, userEdited: true } } as any)
         : updatedItem;
+
+      try {
+        const before = currentLoot.find(i => ((i as any).item_id_suggestion || (i as any).id_suggestion) === updatedItemId) as any;
+        const beforeEffs = Array.isArray(before?.properties?.effects) ? before.properties.effects : [];
+        const afterEffs = Array.isArray(patchedUpdated?.properties?.effects) ? patchedUpdated.properties.effects : [];
+        console.log('[PCSS] updateItemInInventory', {
+          id: updatedItemId,
+          beforeEffectsCount: beforeEffs.length,
+          beforeSig: beforeEffs.map((e: any) => ({ id: e?.id, type: e?.type })).slice(0, 10),
+          afterEffectsCount: afterEffs.length,
+          afterSig: afterEffs.map((e: any) => ({ id: e?.id, type: e?.type })).slice(0, 10)
+        });
+      } catch {}
 
       const updatedLoot = currentLoot.map(item => {
         const currentItemId = (item as any).item_id_suggestion || (item as any).id_suggestion;

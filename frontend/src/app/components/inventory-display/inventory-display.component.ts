@@ -1070,7 +1070,18 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     });
 
     ref.onClose.subscribe((result: {item: InventoryItem, isNew: boolean} | undefined) => {
-      console.log('[InventoryDisplay] editor closed', { resultPresent: !!result, isNew: result?.isNew });
+      try {
+        const effs: any[] = Array.isArray((result as any)?.item?.properties?.effects) ? (result as any).item.properties.effects : [];
+        const sig = effs.map((e: any) => ({ id: e?.id, type: e?.type })).slice(0, 10);
+        console.log('[InventoryDisplay] editor closed', {
+          resultPresent: !!result,
+          isNew: (result as any)?.isNew,
+          id: (result as any)?.item?.item_id_suggestion,
+          name: (result as any)?.item?.name,
+          effectsCount: effs.length,
+          effectsSig: sig
+        });
+      } catch { console.log('[InventoryDisplay] editor closed (logging failed)'); }
       if (result) {
         if(result.isNew) {
           this.playerCardStateService.addItemToInventory(result.item);

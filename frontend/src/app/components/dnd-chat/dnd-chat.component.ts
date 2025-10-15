@@ -1767,18 +1767,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         // Restore snapshots
         if (typeof save?.playerCardJson === 'string' && save.playerCardJson.length > 0) {
           try {
-            const parsed = JSON.parse(save.playerCardJson);
-            // Validate that it's a proper player card (has required fields)
-            if (parsed && typeof parsed === 'object' && (parsed.name || parsed.class || parsed.level)) {
-              console.log('[Restore] Applying playerCard from save. Keys=', Object.keys(parsed).length);
-              const merged = this.mergeWithLocalIfThin(parsed);
-              this.playerCardStateService.updatePlayerCard(merged as any);
-            } else {
-              console.warn('[Restore] Save has invalid playerCardJson, falling back to session storage');
-              this.loadFromSessionAndSaveToDatabase();
-            }
+            // Delegate reconcile (session vs backend) to PlayerCardStateService
+            console.log('[Restore] Delegating playerCard reconcile to PlayerCardStateService');
+            this.playerCardStateService.reconcileWithServerSnapshot(save.playerCardJson);
           } catch (e) {
-            console.error('[Restore] Failed to parse player card:', e);
+            console.error('[Restore] Failed to reconcile player card:', e);
             this.loadFromSessionAndSaveToDatabase();
           }
         } else {
