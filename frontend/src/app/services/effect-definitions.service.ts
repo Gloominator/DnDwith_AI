@@ -22,7 +22,7 @@ export class EffectDefinitionsService {
       ],
       outputTemplate: (props: EffectProperties) => {
         const typeText = props.damageType ? ` ${props.damageType}` : '';
-        return `${props.dice}${typeText ? ' ' + typeText : ''}`;
+        return `+${props.dice}${typeText ? ' ' + typeText + ' dmg' : ' dmg'}`;
       }
     },
 

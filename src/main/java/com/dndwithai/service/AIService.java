@@ -846,7 +846,7 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
 - Scaling is embedded per DAMAGE/HEALING effect via slotScaling.perSlotDice and levelScaling steps. You may use slotScaling.separateRoll to add extra separate rolls when upcasting.
 - Features: use type "ABILITY", level -1, omit castType. Active abilities/spells must set isPassive=false and castType "attack_roll" or "save_throw"; use "utility" only for non-combat effects.
 - Ability keys and damage types are lowercase everywhere.
-- If a DAMAGE effect has a damageType, do not write the word "damage" in the template; the UI appends it once in chat.
+- DAMAGE effects display as "+XdY+Z [type] dmg" format in the UI.
 - DEFENSE effects: Use type "DEFENSE" with properties { "defenseKind": "vulnerable|resistant|immune", "damageType": "slashing|piercing|bludgeoning|fire|cold|lightning|thunder|acid|poison|necrotic|radiant|psychic|force" }.
   Equipped items and passive spells with defensesEquipped !== false populate character defenses; they do not change damage math.
   Precedence when combining multiple sources: immune overrides all; resistant and vulnerable cancel out to neutral.
