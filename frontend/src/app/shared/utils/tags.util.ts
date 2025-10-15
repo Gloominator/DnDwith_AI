@@ -29,6 +29,33 @@ function add(set: Set<string>, tag?: string | null) {
   set.add(tag);
 }
 
+// Canonicalize common damage type names to consistent tags
+function canonicalDamageTag(raw: any): string | null {
+  if (typeof raw !== 'string') return null;
+  const t = raw.trim().toLowerCase();
+  if (!t) return null;
+  const map: { [k: string]: string } = {
+    fire: 'fire',
+    flame: 'fire',
+    burning: 'fire',
+    cold: 'cold',
+    frost: 'cold',
+    ice: 'cold',
+    lightning: 'lightning',
+    shock: 'lightning',
+    thunder: 'thunder',
+    sound: 'thunder',
+    acid: 'acid',
+    poison: 'poison',
+    necrotic: 'necrotic',
+    radiant: 'radiant',
+    psychic: 'psychic',
+    force: 'force'
+  };
+  const key = t.replace(/[^a-z]/g, '');
+  return map[key] || null;
+}
+
 export function inferItemTags(item: EffectiveTaggableItem): string[] {
   const out = new Set<string>();
   const explicit = Array.isArray(item?.properties?.tags) ? item.properties!.tags! : [];
@@ -83,6 +110,15 @@ export function inferSpellTags(spell: EffectiveTaggableSpell): string[] {
 
   const hasSave = effects.some(e => String(e?.type).toUpperCase() === 'SAVE_THROW');
   if (hasSave) add(out, 'spell_has_save');
+
+  // Damage-type tags (e.g., fire, cold, lightning): derive from DAMAGE effects
+  effects
+    .filter(e => String(e?.type).toUpperCase() === 'DAMAGE')
+    .forEach(e => {
+      const rawType = (e?.properties?.damageType ?? e?.properties?.damage_type);
+      const canonical = canonicalDamageTag(rawType);
+      if (canonical) add(out, canonical);
+    });
 
   // Fallback to template heuristics for legacy content
   const tpl = String(spell?.template || '');
