@@ -7,6 +7,17 @@ import { EffectDefinition, EffectType, EffectProperties } from '../shared/interf
 export class EffectDefinitionsService {
   
   private readonly effectDefinitions: Record<EffectType, EffectDefinition> = {
+    // Toggle gate for passive spells/abilities
+    TOGGLEABLE: {
+      name: 'Toggleable',
+      description: 'Enables an Active/Inactive pill for this spell/ability. When inactive, all its passive effects and derived children are disabled.',
+      fields: [
+        { key: 'label', label: 'Label', type: 'text', placeholder: 'Active', tooltip: 'Optional pill label; defaults to "Active"' },
+        { key: 'defaultOn', label: 'Default On', type: 'checkbox', tooltip: 'If on, the spell starts Active by default' }
+      ],
+      outputTemplate: () => '',
+      isSystemEffect: true
+    },
     // Combat Effects (appear in preview)
     DAMAGE: {
       name: 'Damage',

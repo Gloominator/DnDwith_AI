@@ -114,6 +114,29 @@ export class SpellbookDisplayComponent implements OnInit {
     return groups;
   });
 
+  // Determine if a spell has TOGGLEABLE effect
+  hasToggleable(spell: Spell): boolean {
+    const effs = (spell as any)?.effects;
+    return Array.isArray(effs) && effs.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+  }
+
+  getToggleLabel(spell: Spell): string | null {
+    try {
+      const eff = Array.isArray((spell as any)?.effects) ? (spell as any).effects.find((e: any) => String(e?.type) === 'TOGGLEABLE') : null;
+      const label = eff?.properties?.label;
+      return typeof label === 'string' && label.trim() ? String(label) : 'Active';
+    } catch { return 'Active'; }
+  }
+
+  // Unified toggle for TOGGLEABLE (mirrors armor toggle if present)
+  toggleSpellActive(spell: Spell): void {
+    try {
+      this.playerCardStateService.toggleSpellActive(spell.id_suggestion);
+    } catch (e) {
+      console.error('[SpellbookDisplay] Error toggling isActive', e);
+    }
+  }
+
   ngOnInit(): void {
     this.spellAddOptions = [
       {

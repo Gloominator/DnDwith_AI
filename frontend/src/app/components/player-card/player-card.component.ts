@@ -1145,9 +1145,15 @@ export class PlayerCardComponent implements OnInit {
       });
     });
 
-    // From passive spells
+    // From passive spells (gate by TOGGLEABLE isActive)
     const allSpellList = Array.isArray(allSpells) ? allSpells : [];
     allSpellList.forEach(spell => {
+      try {
+        const hasToggle = Array.isArray((spell as any)?.effects) && (spell as any).effects.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+        if (hasToggle && (spell as any)?.isActive === false) {
+          return; // inactive spell contributes nothing
+        }
+      } catch {}
       const effects = Array.isArray((spell as any)?.effects) ? (spell as any).effects : [];
       effects.filter((e: any) => e?.type === 'ARMOR_CLASS').forEach((eff: any) => {
         const props = eff?.properties || {};
@@ -1327,9 +1333,15 @@ export class PlayerCardComponent implements OnInit {
     // Items
     items.forEach(item => addBuffStatAndFlatFromContainer(getEffects(item), item.type, item));
 
-    // Spells (treat containerType as null; MAGIC_BONUS not applicable)
+    // Spells (treat containerType as null; MAGIC_BONUS not applicable); gate by TOGGLEABLE
     const passiveSpells = Array.isArray(allSpells) ? allSpells.filter(s => !!s?.isPassive) : [];
     passiveSpells.forEach(spell => {
+      try {
+        const hasToggle = Array.isArray((spell as any)?.effects) && (spell as any).effects.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+        if (hasToggle && (spell as any)?.isActive === false) {
+          return; // inactive spell contributes nothing
+        }
+      } catch {}
       const effects = Array.isArray((spell as any)?.effects) ? (spell as any).effects : [];
       addBuffStatAndFlatFromContainer(effects, null, spell);
     });

@@ -54,6 +54,8 @@ export type EffectType =
   | 'ARMOR_CLASS'
   | 'ATTACK_STAT'
   | 'MAGIC_BONUS'
+  // Toggle gate for passive spells/abilities
+  | 'TOGGLEABLE'
   // New generic proficiency and save throw for spells/items
   | 'PROFICIENCY'
   | 'SAVE_THROW'

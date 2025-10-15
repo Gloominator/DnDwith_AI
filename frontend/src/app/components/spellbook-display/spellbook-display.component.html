@@ -19,18 +19,31 @@
                 <span *ngIf="spell.grantedBy?.isDerived && spell.grantedBy?.parents?.length > 0" class="parent-label">
                   Added by: {{ getParentName(spell.grantedBy.parents[0]) }}
                 </span>
-                <!-- Using armor toggle for spells that provide main-armor AC -->
-                <ng-container *ngIf="hasMainArmorArmorClass(spell)">
+                <!-- Unified Active/Inactive pill when TOGGLEABLE exists; otherwise show armor pill if main-armor AC is present -->
+                <ng-container *ngIf="hasToggleable(spell); else maybeArmorPill">
                   <button
                     type="button"
                     class="equipped-badge toggle-equip"
-                    [ngClass]="{ 'equipped': spell.armorAsMainEquipped !== false, 'unequipped': spell.armorAsMainEquipped === false }"
-                    (click)="toggleSpellArmorEquipped(spell)"
-                    [attr.aria-pressed]="spell.armorAsMainEquipped !== false"
-                    [pTooltip]="spell.armorAsMainEquipped !== false ? 'Click to stop using' : 'Click to use'">
-                    {{ spell.armorAsMainEquipped !== false ? 'Using armor' : 'Use Armor' }}
+                    [ngClass]="{ 'equipped': spell.isActive !== false, 'unequipped': spell.isActive === false }"
+                    (click)="toggleSpellActive(spell)"
+                    [attr.aria-pressed]="spell.isActive !== false"
+                    [pTooltip]="spell.isActive !== false ? 'Click to deactivate' : 'Click to activate'">
+                    {{ (getToggleLabel(spell) || 'Active') + (spell.isActive !== false ? '' : '') }}
                   </button>
                 </ng-container>
+                <ng-template #maybeArmorPill>
+                  <ng-container *ngIf="hasMainArmorArmorClass(spell)">
+                    <button
+                      type="button"
+                      class="equipped-badge toggle-equip"
+                      [ngClass]="{ 'equipped': spell.armorAsMainEquipped !== false, 'unequipped': spell.armorAsMainEquipped === false }"
+                      (click)="toggleSpellArmorEquipped(spell)"
+                      [attr.aria-pressed]="spell.armorAsMainEquipped !== false"
+                      [pTooltip]="spell.armorAsMainEquipped !== false ? 'Click to stop using' : 'Click to use'">
+                      {{ spell.armorAsMainEquipped !== false ? 'Using armor' : 'Use Armor' }}
+                    </button>
+                  </ng-container>
+                </ng-template>
                 <span *ngIf="spell.description">
                   <i [pTooltip]="spell.description" tooltipPosition="right" class="pi pi-info-circle"></i>
                 </span>

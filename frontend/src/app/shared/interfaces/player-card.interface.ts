@@ -68,6 +68,8 @@ export interface PlayerCard {
   level: number;
   exp: number;
   expLog?: string;
+  /** Timestamp (ms) of the most recent local edit on this client */
+  lastLocalEditAt?: number;
   loot: InventoryItem[];
   spells: Spell[];
   abilities: PlayCardAbilities;

@@ -70,11 +70,17 @@ export class PlayerCardStateService {
       }
     }
 
-    // Passive spells marked equipped for defenses
+    // Passive spells marked equipped for defenses (gate by TOGGLEABLE isActive)
     const spells = Array.isArray(card.spells) ? card.spells : [];
     for (const sp of spells as any[]) {
       const isPassive = !!sp?.isPassive;
       const equipped = sp?.defensesEquipped !== false; // default true for passive
+      // If TOGGLEABLE exists and isActive === false, skip
+      try {
+        const effs = Array.isArray(sp?.effects) ? sp.effects : [];
+        const hasToggle = effs.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+        if (hasToggle && sp?.isActive === false) continue;
+      } catch {}
       if (!isPassive || !equipped) continue;
       const effects = Array.isArray(sp?.effects) ? sp.effects : [];
       for (const e of effects) {
@@ -125,10 +131,21 @@ export class PlayerCardStateService {
               const propsEffects = normalized?.properties?.effects;
               normalized.effects = Array.isArray(propsEffects) ? propsEffects : [];
             }
-            // Default new flag: consider main-armor AC as equipped unless explicitly false
+            // Default new flags
+            // Consider main-armor AC as equipped unless explicitly false
             if (typeof normalized.armorAsMainEquipped !== 'boolean') {
               normalized.armorAsMainEquipped = true;
             }
+            // If spell has a TOGGLEABLE effect, default isActive from its properties.defaultOn (else true)
+            try {
+              const hasToggle = Array.isArray(normalized.effects) && normalized.effects.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+              if (hasToggle) {
+                if (typeof normalized.isActive !== 'boolean') {
+                  const def = (normalized.effects.find((e: any) => String(e?.type) === 'TOGGLEABLE') as any)?.properties?.defaultOn;
+                  normalized.isActive = (def !== false);
+                }
+              }
+            } catch {}
             return normalized;
           });
         }
@@ -190,17 +207,27 @@ export class PlayerCardStateService {
                 const pcJson = res?.playerCardJson;
                 try { console.log('[Hydrate] saves/read returned playerCardJson len=', pcJson ? pcJson.length : 'null'); } catch {}
                 if (pcJson && typeof pcJson === 'string' && pcJson.trim()) {
-                  const parsed = JSON.parse(pcJson);
-                  try { console.log('[Hydrate] Parsed server playerCard loot=', Array.isArray(parsed?.loot) ? parsed.loot.length : 'n/a', 'spells=', Array.isArray(parsed?.spells) ? parsed.spells.length : 'n/a'); } catch {}
-                  // If server snapshot contains id, persist it for future lookups
+                  const serverCard = JSON.parse(pcJson);
+                  const sessionRaw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+                  const sessionCard = sessionRaw ? (() => { try { return JSON.parse(sessionRaw); } catch { return null; } })() : null;
+                  const serverTs = Number((serverCard as any)?.lastLocalEditAt || 0) || 0;
+                  const localTs = Number((sessionCard as any)?.lastLocalEditAt || 0) || 0;
+                  const preferLocal = localTs > serverTs;
+                  try { console.log('[Hydrate] Compare timestamps', { serverTs, localTs, preferLocal }); } catch {}
+                  const chosen = preferLocal && sessionCard ? sessionCard : serverCard;
+                  // Persist id from chosen snapshot if present
                   try {
-                    const parsedId = (parsed as any)?.id;
+                    const parsedId = (chosen as any)?.id;
                     if (typeof parsedId === 'number' && Number.isFinite(parsedId)) {
                       this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.PLAYER_CARD_ID, String(parsedId));
                     }
                   } catch {}
-                  this.updatePlayerCard(parsed);
-                  try { console.log('[Hydrate] Hydration from backend complete, enabling autosave'); } catch {}
+                  this.updatePlayerCard(chosen);
+                  // If we preferred local over server, push it up immediately to avoid reversion
+                  if (preferLocal) {
+                    try { this.scheduleAutosave(chosen); } catch {}
+                  }
+                  try { console.log('[Hydrate] Hydration complete, enabling autosave'); } catch {}
                   this.isHydrating = false; // Enable autosave after successful hydration
                 } else {
                   // Fallback to active player card id stored in session
@@ -303,23 +330,27 @@ export class PlayerCardStateService {
   }
 
   updatePlayerCard(updatedCard: PlayerCard): void {
+    // Stamp local edit time only for true local edits (not during hydration)
+    const cardWithEditStamp: PlayerCard = (this.isHydrating)
+      ? updatedCard
+      : ({ ...(updatedCard as any), lastLocalEditAt: Date.now() } as PlayerCard);
     try {
-      const lootTags = Array.isArray((updatedCard as any)?.loot)
-        ? (updatedCard as any).loot.map((it: any, idx: number) => ({
+      const lootTags = Array.isArray((cardWithEditStamp as any)?.loot)
+        ? (cardWithEditStamp as any).loot.map((it: any, idx: number) => ({
             idx,
             id: (it?.item_id_suggestion || it?.id_suggestion),
             explicitTags: Array.isArray(it?.properties?.tags) ? it.properties.tags : undefined
           }))
         : [];
       console.log('[Derived] updatePlayerCard', {
-        level: (updatedCard as any)?.level,
-        lootCount: Array.isArray((updatedCard as any)?.loot) ? (updatedCard as any).loot.length : 0,
-        spellsCount: Array.isArray((updatedCard as any)?.spells) ? (updatedCard as any).spells.length : 0,
+        level: (cardWithEditStamp as any)?.level,
+        lootCount: Array.isArray((cardWithEditStamp as any)?.loot) ? (cardWithEditStamp as any).loot.length : 0,
+        spellsCount: Array.isArray((cardWithEditStamp as any)?.spells) ? (cardWithEditStamp as any).spells.length : 0,
         lootExplicitTags: lootTags
       });
     } catch {}
     // Capture suppressions for removed derived child effects before recompute
-    const withCapturedSuppression = this.captureSuppressedChildEffects(this.playerCardState(), updatedCard);
+    const withCapturedSuppression = this.captureSuppressedChildEffects(this.playerCardState(), cardWithEditStamp);
     // First compute effective tags for items/spells, then apply derived entities and derived child effects.
     const withTags = this.withEffectiveTags(withCapturedSuppression);
     try {
@@ -452,10 +483,18 @@ export class PlayerCardStateService {
         const effs = getEffects(it);
         for (const e of effs) maybeAddIntent({ kind: 'ITEM', id: pid }, e);
       }
-      // Spells as parents: all spells are active parents (ignore whileEquipped)
+      // Spells as parents: active only when either no TOGGLEABLE present, or TOGGLEABLE present and isActive !== false
       for (const sp of currentSpells) {
         const sid = String((sp?.id_suggestion || '')).trim();
         if (!sid) continue;
+        // Gate by TOGGLEABLE
+        try {
+          const effsAll = getEffects(sp);
+          const hasToggle = Array.isArray(effsAll) && effsAll.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+          if (hasToggle && (sp as any)?.isActive === false) {
+            continue; // inactive spell contributes nothing as a parent
+          }
+        } catch {}
         const effs = getEffects(sp);
         if (!effs.length) console.log('[Derived] spell has no effects ->', sid);
         for (const e of effs) maybeAddIntent({ kind: 'SPELL', id: sid }, e);
@@ -639,10 +678,17 @@ export class PlayerCardStateService {
         const effs = getEffects(it);
         for (const e of effs) pushIntent({ kind: 'ITEM', id: pid }, e);
       }
-      // Collect intents from all spells
+      // Collect intents from spells, gated by TOGGLEABLE/isActive
       for (const sp of currentSpells) {
         const sid = entityId(sp);
         if (!sid) continue;
+        try {
+          const effsAll = getEffects(sp);
+          const hasToggle = Array.isArray(effsAll) && effsAll.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+          if (hasToggle && (sp as any)?.isActive === false) {
+            continue; // inactive spell contributes nothing as a parent
+          }
+        } catch {}
         const effs = getEffects(sp);
         for (const e of effs) pushIntent({ kind: 'SPELL', id: sid }, e);
       }
@@ -992,11 +1038,59 @@ export class PlayerCardStateService {
       if (currentId !== spellId) return spell;
       const current = (spell as any).armorAsMainEquipped;
       const next = (current === false) ? true : false; // flip; default/true -> false, false -> true
+      // Also flip isActive if TOGGLEABLE exists so a single pill can drive both when present
+      try {
+        const hasToggle = Array.isArray((spell as any)?.effects) && (spell as any).effects.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+        if (hasToggle) {
+          const nextActive = next; // mirror
+          return next
+            ? ({ ...spell, armorAsMainEquipped: next, armorAsMainEquippedAt: now, isActive: nextActive, activeAt: now } as any)
+            : ({ ...spell, armorAsMainEquipped: next, armorAsMainEquippedAt: undefined, isActive: nextActive, activeAt: undefined } as any);
+        }
+      } catch {}
       return next
         ? ({ ...spell, armorAsMainEquipped: next, armorAsMainEquippedAt: now } as any)
         : ({ ...spell, armorAsMainEquipped: next, armorAsMainEquippedAt: undefined } as any);
     });
     this.updatePlayerCard({ ...currentCard, spells: updatedSpells as any });
+  }
+
+  /** Unified toggle for TOGGLEABLE spells (and armor pill when present). */
+  toggleSpellActive(spellId: string): void {
+    const currentCard = this.playerCardState();
+    if (!currentCard) return;
+    const now = Date.now();
+    const currentSpells = Array.isArray(currentCard.spells) ? currentCard.spells : [];
+    const updatedSpells = currentSpells.map(spell => {
+      const currentId = (spell as any).id_suggestion;
+      if (currentId !== spellId) return spell;
+      const currentActive = (spell as any).isActive;
+      const nextActive = (currentActive === false) ? true : false; // default/true -> false
+      // Always mirror armorAsMainEquipped for main-armor AC spells to keep precedence working with single pill
+      const hasMainArmor = Array.isArray((spell as any)?.effects) && (spell as any).effects.some((e: any) => String(e?.type) === 'ARMOR_CLASS' && (e as any)?.properties?.isMainArmor === true);
+      if (nextActive) {
+        return {
+          ...spell,
+          isActive: nextActive,
+          activeAt: now,
+          ...(hasMainArmor ? { armorAsMainEquipped: true, armorAsMainEquippedAt: now } : {})
+        } as any;
+      } else {
+        return {
+          ...spell,
+          isActive: nextActive,
+          activeAt: undefined,
+          ...(hasMainArmor ? { armorAsMainEquipped: false, armorAsMainEquippedAt: undefined } : {})
+        } as any;
+      }
+    });
+
+    // Clear suppressions for derived children of this parent when toggling ON (mirror re-equip semantics)
+    const parent = currentSpells.find(sp => (sp as any).id_suggestion === spellId) as any;
+    const wasActive = (parent as any)?.isActive !== false;
+    const willBeActive = !wasActive;
+    const baseCard: any = willBeActive ? this.clearSuppressionsForParent(currentCard as any, { properties: { effects: Array.isArray(parent?.effects) ? parent.effects : [] } }) : currentCard;
+    this.updatePlayerCard({ ...(baseCard as any), spells: updatedSpells as any });
   }
 
   addItemToInventory(newItem: InventoryItem): void {
