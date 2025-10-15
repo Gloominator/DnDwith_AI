@@ -9,7 +9,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import com.dndwithai.service.CampaignService;
-import com.dndwithai.repository.CampaignRepository;
 import com.dndwithai.repository.PlayerCardRepository;
 import com.dndwithai.service.OnboardingService;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -34,7 +33,6 @@ import java.util.stream.Collectors;
 public class SavesController {
 
     private final CampaignService campaignService;
-    private final CampaignRepository campaignRepository;
     private final ObjectMapper objectMapper;
     private final PlayerCardRepository playerCardRepository;
     private final OnboardingService onboardingService;
@@ -159,6 +157,10 @@ public class SavesController {
                 int msgs = result.getMessages() == null ? 0 : result.getMessages().size();
                 log.info("[SaveData] Returning campaign {} -> sessionId={}, playerCardLen={}, messages={} ",
                         campaign.getId(), result.getSessionId(), pcLen, msgs);
+                try {
+                    Long ts = extractLastLocalEditAt(result.getPlayerCardJson());
+                    log.info("[Read] Debug: lastLocalEditAt={}", ts);
+                } catch (Exception ignore) {}
             } catch (Exception ignore) {}
             return ResponseEntity.ok(result);
         } catch (NumberFormatException e) {
@@ -178,6 +180,10 @@ public class SavesController {
             String pcLen = payload.getPlayerCardJson() == null ? "null" : String.valueOf(payload.getPlayerCardJson().length());
             int msgs = payload.getMessages() == null ? 0 : payload.getMessages().size();
             log.info("[Upsert] Incoming payload id={}, slug='{}', prefsLen={}, synopsisLen={}, playerCardLen={}, messages={}", payload.getId(), payload.getAdventureSlug(), prefsLen, synopsisLen, pcLen, msgs);
+            try {
+                Long incomingTs = extractLastLocalEditAt(payload.getPlayerCardJson());
+                log.info("[Upsert] Incoming playerCard.lastLocalEditAt={}", incomingTs);
+            } catch (Exception ignore) {}
         } catch (Exception e) {
             log.warn("[Upsert] Failed to log incoming payload field lengths", e);
         }
@@ -236,11 +242,31 @@ public class SavesController {
                 String pcLen = out.getPlayerCardJson() == null ? "null" : String.valueOf(out.getPlayerCardJson().length());
                 int msgs = out.getMessages() == null ? 0 : out.getMessages().size();
                 log.info("[Upsert] Persisted campaign id={}, sessionId={}, playerCardLen={}, messages={}", campaign.getId(), out.getSessionId(), pcLen, msgs);
+                try {
+                    Long storedTs = extractLastLocalEditAt(out.getPlayerCardJson());
+                    log.info("[Upsert] Out snapshot debug: lastLocalEditAt={}", storedTs);
+                } catch (Exception ignore) {}
             } catch (Exception ignore) {}
             return ResponseEntity.ok(out);
         } catch (Exception e) {
             log.error("Failed to upsert campaign", e);
             return ResponseEntity.badRequest().build();
+        }
+    }
+
+    /**
+     * Safely extract lastLocalEditAt from a playerCardJson string (if present and numeric).
+     */
+    private Long extractLastLocalEditAt(String json) {
+        try {
+            if (json == null || json.isBlank()) return null;
+            var node = objectMapper.readTree(json);
+            var ts = node.get("lastLocalEditAt");
+            if (ts != null && ts.isNumber()) return ts.asLong();
+            return null;
+        } catch (Exception e) {
+            log.warn("[Debug] Failed to parse lastLocalEditAt from playerCardJson", e);
+            return null;
         }
     }
 
@@ -317,7 +343,6 @@ public class SavesController {
         }
     }
 
-    @Transactional(readOnly = true)
     private SaveData convertCampaignToSaveData(Campaign campaign) {
         try {
             log.info("[SaveData] convertCampaignToSaveData start for campaign id={}, hasActivePC={}", campaign.getId(), campaign.getActivePlayerCard() != null);
@@ -344,7 +369,7 @@ public class SavesController {
                     try { if (campaign.getActivePlayerCard().getSpells() != null) spellsSize = campaign.getActivePlayerCard().getSpells().size(); } catch (Exception e) { log.warn("[SaveData] spells size read failed before snapshot", e); }
                     log.info("[SaveData] Active PC sizes before snapshot: loot={}, spells={}", lootSize, spellsSize);
                 } catch (Exception ignore) {}
-                String playerCardJson = serializePlayerCardSnapshot(campaign.getActivePlayerCard());
+                String playerCardJson = serializePlayerCardSnapshot(campaign.getActivePlayerCard(), campaign);
                 if (playerCardJson != null && !playerCardJson.isBlank()) {
                     data.setPlayerCardJson(playerCardJson);
                     log.info("[SaveData] Campaign {} has activePlayerCard: {} (length: {})",
@@ -389,7 +414,7 @@ public class SavesController {
      * Serialize a player card into a safe JSON snapshot for the save data.
      * Removes back-references to avoid infinite recursion and lazy proxy issues.
      */
-    private String serializePlayerCardSnapshot(PlayerCard card) {
+    private String serializePlayerCardSnapshot(PlayerCard card, Campaign campaign) {
         try {
             // Ensure lazy collections are initialized within the transactional scope
             try { if (card.getLoot() != null) { card.getLoot().size(); } } catch (Exception ignore) {}
@@ -445,6 +470,11 @@ public class SavesController {
             s.defensesManual = card.getDefensesManual();
             s.isUpdated = card.getIsUpdated();
             s.campaignOnly = card.getCampaignOnly();
+            // Use campaign's lastPlayed timestamp as proxy for player card modification time
+            // This gets updated whenever the campaign is modified
+            if (campaign.getLastPlayed() != null) {
+                s.lastLocalEditAt = campaign.getLastPlayed().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            }
             return objectMapper.writeValueAsString(s);
         } catch (Exception e) {
             log.warn("[SaveData] serializePlayerCardSnapshot failed", e);
@@ -476,6 +506,7 @@ public class SavesController {
         private java.util.Map<String, String> defensesManual;
         private Boolean isUpdated;
         private Boolean campaignOnly;
+        private Long lastLocalEditAt;  // Added to preserve timestamp for reconciliation
     }
 
     // Minimal serializable loot entry compatible with FE shape

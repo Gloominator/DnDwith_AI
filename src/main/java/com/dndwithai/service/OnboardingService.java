@@ -6,6 +6,8 @@ import com.dndwithai.model.game.PlayerCard;
 import com.dndwithai.model.game.InventorySlot;
 import com.dndwithai.model.game.Item;
 import com.dndwithai.model.game.CustomItem;
+import com.dndwithai.model.game.CampaignItem;
+import com.dndwithai.model.game.SystemItem;
 import com.dndwithai.repository.InventorySlotRepository;
 import com.dndwithai.repository.CampaignRepository;
 import com.dndwithai.repository.PlayerCardRepository;
@@ -131,7 +133,7 @@ public class OnboardingService {
     @Transactional
     public Optional<PlayerCard> updateActivePlayerCardFromJson(User user, String sessionId, String playerCardJson) {
         try {
-            log.info("[Onboarding] updateActivePlayerCardFromJson: session={}, jsonLen={}", sessionId, playerCardJson != null ? playerCardJson.length() : 0);
+            log.debug("[Onboarding] updateActivePlayerCardFromJson: session={}, jsonLen={}", sessionId, playerCardJson != null ? playerCardJson.length() : 0);
             Optional<Campaign> campaignOpt = campaignRepository.findBySessionId(sessionId);
             if (campaignOpt.isEmpty()) {
                 log.warn("[Onboarding] Campaign not found for session {}", sessionId);
@@ -154,15 +156,7 @@ public class OnboardingService {
             int spellsCount = root.has("spells") && root.get("spells").isArray() ? root.get("spells").size() : 0;
             log.info("[Onboarding] Updating existing player card id={}: incoming loot={}, spells={}", active.getId(), lootCount, spellsCount);
             
-            // Log loot structure to understand what we're receiving
-            if (lootCount > 0) {
-                try {
-                    var firstLoot = root.get("loot").get(0);
-                    log.info("[Onboarding] First loot item structure: {}", firstLoot.toString());
-                } catch (Exception e) {
-                    log.warn("[Onboarding] Failed to log loot structure", e);
-                }
-            }
+            // Log loot count for debugging (removed verbose structure logging)
 
             // Scalars
             if (root.has("name")) active.setName(nullSafeText(root.get("name")));
@@ -259,6 +253,68 @@ public class OnboardingService {
                         try { inventorySlotRepository.save(existingSlot); } catch (Exception e) {
                             log.warn("[Onboarding] Failed to update slot for '{}' (player {}): {}", suggestion, active.getId(), e.getMessage());
                         }
+
+                        // Update the underlying Item with new properties from JSON
+                        Item item = existingSlot.getItem();
+                        if (item != null) {
+                            boolean itemUpdated = false;
+                            if (node.has("name") && !node.get("name").isNull() && !node.get("name").asText().isEmpty()) {
+                                String newName = node.get("name").asText();
+                                if (!newName.equals(item.getName())) {
+                                    item.setName(newName);
+                                    itemUpdated = true;
+                                }
+                            }
+                            if (node.has("description") && !node.get("description").isNull()) {
+                                String newDesc = node.get("description").asText();
+                                if (!newDesc.equals(item.getDescription())) {
+                                    item.setDescription(newDesc);
+                                    itemUpdated = true;
+                                }
+                            }
+                            if (node.has("template") && !node.get("template").isNull()) {
+                                String newTemplate = node.get("template").asText();
+                                if (!newTemplate.equals(item.getTemplate())) {
+                                    item.setTemplate(newTemplate);
+                                    itemUpdated = true;
+                                }
+                            }
+                            if (node.has("type") && !node.get("type").isNull()) {
+                                String newType = node.get("type").asText();
+                                if (!newType.equals(item.getType())) {
+                                    item.setType(newType);
+                                    itemUpdated = true;
+                                }
+                            }
+                            if (node.has("properties") && node.get("properties").isObject()) {
+                                try {
+                                    java.util.Map<String, Object> newProps = objectMapper.convertValue(
+                                            node.get("properties"), objectMapper.getTypeFactory().constructMapType(java.util.Map.class, String.class, Object.class));
+                                    if (!newProps.equals(item.getProperties())) {
+                                        item.setProperties(newProps);
+                                        itemUpdated = true;
+                                    }
+                                } catch (Exception e) {
+                                    log.warn("[Onboarding] Failed to update item properties for '{}' (player {}): {}", suggestion, active.getId(), e.getMessage());
+                                }
+                            }
+
+                            // Save the updated item if any changes were made
+                            if (itemUpdated) {
+                                try {
+                                    if (item instanceof CustomItem) {
+                                        itemService.updateCustomItem(item.getId(), (CustomItem) item);
+                                    } else if (item instanceof CampaignItem) {
+                                        itemService.updateCampaignItem(item.getId(), (CampaignItem) item);
+                                    } else if (item instanceof SystemItem) {
+                                        itemService.updateSystemItem(item.getId(), (SystemItem) item);
+                                    }
+                                    log.debug("[Onboarding] Updated item '{}' for player {}", suggestion, active.getId());
+                                } catch (Exception e) {
+                                    log.warn("[Onboarding] Failed to update item '{}' (player {}): {}", suggestion, active.getId(), e.getMessage());
+                                }
+                            }
+                        }
                         continue;
                     }
 
@@ -346,7 +402,7 @@ public class OnboardingService {
     @Transactional
     public Optional<PlayerCard> ensureActivePlayerCardFromJson(User user, String sessionId, String playerCardJson) {
         try {
-            log.info("[Onboarding] ensureActivePlayerCardFromJson: session={}, jsonLen={}", sessionId, playerCardJson != null ? playerCardJson.length() : 0);
+            log.debug("[Onboarding] ensureActivePlayerCardFromJson: session={}, jsonLen={}", sessionId, playerCardJson != null ? playerCardJson.length() : 0);
             Optional<Campaign> campaignOpt = campaignRepository.findBySessionId(sessionId);
             if (campaignOpt.isEmpty()) {
                 log.warn("[Onboarding] Campaign not found for session {}", sessionId);
@@ -370,15 +426,7 @@ public class OnboardingService {
             int spellsCount = root.has("spells") && root.get("spells").isArray() ? root.get("spells").size() : 0;
             log.info("[Onboarding] Creating NEW player card from JSON: loot={}, spells={}", lootCount, spellsCount);
             
-            // Log loot structure to understand what we're receiving
-            if (lootCount > 0) {
-                try {
-                    var firstLoot = root.get("loot").get(0);
-                    log.info("[Onboarding] First loot item structure: {}", firstLoot.toString());
-                } catch (Exception e) {
-                    log.warn("[Onboarding] Failed to log loot structure", e);
-                }
-            }
+            // Log loot count for debugging (removed verbose structure logging)
 
             // Create PlayerCard from JSON, preserving JSONB fields (spells). Loot is materialized below
             PlayerCard parsed = objectMapper.readValue(playerCardJson, PlayerCard.class);

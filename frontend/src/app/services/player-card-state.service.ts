@@ -113,13 +113,54 @@ export class PlayerCardStateService {
    */
   reconcileWithServerSnapshot(serverJson: string | null | undefined): void {
     try {
-      console.log('[Reconcile] Called with serverJson length=', serverJson?.length || 0);
+      console.log('[INVENTORY_DEBUG] RECONCILE STARTED', {
+        serverJsonLength: serverJson?.length || 0,
+        hasActiveSaveId: !!this.saves.activeSaveId()
+      });
+
       const serverCard = (serverJson && typeof serverJson === 'string' && serverJson.trim()) ? JSON.parse(serverJson) : null;
       const sessionRaw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
       const sessionCard = sessionRaw ? (() => { try { return JSON.parse(sessionRaw); } catch { return null; } })() : null;
+      // Also consider localStorage HERO to persist across tab closes
+      let localRawLS: string | null = null;
+      try { if (typeof localStorage !== 'undefined') localRawLS = localStorage.getItem(String(sessionStorageKeys.HERO)); } catch {}
+      const localCardLS = localRawLS ? (() => { try { return JSON.parse(localRawLS!); } catch { return null; } })() : null;
       const serverTs = Number((serverCard as any)?.lastLocalEditAt || 0) || 0;
-      const localTs = Number((sessionCard as any)?.lastLocalEditAt || 0) || 0;
-      const preferLocal = localTs > serverTs;
+      const sessionTs = Number((sessionCard as any)?.lastLocalEditAt || 0) || 0;
+      const localLsTs = Number((localCardLS as any)?.lastLocalEditAt || 0) || 0;
+      const localTs = Math.max(sessionTs, localLsTs);
+      let preferLocal = localTs > serverTs;
+
+      // Heuristic: if server is only slightly newer (< 5s) but snapshot is thinner than local (fewer loot/spells), still prefer local
+      try {
+        if (!preferLocal && serverCard) {
+          const serverLootLen = Array.isArray((serverCard as any)?.loot) ? (serverCard as any).loot.length : 0;
+          const serverSpellsLen = Array.isArray((serverCard as any)?.spells) ? (serverCard as any).spells.length : 0;
+          const sessLootLen = Array.isArray((sessionCard as any)?.loot) ? (sessionCard as any).loot.length : 0;
+          const sessSpellsLen = Array.isArray((sessionCard as any)?.spells) ? (sessionCard as any).spells.length : 0;
+          const lsLootLen = Array.isArray((localCardLS as any)?.loot) ? (localCardLS as any).loot.length : 0;
+          const lsSpellsLen = Array.isArray((localCardLS as any)?.spells) ? (localCardLS as any).spells.length : 0;
+          const bestLocalLoot = Math.max(sessLootLen, lsLootLen);
+          const bestLocalSpells = Math.max(sessSpellsLen, lsSpellsLen);
+          const tsDelta = serverTs - localTs;
+          const serverThinner = (serverLootLen < bestLocalLoot) || (serverSpellsLen < bestLocalSpells);
+          if (tsDelta > 0 && tsDelta < 5000 && serverThinner) {
+            preferLocal = true;
+          }
+        }
+      } catch {}
+
+      console.log('[INVENTORY_DEBUG] RECONCILE TIMESTAMPS', {
+        serverTs,
+        localTs,
+        sessionTs,
+        localLsTs,
+        preferLocal,
+        serverLootCount: Array.isArray((serverCard as any)?.loot) ? (serverCard as any).loot.length : 0,
+        localLootCount: Array.isArray((sessionCard as any)?.loot) ? (sessionCard as any).loot.length : (Array.isArray((localCardLS as any)?.loot) ? (localCardLS as any).loot.length : 0),
+        serverSpellsCount: Array.isArray((serverCard as any)?.spells) ? (serverCard as any).spells.length : 0,
+        localSpellsCount: Array.isArray((sessionCard as any)?.spells) ? (sessionCard as any).spells.length : (Array.isArray((localCardLS as any)?.spells) ? (localCardLS as any).spells.length : 0)
+      });
       try {
         const summarizeEffects = (host: any): Array<{ id?: string; type?: string }> => {
           try {
@@ -134,14 +175,18 @@ export class PlayerCardStateService {
         console.log('[Reconcile] Compare', { serverTs, localTs, preferLocal, serverMeta, sessionMeta, serverLootSig, sessionLootSig });
       } catch {}
 
+      const bestLocalCard = ((): any | null => {
+        if (sessionTs >= localLsTs) return sessionCard;
+        return localCardLS;
+      })();
       const chosenSource = (() => {
-        if (preferLocal && sessionCard) return 'session';
+        if (preferLocal && bestLocalCard) return localLsTs >= sessionTs ? 'localStorage' : 'session';
         if (!preferLocal && serverCard) return 'server';
-        if (!serverCard && sessionCard) return 'session_fallback';
-        if (!sessionCard && serverCard) return 'server_fallback';
+        if (!serverCard && bestLocalCard) return localLsTs >= sessionTs ? 'localStorage_fallback' : 'session_fallback';
+        if (!bestLocalCard && serverCard) return 'server_fallback';
         return 'none';
       })();
-      const chosen = preferLocal && sessionCard ? sessionCard : (serverCard || sessionCard);
+      const chosen = preferLocal && bestLocalCard ? bestLocalCard : (serverCard || bestLocalCard);
       if (!chosen) return;
       try {
         console.log('[Reconcile] Chosen source =', chosenSource, {
@@ -401,6 +446,17 @@ export class PlayerCardStateService {
     const cardWithEditStamp: PlayerCard = (this.isHydrating)
       ? updatedCard
       : ({ ...(updatedCard as any), lastLocalEditAt: Date.now() } as PlayerCard);
+
+    console.log('[INVENTORY_DEBUG] updatePlayerCard CALLED', {
+      isHydrating: this.isHydrating,
+      immediateSaveHint: this._immediateSaveHint,
+      hasActiveSaveId: !!this.saves.activeSaveId(),
+      isAuthenticated: this.auth.isAuthenticated(),
+      prevTimestamp: (prevState as any)?.lastLocalEditAt,
+      newTimestamp: (cardWithEditStamp as any)?.lastLocalEditAt,
+      lootCount: Array.isArray((cardWithEditStamp as any)?.loot) ? (cardWithEditStamp as any).loot.length : 0,
+      spellsCount: Array.isArray((cardWithEditStamp as any)?.spells) ? (cardWithEditStamp as any).spells.length : 0
+    });
     try {
       const lootTags = Array.isArray((cardWithEditStamp as any)?.loot)
         ? (cardWithEditStamp as any).loot.map((it: any, idx: number) => ({
@@ -437,7 +493,10 @@ export class PlayerCardStateService {
         : [];
       console.log('[Store] HERO about to save, loot meta=', beforeStore);
     } catch {}
-    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalized));
+    // Persist to sessionStorage and localStorage so state survives tab closes
+    const heroJson = JSON.stringify(normalized);
+    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, heroJson);
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(String(sessionStorageKeys.HERO), heroJson); } catch {}
     try { console.log('[Autosave] updatePlayerCard -> stored HERO len=', JSON.stringify(normalized).length); } catch {}
     try { this.refreshServerMechanics(normalized.level, (normalized as any).abilities || {}); } catch {}
     // Fire and forget: upgrade derived placeholders from DB when possible
@@ -450,6 +509,17 @@ export class PlayerCardStateService {
         const prevTs = Number((prevState as any)?.lastLocalEditAt || 0) || 0;
         const newTs = Number((normalized as any)?.lastLocalEditAt || 0) || 0;
         const increased = newTs > prevTs;
+
+        console.log('[INVENTORY_DEBUG] IMMEDIATE SAVE CHECK', {
+          activeSaveId,
+          isNumeric,
+          prevTs,
+          newTs,
+          increased,
+          immediateSaveHint: this._immediateSaveHint,
+          lootCount: Array.isArray((normalized as any)?.loot) ? (normalized as any).loot.length : 0,
+          spellsCount: Array.isArray((normalized as any)?.spells) ? (normalized as any).spells.length : 0
+        });
         if (!isNumeric) {
           try { console.log('[ImmediateSave] Skipped: no numeric ACTIVE_SAVE_ID yet', { activeSaveId, hint: this._immediateSaveHint }); } catch {}
         } else if (!increased) {
@@ -468,23 +538,42 @@ export class PlayerCardStateService {
           this.saves.createOrUpdate(payload).subscribe({
             next: () => {
               try {
-                console.log('[ImmediateSave] OK. saveId=', payload.id);
+                console.log('[INVENTORY_DEBUG] IMMEDIATE SAVE SUCCESS', {
+                  saveId: payload.id,
+                  lootCount: Array.isArray((normalized as any)?.loot) ? (normalized as any).loot.length : 0,
+                  spellsCount: Array.isArray((normalized as any)?.spells) ? (normalized as any).spells.length : 0
+                });
                 // Ensure session snapshot matches what we just persisted
                 this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalized));
-                console.log('[ImmediateSave] Session HERO updated (len=', JSON.stringify(normalized).length, ')');
+                console.log('[INVENTORY_DEBUG] Session HERO updated after immediate save (len=', JSON.stringify(normalized).length, ')');
               } catch {}
             },
-            error: (e: any) => { try { console.warn('[ImmediateSave] FAILED', e); } catch {} }
+            error: (e: any) => {
+              try {
+                console.error('[INVENTORY_DEBUG] IMMEDIATE SAVE FAILED', e, {
+                  saveId: payload.id,
+                  lootCount: Array.isArray((normalized as any)?.loot) ? (normalized as any).loot.length : 0,
+                  spellsCount: Array.isArray((normalized as any)?.spells) ? (normalized as any).spells.length : 0
+                });
+              } catch {}
+            }
           });
         }
         // Reset hint regardless
         this._immediateSaveHint = 'none';
       } else {
-        try { console.log('[ImmediateSave] Skipped immediate save (hydrating or not authenticated or no hint)'); } catch {}
+        try { console.log('[INVENTORY_DEBUG] Immediate save skipped (hydrating or not authenticated or no hint)'); } catch {}
       }
-    } catch { try { console.warn('[ImmediateSave] Exception while attempting save'); } catch {} }
-    // Debounced persist to backend save so state survives restarts
-    this.scheduleAutosave(normalized);
+    } catch { try { console.warn('[INVENTORY_DEBUG] Exception while attempting immediate save'); } catch {} }
+  // Debounced persist to backend save so state survives restarts — only for manual/AI edits
+  try {
+    if (this._immediateSaveHint === 'manual' || this._immediateSaveHint === 'ai') {
+      console.log('[INVENTORY_DEBUG] Scheduling debounced autosave after manual/AI edit');
+      this.scheduleAutosave(normalized);
+    } else {
+      console.log('[Autosave] skip: no manual/AI hint');
+    }
+  } catch { this.scheduleAutosave(normalized); }
   }
 
   /** Compute runtime effective tags for items and spells (union of explicit and inferred). */

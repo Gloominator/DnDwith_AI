@@ -100,7 +100,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private pendingInlineRoll: { kind: 'skill'|'ability'|'savingThrow'; key: string } | null = null;
 
   ngOnInit(): void {
-    // Determine Session 0 mode based on URL path
+   
+      console.log('[Init] DndChatComponent ngOnInit STARTED');
+      // Determine Session 0 mode based on URL path
     try {
       const pathname = (window && window.location && typeof window.location.pathname === 'string') ? window.location.pathname : '';
       if (pathname.includes('/session-zero/chat')) {
@@ -1716,19 +1718,28 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private tryRestoreActiveSave(): void {
-    console.log('[Restore] tryRestoreActiveSave CALLED');
-    const id = this.saves.activeSaveId();
+    let id: string | null = null;
     try {
-      const sid = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-      console.log('[Restore] Starting restore. activeSaveId=', id, 'sessionId=', sid);
-    } catch {}
-    if (!id) {
-      console.log('[Restore] No activeSaveId, returning early');
-      return;
+      console.log('[INVENTORY_DEBUG] tryRestoreActiveSave CALLED');
+      id = this.saves.activeSaveId();
+      console.log('[INVENTORY_DEBUG] activeSaveId value:', id, 'type:', typeof id);
+      try {
+        const sid = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+        console.log('[INVENTORY_DEBUG] Starting restore. activeSaveId=', id, 'sessionId=', sid);
+      } catch (e) {
+        console.error('[INVENTORY_DEBUG] Error getting sessionId:', e);
+      }
+      if (!id) {
+        console.log('[INVENTORY_DEBUG] No activeSaveId, returning early');
+        return;
+      }
+      console.log('[INVENTORY_DEBUG] Proceeding with activeSaveId:', id);
+    } catch (e) {
+      console.error('[INVENTORY_DEBUG] Error in tryRestoreActiveSave:', e);
     }
     this.saves.read(id).subscribe(save => {
       try {
-        console.log('[Restore] Loaded save from backend id=', id, 'hasPlayerCardJson=', !!save?.playerCardJson, 'messagesCount=', Array.isArray(save?.messages) ? save.messages.length : 0);
+        console.log('[INVENTORY_DEBUG] Loaded save from backend id=', id, 'hasPlayerCardJson=', !!save?.playerCardJson, 'messagesCount=', Array.isArray(save?.messages) ? save.messages.length : 0);
       } catch {}
       try {
         // Set the sessionId from the save so subsequent API calls work
@@ -1772,14 +1783,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         if (typeof save?.playerCardJson === 'string' && save.playerCardJson.length > 0) {
           try {
             // Delegate reconcile (session vs backend) to PlayerCardStateService
-            console.log('[Restore] Delegating playerCard reconcile to PlayerCardStateService');
+            console.log('[INVENTORY_DEBUG] Delegating playerCard reconcile to PlayerCardStateService');
+            console.log('[INVENTORY_DEBUG] Server playerCardJson length:', save.playerCardJson.length);
             this.playerCardStateService.reconcileWithServerSnapshot(save.playerCardJson);
           } catch (e) {
-            console.error('[Restore] Failed to reconcile player card:', e);
+            console.error('[INVENTORY_DEBUG] Failed to reconcile player card:', e);
             this.loadFromSessionAndSaveToDatabase();
           }
         } else {
-          console.warn('[Restore] No playerCardJson in save data, using session storage');
+          console.warn('[INVENTORY_DEBUG] No playerCardJson in save data, using session storage');
           this.loadFromSessionAndSaveToDatabase();
         }
         if (typeof save?.adventureSummary === 'string' && save.adventureSummary.length > 0) {
@@ -1847,7 +1859,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
         // Validate it's a proper player card
         if (sessionCard && typeof sessionCard === 'object' && (sessionCard.name || sessionCard.class || sessionCard.level)) {
-          console.log('[Restore] Loading player card from session storage and saving to database');
+          console.log('[INVENTORY_DEBUG] Loading player card from session storage and saving to database');
 
           // Update local state
           this.playerCardStateService.updatePlayerCard(sessionCard);
@@ -1858,7 +1870,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             const now = Date.now();
             const name = this.buildSaveName();
             const slug = this.currentAdventureSlug();
-          console.log('[Restore] Upsert with session player card. saveId=', currentSaveId, 'slug=', slug, 'pcLen=', sessionCardJson.length, 'messages=', this.messages.length);
+          console.log('[INVENTORY_DEBUG] Upsert with session player card. saveId=', currentSaveId, 'slug=', slug, 'pcLen=', sessionCardJson.length, 'messages=', this.messages.length);
 
             this.saves.createOrUpdate({
               id: currentSaveId,
@@ -1872,25 +1884,25 @@ export class DndChatComponent implements OnInit, AfterViewInit {
               messages: this.messages.map(m => ({ role: m.role, content: m.content }))
             }).subscribe({
               next: () => {
-                console.log('[Restore] Successfully updated save with session player card');
+                console.log('[INVENTORY_DEBUG] Successfully updated save with session player card');
                 // Also commit the player card as a character to ensure it's properly linked
                 const characterName = sessionCard.name || 'Restored Character';
                 this.chatService.commitOnboarding(characterName, true).subscribe({
-                  next: () => console.log('[Restore] Successfully committed player card as character'),
+                  next: () => console.log('[INVENTORY_DEBUG] Successfully committed player card as character'),
                   error: (err) => console.warn('[Restore] Failed to commit player card as character (non-fatal):', err)
                 });
               },
-              error: (err) => console.error('[Restore] Failed to update save:', err)
+              error: (err) => console.error('[INVENTORY_DEBUG] Failed to update save:', err)
             });
           }
         } else {
-          console.warn('[Restore] Session storage has invalid player card, cannot restore');
+          console.warn('[INVENTORY_DEBUG] Session storage has invalid player card, cannot restore');
         }
       } catch (e) {
-        console.error('[Restore] Failed to parse session player card:', e);
+        console.error('[INVENTORY_DEBUG] Failed to parse session player card:', e);
       }
     } else {
-      console.warn('[Restore] No valid player card in session storage');
+      console.warn('[INVENTORY_DEBUG] No valid player card in session storage');
     }
   }
   /**
@@ -1908,12 +1920,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       // Preserve HERO.loot if snapshot has none
       if (incomingLoot.length === 0 && currentLoot.length > 0) {
         out.loot = currentLoot;
-        console.log('[Restore] Preserved local HERO.loot because save snapshot had no loot');
+        console.log('[INVENTORY_DEBUG] Preserved local HERO.loot because save snapshot had no loot');
       }
       // Preserve HERO.spells if snapshot has none
       if (incomingSpells.length === 0 && currentSpells.length > 0) {
         out.spells = currentSpells;
-        console.log('[Restore] Preserved local HERO.spells because save snapshot had no spells');
+        console.log('[INVENTORY_DEBUG] Preserved local HERO.spells because save snapshot had no spells');
       }
       return out;
     } catch {
