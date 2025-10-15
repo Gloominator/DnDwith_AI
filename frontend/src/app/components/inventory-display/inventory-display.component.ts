@@ -534,9 +534,9 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
 				}
 			  }
 
-			  const joined = totalsPerEntry.join(', ');
-			  const damageType = eff?.properties?.damageType ? String(eff.properties.damageType) : '';
-			  rollResults[pid] = `${joined}${damageType ? ' ' + damageType : ''}`;
+              const joined = totalsPerEntry.join(', ');
+              const damageType = eff?.properties?.damageType ? String(eff.properties.damageType) : '';
+              rollResults[pid] = `+${joined}${damageType ? ' ' + damageType : ''} dmg`;
 			  break;
 			}
         default: {
@@ -586,9 +586,9 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
         }
         const abilityBonuses = this.computeAbilityBonusPerEntryForItem(levelScaling, finalDiceList.length);
         abilityBonuses.forEach((b, idx) => { if (b) { totals[idx] = (totals[idx] || 0) + b; } });
-        const dmgType = eff?.properties?.damageType ? ` ${String(eff.properties.damageType)} damage` : '';
+        const dmgTypeShort = eff?.properties?.damageType ? ` ${String(eff.properties.damageType)}` : '';
         const label = String(eff?.properties?.menuToggleLabel || eff?.name || '');
-        if (label) extraAdditions.push(`${label}: ${totals.join(', ')}${dmgType}`);
+        if (label) extraAdditions.push(`${label}: +${totals.join(', ')}${dmgTypeShort} dmg`);
       });
     }
     if (extraAdditions.length > 0) {
@@ -597,7 +597,7 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
 
     // If power-shot toggle active, append +10dmg at end
     if (powerShotEffect) {
-      description += `+10dmg`;
+      description += ` +10 dmg`;
     }
 
     // Append crit annotation if relevant

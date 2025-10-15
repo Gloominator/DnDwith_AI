@@ -459,8 +459,8 @@ export class SpellbookDisplayComponent implements OnInit {
             }
 
             const joined = rolls.join(', ');
-            const typeText = eff?.properties?.damageType ? ` ${String(eff.properties.damageType)} damage` : '';
-            chatValues[eff.id] = `${joined}${typeText}`;
+            const typeTextShort = eff?.properties?.damageType ? ` ${String(eff.properties.damageType)}` : '';
+            chatValues[eff.id] = `+${joined}${typeTextShort} dmg`;
             break;
           }
           case 'HEALING': {
