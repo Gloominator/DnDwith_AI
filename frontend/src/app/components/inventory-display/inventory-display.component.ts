@@ -1081,11 +1081,19 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
           effectsCount: effs.length,
           effectsSig: sig
         });
+        if (result) {
+          console.log('[ManualEdit] Detected manual edit via inventory editor', {
+            id: (result as any)?.item?.item_id_suggestion,
+            isNew: (result as any)?.isNew,
+            effectsCount: effs.length
+          });
+        }
       } catch { console.log('[InventoryDisplay] editor closed (logging failed)'); }
       if (result) {
         if(result.isNew) {
           this.playerCardStateService.addItemToInventory(result.item);
         } else {
+          try { (this.playerCardStateService as any)._immediateSaveHint = 'manual'; } catch {}
           this.playerCardStateService.updateItemInInventory(result.item);
         }
       } else {

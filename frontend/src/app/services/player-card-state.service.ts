@@ -102,6 +102,8 @@ export class PlayerCardStateService {
   private auth = inject(AuthService);
   
   private isHydrating = true; // Suppress autosave during initial load
+  // Hint to decide whether to run an immediate backend save: 'manual' for user edits, 'ai' for agent-driven edits
+  private _immediateSaveHint: 'none' | 'manual' | 'ai' = 'none';
   constructor(private sessionStorageService: SessionStorageService) {
     this.loadFromSession();
   }
@@ -111,6 +113,7 @@ export class PlayerCardStateService {
    */
   reconcileWithServerSnapshot(serverJson: string | null | undefined): void {
     try {
+      console.log('[Reconcile] Called with serverJson length=', serverJson?.length || 0);
       const serverCard = (serverJson && typeof serverJson === 'string' && serverJson.trim()) ? JSON.parse(serverJson) : null;
       const sessionRaw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
       const sessionCard = sessionRaw ? (() => { try { return JSON.parse(sessionRaw); } catch { return null; } })() : null;
@@ -126,11 +129,27 @@ export class PlayerCardStateService {
         };
         const serverLootSig = Array.isArray((serverCard as any)?.loot) ? (serverCard as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
         const sessionLootSig = Array.isArray((sessionCard as any)?.loot) ? (sessionCard as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
-        console.log('[Reconcile] Compare timestamps', { serverTs, localTs, preferLocal, serverLootSig, sessionLootSig });
+        const serverMeta = { len: (serverJson || '').length, loot: serverLootSig.length, spells: Array.isArray((serverCard as any)?.spells) ? (serverCard as any).spells.length : 0 };
+        const sessionMeta = { len: (sessionRaw || '').length, loot: sessionLootSig.length, spells: Array.isArray((sessionCard as any)?.spells) ? (sessionCard as any).spells.length : 0 };
+        console.log('[Reconcile] Compare', { serverTs, localTs, preferLocal, serverMeta, sessionMeta, serverLootSig, sessionLootSig });
       } catch {}
 
+      const chosenSource = (() => {
+        if (preferLocal && sessionCard) return 'session';
+        if (!preferLocal && serverCard) return 'server';
+        if (!serverCard && sessionCard) return 'session_fallback';
+        if (!sessionCard && serverCard) return 'server_fallback';
+        return 'none';
+      })();
       const chosen = preferLocal && sessionCard ? sessionCard : (serverCard || sessionCard);
       if (!chosen) return;
+      try {
+        console.log('[Reconcile] Chosen source =', chosenSource, {
+          chosenTs: Number((chosen as any)?.lastLocalEditAt || 0) || 0,
+          loot: Array.isArray((chosen as any)?.loot) ? (chosen as any).loot.length : 0,
+          spells: Array.isArray((chosen as any)?.spells) ? (chosen as any).spells.length : 0
+        });
+      } catch {}
       this.updatePlayerCard(chosen as any);
       if (preferLocal) {
         try { this.scheduleAutosave(chosen as any); } catch {}
@@ -377,6 +396,7 @@ export class PlayerCardStateService {
   }
 
   updatePlayerCard(updatedCard: PlayerCard): void {
+    const prevState = this.playerCardState();
     // Stamp local edit time only for true local edits (not during hydration)
     const cardWithEditStamp: PlayerCard = (this.isHydrating)
       ? updatedCard
@@ -422,6 +442,47 @@ export class PlayerCardStateService {
     try { this.refreshServerMechanics(normalized.level, (normalized as any).abilities || {}); } catch {}
     // Fire and forget: upgrade derived placeholders from DB when possible
     queueMicrotask(() => this.upgradeDerivedFromDb());
+    // Immediate backend save on manual edits (non-hydration) to avoid losing changes on tab close
+    try {
+      if (!this.isHydrating && this.auth.isAuthenticated() && this._immediateSaveHint !== 'none') {
+        const activeSaveId = this.saves.activeSaveId();
+        const isNumeric = typeof activeSaveId === 'string' && /^\d+$/.test(activeSaveId);
+        const prevTs = Number((prevState as any)?.lastLocalEditAt || 0) || 0;
+        const newTs = Number((normalized as any)?.lastLocalEditAt || 0) || 0;
+        const increased = newTs > prevTs;
+        if (!isNumeric) {
+          try { console.log('[ImmediateSave] Skipped: no numeric ACTIVE_SAVE_ID yet', { activeSaveId, hint: this._immediateSaveHint }); } catch {}
+        } else if (!increased) {
+          try { console.log('[ImmediateSave] Skipped: lastLocalEditAt not increased', { prevTs, newTs, hint: this._immediateSaveHint }); } catch {}
+        } else {
+          const payload = {
+            id: activeSaveId,
+            name: (normalized as any)?.name || 'Unnamed Character',
+            lastPlayed: Date.now(),
+            playerCardJson: JSON.stringify(normalized)
+          } as any;
+          try {
+            const lootSig = Array.isArray((normalized as any)?.loot) ? (normalized as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsLen: Array.isArray(it?.properties?.effects) ? it.properties.effects.length : 0 })).slice(0, 8) : [];
+            console.log('[ImmediateSave] Firing immediate save after', this._immediateSaveHint, { id: payload.id, pcLen: payload.playerCardJson.length, lootSig, prevTs, newTs });
+          } catch {}
+          this.saves.createOrUpdate(payload).subscribe({
+            next: () => {
+              try {
+                console.log('[ImmediateSave] OK. saveId=', payload.id);
+                // Ensure session snapshot matches what we just persisted
+                this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalized));
+                console.log('[ImmediateSave] Session HERO updated (len=', JSON.stringify(normalized).length, ')');
+              } catch {}
+            },
+            error: (e: any) => { try { console.warn('[ImmediateSave] FAILED', e); } catch {} }
+          });
+        }
+        // Reset hint regardless
+        this._immediateSaveHint = 'none';
+      } else {
+        try { console.log('[ImmediateSave] Skipped immediate save (hydrating or not authenticated or no hint)'); } catch {}
+      }
+    } catch { try { console.warn('[ImmediateSave] Exception while attempting save'); } catch {} }
     // Debounced persist to backend save so state survives restarts
     this.scheduleAutosave(normalized);
   }

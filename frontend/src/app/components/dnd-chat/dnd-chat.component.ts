@@ -1716,12 +1716,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private tryRestoreActiveSave(): void {
+    console.log('[Restore] tryRestoreActiveSave CALLED');
     const id = this.saves.activeSaveId();
     try {
       const sid = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
       console.log('[Restore] Starting restore. activeSaveId=', id, 'sessionId=', sid);
     } catch {}
-    if (!id) return;
+    if (!id) {
+      console.log('[Restore] No activeSaveId, returning early');
+      return;
+    }
     this.saves.read(id).subscribe(save => {
       try {
         console.log('[Restore] Loaded save from backend id=', id, 'hasPlayerCardJson=', !!save?.playerCardJson, 'messagesCount=', Array.isArray(save?.messages) ? save.messages.length : 0);
