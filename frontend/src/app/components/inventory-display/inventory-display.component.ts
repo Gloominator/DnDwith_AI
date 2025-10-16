@@ -268,9 +268,17 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
 
     const effects = item.properties.effects;
 
-    // Collect placeholders present in the item's template (this defines desired output structure)
-    const template = item.template || '';
-    const placeholderIds: string[] = Array.from(template.matchAll(/\{\{([^}]+)\}\}/g)).map(m => String(m[1]).trim());
+		// Collect placeholders present in the item's template (this defines desired output structure)
+		const template = item.template || '';
+		const placeholderIds: string[] = Array.from(template.matchAll(/\{\{([^}]+)\}\}/g)).map(m => String(m[1]).trim());
+		try {
+			console.log('[Attack][Template]', {
+				item: item?.name || (item as any)?.item_id_suggestion || (item as any)?.id_suggestion,
+				template,
+				placeholderIds,
+				effectsCount: Array.isArray(effects) ? effects.length : 0
+			});
+		} catch {}
 
     // Helper: detect intended type from placeholder id
     const inferTypeFromId = (id: string): string | null => {
@@ -292,15 +300,19 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       effects.push({ id: 'd20_roll', name: 'Dice', type: 'D20_ROLL', properties: { dice: '1d20' }, order: (effects?.length || 0) + 1 });
     }
 
-    placeholderIds.forEach(pid => {
+		placeholderIds.forEach(pid => {
       const exact = effects.find(e => e.id === pid);
       if (exact) {
-        placeholderToEffect[pid] = exact; usedEffects.add(exact.id); return;
+				placeholderToEffect[pid] = exact; usedEffects.add(exact.id);
+				try {
+					console.log('[Attack][Map]', { pid, match: 'exact', type: exact.type, id: exact.id, derived: !!(exact as any)?.grantedBy?.isDerivedEffect, dice: (exact as any)?.properties?.dice || '' });
+				} catch {}
+				return;
       }
       const inferred = inferTypeFromId(pid);
       if (!inferred) { placeholderToEffect[pid] = null; return; }
       const candidate = effects.find(e => e.type === inferred && !usedEffects.has(e.id));
-      if (candidate) { placeholderToEffect[pid] = candidate; usedEffects.add(candidate.id); }
+			if (candidate) { placeholderToEffect[pid] = candidate; usedEffects.add(candidate.id); try { console.log('[Attack][Map]', { pid, match: 'inferred', inferred, type: candidate.type, id: candidate.id, derived: !!(candidate as any)?.grantedBy?.isDerivedEffect, dice: (candidate as any)?.properties?.dice || '' }); } catch {} }
       else { placeholderToEffect[pid] = null; }
     });
 
@@ -385,10 +397,19 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     // Track first DAMAGE for crit doubling
     let firstDamageResolved = false;
 
-    for (const pid of placeholderIds) {
+		for (const pid of placeholderIds) {
       const eff = placeholderToEffect[pid];
       const inferredType = inferTypeFromId(pid);
       const type = eff?.type || inferredType;
+			try {
+				console.log('[Attack][Resolve]', {
+					item: item?.name || (item as any)?.item_id_suggestion || (item as any)?.id_suggestion,
+					pid,
+					type,
+					effectId: eff?.id,
+					derived: !!(eff as any)?.grantedBy?.isDerivedEffect
+				});
+			} catch {}
 
       switch (type) {
         case 'D20_ROLL': {
@@ -435,23 +456,41 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
           rollResults[pid] = String(magicBonus);
           break;
         }
-        case 'DAMAGE': {
+			case 'DAMAGE': {
 			  // Parse dice list and apply level scaling (items ignore slot upcasting)
 			  const baseDiceInput = (eff?.properties?.dice as string) || '';
-			  if (!baseDiceInput) { rollResults[pid] = ''; break; }
+				  if (!baseDiceInput) { try { console.log('[DAMAGE][Skip-NoDice]', { pid, effectId: eff?.id, derived: !!(eff as any)?.grantedBy?.isDerivedEffect }); } catch {} rollResults[pid] = ''; break; }
 
-			  // Respect optional menu toggle: if enabled but currently unchecked, omit this placeholder entirely
-			  const toggleEnabled = !!eff?.properties?.menuToggleEnabled;
-			  const toggleChecked = !!eff?.properties?.menuToggleChecked;
-			  if (toggleEnabled && !toggleChecked) { rollResults[pid] = ''; break; }
+				  // Respect optional menu toggle only for non-derived placeholders. Derived child DAMAGE
+				  // effects that are explicitly present in the template should always apply; toggles are
+				  // reserved for extra additions not present in the template (appended later below).
+				  const toggleEnabled = !!eff?.properties?.menuToggleEnabled;
+				  const toggleChecked = !!eff?.properties?.menuToggleChecked;
+				  const isDerivedChild = !!(eff as any)?.grantedBy?.isDerivedEffect;
+				  if (toggleEnabled && !toggleChecked && !isDerivedChild) {
+					try { console.log('[DAMAGE][Skip-UncheckedToggle]', { pid, effectId: eff?.id, derived: isDerivedChild }); } catch {}
+					rollResults[pid] = '';
+					break;
+				  }
 
 			  const levelScaling = eff?.properties?.levelScaling;
 
-			  const finalDiceList = this.applyLevelScalingToDiceListForItem(
+				  const finalDiceList = this.applyLevelScalingToDiceListForItem(
 				this.parseDiceListForItem(baseDiceInput),
 				levelScaling,
 				this.playerCardStateService.playerCard$()?.level ?? 1
 			  );
+				  try {
+					console.log('[DAMAGE][Roll]', {
+						item: item?.name || (item as any)?.item_id_suggestion || (item as any)?.id_suggestion,
+						pid,
+						effectId: eff?.id,
+						derived: !!(eff as any)?.grantedBy?.isDerivedEffect,
+						baseDiceInput,
+						finalDiceList,
+						isCritical
+					});
+				  } catch {}
 
 			  // Determine if Savage Attacker applies: only for the first DAMAGE placeholder in template order
 			  let useSavageAttacker = false;
@@ -547,8 +586,10 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       }
     }
 
-    // Render a single chat line based on the item's template
-    let description = this.templateRenderer.renderTemplateForChat(item, rollResults);
+		// Render a single chat line based on the item's template
+		try { console.log('[Attack][RenderInput]', { placeholderIds, rollResults }); } catch {}
+		let description = this.templateRenderer.renderTemplateForChat(item, rollResults);
+		try { console.log('[Attack][RenderedRaw]', description); } catch {}
 
     // Normalize sign sequences like "+-1" -> "-1"
     description = this.normalizeSignSequences(description);
@@ -591,9 +632,10 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
         if (label) extraAdditions.push(`${label}: +${totals.join(', ')}${dmgTypeShort} dmg`);
       });
     }
-    if (extraAdditions.length > 0) {
-      description += (description?.trim().endsWith('.') ? '' : '') + ` + ` + extraAdditions.join(', ');
-    }
+		if (extraAdditions.length > 0) {
+		  description += (description?.trim().endsWith('.') ? '' : '') + ` + ` + extraAdditions.join(', ');
+		  try { console.log('[Attack][RenderedExtras]', extraAdditions); } catch {}
+		}
 
     // If power-shot toggle active, append +10dmg at end
     if (powerShotEffect) {

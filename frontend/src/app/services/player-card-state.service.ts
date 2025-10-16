@@ -923,6 +923,8 @@ export class PlayerCardStateService {
         baseEffs.forEach((e: any) => { const k = e?.grantedBy?.key; if (e?.grantedBy?.isDerivedEffect && typeof k === 'string') existingDerivedByKey.set(k, e); });
 
         const fromIntents: any[] = [];
+        // Track which derived effects are newly created this pass (for template updates)
+        const newlyAddedDerivedIds: string[] = [];
         intents.forEach(intent => {
           const appliesHere = (intent.target === 'BOTH')
             || (intent.target === 'ITEM' && !!host?.properties)
@@ -947,11 +949,83 @@ export class PlayerCardStateService {
               order: (nonDerived.length + fromIntents.length + 1),
               grantedBy: { isDerivedEffect: true, key, parents: intent.parents }
             });
+            newlyAddedDerivedIds.push(childId);
           }
         });
 
         const nextEffects = [...nonDerived, ...fromIntents];
-        return setEffects(host, nextEffects);
+
+        // --- Keep item/spell template in sync with derived DAMAGE effects ---
+        try {
+          // Helpers local to this rebuild
+          const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const hasPlaceholder = (tpl: string, id: string) => {
+            const re = new RegExp(`\\{\\{\\s*${escapeRegExp(id)}\\s*\\}}`);
+            return re.test(tpl);
+          };
+          const removePlaceholder = (tpl: string, id: string) => {
+            const re = new RegExp(`\\{\\{\\s*${escapeRegExp(id)}\\s*\\}}`, 'g');
+            let out = String(tpl || '').replace(re, '');
+            // normalize leftover whitespace
+            out = out
+              .replace(/\s{2,}/g, ' ')
+              .replace(/\s+([,.!?;:])/g, '$1')
+              .replace(/\(\s+/g, '(')
+              .replace(/\s+\)/g, ')')
+              .trim();
+            return out;
+          };
+
+          // Current template string on host
+          let nextTemplate: string = String((host as any)?.template || '');
+
+          // 1) Remove placeholders for derived effects that are disappearing
+          const prevDerivedIds = baseEffs
+            .filter((e: any) => (e?.grantedBy?.isDerivedEffect))
+            .map((e: any) => String(e?.id || '').trim())
+            .filter(Boolean);
+          const nextDerivedIds = nextEffects
+            .filter((e: any) => (e?.grantedBy?.isDerivedEffect))
+            .map((e: any) => String(e?.id || '').trim())
+            .filter(Boolean);
+          const nextDerivedIdSet = new Set(nextDerivedIds);
+          prevDerivedIds.forEach(id => {
+            if (!nextDerivedIdSet.has(id)) {
+              nextTemplate = removePlaceholder(nextTemplate, id);
+            }
+          });
+
+          // 2) Append placeholders for newly added derived DAMAGE effects
+          const addedDerivedDamageIds = fromIntents
+            .filter((e: any) => newlyAddedDerivedIds.includes(e?.id) && String(e?.type) === 'DAMAGE')
+            .map((e: any) => String(e?.id));
+          addedDerivedDamageIds.forEach(id => {
+            if (!hasPlaceholder(nextTemplate, id)) {
+              nextTemplate = (nextTemplate || '{{name}}') + ` {{${id}}}`;
+            }
+          });
+
+          // 3) Also ensure any existing derived DAMAGE effects that somehow lack placeholders are appended once
+          const existingDerivedDamageIds = nextEffects
+            .filter((e: any) => (e?.grantedBy?.isDerivedEffect) && String(e?.type) === 'DAMAGE')
+            .map((e: any) => String(e?.id));
+          existingDerivedDamageIds.forEach(id => {
+            if (!hasPlaceholder(nextTemplate, id)) {
+              nextTemplate = (nextTemplate || '{{name}}') + ` {{${id}}}`;
+            }
+          });
+
+          // Return host with updated effects and template
+          if (Array.isArray(host?.effects)) {
+            return { ...host, effects: nextEffects, template: nextTemplate };
+          } else {
+            const props = { ...(host?.properties || {}), effects: nextEffects };
+            return { ...host, properties: props, template: nextTemplate };
+          }
+        } catch {
+          // Fallback: effects only
+          return setEffects(host, nextEffects);
+        }
       };
 
       const nextLoot = currentLoot.map(rebuild);
