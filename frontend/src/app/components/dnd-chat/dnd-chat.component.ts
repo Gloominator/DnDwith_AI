@@ -1720,26 +1720,20 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private tryRestoreActiveSave(): void {
     let id: string | null = null;
     try {
-      console.log('[INVENTORY_DEBUG] tryRestoreActiveSave CALLED');
       id = this.saves.activeSaveId();
-      console.log('[INVENTORY_DEBUG] activeSaveId value:', id, 'type:', typeof id);
       try {
         const sid = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-        console.log('[INVENTORY_DEBUG] Starting restore. activeSaveId=', id, 'sessionId=', sid);
       } catch (e) {
         console.error('[INVENTORY_DEBUG] Error getting sessionId:', e);
       }
       if (!id) {
-        console.log('[INVENTORY_DEBUG] No activeSaveId, returning early');
         return;
       }
-      console.log('[INVENTORY_DEBUG] Proceeding with activeSaveId:', id);
     } catch (e) {
       console.error('[INVENTORY_DEBUG] Error in tryRestoreActiveSave:', e);
     }
     this.saves.read(id).subscribe(save => {
       try {
-        console.log('[INVENTORY_DEBUG] Loaded save from backend id=', id, 'hasPlayerCardJson=', !!save?.playerCardJson, 'messagesCount=', Array.isArray(save?.messages) ? save.messages.length : 0);
       } catch {}
       try {
         // Set the sessionId from the save so subsequent API calls work
@@ -1783,8 +1777,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         if (typeof save?.playerCardJson === 'string' && save.playerCardJson.length > 0) {
           try {
             // Delegate reconcile (session vs backend) to PlayerCardStateService
-            console.log('[INVENTORY_DEBUG] Delegating playerCard reconcile to PlayerCardStateService');
-            console.log('[INVENTORY_DEBUG] Server playerCardJson length:', save.playerCardJson.length);
             this.playerCardStateService.reconcileWithServerSnapshot(save.playerCardJson);
           } catch (e) {
             console.error('[INVENTORY_DEBUG] Failed to reconcile player card:', e);
@@ -1859,7 +1851,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
         // Validate it's a proper player card
         if (sessionCard && typeof sessionCard === 'object' && (sessionCard.name || sessionCard.class || sessionCard.level)) {
-          console.log('[INVENTORY_DEBUG] Loading player card from session storage and saving to database');
 
           // Update local state
           this.playerCardStateService.updatePlayerCard(sessionCard);
@@ -1870,7 +1861,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             const now = Date.now();
             const name = this.buildSaveName();
             const slug = this.currentAdventureSlug();
-          console.log('[INVENTORY_DEBUG] Upsert with session player card. saveId=', currentSaveId, 'slug=', slug, 'pcLen=', sessionCardJson.length, 'messages=', this.messages.length);
 
             this.saves.createOrUpdate({
               id: currentSaveId,
@@ -1884,11 +1874,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
               messages: this.messages.map(m => ({ role: m.role, content: m.content }))
             }).subscribe({
               next: () => {
-                console.log('[INVENTORY_DEBUG] Successfully updated save with session player card');
                 // Also commit the player card as a character to ensure it's properly linked
                 const characterName = sessionCard.name || 'Restored Character';
                 this.chatService.commitOnboarding(characterName, true).subscribe({
-                  next: () => console.log('[INVENTORY_DEBUG] Successfully committed player card as character'),
                   error: (err) => console.warn('[Restore] Failed to commit player card as character (non-fatal):', err)
                 });
               },
@@ -1920,12 +1908,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       // Preserve HERO.loot if snapshot has none
       if (incomingLoot.length === 0 && currentLoot.length > 0) {
         out.loot = currentLoot;
-        console.log('[INVENTORY_DEBUG] Preserved local HERO.loot because save snapshot had no loot');
       }
       // Preserve HERO.spells if snapshot has none
       if (incomingSpells.length === 0 && currentSpells.length > 0) {
         out.spells = currentSpells;
-        console.log('[INVENTORY_DEBUG] Preserved local HERO.spells because save snapshot had no spells');
       }
       return out;
     } catch {

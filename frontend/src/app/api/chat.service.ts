@@ -81,9 +81,7 @@ export class ChatService {
 
   completeSessionZero(): Observable<{ success?: boolean }>{
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    console.log('[Session State] Calling completeSessionZero API for session:', sessionId);
     return this.http.post<{ success?: boolean }>(`${this.apiUrl}/session0/complete`, { sessionId }).pipe(
-      tap(response => console.log('[Session State] completeSessionZero API response:', response)),
       catchError((error) => {
         console.error('[Session State] completeSessionZero API failed:', error);
         return this.handleError(error);

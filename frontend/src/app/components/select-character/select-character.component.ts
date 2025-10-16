@@ -40,7 +40,6 @@ export class SelectCharacterComponent implements OnInit {
     }
     this.route.queryParamMap.subscribe(params => {
       this.adventureSlug = (params.get('adventure') || '').trim() || null;
-      console.log('[SelectCharacter] adventureSlug:', this.adventureSlug);
       try { if (this.adventureSlug) this.session.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, this.adventureSlug); } catch {}
       this.load(sessionId);
       this.loadPremades();
@@ -52,7 +51,6 @@ export class SelectCharacterComponent implements OnInit {
     // Load across all sessions so legacy characters are visible
     this.chat.listAllCharacters().subscribe({
       next: res => {
-        console.log('[SelectCharacter] player-made characters:', res?.items?.length || 0, res?.items);
         const sorted = (res?.items || []).slice().sort((a, b) => (new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
         this.items.set(sorted);
         this.loading.set(false);
@@ -66,12 +64,10 @@ export class SelectCharacterComponent implements OnInit {
     const slug = this.adventureSlug;
     if (!slug) return;
     const path = encodeURI(`assets/adventures/${slug}/characters/index.json`);
-    console.log('[SelectCharacter] fetching premades from', path);
     fetch(path)
       .then(r => r.ok ? r.json() : Promise.reject())
       .then((data: any) => {
         const list = Array.isArray((data as any)?.premades) ? (data as any).premades : [];
-        console.log('[SelectCharacter] premades loaded:', list.length, list);
         this.premades.set(list);
       })
       .catch((e) => { console.warn('[SelectCharacter] premades failed to load', e); this.premades.set([]); });
@@ -83,12 +79,10 @@ export class SelectCharacterComponent implements OnInit {
     const file = (p?.file || '').trim();
     if (!file) return;
     const path = encodeURI(`assets/adventures/${slug}/characters/${file}`);
-    console.log('[SelectCharacter] fetch premade card', path);
     this.selectedId.set(`premade:${slug}:${p.id || file}`);
     fetch(path)
       .then(r => r.ok ? r.json() : Promise.reject())
       .then((card: any) => {
-        console.log('[SelectCharacter] premade card loaded:', (card as any)?.name || '(no name)');
         this.preview.set(this.buildPreview(card as any));
         // Temporarily stash full card for keepCharacter
         try { (window as any).__premadeCard = card; } catch {}
@@ -98,12 +92,10 @@ export class SelectCharacterComponent implements OnInit {
 
   onSelect(meta: CharacterMeta): void {
     this.selectedId.set(meta.id);
-    console.log('[SelectCharacter] select player-made', meta);
     this.chat.readCharacter(meta.id).subscribe({
       next: res => {
         try {
           const parsed = JSON.parse(res.playerCard || '{}');
-          console.log('[SelectCharacter] player-made card loaded:', parsed?.name || '(no name)');
           this.preview.set(this.buildPreview(parsed));
         } catch {
           this.preview.set(null);
@@ -158,7 +150,6 @@ export class SelectCharacterComponent implements OnInit {
           const playerCardId = parseInt(id, 10);
           if (!isNaN(playerCardId)) {
             this.chat.setActiveCharacter(playerCardId).subscribe({
-              next: () => console.log('[SelectCharacter] Set active character:', playerCardId),
               error: (err) => console.warn('[SelectCharacter] Failed to set active character:', err)
             });
           }

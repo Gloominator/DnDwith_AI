@@ -1103,7 +1103,6 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
           this.playerCardStateService.addItemToInventory(result.item);
         } else {
           try {
-            console.log('[INVENTORY_DEBUG] MANUAL EDIT DETECTED - Setting immediate save hint');
             (this.playerCardStateService as any)._immediateSaveHint = 'manual';
           } catch {}
           this.playerCardStateService.updateItemInInventory(result.item);

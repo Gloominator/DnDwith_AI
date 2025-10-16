@@ -119,10 +119,6 @@ export class PlayerCardStateService {
    */
   reconcileWithServerSnapshot(serverJson: string | null | undefined): void {
     try {
-      console.log('[INVENTORY_DEBUG] RECONCILE STARTED', {
-        serverJsonLength: serverJson?.length || 0,
-        hasActiveSaveId: !!this.saves.activeSaveId()
-      });
 
       const serverCard = (serverJson && typeof serverJson === 'string' && serverJson.trim()) ? JSON.parse(serverJson) : null;
       const sessionRaw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
@@ -156,17 +152,6 @@ export class PlayerCardStateService {
         }
       } catch {}
 
-      console.log('[INVENTORY_DEBUG] RECONCILE TIMESTAMPS', {
-        serverTs,
-        localTs,
-        sessionTs,
-        localLsTs,
-        preferLocal,
-        serverLootCount: Array.isArray((serverCard as any)?.loot) ? (serverCard as any).loot.length : 0,
-        localLootCount: Array.isArray((sessionCard as any)?.loot) ? (sessionCard as any).loot.length : (Array.isArray((localCardLS as any)?.loot) ? (localCardLS as any).loot.length : 0),
-        serverSpellsCount: Array.isArray((serverCard as any)?.spells) ? (serverCard as any).spells.length : 0,
-        localSpellsCount: Array.isArray((sessionCard as any)?.spells) ? (sessionCard as any).spells.length : (Array.isArray((localCardLS as any)?.spells) ? (localCardLS as any).spells.length : 0)
-      });
       try {
         const summarizeEffects = (host: any): Array<{ id?: string; type?: string }> => {
           try {
@@ -453,16 +438,6 @@ export class PlayerCardStateService {
       ? updatedCard
       : ({ ...(updatedCard as any), lastLocalEditAt: Date.now() } as PlayerCard);
 
-    console.log('[INVENTORY_DEBUG] updatePlayerCard CALLED', {
-      isHydrating: this.isHydrating,
-      immediateSaveHint: this._immediateSaveHint,
-      hasActiveSaveId: !!this.saves.activeSaveId(),
-      isAuthenticated: this.auth.isAuthenticated(),
-      prevTimestamp: (prevState as any)?.lastLocalEditAt,
-      newTimestamp: (cardWithEditStamp as any)?.lastLocalEditAt,
-      lootCount: Array.isArray((cardWithEditStamp as any)?.loot) ? (cardWithEditStamp as any).loot.length : 0,
-      spellsCount: Array.isArray((cardWithEditStamp as any)?.spells) ? (cardWithEditStamp as any).spells.length : 0
-    });
     try {
       const lootTags = Array.isArray((cardWithEditStamp as any)?.loot)
         ? (cardWithEditStamp as any).loot.map((it: any, idx: number) => ({
@@ -516,20 +491,8 @@ export class PlayerCardStateService {
         const newTs = Number((normalized as any)?.lastLocalEditAt || 0) || 0;
         const increased = newTs > prevTs;
 
-        console.log('[INVENTORY_DEBUG] IMMEDIATE SAVE CHECK', {
-          activeSaveId,
-          isNumeric,
-          prevTs,
-          newTs,
-          increased,
-          immediateSaveHint: this._immediateSaveHint,
-          lootCount: Array.isArray((normalized as any)?.loot) ? (normalized as any).loot.length : 0,
-          spellsCount: Array.isArray((normalized as any)?.spells) ? (normalized as any).spells.length : 0
-        });
         if (!isNumeric) {
-          try { console.log('[ImmediateSave] Skipped: no numeric ACTIVE_SAVE_ID yet', { activeSaveId, hint: this._immediateSaveHint }); } catch {}
         } else if (!increased) {
-          try { console.log('[ImmediateSave] Skipped: lastLocalEditAt not increased', { prevTs, newTs, hint: this._immediateSaveHint }); } catch {}
         } else {
           const sanitized = this.sanitizePlayerCardForBackend(normalized);
           const payload = {
@@ -540,19 +503,12 @@ export class PlayerCardStateService {
           } as any;
           try {
             const lootSig = Array.isArray((normalized as any)?.loot) ? (normalized as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsLen: Array.isArray(it?.properties?.effects) ? it.properties.effects.length : 0 })).slice(0, 8) : [];
-            console.log('[ImmediateSave] Firing immediate save after', this._immediateSaveHint, { id: payload.id, pcLen: payload.playerCardJson.length, lootSig, prevTs, newTs });
           } catch {}
           this.saves.createOrUpdate(payload).subscribe({
             next: () => {
               try {
-                console.log('[INVENTORY_DEBUG] IMMEDIATE SAVE SUCCESS', {
-                  saveId: payload.id,
-                  lootCount: Array.isArray((normalized as any)?.loot) ? (normalized as any).loot.length : 0,
-                  spellsCount: Array.isArray((normalized as any)?.spells) ? (normalized as any).spells.length : 0
-                });
                 // Ensure session snapshot matches what we just persisted
                 this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalized));
-                console.log('[INVENTORY_DEBUG] Session HERO updated after immediate save (len=', JSON.stringify(normalized).length, ')');
               } catch {}
             },
             error: (e: any) => {
@@ -569,13 +525,11 @@ export class PlayerCardStateService {
         // Reset hint regardless
         this._immediateSaveHint = 'none';
       } else {
-        try { console.log('[INVENTORY_DEBUG] Immediate save skipped (hydrating or not authenticated or no hint)'); } catch {}
       }
     } catch { try { console.warn('[INVENTORY_DEBUG] Exception while attempting immediate save'); } catch {} }
   // Debounced persist to backend save so state survives restarts — only for manual/AI edits
   try {
     if (this._immediateSaveHint === 'manual' || this._immediateSaveHint === 'ai') {
-      console.log('[INVENTORY_DEBUG] Scheduling debounced autosave after manual/AI edit');
       this.scheduleAutosave(normalized);
     } else {
       console.log('[Autosave] skip: no manual/AI hint');

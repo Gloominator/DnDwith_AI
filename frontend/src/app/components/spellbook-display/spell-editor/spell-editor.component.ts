@@ -60,13 +60,6 @@ export class SpellEditorComponent implements OnInit {
       const gb = (withTags as any)?.grantedBy;
       const patched = (gb && gb.isDerived) ? ({ ...withTags, grantedBy: { ...gb, userEdited: true } } as any) : withTags;
       try {
-        console.log('[SpellEditor][Save] Persist spell', {
-          id: withTags?.id_suggestion,
-          name: withTags?.name,
-          wasDerived: !!(gb && gb.isDerived),
-          keepKey: gb?.key || null,
-          userEdited: true
-        });
       } catch {}
       const updatedSpells = currentCard.spells.map(spell =>
         spell.id_suggestion === withTags.id_suggestion ? patched : spell

@@ -22,7 +22,7 @@ if (!environment.production) {
 
   // App-specific tagged logs to suppress (e.g., [Hydrate], [Derived], etc.)
   const suppressedTagPatterns = [
-    /^\[(Hydrate|Derived(?:\/DB)?|Saves|Restore|AutoSave|InventoryDisplay|ItemEditor|EffectEditor|Tags|Init|Reconcile|Store|Autosave|PCSS|SkillsDisplay|Auth|Boot|ECOMMERCE)\]/i,
+    /^\[(Hydrate|Derived(?:\/DB)?|Saves|Restore|AutoSave|InventoryDisplay|ItemEditor|EffectEditor|Tags|Init|Reconcile|Store|Autosave|PCSS|SkillsDisplay|Auth|Boot|ECOMMERCE|INVENTORY_DEBUG|SelectCharacter|Session State|SpellEditor|ImmediateSave)\]/i,
     /^\[Derived]\[DBG]/i
   ];
 
