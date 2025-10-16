@@ -588,7 +588,7 @@ export class EffectEditorComponent implements OnInit, OnChanges {
         template += ` and ${otherEffects.map(e => `{{${e.id}}}`).join(' and ')}`;
       }
 
-      template += '.';
+      
       return template;
     }
   }

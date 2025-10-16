@@ -1429,7 +1429,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   setDiceRollResult(rollEvent: {[key: string]: string}): void {
-    const newRollMarker = `${rollEvent.description}.`;
+    try { console.log('[Chat][setDiceRollResult] Input description:', rollEvent.description); } catch {}
+    const newRollMarker = `${rollEvent.description}`;
+    try { console.log('[Chat][setDiceRollResult] No period appended. Marker:', newRollMarker); } catch {}
 
     this.userInput = this.userInput.trim()
       ? `${this.userInput.trim()} ${newRollMarker}`

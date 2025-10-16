@@ -1060,7 +1060,7 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     };
 
     if (itemType === 'WEAPON') {
-      newItem.template = '{{name}} {{attack_stat}} ({{proficiency}}) deals {{damage_1}}.';
+      newItem.template = '{{name}} {{attack_stat}} ({{proficiency}}) deals {{damage_1}}';
       newItem.properties.effects = [
         {
           id: 'attack_stat',

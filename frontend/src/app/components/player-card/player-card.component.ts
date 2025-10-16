@@ -235,7 +235,7 @@ export class PlayerCardComponent implements OnInit {
     if (!type) return;
     const current = this.playerCardStateService.playerCard$();
     if (!current) return;
-    const manual = { ...(current as any).defensesManual } || {};
+    const manual = { ...(((current as any).defensesManual) || {}) } as any;
     manual[type] = kind as any;
     this.playerCardStateService.updatePlayerCard({ ...(current as any), defensesManual: manual } as any);
     this.newDefenseType = undefined as any;
@@ -246,7 +246,7 @@ export class PlayerCardComponent implements OnInit {
     const t = (type || '').toLowerCase();
     const current = this.playerCardStateService.playerCard$();
     if (!current) return;
-    const manual = { ...(current as any).defensesManual } || {};
+    const manual = { ...(((current as any).defensesManual) || {}) } as any;
     delete manual[t];
     this.playerCardStateService.updatePlayerCard({ ...(current as any), defensesManual: manual } as any);
   }
@@ -255,7 +255,7 @@ export class PlayerCardComponent implements OnInit {
     const t = (type || '').toLowerCase();
     const current = this.playerCardStateService.playerCard$();
     if (!current) return;
-    const manual = { ...(current as any).defensesManual } || {};
+    const manual = { ...(((current as any).defensesManual) || {}) } as any;
     manual[t] = next as any;
     this.playerCardStateService.updatePlayerCard({ ...(current as any), defensesManual: manual } as any);
   }
@@ -1351,6 +1351,7 @@ export class PlayerCardComponent implements OnInit {
   }
 
   handleSpellCast($event: RollEvent): void {
+    try { console.log('[PlayerCard][handleSpellCast]', { type: $event.type, description: $event.description, endsWithPeriod: $event.description.endsWith('.') }); } catch {}
     this.emitRollResults.emit({
       type: $event.type,
       description: $event.description
@@ -1358,6 +1359,7 @@ export class PlayerCardComponent implements OnInit {
   }
 
   handleSkillCheck($event: RollEvent): void {
+    try { console.log('[PlayerCard][handleSkillCheck]', { type: $event.type, description: $event.description, endsWithPeriod: $event.description.endsWith('.') }); } catch {}
     this.emitRollResults.emit({
       type: $event.type,
       description: $event.description

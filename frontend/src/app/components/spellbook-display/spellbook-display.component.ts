@@ -509,8 +509,10 @@ export class SpellbookDisplayComponent implements OnInit {
 
       // Render final message using the template with computed values
       let description = this.templateRenderer.renderSpellTemplateForChat(spell, chatValues);
+      try { console.log('[Spell][AfterRender]', { spell: spell.name, description, endsWithPeriod: description.endsWith('.') }); } catch {}
       // Normalize sign sequences like "+-1" -> "-1"
       description = this.normalizeSignSequences(description);
+      try { console.log('[Spell][AfterNormalize]', { spell: spell.name, description, endsWithPeriod: description.endsWith('.') }); } catch {}
       // Prefix adv/disadv only for attack-roll spells
       if (spell.castType === 'attack_roll') {
         if (rollMode === RollStateEnum.ADVANTAGE) {
@@ -580,7 +582,9 @@ export class SpellbookDisplayComponent implements OnInit {
           additions.push(`${x.label}: ${joined}${typeText}`);
         }
         if (additions.length > 0) {
+          const originalDescription = description;
           description += (description?.trim().endsWith('.') ? '' : '') + ` + ` + additions.join(', ');
+          try { console.log('[Spell][AfterExtras]', { spell: spell.name, original: originalDescription, additions, final: description, endsWithPeriod: description.endsWith('.') }); } catch {}
         }
       }
 
@@ -595,9 +599,11 @@ export class SpellbookDisplayComponent implements OnInit {
       this.actionResults[spell.id_suggestion] = description;
     }
 
+    const desc = String(this.actionResults[spell.id_suggestion] || '');
+    try { console.log('[Spell][BeforeEmit]', { type: `SPELL_CAST_${spell.id_suggestion}`, description: desc, endsWithPeriod: desc.endsWith('.') }); } catch {}
     this.spellCasted.emit({
       type: `SPELL_CAST_${spell.id_suggestion}`,
-      description: this.actionResults[spell.id_suggestion] as string
+      description: desc
     });
   }
 

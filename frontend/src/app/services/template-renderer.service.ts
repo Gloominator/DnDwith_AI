@@ -120,7 +120,9 @@ export class TemplateRendererService {
       const output = definition?.outputTemplate ? definition.outputTemplate(effect.properties) : '';
       return output || '';
     });
-    return text.replace(/<[^>]*>/g, '');
+    const finalText = text.replace(/<[^>]*>/g, '');
+    try { console.log('[TemplateRenderer][renderTemplateForChat]', { originalTemplate: template, processedTemplate, text, finalText, endsWithPeriod: finalText.endsWith('.') }); } catch {}
+    return finalText;
   }
 
   // Spell chat rendering: replace placeholders with provided roll results
