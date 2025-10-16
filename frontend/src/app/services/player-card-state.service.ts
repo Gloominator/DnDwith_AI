@@ -525,11 +525,12 @@ export class PlayerCardStateService {
         } else if (!increased) {
           try { console.log('[ImmediateSave] Skipped: lastLocalEditAt not increased', { prevTs, newTs, hint: this._immediateSaveHint }); } catch {}
         } else {
+          const sanitized = this.sanitizePlayerCardForBackend(normalized);
           const payload = {
             id: activeSaveId,
-            name: (normalized as any)?.name || 'Unnamed Character',
+            name: (sanitized as any)?.name || 'Unnamed Character',
             lastPlayed: Date.now(),
-            playerCardJson: JSON.stringify(normalized)
+            playerCardJson: JSON.stringify(sanitized)
           } as any;
           try {
             const lootSig = Array.isArray((normalized as any)?.loot) ? (normalized as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsLen: Array.isArray(it?.properties?.effects) ? it.properties.effects.length : 0 })).slice(0, 8) : [];
@@ -1152,7 +1153,7 @@ export class PlayerCardStateService {
           id: activeSaveId || (typeof crypto !== 'undefined' && (crypto as any).randomUUID ? (crypto as any).randomUUID() : ('id-' + Math.random().toString(36).slice(2) + Date.now().toString(36))),
           name: (card as any)?.name || 'Unnamed Character',
           lastPlayed: Date.now(),
-          playerCardJson: JSON.stringify(card)
+          playerCardJson: JSON.stringify(this.sanitizePlayerCardForBackend(card))
         } as any;
         if (!activeSaveId) {
           this.saves.setActiveSaveId(payload.id);
@@ -1172,6 +1173,36 @@ export class PlayerCardStateService {
         });
       } catch {}
     }, 750);
+  }
+
+  /** Remove editor-only fields (like effect.description) before sending snapshots to backend. */
+  private sanitizePlayerCardForBackend(card: PlayerCard): PlayerCard {
+    const sanitizeEffect = (eff: any) => {
+      if (!eff || typeof eff !== 'object') return eff;
+      const { description, ...rest } = eff as any;
+      return { ...rest };
+    };
+    const sanitizeItem = (it: any) => {
+      if (!it || typeof it !== 'object') return it;
+      const props = (it as any).properties;
+      if (props && typeof props === 'object' && Array.isArray((props as any).effects)) {
+        const nextEffects = (props as any).effects.map(sanitizeEffect);
+        const nextProps = { ...props, effects: nextEffects } as any;
+        return { ...it, properties: nextProps } as any;
+      }
+      return it;
+    };
+    const sanitizeSpell = (sp: any) => {
+      if (!sp || typeof sp !== 'object') return sp;
+      if (Array.isArray((sp as any).effects)) {
+        const nextEffects = (sp as any).effects.map(sanitizeEffect);
+        return { ...sp, effects: nextEffects } as any;
+      }
+      return sp;
+    };
+    const nextLoot = Array.isArray((card as any)?.loot) ? (card as any).loot.map(sanitizeItem) : [];
+    const nextSpells = Array.isArray((card as any)?.spells) ? (card as any).spells.map(sanitizeSpell) : [];
+    return { ...(card as any), loot: nextLoot, spells: nextSpells } as PlayerCard;
   }
 
   // Equip/Unequip helpers

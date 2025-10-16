@@ -454,7 +454,10 @@ public class SavesController {
                         try { e.type = it.getType(); } catch (Exception ignore) {}
                         try { e.description = it.getDescription(); } catch (Exception ignore) {}
                         try { e.template = it.getTemplate(); } catch (Exception ignore) {}
-                        try { e.properties = it.getProperties(); } catch (Exception ignore) {}
+                        try {
+                            // Sanitize properties for snapshot (remove editor-only effect descriptions)
+                            e.properties = sanitizeItemPropertiesForSnapshot(it.getProperties());
+                        } catch (Exception ignore) {}
                         try { e.quantity = slot.getQuantity() != null ? slot.getQuantity() : 1; } catch (Exception ignore) {}
                         try { e.equipped = slot.getIsEquipped() != null ? slot.getIsEquipped() : Boolean.TRUE; } catch (Exception ignore) {}
                         lootOut.add(e);
@@ -480,6 +483,35 @@ public class SavesController {
             log.warn("[SaveData] serializePlayerCardSnapshot failed", e);
             return null;
         }
+    }
+
+    /**
+     * Create a sanitized copy of the item's properties for snapshot serialization.
+     * Removes editor-only fields (like effect.description) so they don't persist into saves.
+     */
+    private java.util.Map<String, Object> sanitizeItemPropertiesForSnapshot(java.util.Map<String, Object> original) {
+        if (original == null) return null;
+        java.util.Map<String, Object> copy = new java.util.LinkedHashMap<>(original);
+        try {
+            Object effects = copy.get("effects");
+            if (effects instanceof java.util.List<?>) {
+                java.util.List<?> list = (java.util.List<?>) effects;
+                java.util.List<Object> sanitized = new java.util.ArrayList<>(list.size());
+                for (Object o : list) {
+                    if (o instanceof java.util.Map<?, ?>) {
+                        @SuppressWarnings("unchecked")
+                        java.util.Map<String, Object> eff = new java.util.LinkedHashMap<>((java.util.Map<String, Object>) o);
+                        // Remove editor-facing description from effect
+                        eff.remove("description");
+                        sanitized.add(eff);
+                    } else {
+                        sanitized.add(o);
+                    }
+                }
+                copy.put("effects", sanitized);
+            }
+        } catch (Exception ignore) {}
+        return copy;
     }
 
     // Minimal snapshot DTO to avoid cyclic references (no user/campaign fields)

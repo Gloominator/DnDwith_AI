@@ -72,6 +72,8 @@ export class SpellEditorComponent implements OnInit {
         spell.id_suggestion === withTags.id_suggestion ? patched : spell
       );
       const updatedPlayerCard = { ...currentCard, spells: updatedSpells };
+      // Hint immediate backend save like item editor does
+      try { (this.playerCardStateService as any)._immediateSaveHint = 'manual'; } catch {}
       this.playerCardStateService.updatePlayerCard(updatedPlayerCard);
     }
 
