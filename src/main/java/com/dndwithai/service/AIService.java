@@ -509,11 +509,11 @@ public class AIService {
         prompt.append("EDIT REQUEST:\n");
         prompt.append("- 'editRequest' must be a short natural-language instruction list to the Editor.\n");
         prompt.append("- Use concise sentences. E.g: 'Add a dagger and leather armor. Set HP to 9.'\n");
-        prompt.append("- If your request is unusual, add details in edit request — the editor doesn't have your context.\n");
-        prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
+        prompt.append("- If you request to add a standard D&D item/spell, just mention its name, the editor will find it in the database. If the entity is not standard, explain what we are adding.\n");
         prompt.append("- If you described any mechanical change (hp/exp/currency updates, skill/ability proficiency changes, inventory or spellbook changes, charges used), you MUST include an 'editRequest' that exactly lists those changes.\n");
-        prompt.append("- DO NOT include JSON, braces {}, brackets [], or quoted object literals inside 'editRequest'. Use plain sentences only.\n");
-        prompt.append("- Avoid using quotes. If you must mention a name/title, write it without quotes.\n\n");
+        prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
+        prompt.append("- DO NOT include JSON, braces {}, brackets [], or quoted object literals inside 'editRequest'. Do not add any details if the entity is standard.\n");
+     
 
         prompt.append("GUIDANCE:\n");
         prompt.append("- Look at the quiz results, adventure synopsis and player preferences.\n");
