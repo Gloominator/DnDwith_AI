@@ -121,7 +121,6 @@ export class TemplateRendererService {
       return output || '';
     });
     const finalText = text.replace(/<[^>]*>/g, '');
-    try { console.log('[TemplateRenderer][renderTemplateForChat]', { originalTemplate: template, processedTemplate, text, finalText, endsWithPeriod: finalText.endsWith('.') }); } catch {}
     return finalText;
   }
 
