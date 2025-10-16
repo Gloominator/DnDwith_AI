@@ -70,19 +70,25 @@ export class PlayerCardStateService {
       }
     }
 
-    // Passive spells marked equipped for defenses (gate by TOGGLEABLE isActive)
+    // Spells can contribute defenses when:
+    // - Passive and equipped, OR
+    // - Toggleable and currently active (isActive !== false) and equipped
     const spells = Array.isArray(card.spells) ? card.spells : [];
     for (const sp of spells as any[]) {
       const isPassive = !!sp?.isPassive;
-      const equipped = sp?.defensesEquipped !== false; // default true for passive
-      // If TOGGLEABLE exists and isActive === false, skip
-      try {
-        const effs = Array.isArray(sp?.effects) ? sp.effects : [];
-        const hasToggle = effs.some((e: any) => String(e?.type) === 'TOGGLEABLE');
-        if (hasToggle && sp?.isActive === false) continue;
-      } catch {}
-      if (!isPassive || !equipped) continue;
-      const effects = Array.isArray(sp?.effects) ? sp.effects : [];
+      const equipped = sp?.defensesEquipped !== false; // default true
+      const effsAll = Array.isArray(sp?.effects) ? sp.effects : [];
+      const hasToggle = (() => {
+        try { return Array.isArray(effsAll) && effsAll.some((e: any) => String(e?.type) === 'TOGGLEABLE'); } catch { return false; }
+      })();
+      // Gate by toggle state when toggle present
+      if (hasToggle && sp?.isActive === false) {
+        continue; // inactive -> contributes nothing
+      }
+      // Eligibility: passive or toggleable-active; must be equipped
+      const eligible = equipped && (isPassive || hasToggle);
+      if (!eligible) continue;
+      const effects = Array.isArray(effsAll) ? effsAll : [];
       for (const e of effects) {
         if (!e || typeof e !== 'object') continue;
         if (String(e.type) !== 'DEFENSE') continue;

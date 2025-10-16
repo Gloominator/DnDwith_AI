@@ -97,3 +97,6 @@ req.http
 
 # Claude Code documentation (project-specific)
 CLAUDE.md
+logs.txt
+frontendlogs.txt.txt
+backendlogs.txt
