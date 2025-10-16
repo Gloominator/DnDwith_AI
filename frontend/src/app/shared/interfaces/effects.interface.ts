@@ -79,6 +79,8 @@ export type EffectType =
   | 'CHARGES'
   // New: generic bonus to checks/attacks
   | 'CHECK_BONUS'
+  // New: menu-toggleable advantage/disadvantage provider for attacks
+  | 'ADVANTAGE_TOGGLE'
   // New: grant child effect to matching items/spells
   | 'ADD_CHILD_EFFECT'
   // New: grant child entity (spell/item)

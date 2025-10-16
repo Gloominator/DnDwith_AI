@@ -115,7 +115,13 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       })
       .map((e: any) => ({ id: e.id, label: String(e?.name || 'Bonus'), checked: true }));
 
-    const toggles = [...baseToggles, ...special, ...savage, ...checkBonus];
+    // Include ADVANTAGE_TOGGLE as menu toggle if exposed
+    const advantageToggles: RollExtraToggle[] = effects
+      .filter((e: any) => e?.type === 'ADVANTAGE_TOGGLE' && !!e?.properties?.menuToggleEnabled)
+      .map((e: any) => ({ id: e.id, label: String(e?.properties?.menuToggleLabel || e?.name || 'Advantage'), checked: !!e?.properties?.menuToggleChecked }))
+      .filter(t => !!t.label);
+
+    const toggles = [...baseToggles, ...special, ...savage, ...checkBonus, ...advantageToggles];
     // Deduplicate by id (in case labels were manually set previously)
     const dedupMap = new Map<string, RollExtraToggle>();
     toggles.forEach(t => { if (t.label) dedupMap.set(t.id, t); });
@@ -267,6 +273,15 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     }
 
     const effects = item.properties.effects;
+
+    // If an ADVANTAGE_TOGGLE is present and checked, force roll mode accordingly
+    try {
+      const advToggles = (effects || []).filter((e: any) => e?.type === 'ADVANTAGE_TOGGLE' && !!e?.properties?.menuToggleChecked);
+      const adv = advToggles.find((e: any) => String(e?.properties?.advantageType || 'advantage') === 'advantage');
+      const dis = advToggles.find((e: any) => String(e?.properties?.advantageType || 'advantage') === 'disadvantage');
+      if (adv) mode = RollStateEnum.ADVANTAGE;
+      else if (dis) mode = RollStateEnum.DISADVANTAGE;
+    } catch {}
 
 		// Collect placeholders present in the item's template (this defines desired output structure)
 		const template = item.template || '';

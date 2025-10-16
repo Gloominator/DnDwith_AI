@@ -87,7 +87,13 @@ export class SpellbookDisplayComponent implements OnInit {
         return list.includes('attack');
       })
       .map(e => ({ id: e.id, label: String(e?.name || 'Bonus'), checked: true }));
-    const toggles = [...baseToggles, ...special, ...savage, ...checkBonus];
+    // Include ADVANTAGE_TOGGLE effects present on this spell (if exposed)
+    const advantageToggles: RollExtraToggle[] = (spell.effects || [])
+      .filter(e => e?.type === 'ADVANTAGE_TOGGLE' && !!e?.properties?.menuToggleEnabled)
+      .map(e => ({ id: e.id, label: String(e?.properties?.menuToggleLabel || e?.name || 'Advantage'), checked: !!e?.properties?.menuToggleChecked }))
+      .filter(t => !!t.label);
+
+    const toggles = [...baseToggles, ...special, ...savage, ...checkBonus, ...advantageToggles];
     const dedupMap = new Map<string, RollExtraToggle>();
     toggles.forEach(t => { if (t.label) dedupMap.set(t.id, t); });
     return Array.from(dedupMap.values()).sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
@@ -239,6 +245,15 @@ export class SpellbookDisplayComponent implements OnInit {
       .map(e => Number((e as any)?.properties?.critThreshold))
       .filter(v => Number.isFinite(v) && v >= 2 && v <= 19);
     const critThreshold = improvedCritThresholds.length > 0 ? Math.min(...improvedCritThresholds) : 20;
+
+    // If ADVANTAGE_TOGGLE present and checked, force rollMode
+    try {
+      const advToggles = (spell.effects || []).filter(e => e?.type === 'ADVANTAGE_TOGGLE' && !!e?.properties?.menuToggleChecked);
+      const adv = advToggles.find(e => String(e?.properties?.advantageType || 'advantage') === 'advantage');
+      const dis = advToggles.find(e => String(e?.properties?.advantageType || 'advantage') === 'disadvantage');
+      if (adv) rollMode = RollStateEnum.ADVANTAGE;
+      else if (dis) rollMode = RollStateEnum.DISADVANTAGE;
+    } catch {}
 
     // Build mapping from effect id -> chat value (numbers or text).
     const chatValues: { [effectId: string]: string } = {};
