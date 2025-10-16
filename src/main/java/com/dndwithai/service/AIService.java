@@ -471,17 +471,16 @@ public class AIService {
         prompt.append("CRITICAL: OUTPUT FORMAT:\n");
         prompt.append("- !!!Return a JSON object with fields: 'message' (string) and 'editRequest' (string)!!!\n");
         prompt.append("- message: ≤ 180 words; no meta/policy.\n\n");
-
+          
         prompt.append("EDIT REQUEST:\n");
         prompt.append("- 'editRequest' must be a short natural-language instruction list to the Editor.\n");
         prompt.append("- Use concise sentences. E.g: 'Add a dagger and leather armor. Set HP to 9.'\n");
-        prompt.append("- If your request is unusual, add details in edit request - the editor doesn't have the context that you have\n");
-        prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
+        prompt.append("- CRITICAL: If you request to add a standard D&D item/spell/passive etc, just mention its name, AND NOTHING ELSE.\n");
+        prompt.append("- Only explain what to add in detail if the entity is homebrewed/custom.\n");
         prompt.append("- If you described any mechanical change (hp/exp/currency updates, skill/ability proficiency changes, inventory or spellbook changes, charges used), you MUST include an 'editRequest' that exactly lists those changes.\n");
-        prompt.append("- DO NOT include JSON, braces {}, brackets [], or quoted object literals inside 'editRequest'. Use plain sentences only.\n");
-        prompt.append("- Avoid using quotes. If you must mention a name/title, write it without quotes.\n");
-        
-
+        prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
+        prompt.append("- DO NOT include JSON, braces {}, brackets [], or quoted object literals inside 'editRequest'. Do not add any details if the entity is standard.\n");
+     
         
 
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
@@ -582,8 +581,8 @@ NEW CAMPAIGN / CHARACTER CREATION:
         prompt.append("You are a character sheet editor. You also act as a sane arbiter for the player sheet changes.\n");
         prompt.append("Your task is to apply the EDIT REQUEST to the current playerCard.\n");
         prompt.append("Carefully read JSON schema and current player card, look at recent chat history and see if we applied the recent changes in chat. \n");
-        prompt.append("Apply the EDIT REQUEST and/or unapplied changes or if no valid changes, return {\"playerCard\": null}.\n");
-        prompt.append("EDIT REQUEST is sent by a high temp AI. It hallucinates a lot. A lot of the time it will be a duplicate of the recent changes. Don't add them again.\n");
+        prompt.append("Apply the EDIT REQUEST or if no valid changes, return {\"playerCard\": null}.\n");
+        prompt.append("- CRITICAL: 'If database item found' id is present for an entity, you MUST use it, don't reinvent the wheel and add full properties\n");
         prompt.append("Respond with JSON only — no prose, no markdown, no code fences.\n");
         prompt.append("\nCRITICAL: INVENTORY AND SPELLBOOK CHANGES MUST USE DELTAS\n");
         prompt.append("- Unless adding a new object, Do NOT return full arrays for playerCard.loot or playerCard.spells.\n");
@@ -599,9 +598,7 @@ NEW CAMPAIGN / CHARACTER CREATION:
         prompt.append("2. IF DB hints are present: Use MINIMAL reference format ONLY. DO NOT generate full item/spell properties.\n");
         prompt.append("3. IF NO DB hints: THEN proceed with manual generation using effect system.\n\n");
         prompt.append("*** WHEN DB HINTS ARE PRESENT - MANDATORY RULES ***\n");
-        prompt.append("- CRITICAL: If item_db_suggestion, item_db_id, spell_db_suggestion, or spell_db_id is present in lootUpsert/spellsUpsert, you MUST use MINIMAL references.\n");
-        prompt.append("- FORBIDDEN: DO NOT include properties, effects, template, description, or type fields unless they are explicit overrides.\n");
-        prompt.append("- FORBIDDEN: DO NOT generate full item definitions with the effect system when DB hints are available.\n");
+        prompt.append("- CRITICAL: 'If database item found' id is present for an entity, you MUST use it, don't reinvent the wheel and add full properties\n");
         prompt.append("- MINIMAL FORMAT: { item_db_suggestion: \"suggestion_name\" } + ONLY override fields you want to change.\n");
         prompt.append("- item_id_suggestion/id_suggestion: These will be auto-generated from the DB item. Only include if you want to override.\n");
         prompt.append("- You may reference a DB item inside lootUpsert by including either 'item_db_id' (number) or 'item_db_suggestion' (string).\n");
