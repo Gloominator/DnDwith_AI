@@ -84,7 +84,9 @@ export type EffectType =
   // New: grant child effect to matching items/spells
   | 'ADD_CHILD_EFFECT'
   // New: grant child entity (spell/item)
-  | 'ADD_CHILD_ENTITY';
+  | 'ADD_CHILD_ENTITY'
+  // New: Jack of All Trades (half PB to non-proficient skills)
+  | 'JACK_OF_ALL_TRADES';
 
 export interface ItemWithEffects {
   id_suggestion: string;

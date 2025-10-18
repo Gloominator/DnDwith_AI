@@ -72,7 +72,9 @@ export class SkillsDisplayComponent {
       const isProficient = typeof raw === 'boolean' ? raw : (raw?.proficient ?? false);
       const isDouble = typeof raw === 'boolean' ? false : (raw?.doubleprof ?? false);
 
-      const totalBonus = abilityMod + (isProficient ? (isDouble ? (profBonus * 2) : profBonus) : 0);
+      const proficiencyComponent = isProficient ? (isDouble ? (profBonus * 2) : profBonus) : 0;
+      // Do NOT include Jack of All Trades here; handled at roll-time to avoid timing/double-counting issues
+      const totalBonus = abilityMod + proficiencyComponent;
 
       return {
         key: key,
@@ -177,6 +179,15 @@ export class SkillsDisplayComponent {
 
   rollSkillCheck(skill: Skill, rollState: RollState = 'NORMAL'): void {
     if (!skill) return;
+    try {
+      console.log('[SkillsDisplay][JOAT] roll start', {
+        skillKey: skill.key,
+        isProficient: skill.proficient,
+        profBonus: this.proficiencyBonus(),
+        abilityModifiers: this.abilityModifiers(),
+        lastEnabledToggleIds: this._lastEnabledToggleIdsForSkills
+      });
+    } catch {}
     const halflingLuckyStacks = this.getPassiveHalflingLuckyStacks();
 
     let usedAnnotation = '';
@@ -207,7 +218,22 @@ export class SkillsDisplayComponent {
       const rollsString = `${prefix}: [${rollsDisplay.join(', ')}] -> Used ${d20Roll}${usedAnnotation}`;
 
       // Apply CHECK_BONUS from anywhere for skills; pass current skill key for filtering
-      const { totalBonus, parts } = this.computeGlobalCheckBonus('skill', { skillKey: skill.key });
+      const { totalBonus, parts } = this.computeGlobalCheckBonus('skill', { skillKey: skill.key, skill });
+
+      try {
+        const joatActive = this.hasJackOfAllTrades();
+        const profBonus = this.proficiencyBonus();
+        const joatCandidate = (!skill.proficient && joatActive && profBonus > 0) ? Math.floor(profBonus / 2) : 0;
+        console.log('[SkillsDisplay][JOAT] ADV/DIS pre-total', {
+          skillKey: skill.key,
+          d20Roll,
+          baseModifier: skill.modifier,
+          checkBonusTotal: totalBonus,
+          parts,
+          joatActive,
+          joatCandidate
+        });
+      } catch {}
 
       const finalResult = d20Roll + skill.modifier + totalBonus;
       const modifierString = skill.modifier >= 0 ? `+ ${skill.modifier}` : `- ${Math.abs(skill.modifier)}`;
@@ -229,7 +255,22 @@ export class SkillsDisplayComponent {
     usedAnnotation = adjusted.triggers > 0 ? ` (Halfling Lucky x${adjusted.triggers})` : '';
 
     // Apply CHECK_BONUS from anywhere for skills; pass current skill key for filtering
-    const { totalBonus, parts } = this.computeGlobalCheckBonus('skill', { skillKey: skill.key });
+    const { totalBonus, parts } = this.computeGlobalCheckBonus('skill', { skillKey: skill.key, skill });
+
+    try {
+      const joatActive = this.hasJackOfAllTrades();
+      const profBonus = this.proficiencyBonus();
+      const joatCandidate = (!skill.proficient && joatActive && profBonus > 0) ? Math.floor(profBonus / 2) : 0;
+      console.log('[SkillsDisplay][JOAT] NORMAL pre-total', {
+        skillKey: skill.key,
+        d20Roll,
+        baseModifier: skill.modifier,
+        checkBonusTotal: totalBonus,
+        parts,
+        joatActive,
+        joatCandidate
+      });
+    } catch {}
 
     const finalResult = d20Roll + skill.modifier + totalBonus;
     const modifierString = skill.modifier >= 0 ? `+ ${skill.modifier}` : `- ${Math.abs(skill.modifier)}`;
@@ -275,13 +316,36 @@ export class SkillsDisplayComponent {
   }
 
   private _lastEnabledToggleIdsForSkills: string[] = [];
-  private computeGlobalCheckBonus(kind: 'skill' | 'ability', ctx?: { skillKey?: string }): { totalBonus: number; parts: string[] } {
+  private computeGlobalCheckBonus(kind: 'skill' | 'ability', ctx?: { skillKey?: string; skill?: Skill }): { totalBonus: number; parts: string[] } {
+    try {
+      console.log('[SkillsDisplay] computeGlobalCheckBonus start', {
+        kind,
+        skillKey: ctx?.skillKey,
+        lastEnabledToggleIds: this._lastEnabledToggleIdsForSkills
+      });
+    } catch {}
     const card = this.playerCardStateService.playerCard$();
     const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
     const spells = Array.isArray(card?.spells) ? card!.spells : [];
     const abilityMods = this.abilityModifiers() || {};
     let total = 0;
     const parts: string[] = [];
+
+    // Jack of All Trades: add to total and show part (since base modifier excludes JOAT by design)
+    if (kind === 'skill' && ctx && typeof ctx.skillKey === 'string') {
+      const skills = this.skillsData();
+      const profBonus = this.proficiencyBonus();
+      const joatActive = this.hasJackOfAllTrades();
+      const raw = (skills as any)?.[ctx.skillKey];
+      const isProficient = typeof raw === 'boolean' ? raw : (raw?.proficient ?? false);
+      if (joatActive && !isProficient && profBonus > 0) {
+        const joatVal = Math.floor(profBonus / 2);
+        if (joatVal > 0) {
+          total += joatVal;
+          parts.push(`+${joatVal} (Jack of All Trades)`);
+        }
+      }
+    }
 
     const consider = (sourceId: string, effect: any) => {
       const raw = effect?.properties?.appliesTo;
@@ -306,6 +370,9 @@ export class SkillsDisplayComponent {
       if (val > 0) {
         total += val;
         parts.push(`+${val} (${String(effect?.name || 'Bonus')})`);
+        try {
+          console.log('[SkillsDisplay][CHECK_BONUS] applied', { sourceId, effectId: effect?.id, value: val });
+        } catch {}
       }
     };
 
@@ -322,6 +389,18 @@ export class SkillsDisplayComponent {
       }
     }
 
+    try {
+      // Passive JOAT presence logging (does not modify totals here)
+      if (kind === 'skill' && ctx?.skillKey) {
+        const joatActive = this.hasJackOfAllTrades();
+        const profBonus = this.proficiencyBonus();
+        const raw = (this.skillsData() as any)?.[ctx.skillKey];
+        const isProficient = typeof raw === 'boolean' ? raw : (raw?.proficient ?? false);
+        const joatCandidate = (!isProficient && joatActive && profBonus > 0) ? Math.floor(profBonus / 2) : 0;
+        console.log('[SkillsDisplay][JOAT] compute summary', { skillKey: ctx.skillKey, joatActive, isProficient, joatCandidate });
+      }
+      console.log('[SkillsDisplay] computeGlobalCheckBonus end', { kind, skillKey: ctx?.skillKey, total, parts });
+    } catch {}
     return { totalBonus: total, parts };
   }
 
@@ -373,4 +452,45 @@ export class SkillsDisplayComponent {
     }
     return `${original}\u2192${adjusted.value}`; // arrow →
   }
+
+  // JOAT presence check with debug logging (does not change totals on its own)
+  private hasJackOfAllTrades(): boolean {
+    const card = this.playerCardStateService.playerCard$();
+    if (!card) return false;
+    try { console.log('[SkillsDisplay][JOAT] detect start'); } catch {}
+
+    const items = Array.isArray(card.loot) ? card.loot : [];
+    for (const it of items as any[]) {
+      if (it?.equipped === false) continue;
+      const effs = Array.isArray(it?.properties?.effects) ? it.properties.effects : [];
+      for (const e of effs) {
+        if (String(e?.type) === 'JACK_OF_ALL_TRADES') {
+          try { console.log('[SkillsDisplay][JOAT] found on item', { itemId: (it as any).item_id_suggestion || (it as any).id_suggestion, effectId: e?.id }); } catch {}
+          return true;
+        }
+      }
+    }
+
+    const spells = Array.isArray(card.spells) ? card.spells : [];
+    for (const sp of spells as any[]) {
+      const isPassive = !!sp?.isPassive;
+      const hasToggle = (() => {
+        try { return Array.isArray(sp?.effects) && sp.effects.some((x: any) => String(x?.type) === 'TOGGLEABLE'); } catch { return false; }
+      })();
+      const equipped = sp?.defensesEquipped !== false;
+      if (!equipped) continue;
+      if (!(isPassive || (hasToggle && sp?.isActive !== false))) continue;
+      const effs = Array.isArray(sp?.effects) ? sp.effects : [];
+      for (const e of effs) {
+        if (String(e?.type) === 'JACK_OF_ALL_TRADES') {
+          try { console.log('[SkillsDisplay][JOAT] found on spell', { spellId: (sp as any).id_suggestion, effectId: e?.id, isPassive, hasToggle, isActive: sp?.isActive !== false }); } catch {}
+          return true;
+        }
+      }
+    }
+    try { console.log('[SkillsDisplay][JOAT] not found'); } catch {}
+    return false;
+  }
+
+  // (removed duplicate hasJackOfAllTrades)
 }
