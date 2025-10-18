@@ -256,6 +256,13 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     this.editingEffect = this.createNewEffect(type);
     this.buildEffectForm(this.editingEffect);
     this.showAddEffectDialog = true;
+    try {
+      if (type === 'ATTACK_STAT') {
+        const def = this.effectDefinitionsService.getEffectDefinition(type);
+        const opts = (def?.fields || []).find(f => f.key === 'attackStat')?.options || [];
+        console.log('[ATTACK_STAT_DEBUG][EffectEditor.startAddingEffect] options at open=', opts);
+      }
+    } catch {}
   }
 
   editEffect(effect: Effect): void {
@@ -296,6 +303,12 @@ export class EffectEditorComponent implements OnInit, OnChanges {
 
   private buildEffectForm(effect: Effect): void {
     const definition = this.effectDefinitionsService.getEffectDefinition(effect.type);
+    try {
+      if (effect.type === 'ATTACK_STAT') {
+        const f = Array.isArray(definition?.fields) ? definition.fields.find(x => x?.key === 'attackStat') : undefined;
+        console.log('[ATTACK_STAT_DEBUG][EffectEditor.buildEffectForm] field.options=', Array.isArray(f?.options) ? f?.options : f);
+      }
+    } catch {}
     const formControls: any = {
       name: [effect.name, Validators.required]
     };
@@ -358,6 +371,14 @@ export class EffectEditorComponent implements OnInit, OnChanges {
         initLabelCtrl.updateValueAndValidity({ emitEvent: false });
       }
     }
+
+    try {
+      if (effect.type === 'ATTACK_STAT') {
+        const opts = (definition?.fields || []).find(f => f.key === 'attackStat')?.options || [];
+        const ctrl = this.effectForm.get('attackStat');
+        console.log('[ATTACK_STAT_DEBUG][EffectEditor.afterFormBuild] currentValue=', ctrl?.value, 'options=', opts);
+      }
+    } catch {}
   }
 
   saveEffect(): void {
@@ -365,6 +386,12 @@ export class EffectEditorComponent implements OnInit, OnChanges {
 
     const formValue = this.effectForm.value;
     const definition = this.effectDefinitionsService.getEffectDefinition(this.editingEffect.type);
+    try {
+      if (this.editingEffect.type === 'ATTACK_STAT') {
+        const f = Array.isArray(definition?.fields) ? definition.fields.find(x => x?.key === 'attackStat') : undefined;
+        console.log('[ATTACK_STAT_DEBUG][EffectEditor.saveEffect] saving value=', formValue?.['attackStat'], 'available options=', Array.isArray(f?.options) ? f?.options : f);
+      }
+    } catch {}
 
     // Update effect properties
     this.editingEffect.name = formValue.name;

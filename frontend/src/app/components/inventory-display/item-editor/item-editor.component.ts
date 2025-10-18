@@ -32,6 +32,8 @@ import { effectiveItemTags } from '../../../shared/utils/tags.util';
 export class ItemEditorComponent implements OnInit {
   item: InventoryItem;
   convertedItem: ItemWithEffects | null = null;
+  // Dropdown options for legacy Attack Stat selector (ensure all 6 abilities are present)
+  attackStatTypes: string[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
   private playerCardStateService: PlayerCardStateService = inject(PlayerCardStateService);
   public dialogRef = inject(DynamicDialogRef);

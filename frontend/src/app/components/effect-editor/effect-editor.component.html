@@ -195,10 +195,24 @@
           [formControlName]="field.key"
           [showButtons]="true" />
 
+        <!-- Specialized dropdown for ATTACK_STAT to rule out any component quirks; adds search and appends to body -->
         <p-dropdown
-          *ngIf="field.type === 'select' && !(selectedEffectType === 'CHECK_BONUS' && (field.key === 'appliesTo' || field.key === 'skills'))"
+          *ngIf="field.type === 'select' && selectedEffectType === 'ATTACK_STAT' && field.key === 'attackStat'"
           [inputId]="field.key"
-                    [attr.aria-labelledby]="'label-' + field.key"
+          [attr.aria-labelledby]="'label-' + field.key"
+          [formControlName]="field.key"
+          [options]="getDropdownOptions(field)"
+          optionLabel="label"
+          optionValue="value"
+          [filter]="true"
+          [appendTo]="'body'"
+          [panelStyle]="{ maxHeight: '260px' }"
+          placeholder="Select Attack Stat" />
+
+        <p-dropdown
+          *ngIf="field.type === 'select' && !(selectedEffectType === 'CHECK_BONUS' && (field.key === 'appliesTo' || field.key === 'skills')) && !(selectedEffectType === 'ATTACK_STAT' && field.key === 'attackStat')"
+          [inputId]="field.key"
+          [attr.aria-labelledby]="'label-' + field.key"
           [formControlName]="field.key"
           [options]="getDropdownOptions(field)"
           placeholder="Select {{ field.label }}" />

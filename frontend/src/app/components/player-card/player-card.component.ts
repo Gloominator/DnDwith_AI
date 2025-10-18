@@ -831,7 +831,11 @@ export class PlayerCardComponent implements OnInit {
       }
     }
     if (typeof flat === 'number' && flat >= 0) total += flat;
-    if (abil && typeof abilityMods?.[abil] === 'number') total += (abilityMods as any)[abil] || 0;
+    if (abil && typeof abilityMods?.[abil] === 'number') {
+      const mod = (abilityMods as any)[abil] || 0;
+      // Minimum +1 for ability mod bonuses globally
+      total += Math.max(1, mod);
+    }
     return total;
   }
 

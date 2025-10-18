@@ -286,12 +286,12 @@ export class EffectDefinitionsService {
     // New: Per-roll check/attack bonus with toggle
     CHECK_BONUS: {
       name: 'Check Bonus',
-      description: 'Adds a toggleable bonus to skills, abilities, or attacks (e.g., Guidance, Bless, Bardic Inspiration). Hidden in template; applies at roll time.',
+      description: 'Adds a toggleable bonus to skills, abilities, attacks, saving throws, or initiative (e.g., Guidance, Bless, Bardic Inspiration). Ability Mod as Bonus counts minimum +1. Hidden in template; applies at roll time.',
       fields: [
-        { key: 'appliesTo', label: 'Applies To', type: 'select', required: true, options: ['skill','ability','attack'], tooltip: 'Choose one or more roll types this bonus can apply to (multi-select supported)' },
+        { key: 'appliesTo', label: 'Applies To', type: 'select', required: true, options: ['skill','ability','attack','savingThrow','initiative'], tooltip: 'Choose one or more roll types this bonus can apply to (multi-select supported)' },
         { key: 'dice', label: 'Dice (optional)', type: 'text', placeholder: 'e.g., 1d4', tooltip: 'Dice notation to roll and add to the bonus (optional)' },
         { key: 'flat', label: 'Flat Bonus (optional)', type: 'number', placeholder: 'e.g., 2', tooltip: 'Non-negative flat bonus to add (optional)' },
-        { key: 'abilityMod', label: 'Ability Mod (optional)', type: 'select', options: ['str','dex','con','int','wis','cha'], tooltip: 'Add the character\'s modifier for this ability (optional)' },
+        { key: 'abilityMod', label: 'Ability Mod as Bonus', type: 'select', options: ['str','dex','con','int','wis','cha'], tooltip: 'Adds the selected ability\'s modifier to the roll as a bonus (minimum +1, even if negative)' },
         // Optional: restrict to specific skill keys when appliesTo includes 'skill'
         { key: 'skills', label: 'Only Skills (optional)', type: 'select', required: false, options: [
           'acrobatics','animal_handling','arcana','athletics','deception','history','insight','intimidation','investigation','medicine','nature','perception','performance','persuasion','religion','sleight_of_hand','stealth','survival'
@@ -373,6 +373,12 @@ export class EffectDefinitionsService {
 
   getEffectDefinition(type: EffectType): EffectDefinition {
     const def = this.effectDefinitions[type];
+    try {
+      if (type === 'ATTACK_STAT') {
+        const f = Array.isArray(def?.fields) ? def.fields.find(x => x?.key === 'attackStat') : undefined;
+        console.log('[ATTACK_STAT_DEBUG][EffectDefinitionsService.getEffectDefinition] options=', Array.isArray(f?.options) ? f?.options : f);
+      }
+    } catch {}
     if (!def) {
       // Fallback to a safe definition to prevent runtime crashes
       return { name: 'Unknown', description: 'Unknown effect', fields: [], outputTemplate: () => '', isSystemEffect: true };
