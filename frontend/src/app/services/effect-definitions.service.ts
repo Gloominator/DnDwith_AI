@@ -291,7 +291,11 @@ export class EffectDefinitionsService {
         { key: 'appliesTo', label: 'Applies To', type: 'select', required: true, options: ['skill','ability','attack'], tooltip: 'Choose one or more roll types this bonus can apply to (multi-select supported)' },
         { key: 'dice', label: 'Dice (optional)', type: 'text', placeholder: 'e.g., 1d4', tooltip: 'Dice notation to roll and add to the bonus (optional)' },
         { key: 'flat', label: 'Flat Bonus (optional)', type: 'number', placeholder: 'e.g., 2', tooltip: 'Non-negative flat bonus to add (optional)' },
-        { key: 'abilityMod', label: 'Ability Mod (optional)', type: 'select', options: ['str','dex','con','int','wis','cha'], tooltip: 'Add the character\'s modifier for this ability (optional)' }
+        { key: 'abilityMod', label: 'Ability Mod (optional)', type: 'select', options: ['str','dex','con','int','wis','cha'], tooltip: 'Add the character\'s modifier for this ability (optional)' },
+        // Optional: restrict to specific skill keys when appliesTo includes 'skill'
+        { key: 'skills', label: 'Only Skills (optional)', type: 'select', required: false, options: [
+          'acrobatics','animal_handling','arcana','athletics','deception','history','insight','intimidation','investigation','medicine','nature','perception','performance','persuasion','religion','sleight_of_hand','stealth','survival'
+        ], tooltip: 'If set, applies only to these skills. Leave empty to apply to all skills.' }
       ],
       outputTemplate: () => '',
       isSystemEffect: true

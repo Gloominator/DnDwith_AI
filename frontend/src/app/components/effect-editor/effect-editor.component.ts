@@ -304,8 +304,8 @@ export class EffectEditorComponent implements OnInit, OnChanges {
       let value = effect.properties[field.key] || '';
       const validators = field.required ? [Validators.required] : [];
 
-      // Coerce CHECK_BONUS.appliesTo to array for the form
-      if (effect.type === 'CHECK_BONUS' && field.key === 'appliesTo') {
+      // Coerce CHECK_BONUS.appliesTo and CHECK_BONUS.skills to arrays for the form
+      if (effect.type === 'CHECK_BONUS' && (field.key === 'appliesTo' || field.key === 'skills')) {
         if (Array.isArray(value)) {
           // ok
         } else if (typeof value === 'string' && value) {
@@ -382,7 +382,7 @@ export class EffectEditorComponent implements OnInit, OnChanges {
       }
       // CHECK_BONUS coercions
       if (this.editingEffect!.type === 'CHECK_BONUS') {
-        if (field.key === 'appliesTo') {
+        if (field.key === 'appliesTo' || field.key === 'skills') {
           if (Array.isArray(val)) {
             // keep
           } else if (typeof val === 'string' && val) {

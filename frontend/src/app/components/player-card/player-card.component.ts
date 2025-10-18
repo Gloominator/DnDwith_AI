@@ -499,7 +499,7 @@ export class PlayerCardComponent implements OnInit {
       details = `Roll: ${this.formatLuckyDieDisplayForChecks(initial, adjusted)}${ann}`;
     }
 
-    const { totalBonus, parts } = this.computeGlobalCheckBonus('skill');
+    const { totalBonus, parts } = this.computeGlobalCheckBonus('skill', { skillKey });
     const final = d20Roll + skillMod + totalBonus;
     const skillName = skillKey.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
     const modStr = skillMod === 0 ? '' : (skillMod > 0 ? ` + ${skillMod}` : ` - ${Math.abs(skillMod)}`);
@@ -762,7 +762,7 @@ export class PlayerCardComponent implements OnInit {
   }
 
   private _lastEnabledToggleIdsForAbilities: string[] = [];
-  private computeGlobalCheckBonus(kind: 'skill' | 'ability' | 'savingThrow' | 'initiative'): { totalBonus: number; parts: string[] } {
+  private computeGlobalCheckBonus(kind: 'skill' | 'ability' | 'savingThrow' | 'initiative', ctx?: { skillKey?: string }): { totalBonus: number; parts: string[] } {
     const card = this.playerCardStateService.playerCard$();
     const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
     const spells = Array.isArray(card?.spells) ? card!.spells : [];
@@ -775,6 +775,16 @@ export class PlayerCardComponent implements OnInit {
       const appliesList: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
       const applies = appliesList.includes(kind as any);
       if (!applies) return;
+      if (kind === 'skill') {
+        const skillsRaw = effect?.properties?.skills;
+        const skillsList: string[] = Array.isArray(skillsRaw)
+          ? skillsRaw.map((s: any) => String(s).toLowerCase())
+          : (typeof skillsRaw === 'string' && skillsRaw ? [String(skillsRaw).toLowerCase()] : []);
+        if (skillsList.length > 0) {
+          const currentKey = String(ctx?.skillKey || '').toLowerCase();
+          if (!currentKey || !skillsList.includes(currentKey)) return;
+        }
+      }
       const compoundId = `${sourceId}:${effect.id}`;
       const enabledIds = (kind === 'savingThrow') ? this._lastEnabledToggleIdsForSavingThrows : (kind === 'initiative' ? this._lastEnabledToggleIdsForInitiative : this._lastEnabledToggleIdsForAbilities);
       const isEnabled = enabledIds.length === 0 || enabledIds.includes(compoundId) || enabledIds.includes(effect.id);

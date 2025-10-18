@@ -196,7 +196,7 @@
           [showButtons]="true" />
 
         <p-dropdown
-          *ngIf="field.type === 'select'"
+          *ngIf="field.type === 'select' && !(selectedEffectType === 'CHECK_BONUS' && (field.key === 'appliesTo' || field.key === 'skills'))"
           [inputId]="field.key"
                     [attr.aria-labelledby]="'label-' + field.key"
           [formControlName]="field.key"
@@ -213,6 +213,17 @@
                        optionLabel="label"
                        optionValue="value"
                        defaultLabel="Select one or more" />
+
+        <!-- Multi-select for CHECK_BONUS.skills -->
+        <p-multiSelect *ngIf="field.type === 'select' && (selectedEffectType === 'CHECK_BONUS' && field.key === 'skills')"
+                       [display]="'chip'"
+                       [inputId]="field.key"
+                       [attr.aria-labelledby]="'label-' + field.key"
+                       [formControlName]="field.key"
+                       [options]="getDropdownOptions(field)"
+                       optionLabel="label"
+                       optionValue="value"
+                       defaultLabel="All skills (leave empty)" />
 
         <div *ngIf="field.type === 'checkbox'" class="flex align-items-center">
           <p-checkbox [inputId]="field.key" [formControlName]="field.key" [binary]="true"></p-checkbox>

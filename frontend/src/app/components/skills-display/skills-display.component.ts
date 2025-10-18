@@ -206,8 +206,8 @@ export class SkillsDisplayComponent {
       // We embed the rolls detail into the final message below
       const rollsString = `${prefix}: [${rollsDisplay.join(', ')}] -> Used ${d20Roll}${usedAnnotation}`;
 
-      // Apply CHECK_BONUS from anywhere for skills
-      const { totalBonus, parts } = this.computeGlobalCheckBonus('skill');
+      // Apply CHECK_BONUS from anywhere for skills; pass current skill key for filtering
+      const { totalBonus, parts } = this.computeGlobalCheckBonus('skill', { skillKey: skill.key });
 
       const finalResult = d20Roll + skill.modifier + totalBonus;
       const modifierString = skill.modifier >= 0 ? `+ ${skill.modifier}` : `- ${Math.abs(skill.modifier)}`;
@@ -228,8 +228,8 @@ export class SkillsDisplayComponent {
     d20Roll = adjusted.value;
     usedAnnotation = adjusted.triggers > 0 ? ` (Halfling Lucky x${adjusted.triggers})` : '';
 
-    // Apply CHECK_BONUS from anywhere for skills
-    const { totalBonus, parts } = this.computeGlobalCheckBonus('skill');
+    // Apply CHECK_BONUS from anywhere for skills; pass current skill key for filtering
+    const { totalBonus, parts } = this.computeGlobalCheckBonus('skill', { skillKey: skill.key });
 
     const finalResult = d20Roll + skill.modifier + totalBonus;
     const modifierString = skill.modifier >= 0 ? `+ ${skill.modifier}` : `- ${Math.abs(skill.modifier)}`;
@@ -275,7 +275,7 @@ export class SkillsDisplayComponent {
   }
 
   private _lastEnabledToggleIdsForSkills: string[] = [];
-  private computeGlobalCheckBonus(kind: 'skill' | 'ability'): { totalBonus: number; parts: string[] } {
+  private computeGlobalCheckBonus(kind: 'skill' | 'ability', ctx?: { skillKey?: string }): { totalBonus: number; parts: string[] } {
     const card = this.playerCardStateService.playerCard$();
     const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
     const spells = Array.isArray(card?.spells) ? card!.spells : [];
@@ -288,6 +288,17 @@ export class SkillsDisplayComponent {
       const appliesList: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
       const applies = appliesList.includes(kind);
       if (!applies) return;
+      // If this is a skill bonus and the effect lists specific skills, ensure the current skill matches
+      if (kind === 'skill') {
+        const skillsRaw = effect?.properties?.skills;
+        const skillsList: string[] = Array.isArray(skillsRaw)
+          ? skillsRaw.map((s: any) => String(s).toLowerCase())
+          : (typeof skillsRaw === 'string' && skillsRaw ? [String(skillsRaw).toLowerCase()] : []);
+        if (Array.isArray(skillsList) && skillsList.length > 0) {
+          const currentKey = String(ctx?.skillKey || '').toLowerCase();
+          if (!currentKey || !skillsList.includes(currentKey)) return;
+        }
+      }
       const compoundId = `${sourceId}:${effect.id}`;
       const isEnabled = this._lastEnabledToggleIdsForSkills.length === 0 || this._lastEnabledToggleIdsForSkills.includes(compoundId) || this._lastEnabledToggleIdsForSkills.includes(effect.id);
       if (!isEnabled) return;
