@@ -8,6 +8,7 @@
       />
       <div class="card-actions">
         <button
+          *ngIf="debug"
           pButton
           type="button"
           class="p-button-secondary p-button-sm"
@@ -16,6 +17,7 @@
           tooltipPosition="right"
         >Load character JSON</button>
         <button
+          *ngIf="debug"
           pButton
           type="button"
           class="p-button-secondary p-button-sm"
@@ -34,6 +36,16 @@
           pTooltip="DEBUG: Test summary generation (manual trigger)"
           tooltipPosition="right"
         >Test Summary</button>
+        <button
+          *ngIf="debug"
+          pButton
+          type="button"
+          class="p-button-secondary p-button-sm"
+          style="margin-left: 8px; background-color: #4ecdc4; color: white;"
+          (click)="openDebugAddEntity()"
+          pTooltip="DEBUG: Add entity by database ID"
+          tooltipPosition="right"
+        >Add Entity (ID)</button>
       </div>
       <button
         *ngIf="!sessionZeroActive() && !onboardingCompleted()"
@@ -150,6 +162,41 @@
           </div>
           @if(loadJsonError) {
             <div class="error-text">{{ loadJsonError }}</div>
+          }
+        </div>
+      }
+
+      <!-- Debug Add Entity Dialog -->
+      @if(showDebugAddEntity()) {
+        <div class="load-json-backdrop" (click)="closeDebugAddEntity()"></div>
+        <div class="load-json-dialog" role="dialog" aria-modal="true">
+          <h3>Add Entity by Database ID</h3>
+          <div class="form-field">
+            <label for="entityIds">Entity ID(s):</label>
+            <input
+              id="entityIds"
+              type="text"
+              [(ngModel)]="debugAddEntityIds"
+              placeholder="Enter ID numbers separated by commas (e.g., 1, 3, 5)"
+              class="p-inputtext p-component"
+            />
+          </div>
+          <div class="dialog-actions">
+            <button pButton type="button" class="p-button-text" (click)="closeDebugAddEntity()">Cancel</button>
+            <button pButton type="button" class="p-button-success" (click)="addEntityById()" [disabled]="!debugAddEntityIds.trim()">Add Entities</button>
+          </div>
+          @if(debugAddEntityError) {
+            <div class="error-text">{{ debugAddEntityError }}</div>
+          }
+          @if(debugAddEntityResults.length > 0) {
+            <div class="results-section">
+              <h4>Results:</h4>
+              <div class="results-list">
+                @for(result of debugAddEntityResults; track result) {
+                  <div class="result-item">{{ result }}</div>
+                }
+              </div>
+            </div>
           }
         </div>
       }

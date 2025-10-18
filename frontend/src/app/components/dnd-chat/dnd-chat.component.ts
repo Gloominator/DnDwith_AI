@@ -29,6 +29,7 @@ import { PlayerCardStateService } from '../../services/player-card-state.service
 import { AdventureSummary } from '../../shared/interfaces/sammery';
 import { PendingStatsService, PendingChangesState } from '../../services/pending-stats.service';
 import { PlayerPreferencesService } from '../../services/player-preferences.service';
+import { CatalogService } from '../../services/catalog.service';
 import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
 import { ConfirmPopup, ConfirmPopupModule } from 'primeng/confirmpopup';
 import { ConfirmationService } from 'primeng/api';
@@ -81,8 +82,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private confirmationService = inject(ConfirmationService);
   private rollBus = inject(RollRequestBusService);
   private saves = inject(SavedGamesService);
+  private catalogService = inject(CatalogService);
   // Debug switch to control console logging during investigation
-  public debug: boolean = false;
+  public debug: boolean = true;
 
   // Onboarding state cache
   private onboardingCompleteState: WritableSignal<boolean> = signal(true);
@@ -94,6 +96,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private showLoadJsonState: WritableSignal<boolean> = signal(false);
   loadJsonText: string = '';
   loadJsonError: string = '';
+
+  // Debug Add Entity dialog state
+  private showDebugAddEntityState: WritableSignal<boolean> = signal(false);
+  debugAddEntityIds: string = '';
+  debugAddEntityError: string = '';
+  debugAddEntityResults: string[] = [];
+
+  showDebugAddEntity(): boolean { return this.showDebugAddEntityState(); }
 
   @ViewChild('messagesArea') private messagesArea!: ElementRef<HTMLDivElement>;
 
@@ -174,6 +184,109 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.showLoadJsonState.set(false);
     this.loadJsonText = '';
     this.loadJsonError = '';
+  }
+
+  // === Debug Add Entity ===
+  openDebugAddEntity(): void {
+    this.debugAddEntityIds = '';
+    this.debugAddEntityError = '';
+    this.debugAddEntityResults = [];
+    this.showDebugAddEntityState.set(true);
+  }
+
+  closeDebugAddEntity(): void {
+    this.showDebugAddEntityState.set(false);
+    this.debugAddEntityIds = '';
+    this.debugAddEntityError = '';
+    this.debugAddEntityResults = [];
+  }
+
+  addEntityById(): void {
+    this.debugAddEntityError = '';
+    this.debugAddEntityResults = [];
+
+    const idsText = (this.debugAddEntityIds || '').trim();
+    if (!idsText) {
+      this.debugAddEntityError = 'Please enter at least one ID.';
+      return;
+    }
+
+    // Parse comma-separated IDs
+    const idStrings = idsText.split(',').map(id => id.trim()).filter(id => id.length > 0);
+
+    if (idStrings.length === 0) {
+      this.debugAddEntityError = 'Please enter valid ID(s).';
+      return;
+    }
+
+    // Validate all IDs are numbers
+    const ids = idStrings.map(idStr => {
+      const parsed = parseInt(idStr, 10);
+      if (isNaN(parsed) || parsed <= 0) {
+        throw new Error(`Invalid ID: ${idStr}`);
+      }
+      return parsed;
+    });
+
+    this.processEntityIds(ids);
+  }
+
+  private async processEntityIds(ids: number[]): Promise<void> {
+    const currentCard = this.playerCard();
+    if (!currentCard) {
+      this.debugAddEntityError = 'No active character card found.';
+      return;
+    }
+
+    const results: string[] = [];
+    let successCount = 0;
+
+    for (const id of ids) {
+      try {
+        console.log(`[DEBUG] Fetching entity with ID: ${id}`);
+        const entity = await this.catalogService.getById(id).toPromise();
+
+        if (entity) {
+          // Check if it's a spell, ability, or item and add accordingly
+          if (entity.type === 'SPELL') {
+            this.addSpellToPlayerCard(entity);
+            results.push(`✓ Added spell: ${entity.name || entity.id_suggestion}`);
+          } else if (entity.type === 'ABILITY') {
+            this.addSpellToPlayerCard(entity);
+            results.push(`✓ Added ability: ${entity.name || entity.id_suggestion}`);
+          } else if (entity.type === 'ITEM' || entity.type === 'WEAPON' || entity.type === 'ARMOR' || entity.type === 'OTHER') {
+            this.playerCardStateService.addItemToInventory(entity);
+            results.push(`✓ Added item: ${entity.name || entity.item_id_suggestion || entity.id_suggestion}`);
+          } else {
+            results.push(`⚠ Unknown entity type "${entity.type}" for ID ${id}`);
+          }
+          successCount++;
+        } else {
+          results.push(`✗ ID ${id} doesn't exist`);
+        }
+      } catch (error) {
+        console.error(`[DEBUG] Error fetching entity ${id}:`, error);
+        results.push(`✗ ID ${id} doesn't exist or error occurred`);
+      }
+    }
+
+    this.debugAddEntityResults = results;
+
+    if (successCount === 0) {
+      this.debugAddEntityError = `No valid entities found. Check that the IDs exist in the database.`;
+    } else if (successCount < ids.length) {
+      this.debugAddEntityError = `Added ${successCount} of ${ids.length} entities. Some IDs may not exist.`;
+    }
+  }
+
+  private addSpellToPlayerCard(spell: any): void {
+    const currentCard = this.playerCard();
+    if (currentCard) {
+      const currentSpells = Array.isArray(currentCard.spells) ? currentCard.spells : [];
+      const updatedSpells = [...currentSpells, spell];
+
+      this.playerCardStateService.updatePlayerCard({ ...currentCard, spells: updatedSpells as any });
+    }
   }
 
   private coerceNumber(value: any, fallback: number): number {
