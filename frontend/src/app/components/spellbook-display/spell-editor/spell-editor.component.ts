@@ -82,16 +82,16 @@ export class SpellEditorComponent implements OnInit {
     const currentCard = this.playerCardStateService.playerCard$();
     if (!currentCard) { this.dialogRef.close({ deleted: true }); return; }
     const updated = Array.isArray(currentCard.spells) ? currentCard.spells.filter(s => s.id_suggestion !== this.spell.id_suggestion) : [];
-    // If derived, suppress its key so it stays deleted until parent re-equipped
-    const gb = (this.spell as any)?.grantedBy;
-    let nextSuppressed: string[] | undefined = Array.isArray((currentCard as any).suppressedDerivedKeys) ? ([...(currentCard as any).suppressedDerivedKeys] as string[]) : undefined;
-    if (gb && gb.isDerived && typeof gb.key === 'string' && gb.key) {
-      if (!nextSuppressed) nextSuppressed = [];
-      if (!nextSuppressed.includes(gb.key)) nextSuppressed.push(gb.key);
-    }
-    const nextCard: any = { ...currentCard, spells: updated };
-    if (nextSuppressed) nextCard.suppressedDerivedKeys = nextSuppressed;
-    this.playerCardStateService.updatePlayerCard(nextCard);
+
+    // Clear suppression keys that originated from this parent spell's ADD_CHILD_ENTITY effects
+    const effects = Array.isArray((this.spell as any)?.effects)
+      ? (this.spell as any).effects
+      : (Array.isArray((this.spell as any)?.properties?.effects) ? (this.spell as any).properties.effects : []);
+    const nextCard = (this.playerCardStateService as any).clearSuppressionsForParent
+      ? (this.playerCardStateService as any).clearSuppressionsForParent({ ...currentCard, spells: updated }, { properties: { effects } })
+      : ({ ...currentCard, spells: updated } as any);
+
+    this.playerCardStateService.updatePlayerCard(nextCard as any);
     this.dialogRef.close({ deleted: true });
   }
 }

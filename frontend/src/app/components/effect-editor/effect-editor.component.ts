@@ -142,7 +142,11 @@ export class EffectEditorComponent implements OnInit, OnChanges {
   private loadItem(): void {
     if (!this.item) return;
 
-    const effectsInput = Array.isArray((this.item as any)?.effects) ? (this.item as any).effects : [];
+    // Fallback for DB-loaded spells/abilities where effects live under properties.effects
+    // Prefer top-level effects when present; otherwise read from properties.effects
+    const effectsInputTop = Array.isArray((this.item as any)?.effects) ? (this.item as any).effects : [];
+    const effectsInputProps = Array.isArray((this.item as any)?.properties?.effects) ? (this.item as any).properties.effects : [];
+    const effectsInput = effectsInputTop.length ? effectsInputTop : effectsInputProps;
     this.effects = [...effectsInput].sort((a, b) => (a?.order || 0) - (b?.order || 0));
     
     // Initialize editable template string for rendering/preview purposes

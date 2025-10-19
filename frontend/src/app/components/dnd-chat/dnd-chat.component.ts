@@ -245,16 +245,34 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       try {
         console.log(`[DEBUG] Fetching entity with ID: ${id}`);
         const entity = await this.catalogService.getById(id).toPromise();
+        try {
+          console.log('[DEBUG][DB_ENTITY] raw dto', {
+            id: entity?.id,
+            type: entity?.type,
+            name: entity?.name,
+            itemIdSuggestion: entity?.itemIdSuggestion,
+            hasProperties: !!entity?.properties,
+            propsKeys: entity?.properties ? Object.keys(entity.properties) : [],
+            level: entity?.properties?.level,
+            isPassive: entity?.properties?.isPassive,
+            castType: entity?.properties?.castType,
+            effectsLen: Array.isArray(entity?.properties?.effects) ? entity.properties.effects.length : -1,
+            addChildEntityCount: Array.isArray(entity?.properties?.effects) ? entity.properties.effects.filter((e: any) => String(e?.type) === 'ADD_CHILD_ENTITY').length : 0
+          });
+        } catch {}
 
         if (entity) {
           // Check if it's a spell, ability, or item and add accordingly
           if (entity.type === 'SPELL') {
+            try { console.log('[DEBUG][ADD] adding SPELL from DB dto'); } catch {}
             this.addSpellToPlayerCard(entity);
             results.push(`✓ Added spell: ${entity.name || entity.id_suggestion}`);
           } else if (entity.type === 'ABILITY') {
+            try { console.log('[DEBUG][ADD] adding ABILITY from DB dto'); } catch {}
             this.addSpellToPlayerCard(entity);
             results.push(`✓ Added ability: ${entity.name || entity.id_suggestion}`);
           } else if (entity.type === 'ITEM' || entity.type === 'WEAPON' || entity.type === 'ARMOR' || entity.type === 'OTHER') {
+            try { console.log('[DEBUG][ADD] adding ITEM from DB dto'); } catch {}
             this.playerCardStateService.addItemToInventory(entity);
             results.push(`✓ Added item: ${entity.name || entity.item_id_suggestion || entity.id_suggestion}`);
           } else {
@@ -283,8 +301,37 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const currentCard = this.playerCard();
     if (currentCard) {
       const currentSpells = Array.isArray(currentCard.spells) ? currentCard.spells : [];
-      const updatedSpells = [...currentSpells, spell];
+      // Normalize DB dto into unified spell shape so runtime can treat it as a parent
+      const dto = spell || {};
+      const idSuggestion = dto?.id_suggestion || dto?.itemIdSuggestion || dto?.item_id_suggestion || '';
+      const level = (typeof dto?.level === 'number') ? dto.level : (typeof dto?.properties?.level === 'number' ? dto.properties.level : 0);
+      const isPassive = (typeof dto?.isPassive === 'boolean') ? dto.isPassive : (typeof dto?.properties?.isPassive === 'boolean' ? dto.properties.isPassive : true);
+      const castType = (typeof dto?.castType === 'string') ? dto.castType : (typeof dto?.properties?.castType === 'string' ? dto.properties.castType : undefined);
+      const effectsTop = Array.isArray(dto?.effects) ? dto.effects : [];
+      const effectsProps = Array.isArray(dto?.properties?.effects) ? dto.properties.effects : [];
+      const effects = effectsTop.length ? effectsTop : effectsProps;
+      const normalized = {
+        ...dto,
+        id_suggestion: idSuggestion,
+        level,
+        isPassive,
+        // keep castType only for non-passive; passive entries omit castType
+        ...(isPassive ? {} : { castType: castType || 'utility' }),
+        effects
+      };
+      try {
+        console.log('[DEBUG][ADD] spell normalized', {
+          id: normalized.id_suggestion,
+          level: normalized.level,
+          isPassive: normalized.isPassive,
+          castType: normalized.castType,
+          effectsLen: Array.isArray(normalized.effects) ? normalized.effects.length : -1,
+          addChildEntityCount: Array.isArray(normalized.effects) ? normalized.effects.filter((e: any) => String(e?.type || '').toUpperCase() === 'ADD_CHILD_ENTITY').length : 0
+        });
+      } catch {}
+      const updatedSpells = [...currentSpells, normalized];
 
+      // On AI-driven removal flows elsewhere, call updatePlayerCard which now clears suppression keys
       this.playerCardStateService.updatePlayerCard({ ...currentCard, spells: updatedSpells as any });
     }
   }

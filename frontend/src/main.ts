@@ -22,8 +22,8 @@ if (!environment.production) {
 
   // App-specific tagged logs to suppress (e.g., [Hydrate], [Derived], etc.)
   const suppressedTagPatterns = [
-    /^\[(Hydrate|Derived(?:\/DB)?|Saves|SkillsDisplay|ATTACK_STAT_DEBUG|Restore|AutoSave|InventoryDisplay|ItemEditor|EffectEditor|Tags|Init|Reconcile|Store|Autosave|Auth|Boot|ECOMMERCE|INVENTORY_DEBUG|SelectCharacter|Session State|SpellEditor|ImmediateSave)\]/i,
-    /^\[Derived]\[DBG]/i
+    /^\[(Hydrate|Saves|SkillsDisplay|ATTACK_STAT_DEBUG|Restore|AutoSave|InventoryDisplay|ItemEditor|EffectEditor|Tags|Init|Reconcile|Store|Autosave|Auth|Boot|ECOMMERCE|INVENTORY_DEBUG|SelectCharacter|Session State|SpellEditor|ImmediateSave)\]/i,
+    /^\[DBG]/i
   ];
 
   const shouldSuppress = (args: any[], extraPatterns: RegExp[] = []) => {

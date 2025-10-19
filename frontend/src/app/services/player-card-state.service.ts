@@ -453,8 +453,30 @@ export class PlayerCardStateService {
         lootExplicitTags: lootTags
       });
     } catch {}
-    // Capture suppressions for removed derived child effects before recompute
-    const withCapturedSuppression = this.captureSuppressedChildEffects(this.playerCardState(), cardWithEditStamp);
+    // If parent spells were deleted, clear suppression keys originating from their ADD_CHILD_ENTITY effects
+    const clearForDeletedSpellParents = (() => {
+      try {
+        const prevSpells: any[] = Array.isArray((prevState as any)?.spells) ? (prevState as any).spells : [];
+        const nextSpells: any[] = Array.isArray((cardWithEditStamp as any)?.spells) ? (cardWithEditStamp as any).spells : [];
+        const nextIds = new Set(nextSpells.map((s: any) => String((s?.id_suggestion || '')).trim()));
+        const removedParents = prevSpells.filter((s: any) => {
+          const id = String((s?.id_suggestion || '')).trim();
+          return !!id && !nextIds.has(id);
+        });
+        if (!removedParents.length) return cardWithEditStamp;
+        let cleared = cardWithEditStamp as any;
+        for (const sp of removedParents) {
+          const effs = Array.isArray(sp?.effects) ? sp.effects : (Array.isArray(sp?.properties?.effects) ? sp.properties.effects : []);
+          cleared = this.clearSuppressionsForParent(cleared as any, { properties: { effects: effs } });
+        }
+        return cleared as PlayerCard;
+      } catch {
+        return cardWithEditStamp;
+      }
+    })();
+
+    // Capture suppressions for removed derived child EFFECTS before recompute
+    const withCapturedSuppression = this.captureSuppressedChildEffects(this.playerCardState(), clearForDeletedSpellParents);
     // First compute effective tags for items/spells, then apply derived entities and derived child effects.
     const withTags = this.withEffectiveTags(withCapturedSuppression);
     try {
@@ -564,7 +586,7 @@ export class PlayerCardStateService {
       const currentLoot: any[] = Array.isArray(card?.loot) ? [...card.loot as any[]] : [];
       const currentSpells: any[] = Array.isArray(card?.spells) ? [...card.spells as any[]] : [];
       const suppressed: Set<string> = new Set(Array.isArray((card as any)?.suppressedDerivedKeys) ? (card as any).suppressedDerivedKeys : []);
-      console.log('[Derived] applyDerivedEntities start', { level, equippedItems: currentLoot.filter(i => (i?.equipped !== false)).length, spells: currentSpells.length });
+      console.log('[Derived] applyDerivedEntities start', { level, equippedItems: currentLoot.filter(i => (i?.equipped !== false)).length, spells: currentSpells.length, suppressedKeys: Array.from(suppressed) });
       try {
         // Snapshot current spell meta to detect lost derived flags
         const dbgSpells = currentSpells.map((s: any, idx: number) => ({
@@ -576,6 +598,16 @@ export class PlayerCardStateService {
           userEdited: !!(s?.grantedBy?.userEdited)
         }));
         console.log('[Derived][DBG] spells snapshot', dbgSpells);
+        // Spell shapes: top-level vs properties
+        const dbgSpellShapes = currentSpells.map((s: any) => ({
+          id: s?.id_suggestion,
+          levelTop: s?.level,
+          isPassiveTop: s?.isPassive,
+          castTypeTop: s?.castType,
+          effectsTopLen: Array.isArray(s?.effects) ? s.effects.length : 0,
+          effectsPropsLen: Array.isArray(s?.properties?.effects) ? s.properties.effects.length : 0
+        }));
+        console.log('[Derived][DBG] spell shapes (top vs props)', dbgSpellShapes);
       } catch {}
 
       // Helpers
@@ -599,15 +631,17 @@ export class PlayerCardStateService {
       const intents = new Map<string, Intent>();
 
       const maybeAddIntent = (parent: ParentRef, eff: any) => {
-        if (!eff || String(eff?.type) !== 'ADD_CHILD_ENTITY') return;
+        const t = String(eff?.type || '').trim().toUpperCase();
+        if (!eff || t !== 'ADD_CHILD_ENTITY') { try { console.log('[Derived][INTENT] ignore effect type', { parent, type: t }); } catch {} return; }
         const p = eff?.properties || {};
         const target = (p?.target === 'ITEM' ? 'ITEM' : 'SPELL') as 'SPELL' | 'ITEM';
         const minLevel = Number(p?.minLevel ?? 0) || 0;
-        if (level < minLevel) return;
+        if (level < minLevel) { try { console.log('[Derived][INTENT] skip due to minLevel', { parent, target, minLevel, level }); } catch {} return; }
         if (parent.kind === 'ITEM') {
           const we = (p?.whileEquipped !== false); // default true
           if (we) {
             // parent item must be equipped; enforced by caller selecting equipped items only
+            try { console.log('[Derived][INTENT] item parent requires equipped (enforced upstream)', { parent }); } catch {}
           }
         }
         const childId = typeof p?.id === 'string' ? p.id : undefined;
@@ -616,7 +650,7 @@ export class PlayerCardStateService {
         // Prefer DB key if available to dedupe precisely
         const key = typeof p?.uniqueKey === 'string' && p.uniqueKey.trim() ? p.uniqueKey.trim() : (dbId != null ? `${target}:db:${dbId}` : toKey(target, childId, inline));
         const quantity = Number(p?.quantity ?? 1) || 1;
-        console.log('[Derived] intent', { parent, target, childId, dbId, minLevel, whileEquipped: p?.whileEquipped, key, quantity });
+        console.log('[Derived][INTENT] collected', { parent, target, childId, dbId, hasInline: !!inline, minLevel, whileEquipped: p?.whileEquipped, key, quantity });
         const prior = intents.get(key);
         if (prior) {
           // accumulate parents
@@ -650,11 +684,19 @@ export class PlayerCardStateService {
           const effsAll = getEffects(sp);
           const hasToggle = Array.isArray(effsAll) && effsAll.some((e: any) => String(e?.type) === 'TOGGLEABLE');
           if (hasToggle && (sp as any)?.isActive === false) {
+            try { console.log('[Derived][PARENT] skip inactive toggled spell', { id: sid }); } catch {}
             continue; // inactive spell contributes nothing as a parent
           }
         } catch {}
         const effs = getEffects(sp);
         if (!effs.length) console.log('[Derived] spell has no effects ->', sid);
+        else {
+          try {
+            const types = effs.map((e: any) => String(e?.type || '').trim().toUpperCase());
+            const aceCount = types.filter((x: string) => x === 'ADD_CHILD_ENTITY').length;
+            console.log('[Derived][PARENT] spell effects found', { id: sid, total: effs.length, types, addChildEntity: aceCount });
+          } catch {}
+        }
         for (const e of effs) maybeAddIntent({ kind: 'SPELL', id: sid }, e);
       }
 
@@ -680,12 +722,14 @@ export class PlayerCardStateService {
 
       // DB lookup placeholder: leverage inline when present; otherwise keep minimal shell
       const resolveSpell = (id?: string, inline?: any) => {
+        try { console.log('[Derived][RESOLVE_SPELL] choose source', { hasInline: !!inline, id }); } catch {}
         if (inline && typeof inline === 'object') return { ...inline };
         if (id) return { id_suggestion: id, name: inline?.name || id, type: 'SPELL', level: 0, isPassive: true, template: '{{name}}', effects: [] };
         return null;
       };
       const resolveItem = (id?: string, inline?: any, quantity?: number) => {
         const qty = Number(quantity ?? 1) || 1;
+        try { console.log('[Derived][RESOLVE_ITEM] choose source', { hasInline: !!inline, id, qty }); } catch {}
         if (inline && typeof inline === 'object') return { ...inline, quantity: inline.quantity ?? qty };
         if (id) return { item_id_suggestion: id, name: inline?.name || id, type: 'OTHER', quantity: qty, properties: { effects: [] }, template: inline?.template };
         return null;
@@ -713,7 +757,7 @@ export class PlayerCardStateService {
       } catch {}
       intents.forEach((intent: any) => {
         // Skip creating suppressed derived children until parent is re-equipped (handled by clearing suppressions on re-equip elsewhere)
-        if (suppressed.has(intent.key)) return;
+        if (suppressed.has(intent.key)) { try { console.warn('[Derived][SUPPRESSED] skip creating derived child due to suppression', intent.key); } catch {} return; }
         if (intent.target === 'SPELL') {
           const existing = byKeySpells.get(intent.key);
           if (existing) {
