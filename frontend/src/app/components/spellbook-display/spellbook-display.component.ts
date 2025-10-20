@@ -175,9 +175,9 @@ export class SpellbookDisplayComponent implements OnInit {
   handleCastClick(event: MouseEvent, spell: Spell): void {
     // Left-click always resets mode to NORMAL
     this.selectedSpellRollMode.set(RollStateEnum.NORMAL);
-    // Cantrips: cast immediately at slot level 0
+    // Cantrips and abilities: cast immediately at slot level 0
     const spellLevel = spell.level ?? 0;
-    if (spellLevel === 0) {
+    if (spellLevel === -1 || spellLevel === 0) {
       this.castSpell(spell, 0, this.selectedSpellRollMode());
       return;
     }
@@ -522,7 +522,8 @@ export class SpellbookDisplayComponent implements OnInit {
               break;
             }
             const totals = finalDiceList.map(d => this.rollDiceNotation(d).total);
-            chatValues[eff.id] = `${totals.join(', ')} HP`;
+            const joined = totals.join(', ');
+            chatValues[eff.id] = `+${joined} healing`;
             break;
           }
           case 'SAVE_THROW': {
@@ -625,6 +626,11 @@ export class SpellbookDisplayComponent implements OnInit {
         .sort((a: any, b: any) => (Number(a?.order || 0) - Number(b?.order || 0)))[0];
       if (powerShot) {
         description += `+10dmg`;
+      }
+
+      // Append cast level info only for spells that use slots (base level 1+)
+      if ((spell.level ?? 0) >= 1) {
+        description += ` (cast at level ${slotLevel})`;
       }
 
       this.actionResults[spell.id_suggestion] = description;
@@ -932,8 +938,8 @@ export class SpellbookDisplayComponent implements OnInit {
     this.confirmationService.close();
 
     const spellLevel = spell.level ?? 0;
-    if (spellLevel === 0) {
-      // Cantrips cast immediately at level 0
+    if (spellLevel === -1 || spellLevel === 0) {
+      // Cantrips and abilities cast immediately at level 0
       this.castSpell(spell, 0, this.selectedSpellRollMode());
       return;
     }

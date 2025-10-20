@@ -953,7 +953,7 @@ export class PlayerCardStateService {
 
         const nextEffects = [...nonDerived, ...fromIntents];
 
-        // --- Keep item/spell template in sync with derived DAMAGE effects ---
+        // --- Keep item/spell template in sync with derived inline combat effects (DAMAGE/HEALING) ---
         try {
           // Helpers local to this rebuild
           const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -973,6 +973,7 @@ export class PlayerCardStateService {
               .trim();
             return out;
           };
+          const shouldAutoInsert = (type: any) => String(type) === 'DAMAGE' || String(type) === 'HEALING';
 
           // Current template string on host
           let nextTemplate: string = String((host as any)?.template || '');
@@ -993,21 +994,21 @@ export class PlayerCardStateService {
             }
           });
 
-          // 2) Append placeholders for newly added derived DAMAGE effects
-          const addedDerivedDamageIds = fromIntents
-            .filter((e: any) => newlyAddedDerivedIds.includes(e?.id) && String(e?.type) === 'DAMAGE')
+          // 2) Append placeholders for newly added derived inline effects (DAMAGE/HEALING)
+          const addedDerivedInlineIds = fromIntents
+            .filter((e: any) => newlyAddedDerivedIds.includes(e?.id) && shouldAutoInsert(e?.type))
             .map((e: any) => String(e?.id));
-          addedDerivedDamageIds.forEach(id => {
+          addedDerivedInlineIds.forEach(id => {
             if (!hasPlaceholder(nextTemplate, id)) {
               nextTemplate = (nextTemplate || '{{name}}') + ` {{${id}}}`;
             }
           });
 
-          // 3) Also ensure any existing derived DAMAGE effects that somehow lack placeholders are appended once
-          const existingDerivedDamageIds = nextEffects
-            .filter((e: any) => (e?.grantedBy?.isDerivedEffect) && String(e?.type) === 'DAMAGE')
+          // 3) Also ensure any existing derived inline effects that somehow lack placeholders are appended once
+          const existingDerivedInlineIds = nextEffects
+            .filter((e: any) => (e?.grantedBy?.isDerivedEffect) && shouldAutoInsert(e?.type))
             .map((e: any) => String(e?.id));
-          existingDerivedDamageIds.forEach(id => {
+          existingDerivedInlineIds.forEach(id => {
             if (!hasPlaceholder(nextTemplate, id)) {
               nextTemplate = (nextTemplate || '{{name}}') + ` {{${id}}}`;
             }
