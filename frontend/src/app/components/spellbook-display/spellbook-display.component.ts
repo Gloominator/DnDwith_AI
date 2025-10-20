@@ -522,8 +522,7 @@ export class SpellbookDisplayComponent implements OnInit {
               break;
             }
             const totals = finalDiceList.map(d => this.rollDiceNotation(d).total);
-            const joined = totals.join(', ');
-            chatValues[eff.id] = `+${joined} healing`;
+            chatValues[eff.id] = `+${totals.join(', ')} HP`;
             break;
           }
           case 'SAVE_THROW': {
