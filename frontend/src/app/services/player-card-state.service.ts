@@ -1014,6 +1014,63 @@ export class PlayerCardStateService {
             }
           });
 
+          // 4) Special handling for derived ATTACK_STAT: place immediately after the first ATTACK_STAT placeholder
+          //    If no ATTACK_STAT placeholder exists, place after PROFICIENCY; else after D20_ROLL; else append at end.
+          try {
+            const escapeId = (id: string) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const findFirstPlaceholderIdByType = (type: string): string | null => {
+              const matches = Array.from(String(nextTemplate || '').matchAll(/\{\{([^}]+)\}\}/g));
+              for (const m of matches) {
+                const pid = String(m[1]).trim();
+                const eff = (nextEffects as any[]).find((entry: any) => String((entry as any)?.id) === pid);
+                if (eff && String((eff as any)?.type) === type) {
+                  return pid;
+                }
+              }
+              return null;
+            };
+            const insertAfterPlaceholder = (tpl: string, anchorId: string, newId: string): string => {
+              if (!tpl || !anchorId || !newId) return tpl;
+              const re = new RegExp(`\\{\\{\\s*${escapeId(anchorId)}\\s*\\}}`);
+              // Insert as "+{{newId}}" immediately after the anchor placeholder
+              return String(tpl).replace(re, (match: string) => `${match}+{{${newId}}}`);
+            };
+
+            // Collect derived ATTACK_STAT ids that are missing from the template
+            const newlyAddedAttackIds: string[] = fromIntents
+              .filter((e: any) => newlyAddedDerivedIds.includes(String(e?.id)) && String(e?.type) === 'ATTACK_STAT')
+              .map((e: any) => String(e?.id));
+            const existingMissingAttackIds: string[] = nextEffects
+              .filter((e: any) => (e?.grantedBy?.isDerivedEffect) && String(e?.type) === 'ATTACK_STAT' && !hasPlaceholder(nextTemplate, String(e?.id)))
+              .map((e: any) => String(e?.id));
+            const pendingAttackIds: string[] = Array.from(new Set([...newlyAddedAttackIds, ...existingMissingAttackIds]));
+
+            if (pendingAttackIds.length > 0) {
+              // Determine anchor ids in priority order
+              const baseAttackAnchor = findFirstPlaceholderIdByType('ATTACK_STAT');
+              const profAnchor = findFirstPlaceholderIdByType('PROFICIENCY');
+              const d20Anchor = findFirstPlaceholderIdByType('D20_ROLL');
+
+              for (const derivedId of pendingAttackIds) {
+                if (hasPlaceholder(nextTemplate, derivedId)) continue;
+                if (baseAttackAnchor) {
+                  nextTemplate = insertAfterPlaceholder(nextTemplate, baseAttackAnchor, derivedId);
+                  continue;
+                }
+                if (profAnchor) {
+                  nextTemplate = insertAfterPlaceholder(nextTemplate, profAnchor, derivedId);
+                  continue;
+                }
+                if (d20Anchor) {
+                  nextTemplate = insertAfterPlaceholder(nextTemplate, d20Anchor, derivedId);
+                  continue;
+                }
+                // Fallback: append at end with a leading plus
+                nextTemplate = (nextTemplate || '{{name}}') + ` +{{${derivedId}}}`;
+              }
+            }
+          } catch {}
+
           // Return host with updated effects and template
           if (Array.isArray(host?.effects)) {
             return { ...host, effects: nextEffects, template: nextTemplate };
