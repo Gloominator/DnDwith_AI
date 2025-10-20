@@ -260,8 +260,8 @@
       </div>
 
       <div class="field" *ngIf="selectedEffectType === 'DAMAGE' || selectedEffectType === 'HEALING'">
-        <label for="levelScalingSteps" pTooltip="JSON of level thresholds that add dice or ability bonuses">Level Scaling Steps (JSON)</label>
-        <textarea pInputTextarea id="levelScalingSteps" formControlName="levelScalingSteps" rows="4" placeholder='e.g. [{"level":5,"addDice":"1d8"},{"level":11,"addDice":"1d8"}]'></textarea>
+        <label for="levelScalingSteps" pTooltip="JSON of level thresholds. Use addDice to add more dice (optionally with addCount and separateRoll). Use setDice to replace the base dice at that level.">Level Scaling Steps (JSON)</label>
+        <textarea pInputTextarea id="levelScalingSteps" formControlName="levelScalingSteps" rows="4" placeholder='e.g. [{"level":9,"setDice":"+3"},{"level":16,"setDice":"+4"}] or [{"level":5,"addDice":"1d8"},{"level":11,"addDice":"1d8"}]'></textarea>
       </div>
 
       <div class="field">

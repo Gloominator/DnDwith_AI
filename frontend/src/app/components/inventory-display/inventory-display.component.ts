@@ -709,6 +709,12 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       .filter((s: any) => typeof s?.level === 'number' && s.level <= characterLevel)
       .sort((a: any, b: any) => a.level - b.level);
     steps.forEach((step: any) => {
+      // Support setDice: replace the base/first entry when reached
+      const stepSetDice: string | undefined = typeof step?.setDice === 'string' ? step.setDice : undefined;
+      if (stepSetDice && stepSetDice.trim()) {
+        if (result.length === 0) result.push(stepSetDice);
+        else result[0] = stepSetDice;
+      }
       const stepDice: string | undefined = typeof step?.addDice === 'string' ? step.addDice : undefined;
       const stepCount: number | undefined = typeof step?.addCount === 'number' ? step.addCount : undefined;
       const stepSeparate: boolean = !!step?.separateRoll;

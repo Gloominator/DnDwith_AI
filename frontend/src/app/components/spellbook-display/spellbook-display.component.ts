@@ -502,11 +502,27 @@ export class SpellbookDisplayComponent implements OnInit {
             break;
           }
           case 'HEALING': {
-            const notation = (eff?.properties?.healAmount as string) || '';
-            if (notation) {
-              const roll = this.rollDiceNotation(notation);
-              chatValues[eff.id] = `${roll.breakdown} HP`;
+            // Apply slot and level scaling (including setDice) for healing as for damage
+            const baseDiceInput = (eff?.properties?.healAmount as string) || '';
+            const slotScaling = (eff as any)?.properties?.slotScaling;
+            const levelScaling = (eff as any)?.properties?.levelScaling;
+            let finalDiceList: string[] = [];
+            if (baseDiceInput) {
+              finalDiceList = this.applySlotAndLevelScalingToDiceList(
+                this.parseDiceList(baseDiceInput),
+                slotLevel,
+                spell.level || 0,
+                slotScaling,
+                levelScaling,
+                playerLevel
+              );
             }
+            if (!finalDiceList || finalDiceList.length === 0) {
+              chatValues[eff.id] = '';
+              break;
+            }
+            const totals = finalDiceList.map(d => this.rollDiceNotation(d).total);
+            chatValues[eff.id] = `${totals.join(', ')} HP`;
             break;
           }
           case 'SAVE_THROW': {
@@ -690,6 +706,13 @@ export class SpellbookDisplayComponent implements OnInit {
         .sort((a: any, b: any) => a.level - b.level);
 
       steps.forEach((step: any) => {
+        // New: setDice replaces the base/first entry at this step
+        const stepSetDice: string | undefined = typeof step?.setDice === 'string' ? step.setDice : undefined;
+        if (stepSetDice && stepSetDice.trim()) {
+          if (result.length === 0) { result.push(stepSetDice); }
+          else { result[0] = stepSetDice; }
+        }
+
         const stepDice: string | undefined = typeof step?.addDice === 'string' ? step.addDice : undefined;
         const stepCount: number | undefined = typeof step?.addCount === 'number' ? step.addCount : undefined;
         const stepSeparate: boolean = !!step?.separateRoll;
@@ -742,14 +765,21 @@ export class SpellbookDisplayComponent implements OnInit {
       }
     }
 
-    // Level scaling: cumulative steps that add dice at given character levels
+    // Level scaling: steps can set or add dice at given character levels
     if (Array.isArray(levelScaling)) {
-      levelScaling
-        .filter((step: any) => typeof step?.level === 'number' && step?.level <= characterLevel && typeof step?.addDice === 'string')
-        .sort((a: any, b: any) => a.level - b.level)
-        .forEach((step: any) => {
-          result = this.addDice(result, step.addDice);
-        });
+      const steps = levelScaling
+        .filter((step: any) => typeof step?.level === 'number' && step?.level <= characterLevel)
+        .sort((a: any, b: any) => a.level - b.level);
+      steps.forEach((step: any) => {
+        const stepSetDice: string | undefined = typeof step?.setDice === 'string' ? step.setDice : undefined;
+        if (stepSetDice && stepSetDice.trim()) {
+          result = stepSetDice;
+        }
+        const addDiceStr: string | undefined = typeof step?.addDice === 'string' ? step.addDice : undefined;
+        if (addDiceStr) {
+          result = this.addDice(result, addDiceStr);
+        }
+      });
     }
 
     return result;
