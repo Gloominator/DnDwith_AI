@@ -456,13 +456,17 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
 			  const baseDiceInput = (eff?.properties?.dice as string) || '';
 				  if (!baseDiceInput) { try { console.log('[DAMAGE][Skip-NoDice]', { pid, effectId: eff?.id, derived: !!(eff as any)?.grantedBy?.isDerivedEffect }); } catch {} rollResults[pid] = ''; break; }
 
-				  // Respect optional menu toggle only for non-derived placeholders. Derived child DAMAGE
-				  // effects that are explicitly present in the template should always apply; toggles are
-				  // reserved for extra additions not present in the template (appended later below).
+				  // Respect optional menu toggle for both derived and non-derived effects.
+				  // Default policy when toggle is enabled and menuToggleChecked is undefined:
+				  //  - Derived child effects default ON (true)
+				  //  - Non-derived effects default OFF (false)
 				  const toggleEnabled = !!eff?.properties?.menuToggleEnabled;
-				  const toggleChecked = !!eff?.properties?.menuToggleChecked;
 				  const isDerivedChild = !!(eff as any)?.grantedBy?.isDerivedEffect;
-				  if (toggleEnabled && !toggleChecked && !isDerivedChild) {
+				  const toggleCheckedExplicit = (eff as any)?.properties?.menuToggleChecked;
+				  const toggleCheckedEffective = toggleEnabled
+					? ((typeof toggleCheckedExplicit === 'boolean') ? toggleCheckedExplicit : (isDerivedChild ? true : false))
+					: true;
+				  if (toggleEnabled && !toggleCheckedEffective) {
 					try { console.log('[DAMAGE][Skip-UncheckedToggle]', { pid, effectId: eff?.id, derived: isDerivedChild }); } catch {}
 					rollResults[pid] = '';
 					break;
