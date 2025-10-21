@@ -235,10 +235,7 @@
                 color: white;
               }
 
-              &.derived-effect {
-                border-left: 4px solid #00acc1; // cyan accent for derived
-                background: #e0f7fa; // light cyan background
-              }
+              // derived-effect styling moved to a top-level selector below for reliability
             }
           }
         }
@@ -318,6 +315,16 @@
       font-style: italic;
     }
   }
+
+// Global derived indicator (mirrors system-effect pattern)
+.derived-effect {
+  background: #e0f7fa; // light cyan background
+  box-shadow: inset 4px 0 0 #00acc1; // cyan stripe for derived
+
+  .effect-name {
+    font-style: italic;
+  }
+}
 
   .add-effect-section {
     margin-top: 1rem;
