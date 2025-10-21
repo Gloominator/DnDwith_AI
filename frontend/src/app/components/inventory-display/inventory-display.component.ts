@@ -563,7 +563,17 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
 
               const joined = totalsPerEntry.join(', ');
               const damageType = eff?.properties?.damageType ? String(eff.properties.damageType) : '';
-              rollResults[pid] = `+${joined}${damageType ? ' ' + damageType : ''} dmg`;
+              // Respect custom template tokens when provided
+              const defaultTpl = '+{{DAMAGE}}{{TYPE_SUFFIX}}';
+              const rawTpl = (typeof (eff as any)?.properties?.customTemplate === 'string' && String((eff as any).properties.customTemplate).trim())
+                ? String((eff as any).properties.customTemplate).trim()
+                : defaultTpl;
+              const hasDamageToken = /\{\{\s*DAMAGE\s*\}\}/.test(rawTpl);
+              const ensuredTpl = hasDamageToken ? rawTpl : (rawTpl + ' {{DAMAGE}}');
+              const typeSuffix = damageType ? ` ${damageType} dmg` : ' dmg';
+              rollResults[pid] = ensuredTpl
+                .replace(/\{\{\s*DAMAGE\s*\}\}/g, joined)
+                .replace(/\{\{\s*TYPE_SUFFIX\s*\}\}/g, typeSuffix);
 			  break;
 			}
         default: {
