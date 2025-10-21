@@ -1,0 +1,1295 @@
+"{
+  ""item_id_suggestion"": ""acid_vial"",
+  ""name"": ""Acid"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""As an action, you can throw this vial at a creature or object within 20 feet. On a hit, it deals 2d6 acid damage."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: Make a ranged attack. Target takes {{acid_damage}} on hit."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""acid_damage"",
+        ""name"": ""Acid Damage"",
+        ""type"": ""DAMAGE"",
+        ""properties"": {
+          ""dice"": ""2d6"",
+          ""damageType"": ""acid""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""alchemists_fire"",
+  ""name"": ""Alchemist's Fire"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""As an action, throw this flask up to 20 feet. On a hit, the target takes 1d4 fire damage at the start of each of its turns."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: Make a ranged attack. Target takes {{fire_damage}} and begins burning."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""fire_damage"",
+        ""name"": ""Fire Damage"",
+        ""type"": ""DAMAGE"",
+        ""properties"": {
+          ""dice"": ""1d4"",
+          ""damageType"": ""fire""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""arrows"",
+  ""name"": ""Arrows (20)"",
+  ""type"": ""AMMUNITION"",
+  ""description"": ""A bundle of 20 arrows for use with a bow."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""crossbow_bolts"",
+  ""name"": ""Crossbow Bolts (20)"",
+  ""type"": ""AMMUNITION"",
+  ""description"": ""A case containing 20 bolts for use with a crossbow."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""sling_bullets"",
+  ""name"": ""Sling Bullets (20)"",
+  ""type"": ""AMMUNITION"",
+  ""description"": ""A pouch of 20 lead bullets for a sling."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""antitoxin"",
+  ""name"": ""Antitoxin"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""A creature that drinks this vial gains advantage on saving throws against poison for 1 hour."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{effect_description}}."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""effect_description"",
+        ""name"": ""Effect"",
+        ""type"": ""STATIC_TEXT"",
+        ""properties"": {
+          ""text"": ""Gain advantage on poison saves for 1 hour""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""arcane_focus_crystal"",
+  ""name"": ""Arcane Focus (Crystal)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A crystal used as a spellcasting focus for arcane casters."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""arcane_focus_orb"",
+  ""name"": ""Arcane Focus (Orb)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""An orb used as a spellcasting focus for arcane casters."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""arcane_focus_rod"",
+  ""name"": ""Arcane Focus (Rod)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A rod used as a spellcasting focus for arcane casters."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""arcane_focus_staff"",
+  ""name"": ""Arcane Focus (Staff)"",
+  ""type"": ""WEAPON"",
+  ""description"": ""A staff that can be used as a Quarterstaff or an arcane spellcasting focus."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg"",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""d20_roll"",
+        ""name"": ""D20"",
+        ""type"": ""D20_ROLL"",
+        ""properties"": {
+          ""dice"": ""1d20""
+        },
+        ""order"": 1
+      },
+      {
+        ""id"": ""proficiency"",
+        ""name"": ""Proficiency"",
+        ""type"": ""PROFICIENCY"",
+        ""properties"": {},
+        ""order"": 2
+      },
+      {
+        ""id"": ""attack_stat"",
+        ""name"": ""Attack Stat"",
+        ""type"": ""ATTACK_STAT"",
+        ""properties"": {
+          ""attackStat"": ""str""
+        },
+        ""order"": 3
+      },
+      {
+        ""id"": ""weapon_damage"",
+        ""name"": ""Damage"",
+        ""type"": ""DAMAGE"",
+        ""properties"": {
+          ""dice"": ""1d6"",
+          ""damageType"": ""bludgeoning""
+        },
+        ""order"": 4
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""arcane_focus_wand"",
+  ""name"": ""Arcane Focus (Wand)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A wand used as a spellcasting focus for arcane casters."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""backpack"",
+  ""name"": ""Backpack"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple backpack for carrying gear."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""ball_bearings"",
+  ""name"": ""Ball Bearings (bag of 1,000)"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""As an action, you can spill these tiny metal balls to cover a 10-foot square area. A creature moving across the area must succeed on a DC 10 Dexterity saving throw or fall prone."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{action_description}}."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""action_description"",
+        ""name"": ""Action"",
+        ""type"": ""STATIC_TEXT"",
+        ""properties"": {
+          ""text"": ""Cover a 10-foot square; DC 10 Dex save or prone""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""barrel"",
+  ""name"": ""Barrel"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A large wooden barrel."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""basket"",
+  ""name"": ""Basket"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple woven basket."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""bedroll"",
+  ""name"": ""Bedroll"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A roll of bedding for sleeping."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""bell"",
+  ""name"": ""Bell"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A small, handheld bell."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""blanket"",
+  ""name"": ""Blanket"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A warm, woolen blanket."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""block_and_tackle"",
+  ""name"": ""Block and Tackle"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A set of pulleys with a rope threaded through them, used for lifting heavy objects."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{action_description}}."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""action_description"",
+        ""name"": ""Action"",
+        ""type"": ""STATIC_TEXT"",
+        ""properties"": {
+          ""text"": ""Lift up to four times the weight you can normally lift""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""book"",
+  ""name"": ""Book"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A book on a particular subject."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""glass_bottle"",
+  ""name"": ""Glass Bottle"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple glass bottle with a cork."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""bucket"",
+  ""name"": ""Bucket"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A wooden bucket with a handle."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""caltrops"",
+  ""name"": ""Caltrops (bag of 20)"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""As an action, you can spread a bag of caltrops to cover a 5-foot square. Any creature who enters the area must succeed on a DC 15 Dexterity saving throw or stop moving and take 1 piercing damage."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{action_description}}."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""action_description"",
+        ""name"": ""Action"",
+        ""type"": ""STATIC_TEXT"",
+        ""properties"": {
+          ""text"": ""Cover a 5-foot square; DC 15 Dex save or take 1 piercing damage and stop""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""candle"",
+  ""name"": ""Candle"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple wax candle. For 1 hour, it sheds bright light in a 5-foot radius and dim light for an additional 5 feet."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""case_crossbow_bolt"",
+  ""name"": ""Case, Crossbow Bolt"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A leather case that can hold up to 20 crossbow bolts."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""case_map_scroll"",
+  ""name"": ""Case, Map or Scroll"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A leather tube that can hold up to ten rolled-up sheets of paper or five rolled-up sheets of parchment."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""chain"",
+  ""name"": ""Chain (10 feet)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A 10-foot length of iron chain."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""chest"",
+  ""name"": ""Chest"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A wooden chest, useful for storing items."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""climbers_kit"",
+  ""name"": ""Climber's Kit"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A kit that includes special pitons, boot tips, gloves, and a harness. Allows you to anchor yourself while climbing."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""clothes_fine"",
+  ""name"": ""Clothes, Fine"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""Well-made clothes for formal occasions."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""clothes_travelers"",
+  ""name"": ""Clothes, Traveler's"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""Sturdy clothes for traveling."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""component_pouch"",
+  ""name"": ""Component Pouch"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A small, watertight leather belt pouch that has compartments to hold all the material components and other special items you need to cast your spells."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""costume"",
+  ""name"": ""Costume"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A costume for a specific profession or role."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""crowbar"",
+  ""name"": ""Crowbar"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""Using a crowbar grants advantage on Strength checks where the crowbar's leverage can be applied."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{action_description}}."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""action_description"",
+        ""name"": ""Action"",
+        ""type"": ""STATIC_TEXT"",
+        ""properties"": {
+          ""text"": ""Grants advantage on relevant Strength checks""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""druidic_focus_mistletoe"",
+  ""name"": ""Druidic Focus (Sprig of Mistletoe)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A sprig of mistletoe used as a spellcasting focus for druids."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""druidic_focus_staff"",
+  ""name"": ""Druidic Focus (Wooden Staff)"",
+  ""type"": ""WEAPON"",
+  ""description"": ""A wooden staff that can be used as a Quarterstaff or a druidic spellcasting focus."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg"",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""d20_roll"",
+        ""name"": ""D20"",
+        ""type"": ""D20_ROLL"",
+        ""properties"": {
+          ""dice"": ""1d20""
+        },
+        ""order"": 1
+      },
+      {
+        ""id"": ""proficiency"",
+        ""name"": ""Proficiency"",
+        ""type"": ""PROFICIENCY"",
+        ""properties"": {},
+        ""order"": 2
+      },
+      {
+        ""id"": ""attack_stat"",
+        ""name"": ""Attack Stat"",
+        ""type"": ""ATTACK_STAT"",
+        ""properties"": {
+          ""attackStat"": ""str""
+        },
+        ""order"": 3
+      },
+      {
+        ""id"": ""weapon_damage"",
+        ""name"": ""Damage"",
+        ""type"": ""DAMAGE"",
+        ""properties"": {
+          ""dice"": ""1d6"",
+          ""damageType"": ""bludgeoning""
+        },
+        ""order"": 4
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""druidic_focus_yew_wand"",
+  ""name"": ""Druidic Focus (Yew Wand)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A yew wand used as a spellcasting focus for druids."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""flask"",
+  ""name"": ""Flask"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple flask, usually made of metal."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""grappling_hook"",
+  ""name"": ""Grappling Hook"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A hook with barbs, designed to be thrown and attached to a rope for climbing."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""healers_kit"",
+  ""name"": ""Healer's Kit"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""This kit is a leather pouch containing bandages, salves, and splints. The kit has ten uses. As an action, you can expend one use of the kit to stabilize a creature that has 0 hit points, without needing to make a Wisdom (Medicine) check."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{action_description}}. {{charges}}."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""action_description"",
+        ""name"": ""Action"",
+        ""type"": ""STATIC_TEXT"",
+        ""properties"": {
+          ""text"": ""Expend a use to stabilize a creature at 0 HP""
+        },
+        ""order"": 1
+      },
+      {
+        ""id"": ""charges"",
+        ""name"": ""Charges"",
+        ""type"": ""CHARGES"",
+        ""properties"": {
+          ""label"": ""Uses"",
+          ""resetCondition"": ""custom"",
+          ""mode"": ""fixed"",
+          ""max"": 10
+        },
+        ""order"": 2
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""holy_symbol_amulet"",
+  ""name"": ""Holy Symbol (Amulet)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""An amulet worn as a spellcasting focus for divine casters."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""holy_symbol_emblem"",
+  ""name"": ""Holy Symbol (Emblem)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""An emblem displayed on a shield or clothing, used as a spellcasting focus for divine casters."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""holy_symbol_reliquary"",
+  ""name"": ""Holy Symbol (Reliquary)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A small container holding a sacred relic, used as a spellcasting focus for divine casters."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""holy_water"",
+  ""name"": ""Holy Water"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""As an action, you can splash the contents of this flask onto a creature within 5 feet of you or throw it up to 20 feet. If the target is a fiend or undead, it takes 2d6 radiant damage."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: Make a ranged attack. Target takes {{radiant_damage}} if it is a fiend or undead."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""radiant_damage"",
+        ""name"": ""Radiant Damage"",
+        ""type"": ""DAMAGE"",
+        ""properties"": {
+          ""dice"": ""2d6"",
+          ""damageType"": ""radiant""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""hunting_trap"",
+  ""name"": ""Hunting Trap"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""When a creature steps on the pressure plate, this trap springs shut, dealing 1d4 piercing damage and restraining the creature."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""ink"",
+  ""name"": ""Ink (1 ounce bottle)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A bottle of black ink."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""ink_pen"",
+  ""name"": ""Ink Pen"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple wooden pen with a metal nib."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""jug"",
+  ""name"": ""Jug"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A clay jug, useful for carrying liquids."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""ladder"",
+  ""name"": ""Ladder (10-foot)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple, 10-foot wooden ladder."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""lamp"",
+  ""name"": ""Lamp"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple oil lamp. When lit, it burns for 6 hours on one flask of oil, shedding bright light in a 15-foot radius and dim light for an additional 30 feet."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""lantern_bullseye"",
+  ""name"": ""Lantern, Bullseye"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A lantern with a shuttered opening. When lit, it burns for 6 hours on one flask of oil, creating a 60-foot cone of bright light and a 60-foot cone of dim light."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""lantern_hooded"",
+  ""name"": ""Lantern, Hooded"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A lantern with a hinged metal hood. When lit, it burns for 6 hours on one flask of oil, shedding bright light in a 30-foot radius and dim light for an additional 30 feet. You can use an action to lower the hood, reducing the light to a 5-foot radius of dim light."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""lock"",
+  ""name"": ""Lock"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple lock, which comes with one key."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""magnifying_glass"",
+  ""name"": ""Magnifying Glass"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A lens which allows for a closer look at small objects."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""manacles"",
+  ""name"": ""Manacles"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A pair of iron manacles, which come with one key."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""map"",
+  ""name"": ""Map"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A map of a specific location."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""mirror_steel"",
+  ""name"": ""Mirror, Steel"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A small, polished steel mirror."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""net"",
+  ""name"": ""Net"",
+  ""type"": ""WEAPON"",
+  ""description"": ""A thrown weapon that can entangle a creature. A Large or smaller creature hit by a net is restrained until it is freed."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: Make a ranged attack (range 5/15). On hit, the target is Restrained."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""net_effect"",
+        ""name"": ""Effect"",
+        ""type"": ""STATIC_TEXT"",
+        ""properties"": {
+          ""text"": ""Restrains target on hit""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""oil_flask"",
+  ""name"": ""Oil (flask)"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""As an action, you can splash the oil in this flask onto a creature within 5 feet of you or throw it up to 20 feet. If the target takes any fire damage before the oil dries (after 1 minute), the target takes an additional 5 fire damage from the burning oil."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{action_description}}."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""action_description"",
+        ""name"": ""Action"",
+        ""type"": ""STATIC_TEXT"",
+        ""properties"": {
+          ""text"": ""Douse a creature or area. If ignited, deals an extra 5 fire damage""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""paper"",
+  ""name"": ""Paper (one sheet)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A single sheet of paper."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""parchment"",
+  ""name"": ""Parchment (one sheet)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A single sheet of parchment."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""perfume"",
+  ""name"": ""Perfume (vial)"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""A small vial of perfume."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""poison_basic"",
+  ""name"": ""Poison, Basic (vial)"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""You can use an action to apply this poison to a weapon that deals piercing or slashing damage or to a piece of ammunition. A creature hit by the poisoned weapon or ammunition must make a DC 10 Constitution saving throw or take 1d4 poison damage."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{action_description}}."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""action_description"",
+        ""name"": ""Action"",
+        ""type"": ""STATIC_TEXT"",
+        ""properties"": {
+          ""text"": ""Apply to weapon to add 1d4 poison damage (DC 10 Con save)""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""pole"",
+  ""name"": ""Pole (10-foot)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A 10-foot long wooden pole."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""pot_iron"",
+  ""name"": ""Pot, Iron"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple iron pot for cooking."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""potion_of_healing"",
+  ""name"": ""Potion of Healing"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""A character who drinks the magical red fluid in this vial regains 2d4 + 2 hit points."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{healing_effect}}."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""healing_effect"",
+        ""name"": ""Healing"",
+        ""type"": ""HEALING"",
+        ""properties"": {
+          ""healAmount"": ""2d4+2""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""pouch"",
+  ""name"": ""Pouch"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A cloth or leather pouch with a drawstring."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""quiver"",
+  ""name"": ""Quiver"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A leather container for holding arrows."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""ram_portable"",
+  ""name"": ""Ram, Portable"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A log with handles, used for breaking down doors."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{action_description}}."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""action_description"",
+        ""name"": ""Action"",
+        ""type"": ""STATIC_TEXT"",
+        ""properties"": {
+          ""text"": ""Gain a +4 bonus to Strength checks made to break down doors""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""rations"",
+  ""name"": ""Rations (1 day)"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""A day's worth of dry food."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""robe"",
+  ""name"": ""Robe"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple robe, often worn by scholars or priests."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""rope_hempen"",
+  ""name"": ""Rope, Hempen (50 feet)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A 50-foot coil of hempen rope."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""sack"",
+  ""name"": ""Sack"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple burlap sack."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""shovel"",
+  ""name"": ""Shovel"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A shovel with a wooden handle and an iron head."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{digging_action}}."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""digging_action"",
+        ""name"": ""Action"",
+        ""type"": ""STATIC_TEXT"",
+        ""properties"": {
+          ""text"": ""Dig a 5-foot cube hole in soil (1 hour)""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""signal_whistle"",
+  ""name"": ""Signal Whistle"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A small whistle for signaling."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""spell_scroll_cantrip"",
+  ""name"": ""Spell Scroll (Cantrip)"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""A scroll with a single cantrip written on it. If the spell is on your class's spell list, you can use an action to read the scroll and cast the spell without providing any material components."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""spell_scroll_level_1"",
+  ""name"": ""Spell Scroll (Level 1)"",
+  ""type"": ""CONSUMABLE"",
+  ""description"": ""A scroll with a single 1st-level spell written on it. If the spell is on your class's spell list, you can use an action to read the scroll and cast the spell without providing any material components."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""spikes_iron"",
+  ""name"": ""Spikes, Iron (10)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A bundle of 10 iron spikes."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""spyglass"",
+  ""name"": ""Spyglass"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A collapsible telescope for viewing distant objects."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""string"",
+  ""name"": ""String (10 feet)"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A 10-foot length of string."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""tent_two_person"",
+  ""name"": ""Tent, Two-Person"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A simple tent that can accommodate two people."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""tinderbox"",
+  ""name"": ""Tinderbox"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""This small container holds flint, fire steel, and tinder used to kindle a fire."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{action_description}}."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""action_description"",
+        ""name"": ""Action"",
+        ""type"": ""STATIC_TEXT"",
+        ""properties"": {
+          ""text"": ""Light a torch, candle, or lamp as a bonus action""
+        },
+        ""order"": 1
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""torch"",
+  ""name"": ""Torch"",
+  ""type"": ""WEAPON"",
+  ""description"": ""A wooden rod with a pitch-soaked cloth at one end. A torch burns for 1 hour, providing bright light in a 20-foot radius and dim light for an additional 20 feet. If you make a melee attack with a burning torch and hit, it deals 1 fire damage."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}. Also provides light."",
+  ""properties"": {
+    ""effects"": [
+      {
+        ""id"": ""d20_roll"",
+        ""name"": ""D20"",
+        ""type"": ""D20_ROLL"",
+        ""properties"": {
+          ""dice"": ""1d20""
+        },
+        ""order"": 1
+      },
+      {
+        ""id"": ""proficiency"",
+        ""name"": ""Proficiency"",
+        ""type"": ""PROFICIENCY"",
+        ""properties"": {},
+        ""order"": 2
+      },
+      {
+        ""id"": ""attack_stat"",
+        ""name"": ""Attack Stat"",
+        ""type"": ""ATTACK_STAT"",
+        ""properties"": {
+          ""attackStat"": ""str""
+        },
+        ""order"": 3
+      },
+      {
+        ""id"": ""weapon_damage"",
+        ""name"": ""Fire Damage"",
+        ""type"": ""DAMAGE"",
+        ""properties"": {
+          ""dice"": ""1"",
+          ""damageType"": ""fire""
+        },
+        ""order"": 4
+      }
+    ]
+  }
+}"
+"{
+  ""item_id_suggestion"": ""vial"",
+  ""name"": ""Vial"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A small glass or ceramic vial with a stopper."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""waterskin"",
+  ""name"": ""Waterskin"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""A leather bag for carrying water."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""burglar_s_pack"",
+  ""name"": ""Burglar's Pack"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""Includes a backpack, a bag of 1,000 ball bearings, 10 feet of string, a bell, 5 candles, a crowbar, a hammer, 10 pitons, a hooded lantern, 2 flasks of oil, 5 days rations, a tinderbox, and a waterskin. The pack also has 50 feet of hempen rope strapped to the side."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""diplomat_s_pack"",
+  ""name"": ""Diplomat's Pack"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""Includes a chest, 2 cases for maps and scrolls, a set of fine clothes, a bottle of ink, an ink pen, a lamp, 2 flasks of oil, 5 sheets of paper, a vial of perfume, sealing wax, and soap."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""dungeoneer_s_pack"",
+  ""name"": ""Dungeoneer's Pack"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""Includes a backpack, a crowbar, a hammer, 10 pitons, 10 torches, a tinderbox, 10 days of rations, and a waterskin. The pack also has 50 feet of hempen rope strapped to the side."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""entertainer_s_pack"",
+  ""name"": ""Entertainer's Pack"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""Includes a backpack, a bedroll, 2 costumes, 5 candles, 5 days of rations, a waterskin, and a disguise kit."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""explorer_s_pack"",
+  ""name"": ""Explorer's Pack"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""Includes a backpack, a bedroll, a mess kit, a tinderbox, 10 torches, 10 days of rations, and a waterskin. The pack also has 50 feet of hempen rope strapped to the side."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""priest_s_pack"",
+  ""name"": ""Priest's Pack"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""Includes a backpack, a blanket, 10 candles, a tinderbox, an alms box, 2 blocks of incense, a censer, vestments, 2 days of rations, and a waterskin."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"
+"{
+  ""item_id_suggestion"": ""scholar_s_pack"",
+  ""name"": ""Scholar's Pack"",
+  ""type"": ""MISC_ITEM"",
+  ""description"": ""Includes a backpack, a book of lore, a bottle of ink, an ink pen, 10 sheets of parchment, a little bag of sand, and a small knife."",
+  ""quantity"": 1,
+  ""template"": ""{{name}}"",
+  ""properties"": {
+    ""effects"": []
+  }
+}"

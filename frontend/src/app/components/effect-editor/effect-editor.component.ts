@@ -322,8 +322,23 @@ export class EffectEditorComponent implements OnInit, OnChanges {
       name: [effect.name, Validators.required]
     };
 
+    // Helper: read nested value via dotted key (e.g., "match.anyOf", "child.type")
+    const getNested = (obj: any, path: string) => {
+      try {
+        if (!obj || !path) return undefined;
+        const parts = path.split('.');
+        let cur = obj;
+        for (const p of parts) {
+          if (cur == null) return undefined;
+          cur = cur[p as keyof typeof cur];
+        }
+        return cur;
+      } catch { return undefined; }
+    };
+
     definition.fields.forEach(field => {
-      let value = effect.properties[field.key] || '';
+      let value = getNested(effect.properties, field.key);
+      if (value === undefined || value === null) value = '';
       const validators = field.required ? [Validators.required] : [];
 
       // Prefill default for DAMAGE.customTemplate when missing so the field is not empty in-editor
@@ -340,6 +355,31 @@ export class EffectEditorComponent implements OnInit, OnChanges {
           value = [value];
         } else {
           value = [];
+        }
+      }
+
+      // Render convenience for ADD_CHILD_EFFECT text fields representing arrays/objects
+      // - match.anyOf / match.allOf / match.noneOf are arrays in data; show CSV in editor
+      // - child.properties is an object; show JSON string in editor
+      if (effect.type === 'ADD_CHILD_EFFECT') {
+        if (field.key === 'match.anyOf' || field.key === 'match.allOf' || field.key === 'match.noneOf') {
+          if (Array.isArray(value)) {
+            value = value.join(', ');
+          }
+        }
+        if (field.key === 'child.properties') {
+          try {
+            value = value && typeof value === 'object' ? JSON.stringify(value) : (typeof value === 'string' ? value : '');
+          } catch { value = ''; }
+        }
+      }
+
+      // Render convenience for ADD_CHILD_ENTITY: inline object as JSON
+      if (effect.type === 'ADD_CHILD_ENTITY') {
+        if (field.key === 'inline') {
+          try {
+            value = value && typeof value === 'object' ? JSON.stringify(value) : (typeof value === 'string' ? value : '');
+          } catch { value = ''; }
         }
       }
 
@@ -408,6 +448,21 @@ export class EffectEditorComponent implements OnInit, OnChanges {
       }
     } catch {}
 
+    // Helper: set nested value via dotted key
+    const setNested = (obj: any, path: string, val: any) => {
+      try {
+        if (!obj || !path) return;
+        const parts = path.split('.');
+        let cur = obj;
+        for (let i = 0; i < parts.length - 1; i++) {
+          const p = parts[i];
+          if (cur[p] == null || typeof cur[p] !== 'object') cur[p] = {};
+          cur = cur[p];
+        }
+        cur[parts[parts.length - 1]] = val;
+      } catch {}
+    };
+
     // Update effect properties
     this.editingEffect.name = formValue.name;
     definition.fields.forEach(field => {
@@ -448,7 +503,35 @@ export class EffectEditorComponent implements OnInit, OnChanges {
           }
         }
       }
-      this.editingEffect!.properties[field.key] = val;
+      // Parse/normalize ADD_CHILD_EFFECT specific UI values
+      if (this.editingEffect!.type === 'ADD_CHILD_EFFECT') {
+        if (field.key === 'match.anyOf' || field.key === 'match.allOf' || field.key === 'match.noneOf') {
+          const raw = typeof val === 'string' ? val : '';
+          const arr = raw.split(/[\,\s]+/).map(s => s.trim()).filter(Boolean).map(s => s.toLowerCase());
+          val = arr;
+        }
+        if (field.key === 'child.properties') {
+          try {
+            val = typeof val === 'string' && val.trim() ? JSON.parse(val) : {};
+          } catch { val = {}; }
+        }
+      }
+
+      // Parse ADD_CHILD_ENTITY.inline JSON into object
+      if (this.editingEffect!.type === 'ADD_CHILD_ENTITY') {
+        if (field.key === 'inline') {
+          try {
+            val = typeof val === 'string' && val.trim() ? JSON.parse(val) : undefined;
+          } catch { val = undefined; }
+        }
+      }
+
+      // Write to nested path or flat key
+      if (field.key.includes('.')) {
+        setNested(this.editingEffect!.properties, field.key, val);
+      } else {
+        this.editingEffect!.properties[field.key] = val;
+      }
     });
 
     // Persist scaling for DAMAGE/HEALING
