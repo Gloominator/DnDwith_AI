@@ -1,0 +1,1524 @@
+[
+  {
+    "item_id_suggestion": "alchemists_supplies",
+    "name": "Alchemist's supplies",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "This kit contains beakers, vials, chemicals, and a mortar and pestle used to brew compounds.",
+    "template": "Alchemist's supplies: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "AL",
+            "defaultAttr": "int",
+            "selectedAttr": "int"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "brewers_supplies",
+    "name": "Brewer's supplies",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Includes a large glass jug, hops, siphons, and tubing for crafting brews.",
+    "template": "Brewer's supplies: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "BR",
+            "defaultAttr": "int",
+            "selectedAttr": "int"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "calligraphers_supplies",
+    "name": "Calligrapher's supplies",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Fine inks, quills, pen knives, and parchment for beautiful writing.",
+    "template": "Calligrapher's supplies: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "CL",
+            "defaultAttr": "int",
+            "selectedAttr": "int"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "carpenters_tools",
+    "name": "Carpenter's tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A saw, hammer, nails, square, and plane for woodworking.",
+    "template": "Carpenter's tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "CP",
+            "defaultAttr": "str",
+            "selectedAttr": "str"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "cartographers_tools",
+    "name": "Cartographer's tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Parchment, inks, calipers, and compass for map‑making.",
+    "template": "Cartographer's tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "CT",
+            "defaultAttr": "int",
+            "selectedAttr": "int"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "cobblers_tools",
+    "name": "Cobbler's tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Awl, knife, thread, wax, and leather patches for shoemaking.",
+    "template": "Cobbler's tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "CB",
+            "defaultAttr": "dex",
+            "selectedAttr": "dex"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "cooks_utensils",
+    "name": "Cook's Utensils",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Pots, pans, knives, ladle, and spices for preparing meals.",
+    "template": "Cook's Utensils: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "CU",
+            "defaultAttr": "wis",
+            "selectedAttr": "wis"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "glassblowers_tools",
+    "name": "Glassblower's tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A blowpipe, marver, shears, and small furnace tools.",
+    "template": "Glassblower's tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "GB",
+            "defaultAttr": "dex",
+            "selectedAttr": "dex"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "jewelers_tools",
+    "name": "Jeweler's Tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Pliers, tweezers, files, and a magnifying loupe for fine work.",
+    "template": "Jeweler's Tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "JW",
+            "defaultAttr": "dex",
+            "selectedAttr": "dex"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "masons_tools",
+    "name": "Mason's Tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Trowel, chisel, hammer, and level for stonework.",
+    "template": "Mason's Tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "MS",
+            "defaultAttr": "str",
+            "selectedAttr": "str"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "painters_supplies",
+    "name": "Painter's Supplies",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Pigments, brushes, easel, and canvas.",
+    "template": "Painter's Supplies: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "PN",
+            "defaultAttr": "dex",
+            "selectedAttr": "dex"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "potters_tools",
+    "name": "Potter's tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Needles, ribs, wire, and a small kiln kit for ceramics.",
+    "template": "Potter's tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "PT",
+            "defaultAttr": "dex",
+            "selectedAttr": "dex"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "navigators_tools",
+    "name": "Navigator's tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Charts, sextant, compass, and log for sea travel.",
+    "template": "Navigator's tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "NV",
+            "defaultAttr": "wis",
+            "selectedAttr": "wis"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "tinkers_tools",
+    "name": "Tinker's tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A collection of small tools, spare parts, and wire for repairs.",
+    "template": "Tinker's tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "TK",
+            "defaultAttr": "int",
+            "selectedAttr": "int"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "weavers_tools",
+    "name": "Weaver's tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Loom tools, shuttles, needles, and thread for weaving.",
+    "template": "Weaver's tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "WV",
+            "defaultAttr": "dex",
+            "selectedAttr": "dex"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "woodcarvers_tools",
+    "name": "Woodcarver's tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Gouges, chisels, and mallet for carving wood.",
+    "template": "Woodcarver's tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "WC",
+            "defaultAttr": "dex",
+            "selectedAttr": "dex"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "gaming_set",
+    "name": "Gaming set",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A set of common games such as dice, cards, or dragonchess.",
+    "template": "Gaming set: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "GS",
+            "defaultAttr": "int",
+            "selectedAttr": "int"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "dice_set",
+    "name": "Dice Set",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A collection of assorted dice used for games of chance.",
+    "template": "Dice Set: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "DS",
+            "defaultAttr": "dex",
+            "selectedAttr": "dex"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "thieves_tools",
+    "name": "Thieves' Tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "This set of tools includes a small file, a set of lock picks, a small mirror mounted on a metal handle, a set of narrow-bladed scissors, and a pair of pliers.",
+    "template": "Thieves' Tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "TT",
+            "defaultAttr": "dex",
+            "selectedAttr": "dex"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "leatherworkers_tools",
+    "name": "Leatherworker's Tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Awls, knives, needles, thread, and clamps for crafting leather goods.",
+    "template": "Leatherworker's Tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "LW",
+            "defaultAttr": "dex",
+            "selectedAttr": "dex"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "smiths_tools",
+    "name": "Smith's Tools",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Hammers, tongs, charcoal, and files for metalworking.",
+    "template": "Smith's Tools: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "SM",
+            "defaultAttr": "str",
+            "selectedAttr": "str"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "disguise_kit",
+    "name": "Disguise Kit",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Cosmetics, hair dye, small props, and clothing pieces to alter appearance.",
+    "template": "Disguise Kit: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "DK",
+            "defaultAttr": "cha",
+            "selectedAttr": "cha"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "forgery_kit",
+    "name": "Forgery Kit",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Parchment, inks, seals, and templates to craft convincing documents.",
+    "template": "Forgery Kit: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "FK",
+            "defaultAttr": "int",
+            "selectedAttr": "int"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "herbalism_kit",
+    "name": "Herbalism Kit",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Pouches, shears, mortar and pestle for identifying and preparing herbs.",
+    "template": "Herbalism Kit: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "HK",
+            "defaultAttr": "wis",
+            "selectedAttr": "wis"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "poisoners_kit",
+    "name": "Poisoner's Kit",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Vials, chemicals, and tools for extracting and handling toxins.",
+    "template": "Poisoner's Kit: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "PK",
+            "defaultAttr": "int",
+            "selectedAttr": "int"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "dragonchess_set",
+    "name": "Dragonchess Set",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A three‑tiered board and carved pieces for the game of dragonchess.",
+    "template": "Dragonchess Set: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "DC",
+            "defaultAttr": "int",
+            "selectedAttr": "int"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "playing_card_set",
+    "name": "Playing Card Set",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A deck of cards used for common tavern games.",
+    "template": "Playing Card Set: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "PC",
+            "defaultAttr": "dex",
+            "selectedAttr": "dex"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "three_dragon_ante_set",
+    "name": "Three-Dragon Ante Set",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "Specialized cards and tokens for the game of Three‑Dragon Ante.",
+    "template": "Three-Dragon Ante Set: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "TDA",
+            "defaultAttr": "cha",
+            "selectedAttr": "cha"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "bagpipes",
+    "name": "Bagpipes",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A set of reed pipes connected to an air bag, played by squeezing.",
+    "template": "Bagpipes: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "BP",
+            "defaultAttr": "cha",
+            "selectedAttr": "cha"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "drum",
+    "name": "Drum",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A handheld percussion instrument producing rhythm with sticks or hands.",
+    "template": "Drum: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "DR",
+            "defaultAttr": "cha",
+            "selectedAttr": "cha"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "dulcimer",
+    "name": "Dulcimer",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A stringed instrument played by striking strings with small mallets.",
+    "template": "Dulcimer: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "DU",
+            "defaultAttr": "cha",
+            "selectedAttr": "cha"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "flute",
+    "name": "Flute",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A slender woodwind instrument producing tone by air across an opening.",
+    "template": "Flute: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "FL",
+            "defaultAttr": "cha",
+            "selectedAttr": "cha"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "horn",
+    "name": "Horn",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A brass instrument that produces bold notes by lip vibration.",
+    "template": "Horn: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "HN",
+            "defaultAttr": "cha",
+            "selectedAttr": "cha"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "lute",
+    "name": "Lute",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A plucked string instrument with a rounded back and fretted neck.",
+    "template": "Lute: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "LU",
+            "defaultAttr": "cha",
+            "selectedAttr": "cha"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "lyre",
+    "name": "Lyre",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A small harp-like string instrument played with fingers or plectrum.",
+    "template": "Lyre: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "LY",
+            "defaultAttr": "cha",
+            "selectedAttr": "cha"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "pan_flute",
+    "name": "Pan Flute",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A set of tuned pipes bound together and played by blowing across them.",
+    "template": "Pan Flute: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "PF",
+            "defaultAttr": "cha",
+            "selectedAttr": "cha"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "shawm",
+    "name": "Shawm",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A loud double‑reed woodwind instrument, ancestor of the oboe.",
+    "template": "Shawm: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "SW",
+            "defaultAttr": "cha",
+            "selectedAttr": "cha"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  },
+  {
+    "item_id_suggestion": "viol",
+    "name": "Viol",
+    "quantity": 1,
+    "type": "MISC_ITEM",
+    "description": "A bowed string instrument similar to a small cello.",
+    "template": "Viol: {{tools123}} + {{d20roll123}} + {{prof123}}",
+    "properties": {
+      "effects": [
+        {
+          "id": "tools123",
+          "name": "Tools",
+          "type": "TOOLS",
+          "order": 1,
+          "properties": {
+            "toolLabel": "VI",
+            "defaultAttr": "cha",
+            "selectedAttr": "cha"
+          }
+        },
+        {
+          "id": "d20roll123",
+          "name": "D20 roll",
+          "type": "D20_ROLL",
+          "order": 2,
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof123",
+          "name": "Proficiency",
+          "type": "PROFICIENCY",
+          "order": 3,
+          "properties": {}
+        }
+      ]
+    },
+    "equipped": true
+  }
+]
+
+

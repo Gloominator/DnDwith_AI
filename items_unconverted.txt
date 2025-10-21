@@ -4,9 +4,28 @@
   ""type"": ""CONSUMABLE"",
   ""description"": ""As an action, you can throw this vial at a creature or object within 20 feet. On a hit, it deals 2d6 acid damage."",
   ""quantity"": 1,
-  ""template"": ""{{name}}: Make a ranged attack. Target takes {{acid_damage}} on hit."",
+  ""template"": ""{{name}}: {{d20_roll}}+{{attack_stat}} to hit. {{acid_damage}}."",
   ""properties"": {
+    ""tags"": [""thrown""] ,
     ""effects"": [
+      {
+        ""id"": ""d20_roll"",
+        ""name"": ""D20"",
+        ""type"": ""D20_ROLL"",
+        ""properties"": {
+          ""dice"": ""1d20""
+        },
+        ""order"": 1
+      },
+      {
+        ""id"": ""attack_stat"",
+        ""name"": ""Attack Stat"",
+        ""type"": ""ATTACK_STAT"",
+        ""properties"": {
+          ""attackStat"": ""dex""
+        },
+        ""order"": 2
+      },
       {
         ""id"": ""acid_damage"",
         ""name"": ""Acid Damage"",
@@ -15,7 +34,7 @@
           ""dice"": ""2d6"",
           ""damageType"": ""acid""
         },
-        ""order"": 1
+        ""order"": 3
       }
     ]
   }
@@ -26,9 +45,28 @@
   ""type"": ""CONSUMABLE"",
   ""description"": ""As an action, throw this flask up to 20 feet. On a hit, the target takes 1d4 fire damage at the start of each of its turns."",
   ""quantity"": 1,
-  ""template"": ""{{name}}: Make a ranged attack. Target takes {{fire_damage}} and begins burning."",
+  ""template"": ""{{name}}: {{d20_roll}}+{{attack_stat}} to hit. {{fire_damage}} and begins burning."",
   ""properties"": {
+    ""tags"": [""thrown""] ,
     ""effects"": [
+      {
+        ""id"": ""d20_roll"",
+        ""name"": ""D20"",
+        ""type"": ""D20_ROLL"",
+        ""properties"": {
+          ""dice"": ""1d20""
+        },
+        ""order"": 1
+      },
+      {
+        ""id"": ""attack_stat"",
+        ""name"": ""Attack Stat"",
+        ""type"": ""ATTACK_STAT"",
+        ""properties"": {
+          ""attackStat"": ""dex""
+        },
+        ""order"": 2
+      },
       {
         ""id"": ""fire_damage"",
         ""name"": ""Fire Damage"",
@@ -37,7 +75,7 @@
           ""dice"": ""1d4"",
           ""damageType"": ""fire""
         },
-        ""order"": 1
+        ""order"": 3
       }
     ]
   }
@@ -81,19 +119,9 @@
   ""type"": ""CONSUMABLE"",
   ""description"": ""A creature that drinks this vial gains advantage on saving throws against poison for 1 hour."",
   ""quantity"": 1,
-  ""template"": ""{{name}}: {{effect_description}}."",
+  ""template"": ""{{name}}: Gain advantage on poison saves for 1 hour."",
   ""properties"": {
-    ""effects"": [
-      {
-        ""id"": ""effect_description"",
-        ""name"": ""Effect"",
-        ""type"": ""STATIC_TEXT"",
-        ""properties"": {
-          ""text"": ""Gain advantage on poison saves for 1 hour""
-        },
-        ""order"": 1
-      }
-    ]
+    ""effects"": []
   }
 }"
 "{
@@ -137,6 +165,7 @@
   ""quantity"": 1,
   ""template"": ""{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg"",
   ""properties"": {
+    ""tags"": [""melee_wep""] ,
     ""effects"": [
       {
         ""id"": ""d20_roll"",
@@ -204,19 +233,9 @@
   ""type"": ""CONSUMABLE"",
   ""description"": ""As an action, you can spill these tiny metal balls to cover a 10-foot square area. A creature moving across the area must succeed on a DC 10 Dexterity saving throw or fall prone."",
   ""quantity"": 1,
-  ""template"": ""{{name}}: {{action_description}}."",
+  ""template"": ""{{name}}: Cover a 10-foot square; DC 10 Dex save or prone."",
   ""properties"": {
-    ""effects"": [
-      {
-        ""id"": ""action_description"",
-        ""name"": ""Action"",
-        ""type"": ""STATIC_TEXT"",
-        ""properties"": {
-          ""text"": ""Cover a 10-foot square; DC 10 Dex save or prone""
-        },
-        ""order"": 1
-      }
-    ]
+    ""effects"": []
   }
 }"
 "{
@@ -280,19 +299,9 @@
   ""type"": ""MISC_ITEM"",
   ""description"": ""A set of pulleys with a rope threaded through them, used for lifting heavy objects."",
   ""quantity"": 1,
-  ""template"": ""{{name}}: {{action_description}}."",
+  ""template"": ""{{name}}: Lift up to four times the weight you can normally lift."",
   ""properties"": {
-    ""effects"": [
-      {
-        ""id"": ""action_description"",
-        ""name"": ""Action"",
-        ""type"": ""STATIC_TEXT"",
-        ""properties"": {
-          ""text"": ""Lift up to four times the weight you can normally lift""
-        },
-        ""order"": 1
-      }
-    ]
+    ""effects"": []
   }
 }"
 "{
@@ -334,19 +343,9 @@
   ""type"": ""CONSUMABLE"",
   ""description"": ""As an action, you can spread a bag of caltrops to cover a 5-foot square. Any creature who enters the area must succeed on a DC 15 Dexterity saving throw or stop moving and take 1 piercing damage."",
   ""quantity"": 1,
-  ""template"": ""{{name}}: {{action_description}}."",
+  ""template"": ""{{name}}: Cover a 5-foot square; DC 15 Dex save or take 1 piercing damage and stop."",
   ""properties"": {
-    ""effects"": [
-      {
-        ""id"": ""action_description"",
-        ""name"": ""Action"",
-        ""type"": ""STATIC_TEXT"",
-        ""properties"": {
-          ""text"": ""Cover a 5-foot square; DC 15 Dex save or take 1 piercing damage and stop""
-        },
-        ""order"": 1
-      }
-    ]
+    ""effects"": []
   }
 }"
 "{
@@ -465,19 +464,9 @@
   ""type"": ""MISC_ITEM"",
   ""description"": ""Using a crowbar grants advantage on Strength checks where the crowbar's leverage can be applied."",
   ""quantity"": 1,
-  ""template"": ""{{name}}: {{action_description}}."",
+  ""template"": ""{{name}}: Grants advantage on relevant Strength checks."",
   ""properties"": {
-    ""effects"": [
-      {
-        ""id"": ""action_description"",
-        ""name"": ""Action"",
-        ""type"": ""STATIC_TEXT"",
-        ""properties"": {
-          ""text"": ""Grants advantage on relevant Strength checks""
-        },
-        ""order"": 1
-      }
-    ]
+    ""effects"": []
   }
 }"
 "{
@@ -499,6 +488,7 @@
   ""quantity"": 1,
   ""template"": ""{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg"",
   ""properties"": {
+    ""tags"": [""melee_wep""] ,
     ""effects"": [
       {
         ""id"": ""d20_roll"",
@@ -643,9 +633,28 @@
   ""type"": ""CONSUMABLE"",
   ""description"": ""As an action, you can splash the contents of this flask onto a creature within 5 feet of you or throw it up to 20 feet. If the target is a fiend or undead, it takes 2d6 radiant damage."",
   ""quantity"": 1,
-  ""template"": ""{{name}}: Make a ranged attack. Target takes {{radiant_damage}} if it is a fiend or undead."",
+  ""template"": ""{{name}}: {{d20_roll}}+{{attack_stat}} to hit. {{radiant_damage}} if it is a fiend or undead."",
   ""properties"": {
+    ""tags"": [""thrown""] ,
     ""effects"": [
+      {
+        ""id"": ""d20_roll"",
+        ""name"": ""D20"",
+        ""type"": ""D20_ROLL"",
+        ""properties"": {
+          ""dice"": ""1d20""
+        },
+        ""order"": 1
+      },
+      {
+        ""id"": ""attack_stat"",
+        ""name"": ""Attack Stat"",
+        ""type"": ""ATTACK_STAT"",
+        ""properties"": {
+          ""attackStat"": ""dex""
+        },
+        ""order"": 2
+      },
       {
         ""id"": ""radiant_damage"",
         ""name"": ""Radiant Damage"",
@@ -654,7 +663,7 @@
           ""dice"": ""2d6"",
           ""damageType"": ""radiant""
         },
-        ""order"": 1
+        ""order"": 3
       }
     ]
   }
@@ -829,19 +838,9 @@
   ""type"": ""CONSUMABLE"",
   ""description"": ""As an action, you can splash the oil in this flask onto a creature within 5 feet of you or throw it up to 20 feet. If the target takes any fire damage before the oil dries (after 1 minute), the target takes an additional 5 fire damage from the burning oil."",
   ""quantity"": 1,
-  ""template"": ""{{name}}: {{action_description}}."",
+  ""template"": ""{{name}}: Douse a creature or area. If ignited, deals an extra 5 fire damage."",
   ""properties"": {
-    ""effects"": [
-      {
-        ""id"": ""action_description"",
-        ""name"": ""Action"",
-        ""type"": ""STATIC_TEXT"",
-        ""properties"": {
-          ""text"": ""Douse a creature or area. If ignited, deals an extra 5 fire damage""
-        },
-        ""order"": 1
-      }
-    ]
+    ""effects"": []
   }
 }"
 "{
@@ -883,19 +882,9 @@
   ""type"": ""CONSUMABLE"",
   ""description"": ""You can use an action to apply this poison to a weapon that deals piercing or slashing damage or to a piece of ammunition. A creature hit by the poisoned weapon or ammunition must make a DC 10 Constitution saving throw or take 1d4 poison damage."",
   ""quantity"": 1,
-  ""template"": ""{{name}}: {{action_description}}."",
+  ""template"": ""{{name}}: Apply to weapon to add 1d4 poison damage (DC 10 Con save)."",
   ""properties"": {
-    ""effects"": [
-      {
-        ""id"": ""action_description"",
-        ""name"": ""Action"",
-        ""type"": ""STATIC_TEXT"",
-        ""properties"": {
-          ""text"": ""Apply to weapon to add 1d4 poison damage (DC 10 Con save)""
-        },
-        ""order"": 1
-      }
-    ]
+    ""effects"": []
   }
 }"
 "{
@@ -1034,19 +1023,9 @@
   ""type"": ""MISC_ITEM"",
   ""description"": ""A shovel with a wooden handle and an iron head."",
   ""quantity"": 1,
-  ""template"": ""{{name}}: {{digging_action}}."",
+  ""template"": ""{{name}}: Dig a 5-foot cube hole in soil (1 hour)."",
   ""properties"": {
-    ""effects"": [
-      {
-        ""id"": ""digging_action"",
-        ""name"": ""Action"",
-        ""type"": ""STATIC_TEXT"",
-        ""properties"": {
-          ""text"": ""Dig a 5-foot cube hole in soil (1 hour)""
-        },
-        ""order"": 1
-      }
-    ]
+    ""effects"": []
   }
 }"
 "{
@@ -1132,19 +1111,9 @@
   ""type"": ""MISC_ITEM"",
   ""description"": ""This small container holds flint, fire steel, and tinder used to kindle a fire."",
   ""quantity"": 1,
-  ""template"": ""{{name}}: {{action_description}}."",
+  ""template"": ""{{name}}: Light a torch, candle, or lamp as a bonus action."",
   ""properties"": {
-    ""effects"": [
-      {
-        ""id"": ""action_description"",
-        ""name"": ""Action"",
-        ""type"": ""STATIC_TEXT"",
-        ""properties"": {
-          ""text"": ""Light a torch, candle, or lamp as a bonus action""
-        },
-        ""order"": 1
-      }
-    ]
+    ""effects"": []
   }
 }"
 "{
@@ -1155,6 +1124,7 @@
   ""quantity"": 1,
   ""template"": ""{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}. Also provides light."",
   ""properties"": {
+    ""tags"": [""melee_wep""] ,
     ""effects"": [
       {
         ""id"": ""d20_roll"",
