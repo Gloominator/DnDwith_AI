@@ -302,6 +302,11 @@ export class EffectEditorComponent implements OnInit, OnChanges {
       };
     }
 
+    // Prefill DAMAGE custom template default so the editor shows the standard template immediately
+    if (type === 'DAMAGE') {
+      (base.properties as any).customTemplate = '+{{DAMAGE}}{{TYPE_SUFFIX}}';
+    }
+
     return base;
   }
 
@@ -320,6 +325,12 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     definition.fields.forEach(field => {
       let value = effect.properties[field.key] || '';
       const validators = field.required ? [Validators.required] : [];
+
+      // Prefill default for DAMAGE.customTemplate when missing so the field is not empty in-editor
+      if (effect.type === 'DAMAGE' && field.key === 'customTemplate') {
+        const current = typeof value === 'string' ? value.trim() : '';
+        if (!current) value = '+{{DAMAGE}}{{TYPE_SUFFIX}}';
+      }
 
       // Coerce CHECK_BONUS.appliesTo and CHECK_BONUS.skills to arrays for the form
       if (effect.type === 'CHECK_BONUS' && (field.key === 'appliesTo' || field.key === 'skills')) {

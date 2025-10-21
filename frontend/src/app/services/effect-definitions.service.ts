@@ -26,14 +26,27 @@ export class EffectDefinitionsService {
         { key: 'dice', label: 'Damage Dice', type: 'text', required: true, placeholder: '1d6+2 or 1d4+1, 1d4+1, 1d4+1', tooltip: 'Dice notation; comma-separated for multiple separate rolls' },
         { key: 'damageType', label: 'Damage Type', type: 'select', required: false, 
           options: ['slashing', 'piercing', 'bludgeoning', 'fire', 'cold', 'lightning', 'thunder', 'acid', 'poison', 'necrotic', 'radiant', 'psychic', 'force'], tooltip: 'Sets damage flavor for chat and interactions' },
+        // New: optional custom template with required {{DAMAGE}} token and optional {{TYPE_SUFFIX}}
+        { key: 'customTemplate', label: 'Custom Template', type: 'text', placeholder: '+{{DAMAGE}}{{TYPE_SUFFIX}}', tooltip: 'Use {{DAMAGE}} for dice and {{TYPE_SUFFIX}} for type suffix (e.g., " fire dmg" or " dmg")' },
         // New: optional right-click toggle exposure
         { key: 'menuToggleEnabled', label: 'Expose in right-click menu', type: 'checkbox', tooltip: 'If on, this damage can be toggled per attack in the context menu' },
         { key: 'menuToggleLabel', label: 'Menu label', type: 'text', placeholder: 'e.g., Sneak Attack', tooltip: 'Label shown in the right-click toggles panel' },
         { key: 'menuToggleChecked', label: 'Default checked', type: 'checkbox', tooltip: 'If on, this toggle starts enabled by default' }
       ],
       outputTemplate: (props: EffectProperties) => {
-        const typeText = props.damageType ? ` ${props.damageType}` : '';
-        return `+${props.dice}${typeText ? ' ' + typeText + ' dmg' : ' dmg'}`;
+        const dice = String(props.dice || '').trim();
+        const typeSuffix = props.damageType ? ` ${props.damageType} dmg` : ' dmg';
+        const defaultTpl = '+{{DAMAGE}}{{TYPE_SUFFIX}}';
+        const rawTpl = (typeof (props as any)?.customTemplate === 'string' && String((props as any).customTemplate).trim())
+          ? String((props as any).customTemplate).trim()
+          : defaultTpl;
+        // Ensure required token {{DAMAGE}} exists at least once
+        const hasDamageToken = /\{\{\s*DAMAGE\s*\}\}/.test(rawTpl);
+        const ensuredTpl = hasDamageToken ? rawTpl : (rawTpl + ' {{DAMAGE}}');
+        // Replace tokens
+        return ensuredTpl
+          .replace(/\{\{\s*DAMAGE\s*\}\}/g, dice)
+          .replace(/\{\{\s*TYPE_SUFFIX\s*\}\}/g, typeSuffix);
       }
     },
 

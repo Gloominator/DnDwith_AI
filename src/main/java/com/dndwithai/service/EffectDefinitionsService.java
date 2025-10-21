@@ -35,6 +35,8 @@ public class EffectDefinitionsService {
                 List.of(
                     new EffectField("dice", "Damage Dice", EffectFieldType.TEXT, null, true, "1d6+2 or 1d4+1, 1d4+1", "Dice notation; comma-separated for multiple rolls"),
                     new EffectField("damageType", "Damage Type", EffectFieldType.SELECT, List.of("slashing","piercing","bludgeoning","fire","cold","lightning","thunder","acid","poison","necrotic","radiant","psychic","force"), false, null, "Sets damage flavor"),
+                    // New: optional custom template with required {{DAMAGE}} token and optional {{TYPE_SUFFIX}}
+                    new EffectField("customTemplate", "Custom Template", EffectFieldType.TEXT, null, false, "+{{DAMAGE}}{{TYPE_SUFFIX}}", "Use {{DAMAGE}} for dice and {{TYPE_SUFFIX}} for type suffix (e.g., \" fire dmg\" or \" dmg\")"),
                     new EffectField("menuToggleEnabled", "Expose in right-click menu", EffectFieldType.CHECKBOX, null, false, null, null),
                     new EffectField("menuToggleLabel", "Menu label", EffectFieldType.TEXT, null, false, "e.g., Sneak Attack", null),
                     new EffectField("menuToggleChecked", "Default checked", EffectFieldType.CHECKBOX, null, false, null, null)
