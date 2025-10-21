@@ -89,6 +89,7 @@
             <ng-template pTemplate="item" let-effect>
               <div class="effect-item"
                    [class.system-effect]="effect.isSystemEffect"
+                   [class.derived-effect]="effect.grantedBy?.isDerivedEffect"
                    [class.is-highlighted]="effect.id === highlightedCardId">
                 <div class="effect-info">
                   <div class="effect-name">

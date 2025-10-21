@@ -830,6 +830,7 @@ export class PlayerCardStateService {
         target: 'ITEM' | 'SPELL' | 'BOTH';
         match: { anyOf?: string[]; allOf?: string[]; noneOf?: string[] };
         child: { type: string; properties?: any; id?: string; isSystemEffect?: boolean };
+        parentEffectName?: string; // display name from the ADD_CHILD_EFFECT on the parent
         parents: ParentRef[];
       };
 
@@ -860,6 +861,7 @@ export class PlayerCardStateService {
           isSystemEffect: !!p?.child?.isSystemEffect
         };
         if (!child.type) return;
+        const parentEffectName = (typeof eff?.name === 'string' && eff.name.trim()) ? String(eff.name).trim() : undefined;
         const baseKey = typeof p?.uniqueKey === 'string' && p.uniqueKey.trim()
           ? p.uniqueKey.trim()
           : `EFF:${child.type}:${btoa(unescape(encodeURIComponent(JSON.stringify(child.properties || {}))).slice(0,64))}`;
@@ -867,8 +869,10 @@ export class PlayerCardStateService {
         const prior = intents.find(i => i.uniqueBaseKey === baseKey && i.target === target);
         if (prior) {
           prior.parents.push(parent);
+          // Prefer first non-empty parent name
+          if (!prior.parentEffectName && parentEffectName) prior.parentEffectName = parentEffectName;
         } else {
-          intents.push({ uniqueBaseKey: baseKey, whileEquipped: (p?.whileEquipped !== false), minLevel, target, match, child, parents: [parent] });
+          intents.push({ uniqueBaseKey: baseKey, whileEquipped: (p?.whileEquipped !== false), minLevel, target, match, child, parentEffectName, parents: [parent] });
         }
       };
 
@@ -937,9 +941,18 @@ export class PlayerCardStateService {
             fromIntents.push({ ...existing, grantedBy: { ...existing.grantedBy, parents: intent.parents } });
           } else {
             const childId = intent.child.id || `derived_${intent.child.type}_${Date.now()}_${Math.random().toString(36).slice(2,7)}`;
+            // If parent ADD_CHILD_EFFECT has a display name, use it for the child; otherwise fall back to type
+            const parentDisplayName = (typeof intent.parentEffectName === 'string' && intent.parentEffectName.trim())
+              ? intent.parentEffectName.trim()
+              : ((): string => {
+                  try {
+                    const injected = intent?.child?.properties?.__parentName;
+                    return (typeof injected === 'string' && injected.trim()) ? injected.trim() : intent.child.type;
+                  } catch { return intent.child.type; }
+                })();
             fromIntents.push({
               id: childId,
-              name: intent.child.type,
+              name: parentDisplayName,
               type: intent.child.type,
               description: '',
               properties: intent.child.properties || {},

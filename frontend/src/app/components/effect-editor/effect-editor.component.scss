@@ -72,10 +72,7 @@
         line-height: 1.6;
         font-size: 1.1rem;
 
-        // Effect chips in preview
-        :deep(.effect-chip) {
-          // All styles moved to styles.scss
-        }
+        // Effect chips in preview: styled globally in styles.scss
 
         :deep(.missing-effect) {
           background: var(--red-500);
@@ -236,6 +233,11 @@
               &.is-highlighted {
                 background-color: var(--highlight-color);
                 color: white;
+              }
+
+              &.derived-effect {
+                border-left: 4px solid #00acc1; // cyan accent for derived
+                background: #e0f7fa; // light cyan background
               }
             }
           }
