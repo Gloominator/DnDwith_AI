@@ -737,11 +737,11 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     if (!it) return;
     if (it.type === 'WEAPON') this.rollAttackAndDamage(it, payload?.rollState || RollStateEnum.NORMAL);
     else if (it.type === 'CONSUMABLE') this.useConsumable(it);
-    else if (this.hasToolsEffect(it)) this.useItemGeneric(it);
+    else if (this.hasToolsEffect(it)) this.useItemGeneric(it, payload?.rollState || RollStateEnum.NORMAL);
   }
 
   // Generic Use for items whose template should render (e.g., items with TOOLS effect)
-  useItemGeneric(item: InventoryItem): void {
+  useItemGeneric(item: InventoryItem, mode: RollState = RollStateEnum.NORMAL): void {
     if (!item?.template || !Array.isArray(item?.properties?.effects)) return;
     const effects = item.properties.effects as any[];
 
@@ -750,15 +750,43 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     const placeholderIds: string[] = Array.from(template.matchAll(/\{\{([^}]+)\}\}/g)).map(m => String(m[1]).trim());
     const rollResults: { [id: string]: string } = {};
 
-    // Provide d20 text if asked (basic 1d20)
-    if (placeholderIds.some(id => id.toLowerCase().includes('d20'))) {
-      rollResults['d20_roll'] = '(Roll: 1d20)';
-    }
-
     for (const pid of placeholderIds) {
       const eff = effects.find(e => e.id === pid) || null;
       if (!eff) continue;
       switch (eff.type) {
+        case 'D20_ROLL': {
+          const notation = String((eff?.properties?.dice as string) || '1d20');
+          if (/^\s*1[dD]20(\s*[+-]\s*\d+)?\s*$/.test(notation)) {
+            // Apply Halfling Lucky stacks and adv/disadv like attacks
+            const halflingLuckyStacks = (effects || []).filter(e => e?.type === 'HALFLING_LUCKY').length;
+            let details = '';
+            if (mode === RollStateEnum.ADVANTAGE || mode === RollStateEnum.DISADVANTAGE) {
+              const first = this.rollD20();
+              const second = this.rollD20();
+              const adjFirst = this.applyHalflingLuckyToDie(first, halflingLuckyStacks);
+              const adjSecond = this.applyHalflingLuckyToDie(second, halflingLuckyStacks);
+              const used = mode === RollStateEnum.ADVANTAGE
+                ? Math.max(adjFirst.value, adjSecond.value)
+                : Math.min(adjFirst.value, adjSecond.value);
+              const totalTriggers = (adjFirst.triggers || 0) + (adjSecond.triggers || 0);
+              const annotation = totalTriggers > 0 ? `Halfling Lucky x${totalTriggers}` : '';
+              const rollsDisplay = `${this.formatLuckyDieDisplay(first, adjFirst)}, ${this.formatLuckyDieDisplay(second, adjSecond)}`;
+              const prefix = 'Rolls';
+              details = `${prefix}: [${rollsDisplay}] -> Used ${used}${annotation ? ' ' + annotation : ''}`;
+            } else {
+              const initial = this.rollD20();
+              const adjusted = this.applyHalflingLuckyToDie(initial, halflingLuckyStacks);
+              const annotation = adjusted.triggers > 0 ? `Halfling Lucky x${adjusted.triggers}` : '';
+              details = `Roll: ${this.formatLuckyDieDisplay(initial, adjusted)}${annotation ? ' ' + annotation : ''}`;
+            }
+            rollResults[pid] = `(${details})`;
+          } else {
+            const res = this.parseAndRollDiceWithBreakdown(notation);
+            if (!(res as any).error) rollResults[pid] = String((res as any).total);
+            else rollResults[pid] = notation;
+          }
+          break;
+        }
         case 'TOOLS': {
           const selected = String((eff?.properties?.selectedAttr as string) || (eff?.properties?.defaultAttr as string) || 'int').toLowerCase();
           const mod = (this.abilityModifiers() || {})[selected] || 0;
