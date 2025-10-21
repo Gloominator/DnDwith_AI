@@ -153,6 +153,22 @@ export class EffectDefinitionsService {
       outputTemplate: (props: EffectProperties) => `+${props.bonus}`
     },
 
+    // Tools ability selector (UI-only; no auto output)
+    TOOLS: {
+      name: 'Tools',
+      description: 'Adds ability selection (one at a time) for tool usage via right-click. Does not output by itself; include its token in template to insert the selected ability modifier value.',
+      fields: [
+        { key: 'defaultAttr', label: 'Default Ability', type: 'select', required: true, options: ['str','dex','con','int','wis','cha'], tooltip: 'Used when no last-used selection exists' },
+        { key: 'selectedAttr', label: 'Last Used Ability (auto)', type: 'select', options: ['str','dex','con','int','wis','cha'], tooltip: 'Auto-updated by UI; optional' },
+        { key: 'toolLabel', label: 'Tool Short Label', type: 'text', placeholder: "e.g., Thieves' Tools", tooltip: 'Shown in right-click menu next to ability (optional)'}
+      ],
+      outputTemplate: (props: EffectProperties) => {
+        const selected = String((props as any)?.selectedAttr || (props as any)?.defaultAttr || 'int').toUpperCase();
+        const label = (props as any)?.toolLabel ? String((props as any).toolLabel) : 'Tools';
+        return `${label} (${selected})`;
+      }
+    },
+
     PROFICIENCY: {
       name: 'Proficiency',
       description: 'Presence means you add proficiency bonus',
@@ -301,7 +317,7 @@ export class EffectDefinitionsService {
       name: 'Check Bonus',
       description: 'Adds a toggleable bonus to skills, abilities, attacks, saving throws, or initiative (e.g., Guidance, Bless, Bardic Inspiration). Ability Mod as Bonus counts minimum +1. Hidden in template; applies at roll time.',
       fields: [
-        { key: 'appliesTo', label: 'Applies To', type: 'select', required: true, options: ['skill','ability','attack','savingThrow','initiative'], tooltip: 'Choose one or more roll types this bonus can apply to (multi-select supported)' },
+        { key: 'appliesTo', label: 'Applies To', type: 'select', required: true, options: ['skill','ability','attack','savingThrow','initiative','tool'], tooltip: 'Choose one or more roll types this bonus can apply to (multi-select supported)' },
         { key: 'dice', label: 'Dice (optional)', type: 'text', placeholder: 'e.g., 1d4', tooltip: 'Dice notation to roll and add to the bonus (optional)' },
         { key: 'flat', label: 'Flat Bonus (optional)', type: 'number', placeholder: 'e.g., 2', tooltip: 'Non-negative flat bonus to add (optional)' },
         { key: 'abilityMod', label: 'Ability Mod as Bonus', type: 'select', options: ['str','dex','con','int','wis','cha'], tooltip: 'Adds the selected ability\'s modifier to the roll as a bonus (minimum +1, even if negative)' },

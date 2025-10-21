@@ -56,6 +56,8 @@ export type EffectType =
   | 'MAGIC_BONUS'
   // Toggle gate for passive spells/abilities
   | 'TOGGLEABLE'
+  // Tools effect (ability selection via right-click; no auto output)
+  | 'TOOLS'
   // New generic proficiency and save throw for spells/items
   | 'PROFICIENCY'
   | 'SAVE_THROW'

@@ -121,7 +121,25 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       .map((e: any) => ({ id: e.id, label: String(e?.properties?.menuToggleLabel || e?.name || 'Advantage'), checked: !!e?.properties?.menuToggleChecked }))
       .filter(t => !!t.label);
 
-    const toggles = [...baseToggles, ...special, ...savage, ...checkBonus, ...advantageToggles];
+    // TOOLS ability selection: for each TOOLS effect, create 6 exclusive checkboxes (one group per effect)
+    const toolsGroups: RollExtraToggle[] = ([] as RollExtraToggle[]).concat(...effects
+      .filter((e: any) => e?.type === 'TOOLS')
+      .map((e: any) => {
+        const groupId = `TOOLS:${e.id}`;
+        const labelBase = (e?.properties?.toolLabel as string) || String(e?.name || 'Tool');
+        const selected = (e?.properties?.selectedAttr as string) || (e?.properties?.defaultAttr as string) || 'int';
+        const opts: Array<{ key: string; label: string }> = [
+          { key: 'str', label: `STR (${labelBase})` },
+          { key: 'dex', label: `DEX (${labelBase})` },
+          { key: 'con', label: `CON (${labelBase})` },
+          { key: 'int', label: `INT (${labelBase})` },
+          { key: 'wis', label: `WIS (${labelBase})` },
+          { key: 'cha', label: `CHA (${labelBase})` }
+        ];
+        return opts.map(opt => ({ id: `${e.id}::${opt.key}`, label: opt.label, checked: opt.key === selected, groupId } as RollExtraToggle));
+      }));
+
+    const toggles = [...baseToggles, ...special, ...savage, ...checkBonus, ...advantageToggles, ...toolsGroups];
     // Deduplicate by id (in case labels were manually set previously)
     const dedupMap = new Map<string, RollExtraToggle>();
     toggles.forEach(t => { if (t.label) dedupMap.set(t.id, t); });
@@ -253,6 +271,22 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
   getRenderedTemplate(item: InventoryItem): SafeHtml {
     const result = this.templateRenderer.renderItemTemplate(item);
     return result;
+  }
+
+  hasToolsEffect(item: InventoryItem): boolean {
+    try {
+      return Array.isArray(item?.properties?.effects) && (item.properties.effects as any[]).some(e => e?.type === 'TOOLS');
+    } catch { return false; }
+  }
+
+  hasAttackAction(item: InventoryItem): boolean {
+    // Attack button renders for WEAPONs that have effects
+    return item?.type === 'WEAPON' && Array.isArray(item?.properties?.effects) && (item.properties.effects as any[]).length > 0;
+  }
+
+  hasCastAction(item: InventoryItem): boolean {
+    // Inventory items generally don't cast; keep hook for future item-cast support
+    return false;
   }
 
   isItemEquipped(item: InventoryItem): boolean {
@@ -413,14 +447,16 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
           // Apply -5 after the D20 if power-shot toggle is active
           let d20Text = powerShotEffect ? `${base}-5` : base;
 
-          // Apply CHECK_BONUS toggles present on this item for attacks, adding "+X (Name)" entries
+          // Apply CHECK_BONUS toggles present on this item for attacks or tools, adding "+X (Name)" entries
           const sumCheckBonusParts: string[] = [];
           const bonuses = (effects as any[])
             .filter(e => {
               if (e?.type !== 'CHECK_BONUS') return false;
               const raw = e?.properties?.appliesTo;
               const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
-              return list.includes('attack');
+              // Include if attack, and also include if this item has a TOOLS effect and list includes 'tool'
+              const hasTools = (effects as any[]).some(x => x?.type === 'TOOLS');
+              return list.includes('attack') || (hasTools && list.includes('tool'));
             }) as any[];
           for (const cb of bonuses) {
             // Only apply if user left it checked in the panel; when no panel interaction, default is ON
@@ -445,6 +481,13 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
         }
         case 'ATTACK_STAT': {
           rollResults[pid] = String(abilityMod);
+          break;
+        }
+        case 'TOOLS': {
+          // Tools placeholder resolves to selected ability modifier (fallback: defaultAttr, then 'int')
+          const selected = String((eff?.properties?.selectedAttr as string) || (eff?.properties?.defaultAttr as string) || 'int').toLowerCase();
+          const mod = (this.abilityModifiers() || {})[selected] || 0;
+          rollResults[pid] = String(mod);
           break;
         }
         case 'MAGIC_BONUS': {
@@ -638,6 +681,28 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       description += ` +10 dmg`;
     }
 
+    // Append TOOL-related CHECK_BONUS at end (if item has TOOLS and bonuses apply to 'tool')
+    try {
+      const hasTools = Array.isArray(effects) && effects.some(e => e?.type === 'TOOLS');
+      if (hasTools) {
+        const bonuses = (effects as any[]).filter(e => {
+          if (e?.type !== 'CHECK_BONUS') return false;
+          const raw = e?.properties?.appliesTo;
+          const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+          return list.includes('tool');
+        }) as any[];
+        const parts: string[] = [];
+        for (const cb of bonuses) {
+          const enabledIds = this._lastEnabledToggleIdsForItem || null;
+          const isEnabled = !enabledIds || enabledIds.includes(cb.id);
+          if (!isEnabled) continue;
+          const bonusVal = this.computeCheckBonusAmount(cb, this.abilityModifiers() || {});
+          if (bonusVal > 0) parts.push(`+${bonusVal} (${String(cb.name || 'Bonus')})`);
+        }
+        if (parts.length) description = `${description}${parts.join('')}`;
+      }
+    } catch {}
+
     // Append crit annotation if relevant
     if (isNatural1) {
       description += ' (natural 1!)';
@@ -669,7 +734,79 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
   onItemRollPanelEmit(payload: { rollState: RollState; enabledToggleIds: string[] }): void {
     this._lastEnabledToggleIdsForItem = Array.isArray(payload?.enabledToggleIds) ? payload.enabledToggleIds : null;
     const it = this.selectedItem();
-    if (it) this.rollAttackAndDamage(it, payload?.rollState || RollStateEnum.NORMAL);
+    if (!it) return;
+    if (it.type === 'WEAPON') this.rollAttackAndDamage(it, payload?.rollState || RollStateEnum.NORMAL);
+    else if (it.type === 'CONSUMABLE') this.useConsumable(it);
+    else if (this.hasToolsEffect(it)) this.useItemGeneric(it);
+  }
+
+  // Generic Use for items whose template should render (e.g., items with TOOLS effect)
+  useItemGeneric(item: InventoryItem): void {
+    if (!item?.template || !Array.isArray(item?.properties?.effects)) return;
+    const effects = item.properties.effects as any[];
+
+    // Map placeholders in template to computed values
+    const template = item.template || '';
+    const placeholderIds: string[] = Array.from(template.matchAll(/\{\{([^}]+)\}\}/g)).map(m => String(m[1]).trim());
+    const rollResults: { [id: string]: string } = {};
+
+    // Provide d20 text if asked (basic 1d20)
+    if (placeholderIds.some(id => id.toLowerCase().includes('d20'))) {
+      rollResults['d20_roll'] = '(Roll: 1d20)';
+    }
+
+    for (const pid of placeholderIds) {
+      const eff = effects.find(e => e.id === pid) || null;
+      if (!eff) continue;
+      switch (eff.type) {
+        case 'TOOLS': {
+          const selected = String((eff?.properties?.selectedAttr as string) || (eff?.properties?.defaultAttr as string) || 'int').toLowerCase();
+          const mod = (this.abilityModifiers() || {})[selected] || 0;
+          rollResults[pid] = String(mod);
+          break;
+        }
+        case 'PROFICIENCY': {
+          const level = this.playerCardStateService.playerCard$()?.level ?? 1;
+          const pb = this.playerCardStateService.getProficiencyBonus(level);
+          rollResults[pid] = String(pb);
+          break;
+        }
+        case 'ATTACK_STAT': {
+          const key = String(eff?.properties?.attackStat || '').toLowerCase();
+          const mod = (this.abilityModifiers() || {})[key] || 0;
+          rollResults[pid] = String(mod);
+          break;
+        }
+        default: {
+          // leave others to outputTemplate or empty
+          break;
+        }
+      }
+    }
+
+    let description = this.templateRenderer.renderTemplateForChat(item, rollResults);
+    description = this.normalizeSignSequences(description);
+
+    // Append CHECK_BONUS(tool) if present and enabled
+    try {
+      const bonuses = effects.filter(e => e?.type === 'CHECK_BONUS');
+      const parts: string[] = [];
+      for (const cb of bonuses) {
+        const raw = cb?.properties?.appliesTo;
+        const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+        if (!list.includes('tool')) continue;
+        const enabledIds = this._lastEnabledToggleIdsForItem || null;
+        const isEnabled = !enabledIds || enabledIds.includes(cb.id);
+        if (!isEnabled) continue;
+        const bonusVal = this.computeCheckBonusAmount(cb, this.abilityModifiers() || {});
+        if (bonusVal > 0) parts.push(`+${bonusVal} (${String(cb.name || 'Bonus')})`);
+      }
+      if (parts.length) description = `${description}${parts.join('')}`;
+    } catch {}
+
+    this.emitRollResults.emit({ type: `ITEM_USE_${(item as any).item_id_suggestion || (item as any).id_suggestion}`, description });
+    this.actionResults[(item as any).item_id_suggestion || (item as any).id_suggestion] = description;
+    this.confirmationService.close();
   }
 
   // Compute combined CHECK_BONUS amount for a single effect
@@ -931,13 +1068,28 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     const item = this.selectedItem();
     if (!item) return;
     const itemId = (item as any).item_id_suggestion || (item as any).id_suggestion;
-    const updatedItem = {
-      ...item,
-      properties: {
-        ...item.properties,
-        effects: (item.properties?.effects || []).map((e: any) => e.id === evt.id ? ({ ...e, properties: { ...e.properties, menuToggleChecked: evt.checked } }) : e)
-      }
-    } as any;
+
+    // Support both simple toggles (menuToggleChecked) and TOOLS exclusive group ids (format: `${effectId}::${attr}`)
+    const maybeTools = typeof evt?.id === 'string' && evt.id.includes('::') ? evt.id.split('::') : null;
+    let updatedItem: any;
+    if (maybeTools && maybeTools.length === 2) {
+      const [effectId, attr] = maybeTools as [string, string];
+      updatedItem = {
+        ...item,
+        properties: {
+          ...item.properties,
+          effects: (item.properties?.effects || []).map((e: any) => e.id === effectId ? ({ ...e, properties: { ...e.properties, selectedAttr: attr } }) : e)
+        }
+      } as any;
+    } else {
+      updatedItem = {
+        ...item,
+        properties: {
+          ...item.properties,
+          effects: (item.properties?.effects || []).map((e: any) => e.id === evt.id ? ({ ...e, properties: { ...e.properties, menuToggleChecked: evt.checked } }) : e)
+        }
+      } as any;
+    }
     const updatedLoot = (Array.isArray(current.loot) ? current.loot : []) as any[];
     const nextLoot = updatedLoot.map((it: any) => {
       const curId = (it as any).item_id_suggestion || (it as any).id_suggestion;

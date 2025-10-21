@@ -15,6 +15,9 @@ public enum EffectType {
     ATTACK_STAT,
     MAGIC_BONUS,
 
+    // Tools ability selection (UI-oriented)
+    TOOLS,
+
     // Generic proficiency and save throw for spells/items
     PROFICIENCY,
     SAVE_THROW,

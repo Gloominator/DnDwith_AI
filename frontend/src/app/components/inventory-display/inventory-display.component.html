@@ -53,6 +53,16 @@
               *ngIf="item.type === 'CONSUMABLE' && item.properties.effect_details"
               (click)="useConsumable(item)"
               pButton
+              (contextmenu)="callModeDialog(item, $event)"
+              class="action-button use-button p-button-success p-button-outlined">
+              Use
+            </button>
+
+            <button
+              *ngIf="item.type !== 'CONSUMABLE' && hasToolsEffect(item) && !hasAttackAction(item) && !hasCastAction(item)"
+              (click)="useItemGeneric(item)"
+              pButton
+              (contextmenu)="callModeDialog(item, $event)"
               class="action-button use-button p-button-success p-button-outlined">
               Use
             </button>

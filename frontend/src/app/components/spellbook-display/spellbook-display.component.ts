@@ -93,7 +93,25 @@ export class SpellbookDisplayComponent implements OnInit {
       .map(e => ({ id: e.id, label: String(e?.properties?.menuToggleLabel || e?.name || 'Advantage'), checked: !!e?.properties?.menuToggleChecked }))
       .filter(t => !!t.label);
 
-    const toggles = [...baseToggles, ...special, ...savage, ...checkBonus, ...advantageToggles];
+    // TOOLS ability selection groups for spells
+    const toolsGroups: RollExtraToggle[] = ([] as RollExtraToggle[]).concat(...(spell.effects || [])
+      .filter(e => e?.type === 'TOOLS')
+      .map(e => {
+        const groupId = `TOOLS:${e.id}`;
+        const labelBase = (e?.properties?.toolLabel as string) || String(e?.name || 'Tool');
+        const selected = (e?.properties?.selectedAttr as string) || (e?.properties?.defaultAttr as string) || 'int';
+        const opts: Array<{ key: string; label: string }> = [
+          { key: 'str', label: `STR (${labelBase})` },
+          { key: 'dex', label: `DEX (${labelBase})` },
+          { key: 'con', label: `CON (${labelBase})` },
+          { key: 'int', label: `INT (${labelBase})` },
+          { key: 'wis', label: `WIS (${labelBase})` },
+          { key: 'cha', label: `CHA (${labelBase})` }
+        ];
+        return opts.map(opt => ({ id: `${e.id}::${opt.key}`, label: opt.label, checked: opt.key === selected, groupId } as RollExtraToggle));
+      }));
+
+    const toggles = [...baseToggles, ...special, ...savage, ...checkBonus, ...advantageToggles, ...toolsGroups];
     const dedupMap = new Map<string, RollExtraToggle>();
     toggles.forEach(t => { if (t.label) dedupMap.set(t.id, t); });
     return Array.from(dedupMap.values()).sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
@@ -306,13 +324,14 @@ export class SpellbookDisplayComponent implements OnInit {
               const base = `(${details})`;
               let d20Text = powerShot ? `${base}-5` : base;
 
-              // Apply CHECK_BONUS for this attack from this spell only
+              // Apply CHECK_BONUS for this attack from this spell only; also include 'tool' if spell has a TOOLS effect
               const bonuses = (spell.effects || [])
                 .filter(e => {
                   if (e?.type !== 'CHECK_BONUS') return false;
                   const raw = e?.properties?.appliesTo;
                   const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
-                  return list.includes('attack');
+                  const hasTools = (spell.effects || []).some(x => x?.type === 'TOOLS');
+                  return list.includes('attack') || (hasTools && list.includes('tool'));
                 }) as any[];
               const parts: string[] = [];
               for (const cb of bonuses) {
@@ -356,6 +375,12 @@ export class SpellbookDisplayComponent implements OnInit {
             const abilityKey = (eff?.properties?.attackStat as string) || '';
             const abilityMod = abilityKey ? (this.abilityModifiers()?.[abilityKey] ?? 0) : 0;
             chatValues[eff.id] = String(abilityMod);
+            break;
+          }
+          case 'TOOLS': {
+            const selected = String(((eff as any)?.properties?.selectedAttr as string) || ((eff as any)?.properties?.defaultAttr as string) || 'int').toLowerCase();
+            const mod = (this.abilityModifiers?.() || {})[selected] || 0;
+            chatValues[eff.id] = String(mod);
             break;
           }
           case 'MAGIC_BONUS': {
@@ -913,8 +938,10 @@ export class SpellbookDisplayComponent implements OnInit {
 
   // Open roll options on right-click for attack-roll spells
   callSpellModeDialog(spell: Spell, $event: MouseEvent): void {
+    // Allow opening for non-attack spells if TOOLS effect is present (to select attribute)
     if (spell.castType !== 'attack_roll') {
-      return; // no mode selection for save_throw or utility
+      const hasTools = Array.isArray(spell?.effects) && (spell.effects as any[]).some(e => e?.type === 'TOOLS');
+      if (!hasTools) return; // no panel unless tools present
     }
     $event.preventDefault();
     this.selectedItem.set(spell);
@@ -967,11 +994,18 @@ export class SpellbookDisplayComponent implements OnInit {
   onSpellExtraToggleChanged(evt: { id: string; checked: boolean }): void {
     const spell = this.selectedItem();
     if (!spell) return;
-    const updated = { ...spell, effects: (spell.effects || []).map(e => e.id === evt.id ? ({ ...e, properties: { ...e.properties, menuToggleChecked: evt.checked } }) : e) };
+    const maybeTools = typeof evt?.id === 'string' && evt.id.includes('::') ? evt.id.split('::') : null;
+    let updated: Spell;
+    if (maybeTools && maybeTools.length === 2) {
+      const [effectId, attr] = maybeTools as [string, string];
+      updated = { ...spell, effects: (spell.effects || []).map(e => e.id === effectId ? ({ ...e, properties: { ...e.properties, selectedAttr: attr } }) : e) } as any;
+    } else {
+      updated = { ...spell, effects: (spell.effects || []).map(e => e.id === evt.id ? ({ ...e, properties: { ...e.properties, menuToggleChecked: evt.checked } }) : e) } as any;
+    }
     // Persist in player card
     const current = this.playerCardStateService.playerCard$();
     if (current && Array.isArray(current.spells)) {
-      const updatedSpells = current.spells.map(s => s.id_suggestion === updated.id_suggestion ? updated : s);
+      const updatedSpells = current.spells.map(s => s.id_suggestion === (updated as any).id_suggestion ? updated : s);
       this.playerCardStateService.updatePlayerCard({ ...current, spells: updatedSpells } as any);
       this.selectedItem.set(updated);
     }

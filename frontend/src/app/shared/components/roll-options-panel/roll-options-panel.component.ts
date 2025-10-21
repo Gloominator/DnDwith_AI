@@ -18,6 +18,8 @@ export interface RollExtraToggle {
   id: string;
   label: string;
   checked: boolean;
+  /** Optional group identifier; when provided, toggles with the same groupId behave as exclusive (only one checked at a time). */
+  groupId?: string;
 }
 
 export interface RollEmitPayload {
@@ -77,8 +79,22 @@ export class RollOptionsPanelComponent implements OnInit {
 
   onToggleClick(t: RollExtraToggle): void {
     const newState = !t.checked;
-    t.checked = newState;
-    this.toggleChanged.emit({ id: t.id, checked: newState });
+    // Enforce exclusivity for toggles that share a groupId
+    if (t.groupId) {
+      // Uncheck all others in the same group
+      (this.toggles || []).forEach(x => {
+        if (x !== t && x.groupId === t.groupId) x.checked = false;
+      });
+      t.checked = newState;
+      // If user attempted to uncheck the only selected in the group, immediately re-check to keep one selected
+      if (!t.checked) {
+        // Re-check default (the same one) to ensure one remains selected
+        t.checked = true;
+      }
+    } else {
+      t.checked = newState;
+    }
+    this.toggleChanged.emit({ id: t.id, checked: t.checked });
   }
 
   private watchValueChange(): void {
