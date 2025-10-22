@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON Item Extractor</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f9;
+            color: #333;
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: #fff;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #444;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        textarea, input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            box-sizing: border-box; /* Important for padding and width */
+            margin-bottom: 15px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        textarea {
+            height: 250px;
+            resize: vertical;
+        }
+        button {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        #outputJson {
+            background-color: #e9ecef;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>JSON Item Extractor</h1>
+
+        <label for="inputJson">1. Paste the original JSON document here:</label>
+        <textarea id="inputJson" placeholder="Paste the full JSON content..."></textarea>
+
+        <label for="searchName">2. Enter the name of the item/spell/ability to extract:</label>
+        <input type="text" id="searchName" placeholder="e.g., Action Surge">
+
+        <button id="extractButton">3. Extract Item</button>
+
+        <label for="outputJson">Output:</label>
+        <textarea id="outputJson" readonly placeholder="Your extracted JSON will appear here..."></textarea>
+    </div>
+
+    <script>
+        // Recursively remove empty-string and empty-array fields from objects/arrays.
+        // Preserve critical identifiers even if empty: id_suggestion, name, type.
+        function pruneEmptyFields(value, preserveKeys) {
+            const preserve = preserveKeys || new Set(['id_suggestion', 'name', 'type']);
+
+            // Handle arrays: prune each element and drop elements that become undefined
+            if (Array.isArray(value)) {
+                for (let i = value.length - 1; i >= 0; i--) {
+                    const pruned = pruneEmptyFields(value[i], preserve);
+                    if (pruned === undefined) value.splice(i, 1);
+                    else value[i] = pruned;
+                }
+                return value; // parent decides whether to drop empty arrays
+            }
+
+            // Handle objects
+            if (value && typeof value === 'object') {
+                for (const key of Object.keys(value)) {
+                    const v = value[key];
+                    const keepEvenIfEmpty = preserve.has(key);
+
+                    // Recurse first
+                    const pruned = pruneEmptyFields(v, preserve);
+
+                    // If recursion deems it removable
+                    if (pruned === undefined) {
+                        if (!keepEvenIfEmpty) delete value[key];
+                        continue;
+                    }
+
+                    // Remove empty string
+                    if (typeof pruned === 'string' && pruned.trim() === '') {
+                        if (!keepEvenIfEmpty) { delete value[key]; continue; }
+                    }
+
+                    // Also treat string forms of empty JSON as empty ("[]" or "{}")
+                    if (typeof pruned === 'string') {
+                        const t = pruned.trim();
+                        if ((t === '[]' || t === '{}') && !keepEvenIfEmpty) { delete value[key]; continue; }
+                    }
+
+                    // Remove empty arrays
+                    if (Array.isArray(pruned) && pruned.length === 0) {
+                        if (!keepEvenIfEmpty) { delete value[key]; continue; }
+                    }
+
+                    // Keep the pruned value
+                    value[key] = pruned;
+                }
+                return value;
+            }
+
+            // Primitives: signal removal for truly empty strings
+            if (typeof value === 'string' && value.trim() === '') return undefined;
+            return value;
+        }
+
+        document.getElementById('extractButton').addEventListener('click', () => {
+            const outputArea = document.getElementById('outputJson');
+            const inputJsonText = document.getElementById('inputJson').value;
+            const searchName = document.getElementById('searchName').value.trim();
+
+            outputArea.value = '';
+
+            if (!inputJsonText || !searchName) {
+                outputArea.value = "Error: Please provide both a JSON document and a name to search for.";
+                return;
+            }
+
+            try {
+                const data = JSON.parse(inputJsonText);
+                
+                if (!Array.isArray(data) || data.length === 0) {
+                    throw new Error("Input JSON must be an array with at least one object.");
+                }
+
+                const playerCardJsonString = data[0].playerCardJson;
+                if (!playerCardJsonString) {
+                    throw new Error("Could not find 'playerCardJson' property in the provided JSON.");
+                }
+                const playerCard = JSON.parse(playerCardJsonString);
+
+                const itemsToSearch = [
+                    ...(playerCard.spells || []),
+                    ...(playerCard.loot || [])
+                ];
+
+                const results = itemsToSearch.filter(item => 
+                    item.name && item.name.toLowerCase() === searchName.toLowerCase()
+                );
+                
+                if (results.length > 0) {
+                    // ** NEW LOGIC STARTS HERE **
+                    // Iterate over each found result to clean it up before displaying.
+                    results.forEach(item => {
+                        if (item.armorAsMainEquipped === null) {
+                            delete item.armorAsMainEquipped;
+                        }
+                        if (item.armorAsMainEquippedAt === null) {
+                            delete item.armorAsMainEquippedAt;
+                        }
+                        if (item.grantedBy === null) {
+                            delete item.grantedBy;
+                        }
+
+                        // Prune empty-string and empty-array fields throughout the object.
+                        pruneEmptyFields(item);
+                    });
+                    // ** NEW LOGIC ENDS HERE **
+
+                    // Display the cleaned-up result(s).
+                    if (results.length === 1) {
+                        outputArea.value = JSON.stringify(results[0], null, 2);
+                    } else {
+                        outputArea.value = JSON.stringify(results, null, 2);
+                    }
+
+                } else {
+                    outputArea.value = `No item, spell, or ability found with the name "${searchName}".`;
+                }
+
+            } catch (error) {
+                outputArea.value = `An error occurred: ${error.message}. Please check if the input is valid JSON.`;
+            }
+        });
+    </script>
+
+</body>
+</html>

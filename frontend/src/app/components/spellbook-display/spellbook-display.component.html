@@ -70,27 +70,29 @@
             </div>
 
             <!-- Charges rows (below action buttons) -->
-            <div *ngFor="let eff of getChargesEffects(spell)" class="charges-row">
-              <div class="charges-label">
-                {{ chargesLabel(eff) }}
-                <i *ngIf="chargesInfo(eff)" class="pi pi-info-circle ml-1" [pTooltip]="chargesInfo(eff)" tooltipPosition="right"></i>
+            <ng-container *ngFor="let eff of getChargesEffects(spell)">
+              <div class="charges-row" *ngIf="computeMaxCharges(spell, eff) !== 0">
+                <div class="charges-label">
+                  {{ chargesLabel(eff) }}
+                  <i *ngIf="chargesInfo(eff)" class="pi pi-info-circle ml-1" [pTooltip]="chargesInfo(eff)" tooltipPosition="right"></i>
+                </div>
+                <div class="charges-control" *ngIf="chargesUiMode(spell, eff) === 'checkboxes'">
+                  <ng-container *ngFor="let idx of range(maxCharges(spell, eff)); let i = index">
+                    <p-checkbox [binary]="true"
+                                [ngModel]="i < getChargesUsed(eff)"
+                                (onChange)="onChargesCheckboxClick(spell, eff, i + 1)"></p-checkbox>
+                  </ng-container>
+                </div>
+                <div class="charges-control" *ngIf="chargesUiMode(spell, eff) === 'counter'">
+                  <button pButton class="p-button-text p-button-sm" (click)="onChargesCounterAdjust(spell, eff, -1)">-</button>
+                  <span class="mx-2">{{ getChargesUsed(eff) }} / {{ computeMaxCharges(spell, eff) }}</span>
+                  <button pButton class="p-button-text p-button-sm" (click)="onChargesCounterAdjust(spell, eff, 1)">+</button>
+                </div>
+                <div class="charges-control" *ngIf="chargesUiMode(spell, eff) === 'none'">
+                  <span class="mx-2">Unlimited</span>
+                </div>
               </div>
-              <div class="charges-control" *ngIf="chargesUiMode(spell, eff) === 'checkboxes'">
-                <ng-container *ngFor="let idx of range(maxCharges(spell, eff)); let i = index">
-                  <p-checkbox [binary]="true"
-                              [ngModel]="i < getChargesUsed(eff)"
-                              (onChange)="onChargesCheckboxClick(spell, eff, i + 1)"></p-checkbox>
-                </ng-container>
-              </div>
-              <div class="charges-control" *ngIf="chargesUiMode(spell, eff) === 'counter'">
-                <button pButton class="p-button-text p-button-sm" (click)="onChargesCounterAdjust(spell, eff, -1)">-</button>
-                <span class="mx-2">{{ getChargesUsed(eff) }} / {{ computeMaxCharges(spell, eff) }}</span>
-                <button pButton class="p-button-text p-button-sm" (click)="onChargesCounterAdjust(spell, eff, 1)">+</button>
-              </div>
-              <div class="charges-control" *ngIf="chargesUiMode(spell, eff) === 'none'">
-                <span class="mx-2">Unlimited</span>
-              </div>
-            </div>
+            </ng-container>
           </li>
         }
       </ul>
