@@ -476,7 +476,8 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
           break;
         }
         case 'PROFICIENCY': {
-          rollResults[pid] = String(proficiencyBonus);
+          // Display as (Prof: X)
+          rollResults[pid] = `(Prof: ${String(proficiencyBonus)})`;
           break;
         }
         case 'ATTACK_STAT': {
@@ -487,7 +488,9 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
           // Tools placeholder resolves to selected ability modifier (fallback: defaultAttr, then 'int')
           const selected = String((eff?.properties?.selectedAttr as string) || (eff?.properties?.defaultAttr as string) || 'int').toLowerCase();
           const mod = (this.abilityModifiers() || {})[selected] || 0;
-          rollResults[pid] = String(mod);
+          const label = selected.toUpperCase();
+          // Display as (*ATTR*: X)
+          rollResults[pid] = `(${label}: ${String(mod)})`;
           break;
         }
         case 'MAGIC_BONUS': {
@@ -790,13 +793,14 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
         case 'TOOLS': {
           const selected = String((eff?.properties?.selectedAttr as string) || (eff?.properties?.defaultAttr as string) || 'int').toLowerCase();
           const mod = (this.abilityModifiers() || {})[selected] || 0;
-          rollResults[pid] = String(mod);
+          const label = selected.toUpperCase();
+          rollResults[pid] = `(${label}: ${String(mod)})`;
           break;
         }
         case 'PROFICIENCY': {
           const level = this.playerCardStateService.playerCard$()?.level ?? 1;
           const pb = this.playerCardStateService.getProficiencyBonus(level);
-          rollResults[pid] = String(pb);
+          rollResults[pid] = `(Prof: ${String(pb)})`;
           break;
         }
         case 'ATTACK_STAT': {

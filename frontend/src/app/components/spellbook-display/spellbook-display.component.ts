@@ -368,7 +368,7 @@ export class SpellbookDisplayComponent implements OnInit {
           }
           case 'PROFICIENCY': {
             const pb = this.playerCardStateService.getProficiencyBonus(playerLevel);
-            chatValues[eff.id] = String(pb);
+            chatValues[eff.id] = `(Prof: ${String(pb)})`;
             break;
           }
           case 'ATTACK_STAT': {
@@ -380,7 +380,8 @@ export class SpellbookDisplayComponent implements OnInit {
           case 'TOOLS': {
             const selected = String(((eff as any)?.properties?.selectedAttr as string) || ((eff as any)?.properties?.defaultAttr as string) || 'int').toLowerCase();
             const mod = (this.abilityModifiers?.() || {})[selected] || 0;
-            chatValues[eff.id] = String(mod);
+            const label = selected.toUpperCase();
+            chatValues[eff.id] = `(*${label}*: ${String(mod)})`;
             break;
           }
           case 'MAGIC_BONUS': {
