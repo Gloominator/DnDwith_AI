@@ -992,6 +992,23 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       return { total: null, rolls: [], modifier: 0, error: `Invalid dice notation: ${diceNotation}` };
     }
 
+    // Support ability-mod tokens like "str", "dex", ..., optionally with +/- integer offsets, e.g., "cha+1"
+    try {
+      const trimmed = diceNotation.trim();
+      const abilMatch = trimmed.toLowerCase().match(/^(str|dex|con|int|wis|cha)\s*([+-]\s*\d+)?$/);
+      if (abilMatch) {
+        const abilityKey = String(abilMatch[1]).toLowerCase();
+        const rawOffset = (abilMatch[2] || '').replace(/\s+/g, '');
+        const offset = rawOffset ? parseInt(rawOffset, 10) : 0;
+        const dict = this.abilityModifiers() || {} as any;
+        const base = Number((dict as any)[abilityKey] ?? 0) || 0;
+        const total = base + offset;
+        const label = abilityKey.toUpperCase() + (offset ? (offset > 0 ? `+${offset}` : String(offset)) : '');
+        // For items, keep rolls empty and modifier 0 in this synthetic mode
+        return { total, rolls: [], modifier: 0, error: null } as any;
+      }
+    } catch {}
+
     const parts = diceNotation.trim().match(/^(\d+)[dD](\d+)(?:([+-])(\d+))?$/);
     if (parts) {
       const numDice = parseInt(parts[1], 10);
@@ -1056,6 +1073,21 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     if (!diceNotation || typeof diceNotation !== 'string') {
       return { total: null, error: `Invalid dice notation: ${diceNotation}` };
     }
+
+    // Support ability-mod tokens like "str", "dex", ..., optionally with +/- integer offsets, e.g., "wis-1"
+    try {
+      const trimmed = diceNotation.trim();
+      const abilMatch = trimmed.toLowerCase().match(/^(str|dex|con|int|wis|cha)\s*([+-]\s*\d+)?$/);
+      if (abilMatch) {
+        const abilityKey = String(abilMatch[1]).toLowerCase();
+        const rawOffset = (abilMatch[2] || '').replace(/\s+/g, '');
+        const offset = rawOffset ? parseInt(rawOffset, 10) : 0;
+        const dict = this.abilityModifiers() || {} as any;
+        const base = Number((dict as any)[abilityKey] ?? 0) || 0;
+        const total = base + offset;
+        return { total, error: null };
+      }
+    } catch {}
 
     let total = 0;
     let modifier = 0;

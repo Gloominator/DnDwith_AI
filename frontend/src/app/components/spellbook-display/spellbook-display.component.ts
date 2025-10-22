@@ -442,10 +442,11 @@ export class SpellbookDisplayComponent implements OnInit {
             const computeTotals = (): number[] => {
               const baseBreakdowns = finalDiceList.map(d => this.rollDiceNotationWithBreakdown(d, { rerollOnOneOrTwo: hasGreatWeaponFighting }));
               const totals = baseBreakdowns.map(r => r.total);
-              // On critical for attack-roll spells, reroll and add each dice entry in this DAMAGE effect
+              // On critical for attack-roll spells, reroll and add each dice entry (dice only; not ability tokens)
               if (spell.castType === 'attack_roll' && isCritical && finalDiceList.length > 0) {
                 finalDiceList.forEach((notation, idx) => {
-                  const extra = this.rollDiceNotationWithBreakdown(notation, { rerollOnOneOrTwo: hasGreatWeaponFighting });
+                  if (!/^\s*\d+[dD]\d+/.test(String(notation))) return;
+                  const extra = this.rollDiceNotationWithBreakdown(String(notation), { rerollOnOneOrTwo: hasGreatWeaponFighting });
                   totals[idx] = (totals[idx] || 0) + extra.total;
                 });
               }
@@ -489,8 +490,11 @@ export class SpellbookDisplayComponent implements OnInit {
               const baseBreakdowns = finalDiceList.map(d => this.rollDiceNotationWithBreakdown(d, { rerollOnOneOrTwo: hasGreatWeaponFighting }));
               rolls = baseBreakdowns.map(r => r.total);
               if (spell.castType === 'attack_roll' && isCritical && finalDiceList.length > 0) {
-                const extraBreakdowns = finalDiceList.map(notation => this.rollDiceNotationWithBreakdown(notation, { rerollOnOneOrTwo: hasGreatWeaponFighting }));
-                extraBreakdowns.forEach((b, idx) => { rolls[idx] = (rolls[idx] || 0) + b.total; });
+                const extraBreakdowns = finalDiceList.map(notation => {
+                  if (!/^\s*\d+[dD]\d+/.test(String(notation))) return null;
+                  return this.rollDiceNotationWithBreakdown(String(notation), { rerollOnOneOrTwo: hasGreatWeaponFighting });
+                });
+                extraBreakdowns.forEach((b, idx) => { if (b) rolls[idx] = (rolls[idx] || 0) + b.total; });
               }
               const damageType = eff?.properties?.damageType ? String(eff.properties.damageType) : '';
               const elementalAdept = eaEffect;
@@ -512,19 +516,32 @@ export class SpellbookDisplayComponent implements OnInit {
                 return effById?.type === 'DAMAGE';
               });
               if (firstDamagePid === eff.id && finalDiceList.length > 0) {
-                const firstNotation = finalDiceList[0];
-                const extra = this.rollDiceNotationWithBreakdown(firstNotation, { rerollOnOneOrTwo: hasGreatWeaponFighting });
-                // Add the single extra die to the first damage entry total only
-                if (Array.isArray(rolls) && rolls.length > 0) {
-                  rolls[0] = (rolls[0] || 0) + extra.total;
-                  console.log('[Savage Attacks][Spell]', (spell?.name || spell?.id_suggestion || ''), 'effId:', eff.id, 'crit d20:', capturedD20, 'extra roll', firstNotation, '->', extra.total);
+                const firstNotation = String(finalDiceList[0] || '');
+                if (/^\s*\d+[dD]\d+/.test(firstNotation)) {
+                  const extra = this.rollDiceNotationWithBreakdown(firstNotation, { rerollOnOneOrTwo: hasGreatWeaponFighting });
+                  // Add the single extra die to the first damage entry total only
+                  if (Array.isArray(rolls) && rolls.length > 0) {
+                    rolls[0] = (rolls[0] || 0) + extra.total;
+                    console.log('[Savage Attacks][Spell]', (spell?.name || spell?.id_suggestion || ''), 'effId:', eff.id, 'crit d20:', capturedD20, 'extra roll', firstNotation, '->', extra.total);
+                  }
                 }
               }
             }
 
             const joined = rolls.join(', ');
-            const typeTextShort = eff?.properties?.damageType ? ` ${String(eff.properties.damageType)}` : '';
-            chatValues[eff.id] = `+${joined}${typeTextShort} dmg`;
+            // Respect custom template tokens when provided, like items do
+            const defaultTpl = '+{{DAMAGE}}{{TYPE_SUFFIX}}';
+            const rawTpl = (typeof (eff as any)?.properties?.customTemplate === 'string' && String((eff as any).properties.customTemplate).trim())
+              ? String((eff as any).properties.customTemplate).trim()
+              : defaultTpl;
+            const hasDamageToken = /\{\{\s*DAMAGE\s*\}\}/.test(rawTpl);
+            const ensuredTpl = hasDamageToken ? rawTpl : (rawTpl + ' {{DAMAGE}}');
+            const typeSuffix = (eff?.properties?.damageType ? ` ${String(eff.properties.damageType)} dmg` : ' dmg');
+            const rendered = ensuredTpl
+              .replace(/\{\{\s*DAMAGE\s*\}\}/g, joined)
+              .replace(/\{\{\s*TYPE_SUFFIX\s*\}\}/g, typeSuffix);
+            chatValues[eff.id] = rendered;
+            try { console.log('[Spell][DAMAGE][Template]', { effId: eff.id, derived: !!(eff as any)?.grantedBy?.isDerivedEffect, hasCustom: !!(eff as any)?.properties?.customTemplate, ensuredTpl, joined, typeSuffix, rendered }); } catch {}
             break;
           }
           case 'HEALING': {
@@ -614,10 +631,11 @@ export class SpellbookDisplayComponent implements OnInit {
           );
           const baseBreakdowns = finalDiceList.map(d => this.rollDiceNotationWithBreakdown(d, { rerollOnOneOrTwo: hasGreatWeaponFighting }));
           const totals = baseBreakdowns.map(r => r.total);
-          // Crit doubling for attack-roll spells
+          // Crit doubling for attack-roll spells (dice only)
           if (spell.castType === 'attack_roll' && isCritical && finalDiceList.length > 0) {
             finalDiceList.forEach((notation, idx) => {
-              const extra = this.rollDiceNotationWithBreakdown(notation, { rerollOnOneOrTwo: hasGreatWeaponFighting });
+              if (!/^\s*\d+[dD]\d+/.test(String(notation))) return;
+              const extra = this.rollDiceNotationWithBreakdown(String(notation), { rerollOnOneOrTwo: hasGreatWeaponFighting });
               totals[idx] = (totals[idx] || 0) + extra.total;
             });
           }
@@ -865,6 +883,22 @@ export class SpellbookDisplayComponent implements OnInit {
     if (!diceNotation || typeof diceNotation !== 'string' || !diceNotation.trim()) {
       return { total: 0, rolls: [], modifier: 0, breakdown: '' };
     }
+
+    // Support ability-mod tokens like "str", "dex", ..., optionally with +/- integer offsets, e.g., "cha+1"
+    try {
+      const trimmed = diceNotation.trim();
+      const abilMatch = trimmed.toLowerCase().match(/^(str|dex|con|int|wis|cha)\s*([+-]\s*\d+)?$/);
+      if (abilMatch) {
+        const abilityKey = String(abilMatch[1]).toLowerCase();
+        const rawOffset = (abilMatch[2] || '').replace(/\s+/g, '');
+        const offset = rawOffset ? parseInt(rawOffset, 10) : 0;
+        const dict = this.abilityModifiers?.() || {} as any;
+        const base = Number((dict as any)[abilityKey] ?? 0) || 0;
+        const total = base + offset;
+        const label = abilityKey.toUpperCase() + (offset ? (offset > 0 ? `+${offset}` : String(offset)) : '');
+        return { total, rolls: [], modifier: 0, breakdown: label };
+      }
+    } catch {}
 
     const parts = diceNotation.trim().match(/^(\d+)[dD](\d+)(?:([+-])(\d+))?$/);
     if (!parts) {
