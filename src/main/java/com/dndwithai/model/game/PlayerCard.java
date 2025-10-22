@@ -2,6 +2,7 @@ package com.dndwithai.model.game;
 
 import com.dndwithai.model.Campaign;
 import com.dndwithai.model.User;
+import com.dndwithai.model.game.CustomItem;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
@@ -51,14 +52,21 @@ public class PlayerCard {
     private Integer exp;
     private String expLog;
 
-    // Complex objects as JSON
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(columnDefinition = "jsonb")
-    private List<InventoryItem> loot;
+    // Player's inventory - collection of InventorySlots linking to items
+    @OneToMany(mappedBy = "playerCard", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<InventorySlot> loot;
+
+    // Player's custom items - items created specifically for this character
+    @OneToMany(mappedBy = "playerCard", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<CustomItem> customItems;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<Spell> spells;
+
+    // Player's spells/abilities as slots linking to Item (type SPELL/ABILITY)
+    @OneToMany(mappedBy = "playerCard", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<SpellSlot> spellSlots;
 
     @Embedded
     private Abilities abilities;

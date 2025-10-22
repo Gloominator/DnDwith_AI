@@ -1,6 +1,7 @@
 package com.dndwithai.model;
 
 import com.dndwithai.model.game.AdventureSummary;
+import com.dndwithai.model.game.CampaignItem;
 import com.dndwithai.model.game.PlayerCard;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -72,6 +73,9 @@ public class Campaign {
 
     @OneToMany(mappedBy = "campaign", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<ChatMessageEntity> chatMessages;
+
+    @OneToMany(mappedBy = "campaign", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<CampaignItem> campaignItems;
 
     // Current active player card
     @ManyToOne(fetch = FetchType.LAZY)

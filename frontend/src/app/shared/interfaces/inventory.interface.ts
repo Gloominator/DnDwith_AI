@@ -3,6 +3,10 @@ export interface ItemProperties {
   effects: any;
   attunement_required?: boolean;
   magic_bonus?: number;
+  /**
+   * Optional explicit tags for items (snake_case). Inferred tags are computed at runtime.
+   */
+  tags?: string[];
 
   // WEAPON
   damage_dice?: string;
@@ -63,4 +67,15 @@ export interface InventoryItem {
   template?: string;
   equipped?: boolean; // optional; treat missing as equipped
   equippedAt?: number; // UI-only: timestamp when equipped
+
+  /** Runtime-only metadata for system-spawned children. Manual copies typically omit this. */
+  grantedBy?: {
+    isDerived: boolean;
+    key: string;
+    parents: Array<{ kind: 'ITEM' | 'SPELL'; id: string }>;
+    dbId?: number;
+    suggestionId?: string;
+    /** If true, the user manually edited this derived entry; skip DB upgrades */
+    userEdited?: boolean;
+  };
 }

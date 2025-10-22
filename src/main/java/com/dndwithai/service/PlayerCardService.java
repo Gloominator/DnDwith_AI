@@ -51,7 +51,7 @@ public interface PlayerCardService {
     /**
      * Проверить, принадлежит ли персонаж пользователю
      */
-    boolean isPlayerCardOwnedByUser(Long playerCardId, User user);
+    boolean isPlayerCardOwnedByUser(Long playerCardId, Long userId);
 
     /**
      * Проверить, существует ли персонаж с таким именем у пользователя

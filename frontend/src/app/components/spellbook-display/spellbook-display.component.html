@@ -9,12 +9,15 @@
     <div class="inventory-section">
       <h3>{{ categoryName }}</h3>
       <ul class="item-list">
-        @for(spell of categorizedSpells()[categoryName]; track spell.id_suggestion) {
+        @for(spell of categorizedSpells()[categoryName]; track spell.id_suggestion + '_' + $index + (spell.grantedBy?.isDerived ? ('_derived_' + spell.grantedBy.key) : '_root')) {
           <li class="item-entry">
             <div class="item-top-line">
               <div class="item-info">
-                <span class="item-name">
+                <span class="item-name" [ngClass]="{ 'child-entity': spell.grantedBy?.isDerived }">
                   {{ spell.name }}
+                </span>
+                <span *ngIf="spell.grantedBy?.isDerived && spell.grantedBy?.parents?.length > 0" class="parent-label">
+                  Added by: {{ getParentName(spell.grantedBy.parents[0]) }}
                 </span>
                 <!-- Using armor toggle for spells that provide main-armor AC -->
                 <ng-container *ngIf="hasMainArmorArmorClass(spell)">

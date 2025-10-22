@@ -7,9 +7,14 @@ import com.dndwithai.model.request.ChatRequest;
 import com.dndwithai.model.save.SaveData;
 import com.dndwithai.model.game.AdventureSummary;
 import com.dndwithai.model.game.AdventureUnit;
+import com.dndwithai.model.game.PlayerCard;
+import com.dndwithai.model.game.Item;
 import com.dndwithai.repository.ChatMessageRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -35,6 +40,7 @@ public class GameService {
     private final ResponseSanitizer responseSanitizer;
     private final CampaignService campaignService;
     private final ChatMessageRepository chatMessageRepository;
+    private final ItemService itemService;
     private static final int MAX_PREFERENCES_LEN = 60_000; // shared cap per tab
     private static final int MAX_SYNOPSIS_LEN = 60_000; // shared cap per tab
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
@@ -169,8 +175,11 @@ public class GameService {
             String currentPlayerCard = request.getCurrentPlayerCard();
             if (currentPlayerCard == null || currentPlayerCard.isBlank()) currentPlayerCard = "{}";
 
-            // Dump the natural-language editor request to logs
-            dumpEditorRequest(sessionId, editRequestText);
+            // Augment edit request with DB item hints
+            String editRequestWithHints = appendDbHints(sessionId, editRequestText);
+
+            // Dump the natural-language editor request to logs (with hints if appended)
+            dumpEditorRequest(sessionId, editRequestWithHints);
 
             // Build short context: last 3 messages and optional adventure summary
             String summary = request.getSummary();
@@ -191,7 +200,7 @@ public class GameService {
             }
 
             String shortContext = contextBuilder.toString();
-            String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, editRequestText, shortContext);
+            String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, editRequestWithHints, shortContext);
             
 
             // Dump raw editor JSON response to logs
@@ -202,6 +211,18 @@ public class GameService {
             boolean degraded = isDegradedEditorJson(editorJson, editorFixed);
             try {
                 var editorNode = objectMapper.readTree(editorFixed);
+                // Materialize DB item references in lootUpsert with override support
+                try {
+                    materializeDbItemReferences(sessionId, editorNode);
+                } catch (Exception e) {
+                    
+                }
+                // Materialize DB spell references in spellsUpsert with override support
+                try {
+                    materializeDbSpellReferences(sessionId, editorNode);
+                } catch (Exception e) {
+                    
+                }
                 var playerCardNode = editorNode.get("playerCard");
                 var playerCardDeltaNode = editorNode.get("playerCardDelta");
                 var baseResult = buildResultNode(messageOut, playerCardNode, playerCardDeltaNode);
@@ -1088,6 +1109,459 @@ public class GameService {
         dumpSanitizedResponse(sessionId, isSessionZero ? "session0" : kind, json);
         return json;
     }
+    
+    // --- DB-assisted item flow helpers ---
+    private String appendDbHints(String sessionId, String editRequestText) {
+        if (editRequestText == null || editRequestText.isBlank()) return editRequestText;
+        String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+        String fileName = String.format("db_hints_%s_%s.txt", sessionId, ts);
+        StringBuilder dump = new StringBuilder();
+        dump.append("DB HINTS DEBUG\n");
+        dump.append("sessionId=").append(sessionId).append("\n");
+        dump.append("Original EDIT REQUEST (sanitized):\n").append(editRequestText).append("\n\n");
+        try {
+            var campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+            if (campaignOpt.isEmpty()) {
+                dump.append("Reason: campaign not found by sessionId. hints_appended=false\n");
+                writeDumpFile("db hints", fileName, dump.toString());
+                return editRequestText;
+            }
+            Campaign campaign = campaignOpt.get();
+            PlayerCard active = campaign.getActivePlayerCard();
+            dump.append("campaignId=").append(campaign.getId()).append(", activePlayerCardId=")
+                .append(active == null ? "null" : String.valueOf(active.getId())).append("\n");
+            if (active == null) {
+                dump.append("Note: active player card is null; proceeding with System+Campaign search only.\n");
+            }
+
+            java.util.Set<String> candidates = new java.util.LinkedHashSet<>();
+            java.util.List<String> quoted = new java.util.ArrayList<>();
+            java.util.List<String> caps = new java.util.ArrayList<>();
+            java.util.List<String> tokens = new java.util.ArrayList<>();
+            // 1) Quoted phrases
+            java.util.regex.Matcher qm = java.util.regex.Pattern.compile("\"([^\"]{2,60})\"").matcher(editRequestText);
+            while (qm.find() && candidates.size() < 20) {
+                String phrase = qm.group(1).trim();
+                if (phrase.length() >= 3) { candidates.add(phrase); quoted.add(phrase); }
+            }
+            // 2) Simple capitalized sequences (up to 4 words)
+            java.util.regex.Matcher cm = java.util.regex.Pattern.compile("\\b([A-Z][a-zA-Z]+(?:\\s+[A-Z][a-zA-Z]+){0,3})\\b").matcher(editRequestText);
+            while (cm.find() && candidates.size() < 20) {
+                String phrase = cm.group(1).trim();
+                if (phrase.length() >= 3) { candidates.add(phrase); caps.add(phrase); }
+            }
+            // 3) Fallback: lowercase tokens (length>=3) to catch items like "longsword"
+            for (String w : editRequestText.split("[^A-Za-z0-9_]+")) {
+                String t = w == null ? "" : w.trim();
+                if (t.length() >= 3 && t.matches("[A-Za-z][A-Za-z0-9_-]*")) {
+                    // basic stopwords filter
+                    String tl = t.toLowerCase();
+                    if (!java.util.Set.of("add","to","the","and","with","in","on","of","a","an","set","inventory").contains(tl)) {
+                        if (candidates.size() < 20) { candidates.add(t); tokens.add(t); }
+                    }
+                }
+            }
+            dump.append("Extracted candidates:\n");
+            dump.append("- quoted: ").append(quoted.toString()).append("\n");
+            dump.append("- capitalized: ").append(caps.toString()).append("\n");
+            dump.append("- tokens: ").append(tokens.toString()).append("\n\n");
+            if (candidates.isEmpty()) {
+                dump.append("Reason: no candidates extracted. hints_appended=false\n");
+                writeDumpFile("db hints", fileName, dump.toString());
+                return editRequestText;
+            }
+
+            java.util.Map<String, Item> foundBySuggestion = new java.util.LinkedHashMap<>();
+            for (String q : candidates) {
+                int resultCount = 0;
+                java.util.List<String> tops = new java.util.ArrayList<>();
+                try {
+                    java.util.List<Item> results;
+                    if (active != null) {
+                        results = itemService.searchItemsByName(q, campaign, active);
+                    } else {
+                        results = new java.util.ArrayList<>();
+                        results.addAll(itemService.searchSystemItemsByName(q));
+                        results.addAll(itemService.searchCampaignItemsByName(q, campaign));
+                    }
+                    resultCount = results == null ? 0 : results.size();
+                    int limit = 0;
+                    for (Item it : results) {
+                        String sugg = safe(it.getItemIdSuggestion());
+                        if (!sugg.isEmpty() && !foundBySuggestion.containsKey(sugg)) {
+                            foundBySuggestion.put(sugg, it);
+                            tops.add(safe(it.getName()) + "|" + sugg + "|" + it.getId());
+                            limit++;
+                            if (foundBySuggestion.size() >= 15 || limit >= 5) break;
+                        }
+                    }
+                } catch (Exception ex) {
+                    dump.append("Search error for candidate '").append(q).append("': ")
+                        .append(ex.getClass().getSimpleName()).append(" -> ")
+                        .append(String.valueOf(ex.getMessage())).append("\n");
+                }
+                dump.append("Candidate '").append(q).append("' -> results=").append(resultCount)
+                    .append(", kept=").append(tops.size()).append(" top=[").append(String.join(", ", tops)).append("]\n");
+                if (foundBySuggestion.size() >= 15) break;
+            }
+            dump.append("\nResolved unique suggestions count=").append(foundBySuggestion.size()).append("\n");
+            dump.append("Found items details:\n");
+            for (Item it : foundBySuggestion.values()) {
+                dump.append("- name='").append(safe(it.getName())).append("', suggestion='").append(safe(it.getItemIdSuggestion())).append("', id=").append(it.getId()).append(", type=").append(safe(String.valueOf(it.getType()))).append("\n");
+            }
+            dump.append("\n");
+
+            boolean appended = !foundBySuggestion.isEmpty();
+            if (!appended) {
+                dump.append("Reason: zero resolved suggestions. hints_appended=false\n");
+                writeDumpFile("db hints", fileName, dump.toString());
+                return editRequestText;
+            }
+
+            StringBuilder hints = new StringBuilder();
+            hints.append("\n\nDatabase items found:\n");
+            for (Item it : foundBySuggestion.values()) {
+                hints.append("- ")
+                    .append(safe(it.getName()))
+                    .append(" | suggestion=")
+                    .append(safe(it.getItemIdSuggestion()))
+                    .append(" | id=")
+                    .append(String.valueOf(it.getId()))
+                    .append("\n");
+            }
+            String editRequestWithHints = (editRequestText + hints.toString()).trim();
+            dump.append("hints_appended=true\n");
+            dump.append("Final editRequestWithHints length: ").append(editRequestWithHints.length()).append("\n");
+            dump.append("Final editRequestWithHints preview: ").append(editRequestWithHints.substring(0, Math.min(200, editRequestWithHints.length()))).append("\n");
+            writeDumpFile("db hints", fileName, dump.toString());
+            return editRequestWithHints;
+        } catch (Exception e) {
+            dump.append("Unexpected error: ").append(e.getClass().getSimpleName()).append(". hints_appended=false\n");
+            try { writeDumpFile("db hints", fileName, dump.toString()); } catch (Exception ignore) {}
+            return editRequestText;
+        }
+    }
+
+    private void materializeDbItemReferences(String sessionId, JsonNode editorNode) {
+        if (editorNode == null || editorNode.isNull() || !editorNode.isObject()) return;
+        try {
+            var campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+            if (campaignOpt.isEmpty()) return;
+            Campaign campaign = campaignOpt.get();
+            PlayerCard active = campaign.getActivePlayerCard();
+            if (active == null) return;
+
+            JsonNode delta = editorNode.get("playerCardDelta");
+            if (delta == null || delta.isNull() || !delta.isObject()) return;
+            ObjectNode deltaObj = (ObjectNode) delta;
+            JsonNode lootUpsert = deltaObj.get("lootUpsert");
+            if (lootUpsert == null || lootUpsert.isNull() || !lootUpsert.isArray()) return;
+            ArrayNode lootArr = (ArrayNode) lootUpsert;
+
+            ArrayNode next = objectMapper.createArrayNode();
+            StringBuilder matLog = new StringBuilder();
+            matLog.append("Materialization results:\n");
+            for (JsonNode raw : lootArr) {
+                if (raw == null || raw.isNull() || !raw.isObject()) {
+                    matLog.append("- SKIP: null or not object\n");
+                    next.add(raw); continue; }
+                ObjectNode obj = (ObjectNode) raw;
+
+                // Log original editor object
+                try {
+                    matLog.append("- EDITOR OBJECT: ").append(obj.toString()).append("\n");
+                } catch (Exception e) {
+                    matLog.append("- EDITOR OBJECT: [error serializing]\n");
+                }
+
+                JsonNode idNode = obj.get("item_db_id");
+                JsonNode suggNode = obj.get("item_db_suggestion");
+                boolean hasDbRef = (idNode != null && idNode.isNumber()) || (suggNode != null && suggNode.isTextual() && !suggNode.asText().isBlank());
+                if (!hasDbRef) {
+                    matLog.append("- SKIP: no DB reference found\n");
+                    next.add(raw); continue; }
+
+                Item source = null;
+                try {
+                    if (idNode != null && idNode.isNumber()) {
+                        source = itemService.findItemById(idNode.asLong()).orElse(null);
+                    }
+                    if (source == null && suggNode != null && suggNode.isTextual()) {
+                        String sugg = suggNode.asText().trim();
+                        source = itemService.findItemByIdSuggestion(sugg, campaign, active).orElse(null);
+                    }
+                } catch (Exception ignore) {}
+
+                if (source == null) {
+                    try {
+                        matLog.append("- FAIL resolve ")
+                              .append(idNode != null && idNode.isNumber() ? ("id=" + idNode.asLong()) : "")
+                              .append(suggNode != null && suggNode.isTextual() ? (" suggestion=" + suggNode.asText()) : "")
+                              .append("\n");
+                    } catch (Exception ignore) {}
+                    next.add(raw); continue; }
+
+                // Log found DB item
+                matLog.append("- FOUND DB ITEM: ").append(safe(source.getName())).append(" | ")
+                      .append(safe(source.getItemIdSuggestion())).append(" | id=").append(source.getId()).append("\n");
+
+                ObjectNode base = buildItemObjectFromDb(source);
+                // Log base object from DB
+                try {
+                    matLog.append("- BASE FROM DB: ").append(base.toString()).append("\n");
+                } catch (Exception e) {
+                    matLog.append("- BASE FROM DB: [error serializing]\n");
+                }
+                // Check if DB references were present (to determine if we should ignore editor's item_id_suggestion)
+                boolean hadDbSuggestion = obj.has("item_db_suggestion") || obj.has("item_db_id");
+                matLog.append("- HAD DB REF: ").append(hadDbSuggestion).append("\n");
+
+                // Remove internal ref keys BEFORE merge to avoid conflicts
+                obj.remove("item_db_id");
+                obj.remove("item_db_suggestion");
+
+                // If DB suggestion was present, ignore editor's item_id_suggestion override
+                if (hadDbSuggestion && obj.has("item_id_suggestion")) {
+                    matLog.append("- IGNORED editor's item_id_suggestion override (using DB item's instead)\n");
+                    obj.remove("item_id_suggestion");
+                }
+
+                // Log overrides being applied
+                try {
+                    java.util.List<String> overrideKeys = new java.util.ArrayList<>();
+                    obj.fieldNames().forEachRemaining(overrideKeys::add);
+                    matLog.append("- APPLYING OVERRIDES: ").append(overrideKeys.toString()).append("\n");
+                } catch (Exception ignore) {}
+
+                // Deep-merge overrides (allow any field to replace/override)
+                deepMerge(base, obj);
+
+                // Preserve quantity if provided (after merge to allow override)
+                if (obj.has("quantity") && obj.get("quantity").canConvertToInt()) {
+                    base.put("quantity", obj.get("quantity").asInt());
+                }
+
+                // Log final result
+                try {
+                    matLog.append("- FINAL RESULT: ").append(base.toString()).append("\n");
+                    matLog.append("- OK materialized suggestion=")
+                          .append(safe(source.getItemIdSuggestion()))
+                          .append(" id=")
+                          .append(String.valueOf(source.getId()))
+                          .append("\n");
+                } catch (Exception ignore) {}
+                next.add(base);
+            }
+            deltaObj.set("lootUpsert", next);
+            try {
+                String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+                String fileName = String.format("db_materialization_%s_%s.txt", sessionId, ts);
+                writeDumpFile("db materialization", fileName, matLog.toString());
+            } catch (Exception ignore) {}
+        } catch (Exception e) {
+            
+        }
+    }
+
+    private void materializeDbSpellReferences(String sessionId, JsonNode editorNode) {
+        if (editorNode == null || editorNode.isNull() || !editorNode.isObject()) return;
+        try {
+            var campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+            if (campaignOpt.isEmpty()) return;
+            Campaign campaign = campaignOpt.get();
+            PlayerCard active = campaign.getActivePlayerCard();
+            if (active == null) return;
+
+            JsonNode delta = editorNode.get("playerCardDelta");
+            if (delta == null || delta.isNull() || !delta.isObject()) return;
+            ObjectNode deltaObj = (ObjectNode) delta;
+            JsonNode spellsUpsert = deltaObj.get("spellsUpsert");
+            if (spellsUpsert == null || spellsUpsert.isNull() || !spellsUpsert.isArray()) return;
+            ArrayNode spellsArr = (ArrayNode) spellsUpsert;
+
+            ArrayNode next = objectMapper.createArrayNode();
+            StringBuilder matLog = new StringBuilder();
+            matLog.append("Spell materialization results:\n");
+            for (JsonNode raw : spellsArr) {
+                if (raw == null || raw.isNull() || !raw.isObject()) {
+                    matLog.append("- SKIP: null or not object\n");
+                    next.add(raw); continue; }
+                ObjectNode obj = (ObjectNode) raw;
+
+                // Log original editor object
+                try {
+                    matLog.append("- EDITOR OBJECT: ").append(obj.toString()).append("\n");
+                } catch (Exception e) {
+                    matLog.append("- EDITOR OBJECT: [error serializing]\n");
+                }
+                // Support both item_db_* and spell_db_* aliases
+                JsonNode idNode = obj.get("item_db_id");
+                if (idNode == null) idNode = obj.get("spell_db_id");
+                JsonNode suggNode = obj.get("item_db_suggestion");
+                if (suggNode == null) suggNode = obj.get("spell_db_suggestion");
+                boolean hasDbRef = (idNode != null && idNode.isNumber()) || (suggNode != null && suggNode.isTextual() && !suggNode.asText().isBlank());
+                if (!hasDbRef) {
+                    matLog.append("- SKIP: no DB reference found\n");
+                    next.add(raw); continue; }
+
+                Item source = null;
+                try {
+                    if (idNode != null && idNode.isNumber()) {
+                        source = itemService.findItemById(idNode.asLong()).orElse(null);
+                    }
+                    if (source == null && suggNode != null && suggNode.isTextual()) {
+                        String sugg = suggNode.asText().trim();
+                        source = itemService.findItemByIdSuggestion(sugg, campaign, active).orElse(null);
+                    }
+                } catch (Exception ignore) {}
+
+                if (source == null) {
+                    try {
+                        matLog.append("- FAIL resolve ")
+                              .append(idNode != null && idNode.isNumber() ? ("id=" + idNode.asLong()) : "")
+                              .append(suggNode != null && suggNode.isTextual() ? (" suggestion=" + suggNode.asText()) : "")
+                              .append("\n");
+                    } catch (Exception ignore) {}
+                    next.add(raw); continue; }
+
+                // Only accept SPELL/ABILITY types
+                String srcType = String.valueOf(source.getType());
+                if (!("SPELL".equalsIgnoreCase(srcType) || "ABILITY".equalsIgnoreCase(srcType))) {
+                    matLog.append("- SKIP: not SPELL or ABILITY type\n");
+                    next.add(raw); continue;
+                }
+
+                // Log found DB item
+                matLog.append("- FOUND DB ITEM: ").append(safe(source.getName())).append(" | ")
+                      .append(safe(source.getItemIdSuggestion())).append(" | id=").append(source.getId())
+                      .append(" | type=").append(srcType).append("\n");
+
+                ObjectNode base = buildSpellObjectFromDb(source);
+
+                // Log base object from DB
+                try {
+                    matLog.append("- BASE FROM DB: ").append(base.toString()).append("\n");
+                } catch (Exception e) {
+                    matLog.append("- BASE FROM DB: [error serializing]\n");
+                }
+
+                // Check if DB references were present (to determine if we should ignore editor's id_suggestion)
+                boolean hadDbSuggestion = obj.has("item_db_suggestion") || obj.has("item_db_id") ||
+                                        obj.has("spell_db_suggestion") || obj.has("spell_db_id");
+                matLog.append("- HAD DB REF: ").append(hadDbSuggestion).append("\n");
+
+                // Remove internal ref keys before merge
+                obj.remove("item_db_id");
+                obj.remove("item_db_suggestion");
+                obj.remove("spell_db_id");
+                obj.remove("spell_db_suggestion");
+
+                // If DB suggestion was present, ignore editor's id_suggestion override
+                if (hadDbSuggestion && obj.has("id_suggestion")) {
+                    matLog.append("- IGNORED editor's id_suggestion override (using DB item's instead)\n");
+                    obj.remove("id_suggestion");
+                }
+
+                // Log overrides being applied
+                try {
+                    java.util.List<String> overrideKeys = new java.util.ArrayList<>();
+                    obj.fieldNames().forEachRemaining(overrideKeys::add);
+                    matLog.append("- APPLYING OVERRIDES: ").append(overrideKeys.toString()).append("\n");
+                } catch (Exception ignore) {}
+
+                // Deep-merge overrides (allow any field to replace/override)
+                deepMerge(base, obj);
+
+                // Log final result
+                try {
+                    matLog.append("- FINAL RESULT: ").append(base.toString()).append("\n");
+                    matLog.append("- OK materialized spell suggestion=")
+                          .append(safe(source.getItemIdSuggestion()))
+                          .append(" id=")
+                          .append(String.valueOf(source.getId()))
+                          .append("\n");
+                } catch (Exception ignore) {}
+                next.add(base);
+            }
+            deltaObj.set("spellsUpsert", next);
+            try {
+                String ts = java.time.ZonedDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+                String fileName = String.format("db_materialization_%s_%s.txt", sessionId, ts);
+                writeDumpFile("db materialization", fileName, matLog.toString());
+            } catch (Exception ignore) {}
+        } catch (Exception e) {
+            
+        }
+    }
+
+    private ObjectNode buildSpellObjectFromDb(Item item) {
+        ObjectNode out = objectMapper.createObjectNode();
+        // Spells/abilities use id_suggestion (not item_id_suggestion)
+        out.put("id_suggestion", safe(item.getItemIdSuggestion()));
+        out.put("name", safe(item.getName()));
+        out.put("type", safe(item.getType()));
+        if (item.getDescription() != null) out.put("description", item.getDescription());
+        if (item.getTemplate() != null) out.put("template", item.getTemplate());
+        try {
+            if (item.getProperties() != null) {
+                JsonNode props = objectMapper.valueToTree(item.getProperties());
+                if (props != null && props.isObject()) {
+                    // Lift common spell fields when present
+                    JsonNode level = props.get("level");
+                    if (level != null && level.isInt()) out.put("level", level.asInt());
+                    JsonNode isPassive = props.get("isPassive");
+                    if (isPassive != null && isPassive.isBoolean()) out.put("isPassive", isPassive.asBoolean());
+                    JsonNode castType = props.get("castType");
+                    if (castType != null && castType.isTextual()) out.put("castType", castType.asText());
+                    JsonNode effects = props.get("effects");
+                    if (effects != null && effects.isArray()) out.set("effects", effects);
+                    out.set("properties", props);
+                }
+            }
+        } catch (Exception ignore) {}
+        return out;
+    }
+
+    private ObjectNode buildItemObjectFromDb(Item item) {
+        ObjectNode out = objectMapper.createObjectNode();
+        out.put("item_id_suggestion", safe(item.getItemIdSuggestion()));
+        out.put("name", safe(item.getName()));
+        out.put("type", safe(item.getType()));
+        if (item.getDescription() != null) out.put("description", item.getDescription());
+        if (item.getTemplate() != null) out.put("template", item.getTemplate());
+        // default quantity 1 if not overridden
+        out.put("quantity", 1);
+        try {
+            if (item.getProperties() != null) {
+                JsonNode props = objectMapper.valueToTree(item.getProperties());
+                if (props != null && props.isObject()) {
+                    out.set("properties", props);
+                }
+            }
+        } catch (Exception ignore) {}
+        return out;
+    }
+
+    private void deepMerge(ObjectNode base, ObjectNode override) {
+        if (base == null || override == null) return;
+        java.util.Iterator<String> it = override.fieldNames();
+        while (it.hasNext()) {
+            String field = it.next();
+            JsonNode ov = override.get(field);
+            if (ov == null || ov.isNull()) {
+                base.set(field, ov);
+                continue;
+            }
+            JsonNode bv = base.get(field);
+            if (bv != null && bv.isObject() && ov.isObject()) {
+                deepMerge((ObjectNode) bv, (ObjectNode) ov);
+            } else {
+                base.set(field, ov);
+            }
+        }
+    }
+
+    private static String safe(String s) { return s == null ? "" : s; }
     
     // NOTE: Chat message persistence is disabled for now
     // The frontend manages chat history in sessionStorage

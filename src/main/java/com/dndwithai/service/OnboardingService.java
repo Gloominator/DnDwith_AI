@@ -3,6 +3,10 @@ package com.dndwithai.service;
 import com.dndwithai.model.Campaign;
 import com.dndwithai.model.User;
 import com.dndwithai.model.game.PlayerCard;
+import com.dndwithai.model.game.InventorySlot;
+import com.dndwithai.model.game.Item;
+import com.dndwithai.model.game.CustomItem;
+import com.dndwithai.repository.InventorySlotRepository;
 import com.dndwithai.repository.CampaignRepository;
 import com.dndwithai.repository.PlayerCardRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,6 +26,8 @@ public class OnboardingService {
     private final PlayerCardRepository playerCardRepository;
     private final CampaignRepository campaignRepository;
     private final CampaignService campaignService;
+    private final ItemService itemService;
+    private final InventorySlotRepository inventorySlotRepository;
 
     public record CharacterMeta(String id, String name, String cls, int lvl, String updatedAt) {}
 
@@ -125,20 +131,362 @@ public class OnboardingService {
     @Transactional
     public Optional<PlayerCard> updateActivePlayerCardFromJson(User user, String sessionId, String playerCardJson) {
         try {
+            log.info("[Onboarding] updateActivePlayerCardFromJson: session={}, jsonLen={}", sessionId, playerCardJson != null ? playerCardJson.length() : 0);
             Optional<Campaign> campaignOpt = campaignRepository.findBySessionId(sessionId);
-            if (campaignOpt.isEmpty()) return Optional.empty();
+            if (campaignOpt.isEmpty()) {
+                log.warn("[Onboarding] Campaign not found for session {}", sessionId);
+                return Optional.empty();
+            }
             Campaign campaign = campaignOpt.get();
-            if (!campaign.getUser().getId().equals(user.getId())) return Optional.empty();
+            if (!campaign.getUser().getId().equals(user.getId())) {
+                log.warn("[Onboarding] User mismatch for campaign {}", campaign.getId());
+                return Optional.empty();
+            }
             PlayerCard active = campaign.getActivePlayerCard();
-            if (active == null) return Optional.empty();
+            if (active == null) {
+                log.warn("[Onboarding] No active player card for campaign {}", campaign.getId());
+                return Optional.empty();
+            }
 
-            // Merge incoming JSON into existing entity
-            objectMapper.readerForUpdating(active).readValue(playerCardJson);
+            // Parse once and copy only safe scalar/JSONB fields; ignore relational collections (loot/customItems/spellSlots)
+            var root = objectMapper.readTree(playerCardJson);
+            int lootCount = root.has("loot") && root.get("loot").isArray() ? root.get("loot").size() : 0;
+            int spellsCount = root.has("spells") && root.get("spells").isArray() ? root.get("spells").size() : 0;
+            log.info("[Onboarding] Updating existing player card id={}: incoming loot={}, spells={}", active.getId(), lootCount, spellsCount);
+            
+            // Log loot structure to understand what we're receiving
+            if (lootCount > 0) {
+                try {
+                    var firstLoot = root.get("loot").get(0);
+                    log.info("[Onboarding] First loot item structure: {}", firstLoot.toString());
+                } catch (Exception e) {
+                    log.warn("[Onboarding] Failed to log loot structure", e);
+                }
+            }
+
+            // Scalars
+            if (root.has("name")) active.setName(nullSafeText(root.get("name")));
+            if (root.has("race")) active.setRace(nullSafeText(root.get("race")));
+            if (root.has("class")) active.setPlayerClass(nullSafeText(root.get("class")));
+            if (root.has("background")) active.setBackground(nullSafeText(root.get("background")));
+            if (root.has("level") && root.get("level").canConvertToInt()) active.setLevel(root.get("level").asInt());
+            if (root.has("exp") && root.get("exp").canConvertToInt()) active.setExp(root.get("exp").asInt());
+            if (root.has("expLog")) active.setExpLog(nullSafeText(root.get("expLog")));
+            if (root.has("currency") && root.get("currency").canConvertToInt()) active.setCurrency(root.get("currency").asInt());
+            if (root.has("currencyLog")) active.setCurrencyLog(nullSafeText(root.get("currencyLog")));
+            if (root.has("chargesLog")) active.setChargesLog(nullSafeText(root.get("chargesLog")));
+            if (root.has("hpLog")) active.setHpLog(nullSafeText(root.get("hpLog")));
+            if (root.has("isUpdated")) active.setIsUpdated(root.get("isUpdated").asBoolean(false));
+
+            // Embedded structs
+            if (root.has("hp") && root.get("hp").isObject()) {
+                var hp = objectMapper.treeToValue(root.get("hp"), com.dndwithai.model.game.HP.class);
+                active.setHp(hp);
+            }
+            if (root.has("abilities") && root.get("abilities").isObject()) {
+                var abilities = objectMapper.treeToValue(root.get("abilities"), com.dndwithai.model.game.Abilities.class);
+                active.setAbilities(abilities);
+            }
+
+            // JSONB maps/collections
+            if (root.has("skills") && root.get("skills").isObject()) {
+                com.fasterxml.jackson.databind.JavaType t = objectMapper.getTypeFactory()
+                        .constructMapType(java.util.Map.class, String.class, com.dndwithai.model.game.Skill.class);
+                java.util.Map<String, com.dndwithai.model.game.Skill> skills = objectMapper.convertValue(root.get("skills"), t);
+                active.setSkills(skills);
+            }
+            if (root.has("defensesManual") && root.get("defensesManual").isObject()) {
+                com.fasterxml.jackson.databind.JavaType t2 = objectMapper.getTypeFactory()
+                        .constructMapType(java.util.Map.class, String.class, String.class);
+                java.util.Map<String, String> def = objectMapper.convertValue(root.get("defensesManual"), t2);
+                active.setDefensesManual(def);
+            }
+            if (root.has("spells") && root.get("spells").isArray()) {
+                com.fasterxml.jackson.databind.JavaType lt = objectMapper.getTypeFactory()
+                        .constructCollectionType(java.util.List.class, com.dndwithai.model.game.Spell.class);
+                java.util.List<com.dndwithai.model.game.Spell> spells = objectMapper.convertValue(root.get("spells"), lt);
+                active.setSpells(spells);
+            }
+
+            // ===== Loot (Inventory) - MERGE with incoming snapshot =====
+            if (root.has("loot") && root.get("loot").isArray()) {
+                boolean replaceAllLoot = Boolean.parseBoolean(System.getProperty("dnd.replaceLootOnUpdate", "false"));
+                java.util.List<InventorySlot> existing = inventorySlotRepository.findByPlayerCardId(active.getId());
+                java.util.Map<String, InventorySlot> bySuggestion = new java.util.HashMap<>();
+                for (InventorySlot s : existing) {
+                    try {
+                        String sugg = s.getItem() != null ? s.getItem().getItemIdSuggestion() : null;
+                        if (sugg != null && !sugg.isBlank()) bySuggestion.putIfAbsent(sugg, s);
+                    } catch (Exception ignore) {}
+                }
+                java.util.Set<String> seen = new java.util.HashSet<>();
+
+                var lootArray = root.get("loot");
+                for (int i = 0; i < lootArray.size(); i++) {
+                    var node = lootArray.get(i);
+                    String suggestion = null;
+                    if (node.has("item_id_suggestion") && !node.get("item_id_suggestion").isNull()) {
+                        suggestion = node.get("item_id_suggestion").asText();
+                    } else if (node.has("grantedBy") && node.get("grantedBy").isObject()) {
+                        var gb = node.get("grantedBy");
+                        if (gb.has("suggestionId") && !gb.get("suggestionId").isNull()) {
+                            suggestion = gb.get("suggestionId").asText();
+                        }
+                    }
+                    if (suggestion == null || suggestion.isBlank()) {
+                        try {
+                            String name = node.has("name") ? node.get("name").asText("") : "item";
+                            suggestion = (name == null || name.isBlank()) ? ("item_" + i) : name.trim().toLowerCase().replaceAll("[^a-z0-9_]+", "_");
+                        } catch (Exception ignore) {
+                            suggestion = "item_" + i;
+                        }
+                    }
+                    seen.add(suggestion);
+
+                    InventorySlot existingSlot = bySuggestion.get(suggestion);
+                    if (existingSlot != null) {
+                        // Update existing slot fields
+                        int qty = existingSlot.getQuantity() != null ? existingSlot.getQuantity() : 1;
+                        try { if (node.has("quantity") && node.get("quantity").canConvertToInt()) qty = Math.max(1, node.get("quantity").asInt()); } catch (Exception ignore) {}
+                        existingSlot.setQuantity(qty);
+                        boolean equipped = true; // default to equipped if not specified
+                        try { if (node.has("equipped")) equipped = node.get("equipped").asBoolean(true); } catch (Exception ignore) {}
+                        existingSlot.setIsEquipped(equipped);
+                        // Preserve isAttuned unless explicitly provided (not present in current payloads)
+                        try {
+                            if (node.has("attuned")) existingSlot.setIsAttuned(node.get("attuned").asBoolean(existingSlot.getIsAttuned() != null && existingSlot.getIsAttuned()));
+                        } catch (Exception ignore) {}
+                        try { inventorySlotRepository.save(existingSlot); } catch (Exception e) {
+                            log.warn("[Onboarding] Failed to update slot for '{}' (player {}): {}", suggestion, active.getId(), e.getMessage());
+                        }
+                        continue;
+                    }
+
+                    // Resolve or create an Item
+                    Item resolvedItem = null;
+                    try {
+                        java.util.Optional<Item> match = itemService.findItemByIdSuggestion(suggestion, campaign, active);
+                        if (match.isPresent()) {
+                            resolvedItem = match.get();
+                        } else {
+                            CustomItem ci = new CustomItem();
+                            ci.setPlayerCard(active);
+                            ci.setItemIdSuggestion(suggestion);
+                            if (node.has("name")) ci.setName(node.get("name").asText("Unnamed Item"));
+                            if (node.has("type")) ci.setType(node.get("type").asText("MISC_ITEM"));
+                            if (node.has("description")) ci.setDescription(node.get("description").asText(null));
+                            if (node.has("template")) ci.setTemplate(node.get("template").asText(null));
+                            if (node.has("properties") && node.get("properties").isObject()) {
+                                java.util.Map<String, Object> props = objectMapper.convertValue(
+                                        node.get("properties"), objectMapper.getTypeFactory().constructMapType(java.util.Map.class, String.class, Object.class));
+                                ci.setProperties(props);
+                            } else {
+                                ci.setProperties(java.util.Collections.emptyMap());
+                            }
+                            resolvedItem = itemService.createCustomItem(ci);
+                        }
+                    } catch (Exception e) {
+                        log.warn("[Onboarding] Failed to resolve/create item for suggestion '{}': {}", suggestion, e.getMessage());
+                        continue; // skip this loot entry
+                    }
+
+                    // Build new slot
+                    InventorySlot slot = new InventorySlot();
+                    slot.setPlayerCard(active);
+                    slot.setItem(resolvedItem);
+                    int qty = 1;
+                    try { if (node.has("quantity") && node.get("quantity").canConvertToInt()) qty = Math.max(1, node.get("quantity").asInt()); } catch (Exception ignore) {}
+                    slot.setQuantity(qty);
+                    boolean equipped = true; // default equipped true for new items
+                    try { if (node.has("equipped")) equipped = node.get("equipped").asBoolean(true); } catch (Exception ignore) {}
+                    slot.setIsEquipped(equipped);
+                    slot.setIsAttuned(false);
+
+                    try { inventorySlotRepository.save(slot); } catch (Exception e) {
+                        log.warn("[Onboarding] Failed to save inventory slot for item '{}' (player {}): {}", suggestion, active.getId(), e.getMessage());
+                    }
+                }
+
+                if (replaceAllLoot) {
+                    for (InventorySlot s : existing) {
+                        try {
+                            String sugg = s.getItem() != null ? s.getItem().getItemIdSuggestion() : null;
+                            if (sugg != null && !seen.contains(sugg)) {
+                                inventorySlotRepository.delete(s);
+                            }
+                        } catch (Exception ignore) {}
+                    }
+                }
+            }
+
             if (active.getCampaignOnly() == null) active.setCampaignOnly(Boolean.TRUE);
             PlayerCard saved = playerCardRepository.save(active);
+            int lootSizePost = 0;
+            try { lootSizePost = saved.getLoot() != null ? saved.getLoot().size() : 0; } catch (Exception ignore) {}
+            log.info("[Onboarding] Updated player card id={}, spells now={}, loot now={}",
+                    saved.getId(), saved.getSpells() != null ? saved.getSpells().size() : 0, lootSizePost);
             return Optional.of(saved);
         } catch (Exception e) {
             log.warn("Failed to update active player card from JSON for session {}", sessionId, e);
+            return Optional.empty();
+        }
+    }
+
+    private String nullSafeText(com.fasterxml.jackson.databind.JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        String s = node.asText();
+        return (s == null || s.isBlank()) ? null : s;
+    }
+
+    /**
+     * Ensure the campaign has an active player card. If one exists, merge JSON into it.
+     * If none exists, create a campaign-only PlayerCard from JSON while sanitizing fields that
+     * could violate constraints (e.g., loot -> InventorySlot with null item_id). Sets the card active.
+     */
+    @Transactional
+    public Optional<PlayerCard> ensureActivePlayerCardFromJson(User user, String sessionId, String playerCardJson) {
+        try {
+            log.info("[Onboarding] ensureActivePlayerCardFromJson: session={}, jsonLen={}", sessionId, playerCardJson != null ? playerCardJson.length() : 0);
+            Optional<Campaign> campaignOpt = campaignRepository.findBySessionId(sessionId);
+            if (campaignOpt.isEmpty()) {
+                log.warn("[Onboarding] Campaign not found for session {}", sessionId);
+                return Optional.empty();
+            }
+            Campaign campaign = campaignOpt.get();
+            if (!campaign.getUser().getId().equals(user.getId())) {
+                log.warn("[Onboarding] User mismatch for campaign {}", campaign.getId());
+                return Optional.empty();
+            }
+
+            // If active exists, delegate to merge path
+            if (campaign.getActivePlayerCard() != null) {
+                log.info("[Onboarding] Active player card exists (id={}), delegating to update path", campaign.getActivePlayerCard().getId());
+                return updateActivePlayerCardFromJson(user, sessionId, playerCardJson);
+            }
+
+            // Parse JSON to inspect what we're receiving
+            var root = objectMapper.readTree(playerCardJson);
+            int lootCount = root.has("loot") && root.get("loot").isArray() ? root.get("loot").size() : 0;
+            int spellsCount = root.has("spells") && root.get("spells").isArray() ? root.get("spells").size() : 0;
+            log.info("[Onboarding] Creating NEW player card from JSON: loot={}, spells={}", lootCount, spellsCount);
+            
+            // Log loot structure to understand what we're receiving
+            if (lootCount > 0) {
+                try {
+                    var firstLoot = root.get("loot").get(0);
+                    log.info("[Onboarding] First loot item structure: {}", firstLoot.toString());
+                } catch (Exception e) {
+                    log.warn("[Onboarding] Failed to log loot structure", e);
+                }
+            }
+
+            // Create PlayerCard from JSON, preserving JSONB fields (spells). Loot is materialized below
+            PlayerCard parsed = objectMapper.readValue(playerCardJson, PlayerCard.class);
+
+            int parsedLootSize = parsed.getLoot() != null ? parsed.getLoot().size() : 0;
+            int parsedSpellsSize = parsed.getSpells() != null ? parsed.getSpells().size() : 0;
+            log.info("[Onboarding] Parsed PlayerCard: loot={}, spells={}", parsedLootSize, parsedSpellsSize);
+
+            // Clear relational collections prior to initial persist
+            parsed.setLoot(null);
+            parsed.setCustomItems(null);
+            parsed.setSpellSlots(null);
+
+            parsed.setUser(user);
+            parsed.setCampaign(campaign);
+            parsed.setCampaignOnly(Boolean.TRUE);
+
+            PlayerCard saved = playerCardRepository.save(parsed);
+            log.info("[Onboarding] Saved new player card id={}, spells={}", saved.getId(), saved.getSpells() != null ? saved.getSpells().size() : 0);
+
+            // ===== Loot (Inventory) - materialize incoming JSON into InventorySlot entities for the new player card =====
+            if (lootCount > 0) {
+                java.util.List<InventorySlot> newSlots = new java.util.ArrayList<>();
+                var lootArray = root.get("loot");
+                for (int i = 0; i < lootArray.size(); i++) {
+                    var node = lootArray.get(i);
+                    String suggestion = null;
+                    if (node.has("item_id_suggestion") && !node.get("item_id_suggestion").isNull()) {
+                        suggestion = node.get("item_id_suggestion").asText();
+                    } else if (node.has("grantedBy") && node.get("grantedBy").isObject()) {
+                        var gb = node.get("grantedBy");
+                        if (gb.has("suggestionId") && !gb.get("suggestionId").isNull()) {
+                            suggestion = gb.get("suggestionId").asText();
+                        }
+                    }
+                    if (suggestion == null || suggestion.isBlank()) {
+                        try {
+                            String name = node.has("name") ? node.get("name").asText("") : "item";
+                            suggestion = (name == null || name.isBlank()) ? ("item_" + i) : name.trim().toLowerCase().replaceAll("[^a-z0-9_]+", "_");
+                        } catch (Exception ignore) {
+                            suggestion = "item_" + i;
+                        }
+                    }
+
+                    Item resolvedItem = null;
+                    try {
+                        java.util.Optional<Item> match = itemService.findItemByIdSuggestion(suggestion, campaign, saved);
+                        if (match.isPresent()) {
+                            resolvedItem = match.get();
+                        } else {
+                            // Create a CustomItem for this player from JSON fields
+                            CustomItem ci = new CustomItem();
+                            ci.setPlayerCard(saved);
+                            ci.setItemIdSuggestion(suggestion);
+                            if (node.has("name")) ci.setName(node.get("name").asText("Unnamed Item"));
+                            if (node.has("type")) ci.setType(node.get("type").asText("MISC_ITEM"));
+                            if (node.has("description")) ci.setDescription(node.get("description").asText(null));
+                            if (node.has("template")) ci.setTemplate(node.get("template").asText(null));
+                            if (node.has("properties") && node.get("properties").isObject()) {
+                                java.util.Map<String, Object> props = objectMapper.convertValue(
+                                        node.get("properties"), objectMapper.getTypeFactory().constructMapType(java.util.Map.class, String.class, Object.class));
+                                ci.setProperties(props);
+                            } else {
+                                ci.setProperties(java.util.Collections.emptyMap());
+                            }
+                            resolvedItem = itemService.createCustomItem(ci);
+                        }
+                    } catch (Exception e) {
+                        log.warn("[Onboarding] (create) Failed to resolve/create item for suggestion '{}': {}", suggestion, e.getMessage());
+                        continue;
+                    }
+
+                    InventorySlot slot = new InventorySlot();
+                    slot.setPlayerCard(saved);
+                    slot.setItem(resolvedItem);
+                    int qty = 1;
+                    try { if (node.has("quantity") && node.get("quantity").canConvertToInt()) qty = Math.max(1, node.get("quantity").asInt()); } catch (Exception ignore) {}
+                    slot.setQuantity(qty);
+                    boolean equipped = false;
+                    try { if (node.has("equipped")) equipped = node.get("equipped").asBoolean(false); } catch (Exception ignore) {}
+                    slot.setIsEquipped(equipped);
+                    slot.setIsAttuned(false);
+
+                    try {
+                        InventorySlot savedSlot = inventorySlotRepository.save(slot);
+                        newSlots.add(savedSlot);
+                    } catch (Exception e) {
+                        log.warn("[Onboarding] (create) Failed to save inventory slot for '{}' (player {}): {}", suggestion, saved.getId(), e.getMessage());
+                    }
+                }
+                try {
+                    saved.setLoot(newSlots);
+                    saved = playerCardRepository.save(saved);
+                    log.info("[Onboarding] (create) Loot persisted for new player {}: {} slots", saved.getId(), newSlots.size());
+                } catch (Exception e) {
+                    log.warn("[Onboarding] (create) Failed to attach loot list to player {}: {}", saved.getId(), e.getMessage());
+                }
+            }
+
+            try {
+                campaignService.setActivePlayerCard(campaign.getId(), saved.getId(), user);
+                log.info("[Onboarding] Created and set active player card {} for campaign {} (session {})", saved.getId(), campaign.getId(), sessionId);
+            } catch (Exception e) {
+                log.warn("[Onboarding] Failed to set active player card after create", e);
+            }
+            return Optional.of(saved);
+        } catch (Exception e) {
+            log.warn("Failed to ensure active player card from JSON for session {}", sessionId, e);
             return Optional.empty();
         }
     }

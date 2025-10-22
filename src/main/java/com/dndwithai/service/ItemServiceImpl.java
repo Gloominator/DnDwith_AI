@@ -1,0 +1,287 @@
+package com.dndwithai.service;
+
+import com.dndwithai.model.Campaign;
+import com.dndwithai.model.game.*;
+import com.dndwithai.repository.ItemRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+@Transactional
+public class ItemServiceImpl implements ItemService {
+
+    private final ItemRepository itemRepository;
+    private final InventorySlotService inventorySlotService;
+
+    // ========== System Items ==========
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SystemItem> getAllSystemItems() {
+        log.debug("Getting all system items");
+        return itemRepository.findAllSystemItems();
+    }
+
+    @Override
+    public SystemItem createSystemItem(SystemItem item) {
+        log.info("Creating system item: {}", item.getName());
+
+        // Check uniqueness of itemIdSuggestion for system items
+        if (itemRepository.existsSystemItemByIdSuggestion(item.getItemIdSuggestion())) {
+            throw new IllegalArgumentException("System item with itemIdSuggestion '" +
+                    item.getItemIdSuggestion() + "' already exists");
+        }
+
+        return itemRepository.save(item);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<SystemItem> findSystemItemByIdSuggestion(String itemIdSuggestion) {
+        log.debug("Finding system item by itemIdSuggestion: {}", itemIdSuggestion);
+        return itemRepository.findSystemItemByIdSuggestion(itemIdSuggestion);
+    }
+
+    // ========== Campaign Items ==========
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CampaignItem> getCampaignItems(Campaign campaign) {
+        log.debug("Getting campaign items for campaign: {}", campaign.getId());
+        return itemRepository.findCampaignItemsByCampaign(campaign);
+    }
+
+    @Override
+    public CampaignItem createCampaignItem(CampaignItem item) {
+        log.info("Creating campaign item: {} for campaign: {}",
+                item.getName(), item.getCampaign().getId());
+
+        // Check uniqueness of itemIdSuggestion within campaign
+        if (itemRepository.existsCampaignItemByIdSuggestionAndCampaign(
+                item.getItemIdSuggestion(), item.getCampaign())) {
+            throw new IllegalArgumentException("Campaign item with itemIdSuggestion '" +
+                    item.getItemIdSuggestion() + "' already exists in this campaign");
+        }
+
+        return itemRepository.save(item);
+    }
+
+    @Override
+    public SystemItem updateSystemItem(Long id, SystemItem updatedItem) {
+        log.info("[ADMIN] Updating system item: {}", id);
+        SystemItem existing = itemRepository.findById(id)
+                .filter(item -> item instanceof SystemItem)
+                .map(item -> (SystemItem) item)
+                .orElseThrow(() -> new IllegalArgumentException("System item not found: " + id));
+        if (updatedItem.getName() != null) existing.setName(updatedItem.getName());
+        if (updatedItem.getType() != null) existing.setType(updatedItem.getType());
+        if (updatedItem.getDescription() != null) existing.setDescription(updatedItem.getDescription());
+        if (updatedItem.getTemplate() != null) existing.setTemplate(updatedItem.getTemplate());
+        if (updatedItem.getProperties() != null) existing.setProperties(updatedItem.getProperties());
+        return itemRepository.save(existing);
+    }
+
+    @Override
+    public CampaignItem updateCampaignItem(Long id, CampaignItem updatedItem) {
+        log.info("[ADMIN] Updating campaign item: {}", id);
+        CampaignItem existing = itemRepository.findById(id)
+                .filter(item -> item instanceof CampaignItem)
+                .map(item -> (CampaignItem) item)
+                .orElseThrow(() -> new IllegalArgumentException("Campaign item not found: " + id));
+        if (updatedItem.getName() != null) existing.setName(updatedItem.getName());
+        if (updatedItem.getType() != null) existing.setType(updatedItem.getType());
+        if (updatedItem.getDescription() != null) existing.setDescription(updatedItem.getDescription());
+        if (updatedItem.getTemplate() != null) existing.setTemplate(updatedItem.getTemplate());
+        if (updatedItem.getProperties() != null) existing.setProperties(updatedItem.getProperties());
+        return itemRepository.save(existing);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CampaignItem> findCampaignItemByIdSuggestion(String itemIdSuggestion, Campaign campaign) {
+        log.debug("Finding campaign item by itemIdSuggestion: {} in campaign: {}",
+                itemIdSuggestion, campaign.getId());
+        return itemRepository.findCampaignItemByIdSuggestionAndCampaign(itemIdSuggestion, campaign);
+    }
+
+    // ========== Custom Items ==========
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CustomItem> getCustomItems(PlayerCard playerCard) {
+        log.debug("Getting custom items for player card: {}", playerCard.getId());
+        return itemRepository.findCustomItemsByPlayerCard(playerCard);
+    }
+
+    @Override
+    public CustomItem createCustomItem(CustomItem item) {
+        log.info("Creating custom item: {} for player card: {}",
+                item.getName(), item.getPlayerCard().getId());
+
+        // Check uniqueness of itemIdSuggestion within player card
+        if (itemRepository.existsCustomItemByIdSuggestionAndPlayerCard(
+                item.getItemIdSuggestion(), item.getPlayerCard())) {
+            throw new IllegalArgumentException("Custom item with itemIdSuggestion '" +
+                    item.getItemIdSuggestion() + "' already exists for this player");
+        }
+
+        return itemRepository.save(item);
+    }
+
+    @Override
+    public CustomItem updateCustomItem(Long id, CustomItem updatedItem) {
+        log.info("Updating custom item: {}", id);
+
+        CustomItem existing = itemRepository.findById(id)
+                .filter(item -> item instanceof CustomItem)
+                .map(item -> (CustomItem) item)
+                .orElseThrow(() -> new IllegalArgumentException("Custom item not found: " + id));
+
+        // Update fields (itemIdSuggestion and playerCard are immutable)
+        if (updatedItem.getName() != null) existing.setName(updatedItem.getName());
+        if (updatedItem.getType() != null) existing.setType(updatedItem.getType());
+        if (updatedItem.getDescription() != null) existing.setDescription(updatedItem.getDescription());
+        if (updatedItem.getTemplate() != null) existing.setTemplate(updatedItem.getTemplate());
+        if (updatedItem.getProperties() != null) existing.setProperties(updatedItem.getProperties());
+
+        return itemRepository.save(existing);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CustomItem> findCustomItemByIdSuggestion(String itemIdSuggestion, PlayerCard playerCard) {
+        log.debug("Finding custom item by itemIdSuggestion: {} for player card: {}",
+                itemIdSuggestion, playerCard.getId());
+        return itemRepository.findCustomItemByIdSuggestionAndPlayerCard(itemIdSuggestion, playerCard);
+    }
+
+    @Override
+    public void deleteCustomItem(Long id) {
+        log.info("Deleting custom item: {}", id);
+
+        Item item = itemRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Item not found: " + id));
+
+        if (!(item instanceof CustomItem)) {
+            throw new IllegalStateException("Can only delete custom items. This is a " +
+                    item.getClass().getSimpleName());
+        }
+
+        // Check if item is in any inventory slots
+        if (!canDeleteItem(id)) {
+            throw new IllegalStateException("Cannot delete item: it is in use in inventory slots");
+        }
+
+        itemRepository.deleteById(id);
+    }
+
+    @Override
+    public void deleteItemAny(Long id) {
+        log.info("[ADMIN] Deleting item (any type): {}", id);
+        Item item = itemRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Item not found: " + id));
+        if (!canDeleteItem(id)) {
+            throw new IllegalStateException("Cannot delete item: it is in use in inventory slots");
+        }
+        itemRepository.deleteById(id);
+    }
+
+    // ========== Generic Item Operations ==========
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Item> findItemById(Long id) {
+        log.debug("Finding item by ID: {}", id);
+        return itemRepository.findById(id);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Item> getAvailableItems(Campaign campaign, PlayerCard playerCard) {
+        log.debug("Getting available items for player card: {} in campaign: {}",
+                playerCard.getId(), campaign.getId());
+        return itemRepository.findAllAvailableItems(campaign.getId(), playerCard.getId());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Item> findItemByIdSuggestion(String itemIdSuggestion, Campaign campaign, PlayerCard playerCard) {
+        log.debug("Finding item by itemIdSuggestion: {} (campaign: {}, player: {})",
+                itemIdSuggestion, campaign.getId(), playerCard.getId());
+
+        // Search priority: System -> Campaign -> Custom
+        Optional<Item> systemItem = itemRepository.findSystemItemByIdSuggestion(itemIdSuggestion)
+                .map(item -> (Item) item);
+        if (systemItem.isPresent()) {
+            try {
+                Item it = systemItem.get();
+                String tpl = it.getTemplate();
+                log.debug("[Service] system match sugg='{}' id={} tplLen={} tplPreview='{}'",
+                        itemIdSuggestion, it.getId(), tpl != null ? tpl.length() : 0,
+                        tpl != null ? tpl.substring(0, Math.min(60, tpl.length())) : "");
+            } catch (Exception ignore) {}
+            return systemItem;
+        }
+
+        Optional<Item> campaignItem = itemRepository.findCampaignItemByIdSuggestionAndCampaign(
+                        itemIdSuggestion, campaign)
+                .map(item -> (Item) item);
+        if (campaignItem.isPresent()) {
+            try {
+                Item it = campaignItem.get();
+                String tpl = it.getTemplate();
+                log.debug("[Service] campaign match sugg='{}' id={} tplLen={} tplPreview='{}'",
+                        itemIdSuggestion, it.getId(), tpl != null ? tpl.length() : 0,
+                        tpl != null ? tpl.substring(0, Math.min(60, tpl.length())) : "");
+            } catch (Exception ignore) {}
+            return campaignItem;
+        }
+
+        return itemRepository.findCustomItemByIdSuggestionAndPlayerCard(itemIdSuggestion, playerCard)
+                .map(item -> (Item) item);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Item> searchItemsByName(String searchText, Campaign campaign, PlayerCard playerCard) {
+        log.debug("Searching items by name: {} (campaign: {}, player: {})",
+                searchText, campaign.getId(), playerCard.getId());
+        return itemRepository.searchByName(searchText, campaign.getId(), playerCard.getId());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Item> searchSystemItemsByName(String searchText) {
+        log.debug("Searching system items by name: {}", searchText);
+        return itemRepository.searchSystemItemsByName(searchText);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Item> searchCampaignItemsByName(String searchText, Campaign campaign) {
+        log.debug("Searching campaign items by name: {} (campaign: {})", searchText, campaign.getId());
+        return itemRepository.searchCampaignItemsByName(searchText, campaign.getId());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Item> getItemsByType(String type) {
+        log.debug("Getting items by type: {}", type);
+        return itemRepository.findByType(type);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean canDeleteItem(Long itemId) {
+        log.debug("Checking if item {} can be deleted", itemId);
+        List<InventorySlot> slots = inventorySlotService.getSlotsWithItem(itemId);
+        return slots.isEmpty();
+    }
+}

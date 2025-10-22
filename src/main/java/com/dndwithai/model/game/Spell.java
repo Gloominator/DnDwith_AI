@@ -1,6 +1,8 @@
 package com.dndwithai.model.game;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -19,6 +21,37 @@ public class Spell {
     private String castType;
     private String template;
     private List<Effect> effects;
+    /**
+     * Optional explicit tags for spells/abilities, persisted as JSON in player card.
+     * Frontend may compute additional inferred tags at runtime.
+     */
+    private List<String> tags;
     private Boolean armorAsMainEquipped;
     private Long armorAsMainEquippedAt;
+
+    /**
+     * Runtime-only metadata for system-spawned children (derived spells/items).
+     * We persist it in JSONB so the frontend can reliably de-duplicate on reload.
+     */
+    private GrantedBy grantedBy;
+
+    @Data
+    @NoArgsConstructor
+    @JsonAutoDetect(fieldVisibility = Visibility.ANY)
+    public static class GrantedBy {
+        private Boolean isDerived;
+        private String key;
+        private List<ParentRef> parents;
+        private Long dbId;
+        private String suggestionId;
+        private Boolean userEdited;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @JsonAutoDetect(fieldVisibility = Visibility.ANY)
+    public static class ParentRef {
+        private String kind; // 'ITEM' | 'SPELL'
+        private String id;
+    }
 }

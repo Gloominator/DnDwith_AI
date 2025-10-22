@@ -2,7 +2,7 @@ package com.dndwithai.model.dto;
 
 import com.dndwithai.model.game.Abilities;
 import com.dndwithai.model.game.HP;
-import com.dndwithai.model.game.InventoryItem;
+import com.dndwithai.model.game.InventorySlot;
 import com.dndwithai.model.game.Skill;
 import com.dndwithai.model.game.Spell;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -44,11 +44,13 @@ public class PlayerCardCreateRequest {
 
     private String expLog;
 
-    private List<InventoryItem> loot;
+    private List<InventorySlot> loot;
 
     private List<Spell> spells;
 
     private Map<String, Skill> skills;
 
     private Map<String, String> defensesManual;
+
+    private Long campaignId;
 }

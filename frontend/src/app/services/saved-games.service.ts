@@ -93,10 +93,43 @@ export class SavedGamesService {
     adventureSummary?: any;
     messages?: ChatMessage[];
   }) {
-    return this.http.post<any>(`${this.apiUrl}/saves/upsert`, payload).pipe(
-      tap(() => {
-        this.broadcastSavesChanged();
-        this.refresh();
+    try {
+      const dbg = {
+        id: payload?.id,
+        nameLen: (payload?.name || '').length,
+        slug: payload?.adventureSlug,
+        prefsLen: (payload?.preferences || '').length,
+        synopsisLen: (payload?.synopsis || '').length,
+        pcLen: (payload?.playerCardJson || '').length,
+        messages: Array.isArray(payload?.messages) ? payload?.messages.length : 0
+      } as any;
+      console.log('[Saves] Upsert request debug:', dbg);
+    } catch {}
+    // Ensure backend-friendly id: only numeric ids are allowed for update; else send blank to create new
+    // Also, avoid duplicate-name 500s on create by generating a unique name when id is blank
+    const cleanId = payload?.id && /^\d+$/.test(payload.id) ? payload.id : '';
+    const uniqueName = cleanId ? payload.name : `${payload.name || 'Unnamed Character'} — ${new Date().toISOString().slice(0,10)}`;
+    const body = { ...payload, id: cleanId, name: uniqueName } as any;
+    return this.http.post<any>(`${this.apiUrl}/saves/upsert`, body).pipe(
+      tap({
+        next: (res) => {
+          try {
+            const returnedId: string | undefined = res?.id ? String(res.id) : undefined;
+            const returnedSessionId: string | undefined = res?.sessionId ? String(res.sessionId) : undefined;
+            if (returnedId) {
+              this.setActiveSaveId(returnedId);
+            }
+            if (returnedSessionId) {
+              try { this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, returnedSessionId); } catch {}
+            }
+            console.log('[Saves] Upsert response OK. Returned id=', returnedId, 'sessionId=', returnedSessionId);
+          } catch {}
+          this.broadcastSavesChanged();
+          this.refresh();
+        },
+        error: (e) => {
+          console.error('[Saves] Upsert request failed:', e);
+        }
       })
     );
   }
@@ -110,6 +143,12 @@ export class SavedGamesService {
       tap(() => {
         this.broadcastSavesChanged();
         this.refresh();
+        // If the deleted id was active, clear it to avoid mismatched restore
+        try {
+          if (this.activeSaveId() === id) {
+            this.setActiveSaveId(null);
+          }
+        } catch {}
       })
     );
   }
@@ -139,14 +178,20 @@ export class SavedGamesService {
 
   refresh(): void {
     // Fetch campaigns from backend (JWT auth provides user context)
-    
+    console.log('[Saves] Refreshing saves list...');
     this.http.get<any[]>(`${this.apiUrl}/saves`)
       .pipe(catchError((e) => {
-        
+        console.warn('[Saves] Refresh failed, returning empty list:', e?.message || e);
         return of([] as any[]);
       }))
       .subscribe(list => {
-        
+        try {
+          console.log('[Saves] Refresh received', Array.isArray(list) ? list.length : 0, 'items');
+          if (Array.isArray(list)) {
+            const dbg = list.map((s: any) => ({ id: s?.id, hasPC: !!s?.playerCardJson, pcLen: s?.playerCardJson ? String(s.playerCardJson).length : 0 }));
+            console.log('[Saves] Items summary:', dbg);
+          }
+        } catch {}
         const games = list && Array.isArray(list)
           ? list.map(s => ({ id: s.id, name: s.name, lastPlayed: s.lastPlayed as number, adventureSlug: s.adventureSlug, sessionId: s.sessionId }))
           : [];

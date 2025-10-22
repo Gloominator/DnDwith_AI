@@ -75,5 +75,7 @@ export interface PlayerCard {
   savingThrows?: PlayerCardSavingThrows;
   /** Manual defenses set on the sheet; derived defenses from items/spells are computed separately */
   defensesManual?: { [damageType: string]: DefenseKind };
+  /** Keys of derived children suppressed by the user (stay hidden until parent re-equipped) */
+  suppressedDerivedKeys?: string[];
   isUpdated: boolean
 }

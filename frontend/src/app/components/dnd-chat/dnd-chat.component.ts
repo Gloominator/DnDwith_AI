@@ -142,6 +142,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
     // Only attempt restore when not in Session 0
     if (!this.sessionZeroMode()) {
+      try {
+        const sid = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+        const active = this.saves.activeSaveId();
+        console.log('[Init] Campaign mode init. sessionId=', sid, 'activeSaveId=', active);
+      } catch {}
       queueMicrotask(() => {
         this.tryRestoreActiveSave();
         // Guarantee a save exists as soon as we enter Campaign
@@ -511,6 +516,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(key, messages);
+        if (this.debug) {
+          try {
+            console.log('[History] Saved messages to', key, 'count=', JSON.parse(messages)?.length);
+          } catch {}
+        }
         return;
       }
     } catch {}
@@ -965,6 +975,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       const newCardFromAI = parsedAnswer.playerCard;
       const playerCardDelta = parsedAnswer.playerCardDelta;
       const hasDelta = playerCardDelta && typeof playerCardDelta === 'object';
+
+      // Ensure player card state is up to date before applying delta
+      this.ensurePlayerCardInitialized();
+
       const currentCard = this.playerCard();
       const finalUpdatedCard = { ...currentCard } as PlayerCard;
 
@@ -1559,7 +1573,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private snapshotState(): { preferences: string; synopsis: string; playerCardJson: string; adventureSummary: any; messages: any[] } {
     const prefs = (this.preferencesService.getPreferences() || '');
     const synopsis = (this.synopsisService.getSynopsis() || '');
-    const playerCardJson = JSON.stringify(this.playerCard());
+    const currentCard = this.playerCard();
+
+    // Validate player card before saving
+    let playerCardJson = '{}';
+    if (currentCard && typeof currentCard === 'object' && (currentCard.name || currentCard.class || currentCard.level)) {
+      playerCardJson = JSON.stringify(currentCard);
+    } else {
+      console.warn('[Save] Player card is invalid, using empty object');
+    }
+
     const summary = this.campaignSummary();
     return { preferences: prefs, synopsis, playerCardJson, adventureSummary: summary, messages: this.messages.map(m => ({ role: m.role, content: m.content })) };
   }
@@ -1596,10 +1619,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         const list = this.saves.list();
         const match = Array.isArray(list) ? list.find((g: any) => (g?.sessionId || '') === sessionId) : null;
         if (match && match.id) {
-          
+          console.log('[AutoSave] Found campaign by sessionId. Setting active id=', match.id);
           this.saves.setActiveSaveId(match.id);
         } else {
-          
+          console.warn('[AutoSave] No active save id and no campaign matched sessionId. Skipping autosave.');
         }
       } catch {}
       return; // retry on next turn or event
@@ -1608,7 +1631,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const name = this.buildSaveName();
     const slug = this.currentAdventureSlug();
     const snap = this.snapshotState();
-    this.saves.createOrUpdate({ id, name, adventureSlug: slug, lastPlayed: now, ...snap }).subscribe({ next: () => this.saves.refresh(), error: () => {} });
+    console.log('[AutoSave] Upserting save', { id, name, slug, messages: snap.messages?.length, pcLen: snap.playerCardJson?.length, prefsLen: snap.preferences?.length, synopsisLen: snap.synopsis?.length });
+    this.saves.createOrUpdate({ id, name, adventureSlug: slug, lastPlayed: now, ...snap }).subscribe({ next: () => {
+      console.log('[AutoSave] Upsert OK, refreshing list');
+      this.saves.refresh();
+    }, error: (e) => {
+      console.error('[AutoSave] Upsert failed:', e);
+    } });
   }
 
   private _initialSaveAttempted = false;
@@ -1725,44 +1754,73 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private tryRestoreActiveSave(): void {
     const id = this.saves.activeSaveId();
-    
+    try {
+      const sid = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+      console.log('[Restore] Starting restore. activeSaveId=', id, 'sessionId=', sid);
+    } catch {}
     if (!id) return;
     this.saves.read(id).subscribe(save => {
-      
-      
-      
-      
-      
+      try {
+        console.log('[Restore] Loaded save from backend id=', id, 'hasPlayerCardJson=', !!save?.playerCardJson, 'messagesCount=', Array.isArray(save?.messages) ? save.messages.length : 0);
+      } catch {}
       try {
         // Set the sessionId from the save so subsequent API calls work
         if (save?.sessionId) {
           this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, save.sessionId);
-          
+          console.log('[Restore] Applied sessionId from save:', save.sessionId);
         } else {
           console.warn('[Restore] Save has no sessionId!');
         }
         // Persist adventure slug for future saves
         if (typeof save?.adventureSlug === 'string' && save.adventureSlug.trim()) {
           this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, save.adventureSlug.trim());
-          
+          console.log('[Restore] Applied adventureSlug from save:', save.adventureSlug);
         }
         
-        // Restore messages
+        // Restore messages with safety: prefer local history if it has more messages
         const msgs = Array.isArray(save?.messages) ? save.messages : [];
-        this.messages = msgs.map((m: any) => ({ role: m.role, content: m.content }));
-        this.saveMessageToHistory(JSON.stringify(this.messages));
+        const serverMessages = msgs.map((m: any) => ({ role: m.role, content: m.content }));
+        // Read local history (from session/local storage)
+        let localMessages: any[] = [];
+        try {
+          const localStr = this.getCampaignMessages();
+          localMessages = localStr ? JSON.parse(localStr) : [];
+        } catch {}
+        const localCount = Array.isArray(localMessages) ? localMessages.length : 0;
+        const serverCount = serverMessages.length;
+        if (localCount > serverCount) {
+          console.log('[Restore] Keeping local history (local > server). local=', localCount, 'server=', serverCount);
+          // Keep existing local messages and persist; also push snapshot to server
+          this.messages = localMessages as any;
+          this.saveMessageToHistory(JSON.stringify(this.messages));
+          // Push the longer local transcript to backend so future restores include it
+          this.autoSaveSnapshot();
+        } else {
+          this.messages = serverMessages;
+          console.log('[Restore] Restored messages:', this.messages.length);
+          this.saveMessageToHistory(JSON.stringify(this.messages));
+        }
         
         // Restore snapshots
         if (typeof save?.playerCardJson === 'string' && save.playerCardJson.length > 0) {
-          try { 
+          try {
             const parsed = JSON.parse(save.playerCardJson);
-            this.playerCardStateService.updatePlayerCard(parsed);
-            
+            // Validate that it's a proper player card (has required fields)
+            if (parsed && typeof parsed === 'object' && (parsed.name || parsed.class || parsed.level)) {
+              console.log('[Restore] Applying playerCard from save. Keys=', Object.keys(parsed).length);
+              const merged = this.mergeWithLocalIfThin(parsed);
+              this.playerCardStateService.updatePlayerCard(merged as any);
+            } else {
+              console.warn('[Restore] Save has invalid playerCardJson, falling back to session storage');
+              this.loadFromSessionAndSaveToDatabase();
+            }
           } catch (e) {
             console.error('[Restore] Failed to parse player card:', e);
+            this.loadFromSessionAndSaveToDatabase();
           }
         } else {
-          console.warn('[Restore] No playerCardJson in save data!');
+          console.warn('[Restore] No playerCardJson in save data, using session storage');
+          this.loadFromSessionAndSaveToDatabase();
         }
         if (typeof save?.adventureSummary === 'string' && save.adventureSummary.length > 0) {
           try { this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: JSON.parse(save.adventureSummary) })); } catch {}
@@ -1785,5 +1843,121 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         try { void this.router.navigate([RouteNames.campaign], { replaceUrl: true }); } catch {}
       } catch {}
     });
+  }
+
+  private ensurePlayerCardInitialized(): void {
+    const currentCard = this.playerCard();
+
+    // If player card is already initialized, do nothing
+    if (currentCard && typeof currentCard === 'object' && (currentCard.name || currentCard.class || currentCard.level)) {
+      return;
+    }
+
+    console.log('[Delta] Player card not initialized, attempting to initialize from session storage');
+
+    // Try to load from session storage
+    const sessionCardJson = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+
+    if (sessionCardJson && sessionCardJson !== 'null' && sessionCardJson !== '{}') {
+      try {
+        const sessionCard = JSON.parse(sessionCardJson);
+
+        // Validate it's a proper player card
+        if (sessionCard && typeof sessionCard === 'object' && (sessionCard.name || sessionCard.class || sessionCard.level)) {
+          console.log('[Delta] Initializing player card from session storage');
+          this.playerCardStateService.updatePlayerCard(sessionCard);
+          return;
+        }
+      } catch (e) {
+        console.error('[Delta] Failed to parse session player card:', e);
+      }
+    }
+
+    // If no valid player card available, log warning but don't create default
+    console.warn('[Delta] No valid player card found - delta application may fail');
+  }
+
+  private loadFromSessionAndSaveToDatabase(): void {
+    // Load player card from session storage
+    const sessionCardJson = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+
+    if (sessionCardJson && sessionCardJson !== 'null' && sessionCardJson !== '{}') {
+      try {
+        const sessionCard = JSON.parse(sessionCardJson);
+
+        // Validate it's a proper player card
+        if (sessionCard && typeof sessionCard === 'object' && (sessionCard.name || sessionCard.class || sessionCard.level)) {
+          console.log('[Restore] Loading player card from session storage and saving to database');
+
+          // Update local state
+          this.playerCardStateService.updatePlayerCard(sessionCard);
+
+          // Update the current save with the valid player card
+          const currentSaveId = this.saves.activeSaveId();
+          if (currentSaveId) {
+            const now = Date.now();
+            const name = this.buildSaveName();
+            const slug = this.currentAdventureSlug();
+          console.log('[Restore] Upsert with session player card. saveId=', currentSaveId, 'slug=', slug, 'pcLen=', sessionCardJson.length, 'messages=', this.messages.length);
+
+            this.saves.createOrUpdate({
+              id: currentSaveId,
+              name,
+              adventureSlug: slug,
+              lastPlayed: now,
+              playerCardJson: sessionCardJson,
+              preferences: this.preferencesService.getPreferences() || '',
+              synopsis: this.synopsisService.getSynopsis() || '',
+              adventureSummary: this.campaignSummary(),
+              messages: this.messages.map(m => ({ role: m.role, content: m.content }))
+            }).subscribe({
+              next: () => {
+                console.log('[Restore] Successfully updated save with session player card');
+                // Also commit the player card as a character to ensure it's properly linked
+                const characterName = sessionCard.name || 'Restored Character';
+                this.chatService.commitOnboarding(characterName, true).subscribe({
+                  next: () => console.log('[Restore] Successfully committed player card as character'),
+                  error: (err) => console.warn('[Restore] Failed to commit player card as character (non-fatal):', err)
+                });
+              },
+              error: (err) => console.error('[Restore] Failed to update save:', err)
+            });
+          }
+        } else {
+          console.warn('[Restore] Session storage has invalid player card, cannot restore');
+        }
+      } catch (e) {
+        console.error('[Restore] Failed to parse session player card:', e);
+      }
+    } else {
+      console.warn('[Restore] No valid player card in session storage');
+    }
+  }
+  /**
+   * If incoming snapshot lacks relational content (loot/spells), preserve local HERO content.
+   */
+  private mergeWithLocalIfThin(incoming: any): any {
+    try {
+      const current = this.playerCard();
+      if (!incoming || typeof incoming !== 'object') return incoming;
+      const out: any = { ...incoming };
+      const incomingLoot = Array.isArray(incoming.loot) ? incoming.loot : [];
+      const incomingSpells = Array.isArray(incoming.spells) ? incoming.spells : [];
+      const currentLoot = Array.isArray((current as any)?.loot) ? (current as any).loot : [];
+      const currentSpells = Array.isArray((current as any)?.spells) ? (current as any).spells : [];
+      // Preserve HERO.loot if snapshot has none
+      if (incomingLoot.length === 0 && currentLoot.length > 0) {
+        out.loot = currentLoot;
+        console.log('[Restore] Preserved local HERO.loot because save snapshot had no loot');
+      }
+      // Preserve HERO.spells if snapshot has none
+      if (incomingSpells.length === 0 && currentSpells.length > 0) {
+        out.spells = currentSpells;
+        console.log('[Restore] Preserved local HERO.spells because save snapshot had no spells');
+      }
+      return out;
+    } catch {
+      return incoming;
+    }
   }
 }

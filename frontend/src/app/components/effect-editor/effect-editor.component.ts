@@ -24,6 +24,7 @@ import { MultiSelectModule } from 'primeng/multiselect';
 import { Effect, EffectType, ItemWithEffects, SpellWithEffects } from '../../shared/interfaces/effects.interface';
 import { EffectDefinitionsService } from '../../services/effect-definitions.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { effectiveItemTags } from '../../shared/utils/tags.util';
 
 @Component({
   selector: 'app-effect-editor',
@@ -78,7 +79,8 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     quantity: [1],
     level: [0],
     isPassive: [false],
-    castType: ['utility']
+    castType: ['utility'],
+    tags: [''] // comma or space separated entry for explicit tags
   });
 
   // Menu options for adding effects
@@ -87,6 +89,12 @@ export class EffectEditorComponent implements OnInit, OnChanges {
   // Preview
   previewHtml: SafeHtml = '';
   editableTemplate: string = '';
+  // For chip coloring: explicit vs inferred
+  explicitTagSet: Set<string> | null = null;
+  // Tags shown as chips (explicit + inferred)
+  displayTags: string[] = [];
+  // Cache of inferred tags for current item to keep chips updated while typing
+  private inferredTagCache: string[] = [];
 
   // Drag state
   private dragEffectId: string | null = null;
@@ -109,6 +117,20 @@ export class EffectEditorComponent implements OnInit, OnChanges {
         }
       });
     }
+
+    // Keep explicit/inferred distinction live while user edits tags
+    const tagsControl = this.itemForm.get('tags');
+    if (tagsControl) {
+      tagsControl.valueChanges.subscribe((raw: any) => {
+        const explicit = String(raw || '')
+          .split(/[\,\s]+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+        this.explicitTagSet = new Set(explicit);
+        const merged = Array.from(new Set([...(explicit || []), ...(this.inferredTagCache || [])]));
+        this.displayTags = merged;
+      });
+    }
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -125,6 +147,17 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     
     // Initialize editable template string for rendering/preview purposes
     this.editableTemplate = (this.item as any)?.template || '';
+    // Compose tag preview: explicit from item (spell.tags or item.properties.tags) + inferred runtime
+    const explicitTags: string[] = this.isSpell
+      ? (Array.isArray((this.item as any)?.tags) ? (this.item as any).tags : [])
+      : (Array.isArray((this.item as any)?.properties?.tags) ? (this.item as any).properties.tags : []);
+    const inferredTags: string[] = this.isSpell
+      ? []
+      : effectiveItemTags(this.item as any);
+    this.inferredTagCache = inferredTags;
+    this.displayTags = Array.from(new Set([...(explicitTags || []), ...(inferredTags || [])]));
+    this.explicitTagSet = new Set((explicitTags || []).map(x => String(x).trim()));
+
     this.itemForm.patchValue({
       name: this.item.name,
       description: this.item.description,
@@ -133,7 +166,9 @@ export class EffectEditorComponent implements OnInit, OnChanges {
       quantity: 'quantity' in this.item ? (this.item as any).quantity : 1,
       level: this.isSpell ? (((this.item as any).level ?? 0) < 0 ? -1 : (this.item as any).level ?? 0) : 0,
       isPassive: this.isSpell ? (this.item as any).isPassive ?? false : false,
-      castType: this.isSpell ? (this.item as any).castType ?? 'utility' : 'utility'
+      castType: this.isSpell ? (this.item as any).castType ?? 'utility' : 'utility',
+      // Show only explicit in the input; chips will include inferred for context
+      tags: (explicitTags || []).join(', ')
     });
 
     this.updatePreview();
@@ -399,6 +434,12 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     // Add or update effect in list
     const existingIndex = this.effects.findIndex(e => e.id === this.editingEffect!.id);
     if (existingIndex >= 0) {
+      const prev = this.effects[existingIndex];
+      // Preserve derived-effect userEdited flag if present
+      const gb = (prev as any)?.grantedBy;
+      if (gb && (gb as any).isDerivedEffect) {
+        (this.editingEffect as any).grantedBy = { ...(gb as any), userEdited: true };
+      }
       this.effects[existingIndex] = this.editingEffect;
     } else {
       this.effects.push(this.editingEffect);
@@ -497,6 +538,16 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     });
 
     this.previewHtml = this.sanitizer.bypassSecurityTrustHtml(newPreviewHtml);
+  }
+
+  // Helper for template: split explicit tags input safely (Angular template cannot use regex literals)
+  splitTagsInput(input: any): string[] {
+    try {
+      const raw = typeof input === 'string' ? input : '';
+      return raw.split(/[\,\s]+/).map(s => s.trim()).filter(Boolean);
+    } catch {
+      return [];
+    }
   }
 
   private generateDefaultTemplate(): string {
@@ -654,6 +705,12 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     if (!this.item) return;
 
     const formValue = this.itemForm.value;
+    // Parse explicit tags: split by comma or whitespace, snake_case normalization happens in inference
+    const tags: string[] = String(formValue.tags || '')
+      .split(/[,\s]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    this.explicitTagSet = new Set(tags);
     // Clamp any negative level to -1
     const normalizedLevel = typeof formValue.level === 'number' && formValue.level < 0 ? -1 : formValue.level;
     const updatedItem = {
@@ -667,16 +724,34 @@ export class EffectEditorComponent implements OnInit, OnChanges {
       ...(this.isSpell ? {
         level: normalizedLevel,
         isPassive: formValue.isPassive,
-        castType: formValue.castType
-      } : { quantity: formValue.quantity })
+        castType: formValue.castType,
+        tags
+      } : { quantity: formValue.quantity, properties: { ...(this.item as any)?.properties, tags } })
     };
+
+    try {
+      const gb: any = (updatedItem as any)?.grantedBy;
+      if (gb && gb.isDerived) {
+        // Do not drop the derived metadata; ensure userEdited is sticky once the user edits
+        (updatedItem as any).grantedBy = { ...gb, userEdited: true };
+        console.log('[EffectEditor][Changed] Editing derived entity -> mark userEdited; keep key', gb?.key);
+      }
+    } catch {}
 
     this.itemChanged.emit(updatedItem);
   }
 
   onSave(): void {
     if (this.itemForm.invalid) return;
+    try {
+      const raw = this.itemForm.get('tags')?.value;
+      console.log('[EffectEditor] onSave rawInput=', raw);
+    } catch {}
     this.emitItemChanged();
+    try {
+      const tagsAfterEmit = Array.from(this.explicitTagSet || []);
+      console.log('[EffectEditor] onSave tagsAfterEmit=', tagsAfterEmit);
+    } catch {}
     this.save.emit();
   }
 

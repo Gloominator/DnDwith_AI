@@ -11,6 +11,7 @@ import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import com.dndwithai.service.CampaignService;
 import com.dndwithai.repository.CampaignRepository;
 import com.dndwithai.repository.PlayerCardRepository;
+import com.dndwithai.service.OnboardingService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,7 @@ public class SavesController {
     private final CampaignRepository campaignRepository;
     private final ObjectMapper objectMapper;
     private final PlayerCardRepository playerCardRepository;
+    private final OnboardingService onboardingService;
 
     @GetMapping("/saves")
     @Transactional(readOnly = true)
@@ -138,7 +140,26 @@ public class SavesController {
                 }
             }
 
-            // Final return
+            // If snapshot appears thin (no loot and no spells), suppress playerCardJson so FE can fall back to session HERO
+            try {
+                if (result != null && result.getPlayerCardJson() != null && !result.getPlayerCardJson().isBlank()) {
+                    var node = objectMapper.readTree(result.getPlayerCardJson());
+                    boolean hasLoot = node.has("loot") && node.get("loot").isArray() && node.get("loot").size() > 0;
+                    boolean hasSpells = node.has("spells") && node.get("spells").isArray() && node.get("spells").size() > 0;
+                    if (!hasLoot && !hasSpells) {
+                        log.info("[SaveData] Suppressing thin playerCardJson for campaign {} to preserve FE session HERO", campaign.getId());
+                        result.setPlayerCardJson(null);
+                    }
+                }
+            } catch (Exception ignore) {}
+
+            // Final return with debug summary
+            try {
+                String pcLen = result.getPlayerCardJson() == null ? "null" : String.valueOf(result.getPlayerCardJson().length());
+                int msgs = result.getMessages() == null ? 0 : result.getMessages().size();
+                log.info("[SaveData] Returning campaign {} -> sessionId={}, playerCardLen={}, messages={} ",
+                        campaign.getId(), result.getSessionId(), pcLen, msgs);
+            } catch (Exception ignore) {}
             return ResponseEntity.ok(result);
         } catch (NumberFormatException e) {
             return ResponseEntity.badRequest().build();
@@ -146,6 +167,7 @@ public class SavesController {
     }
 
     @PostMapping("/saves/upsert")
+    @Transactional
     public ResponseEntity<SaveData> upsert(Authentication authentication, @RequestBody SaveData payload) {
         User user = (User) authentication.getPrincipal();
         log.info("Upserting campaign '{}' for user: {}", payload.getName(), user.getUsername());
@@ -153,7 +175,9 @@ public class SavesController {
         try {
             String prefsLen = payload.getPreferences() == null ? "null" : String.valueOf(payload.getPreferences().length());
             String synopsisLen = payload.getSynopsis() == null ? "null" : String.valueOf(payload.getSynopsis().length());
-            log.info("[Upsert] Incoming payload id={}, slug='{}', prefsLen={}, synopsisLen={}", payload.getId(), payload.getAdventureSlug(), prefsLen, synopsisLen);
+            String pcLen = payload.getPlayerCardJson() == null ? "null" : String.valueOf(payload.getPlayerCardJson().length());
+            int msgs = payload.getMessages() == null ? 0 : payload.getMessages().size();
+            log.info("[Upsert] Incoming payload id={}, slug='{}', prefsLen={}, synopsisLen={}, playerCardLen={}, messages={}", payload.getId(), payload.getAdventureSlug(), prefsLen, synopsisLen, pcLen, msgs);
         } catch (Exception e) {
             log.warn("[Upsert] Failed to log incoming payload field lengths", e);
         }
@@ -192,7 +216,28 @@ public class SavesController {
             }
 
             campaign = campaignService.updateCampaign(campaign);
-            return ResponseEntity.ok(convertCampaignToSaveData(campaign));
+            // Ensure active player card if snapshot provided
+            try {
+                String sessionId = campaign.getSessionId();
+                String pcJson = payload.getPlayerCardJson();
+                if (pcJson != null && !pcJson.isBlank() && sessionId != null && !sessionId.isBlank()) {
+                    var ensured = onboardingService.ensureActivePlayerCardFromJson(user, sessionId, pcJson);
+                    if (ensured.isPresent()) {
+                        log.info("[Upsert] Ensured active player card id={} for campaign {}", ensured.get().getId(), campaign.getId());
+                    } else {
+                        log.warn("[Upsert] Failed to ensure active player card for campaign {}", campaign.getId());
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("[Upsert] Exception ensuring active player card from JSON", e);
+            }
+            SaveData out = convertCampaignToSaveData(campaign);
+            try {
+                String pcLen = out.getPlayerCardJson() == null ? "null" : String.valueOf(out.getPlayerCardJson().length());
+                int msgs = out.getMessages() == null ? 0 : out.getMessages().size();
+                log.info("[Upsert] Persisted campaign id={}, sessionId={}, playerCardLen={}, messages={}", campaign.getId(), out.getSessionId(), pcLen, msgs);
+            } catch (Exception ignore) {}
+            return ResponseEntity.ok(out);
         } catch (Exception e) {
             log.error("Failed to upsert campaign", e);
             return ResponseEntity.badRequest().build();
@@ -272,7 +317,11 @@ public class SavesController {
         }
     }
 
+    @Transactional(readOnly = true)
     private SaveData convertCampaignToSaveData(Campaign campaign) {
+        try {
+            log.info("[SaveData] convertCampaignToSaveData start for campaign id={}, hasActivePC={}", campaign.getId(), campaign.getActivePlayerCard() != null);
+        } catch (Exception ignore) {}
         SaveData data = new SaveData();
         data.setId(campaign.getId().toString());
         data.setSessionId(campaign.getSessionId());  // Include sessionId for frontend
@@ -287,6 +336,14 @@ public class SavesController {
         // Get active player card if exists
         if (campaign.getActivePlayerCard() != null) {
             try {
+                try {
+                    // Log sizes to verify initialization state before snapshot
+                    int lootSize = 0;
+                    int spellsSize = 0;
+                    try { if (campaign.getActivePlayerCard().getLoot() != null) lootSize = campaign.getActivePlayerCard().getLoot().size(); } catch (Exception e) { log.warn("[SaveData] loot size read failed before snapshot", e); }
+                    try { if (campaign.getActivePlayerCard().getSpells() != null) spellsSize = campaign.getActivePlayerCard().getSpells().size(); } catch (Exception e) { log.warn("[SaveData] spells size read failed before snapshot", e); }
+                    log.info("[SaveData] Active PC sizes before snapshot: loot={}, spells={}", lootSize, spellsSize);
+                } catch (Exception ignore) {}
                 String playerCardJson = serializePlayerCardSnapshot(campaign.getActivePlayerCard());
                 if (playerCardJson != null && !playerCardJson.isBlank()) {
                     data.setPlayerCardJson(playerCardJson);
@@ -334,6 +391,15 @@ public class SavesController {
      */
     private String serializePlayerCardSnapshot(PlayerCard card) {
         try {
+            // Ensure lazy collections are initialized within the transactional scope
+            try { if (card.getLoot() != null) { card.getLoot().size(); } } catch (Exception ignore) {}
+            try {
+                int lootSize = card.getLoot() == null ? -1 : card.getLoot().size();
+                int spellsSize = card.getSpells() == null ? -1 : card.getSpells().size();
+                log.info("[SaveData] serialize snapshot: pcId={}, lootSize={}, spellsSize={}", card.getId(), lootSize, spellsSize);
+            } catch (Exception e) {
+                log.warn("[SaveData] snapshot pre-log failed", e);
+            }
             PlayerCardSnapshot s = new PlayerCardSnapshot();
             s.id = card.getId();
             s.hp = card.getHp();
@@ -348,7 +414,31 @@ public class SavesController {
             s.level = card.getLevel();
             s.exp = card.getExp();
             s.expLog = card.getExpLog();
-            s.loot = card.getLoot();
+            // Flatten loot to a simple serializable structure to avoid lazy proxies and recursion
+            try {
+                java.util.List<SimpleLootEntry> lootOut = new java.util.ArrayList<>();
+                if (card.getLoot() != null) {
+                    for (com.dndwithai.model.game.InventorySlot slot : card.getLoot()) {
+                        if (slot == null) continue;
+                        com.dndwithai.model.game.Item it = null;
+                        try { it = slot.getItem(); } catch (Exception ignore) {}
+                        if (it == null) continue;
+                        SimpleLootEntry e = new SimpleLootEntry();
+                        try { e.item_id_suggestion = it.getItemIdSuggestion(); } catch (Exception ignore) {}
+                        try { e.name = it.getName(); } catch (Exception ignore) {}
+                        try { e.type = it.getType(); } catch (Exception ignore) {}
+                        try { e.description = it.getDescription(); } catch (Exception ignore) {}
+                        try { e.template = it.getTemplate(); } catch (Exception ignore) {}
+                        try { e.properties = it.getProperties(); } catch (Exception ignore) {}
+                        try { e.quantity = slot.getQuantity() != null ? slot.getQuantity() : 1; } catch (Exception ignore) {}
+                        try { e.equipped = slot.getIsEquipped() != null ? slot.getIsEquipped() : Boolean.TRUE; } catch (Exception ignore) {}
+                        lootOut.add(e);
+                    }
+                }
+                s.loot = lootOut;
+            } catch (Exception ex) {
+                log.warn("[SaveData] Failed to flatten loot for snapshot", ex);
+            }
             s.spells = card.getSpells();
             s.abilities = card.getAbilities();
             s.skills = card.getSkills();
@@ -379,13 +469,26 @@ public class SavesController {
         private Integer level;
         private Integer exp;
         private String expLog;
-        private java.util.List<com.dndwithai.model.game.InventoryItem> loot;
+        private java.util.List<SimpleLootEntry> loot;
         private java.util.List<com.dndwithai.model.game.Spell> spells;
         private com.dndwithai.model.game.Abilities abilities;
         private java.util.Map<String, com.dndwithai.model.game.Skill> skills;
         private java.util.Map<String, String> defensesManual;
         private Boolean isUpdated;
         private Boolean campaignOnly;
+    }
+
+    // Minimal serializable loot entry compatible with FE shape
+    @JsonAutoDetect(fieldVisibility = Visibility.ANY)
+    private static class SimpleLootEntry {
+        private String item_id_suggestion;
+        private String name;
+        private Integer quantity;
+        private String type;
+        private String description;
+        private String template;
+        private java.util.Map<String, Object> properties;
+        private Boolean equipped;
     }
 }
 

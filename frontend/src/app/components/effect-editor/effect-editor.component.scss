@@ -29,6 +29,34 @@
           color: var(--text-color);
           font-size: 0.9rem;
         }
+
+        .tags-chips {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+
+        .chip {
+          display: inline-flex;
+          align-items: center;
+          padding: 2px 8px;
+          border-radius: 999px;
+          font-size: 0.8rem;
+          line-height: 1;
+          border: 1px solid transparent;
+        }
+
+        .chip-explicit {
+          background: #ede7f6; /* light purple */
+          color: #6a1b9a; /* purple text */
+          border-color: #ce93d8;
+        }
+
+        .chip-inferred {
+          background: #e3f2fd; /* light blue */
+          color: #1565c0; /* blue text */
+          border-color: #90caf9;
+        }
       }
     }
   }

@@ -7,10 +7,10 @@
     <div *ngFor="let categoryName of objectKeys(categorizedItems)" class="inventory-section">
       <h3>{{ categoryName }}</h3>
       <ul class="item-list">
-        <li *ngFor="let item of categorizedItems[categoryName]" class="item-entry">
+        <li *ngFor="let item of categorizedItems[categoryName]; trackBy: trackByItemId" class="item-entry">
         <div class="item-top-line">
           <div class="item-info">
-            <span class="item-name">
+            <span class="item-name" [ngClass]="{ 'child-entity': item.grantedBy?.isDerived }">
               {{ item.name }}
               <span *ngIf="item.quantity > 1" class="item-quantity"> (x{{ item.quantity }})</span>
               <button
@@ -23,6 +23,9 @@
                 [pTooltip]="isItemEquipped(item) ? 'Click to unequip' : 'Click to equip'">
                 {{ isItemEquipped(item) ? 'Equipped' : 'Equip' }}
               </button>
+            </span>
+            <span *ngIf="item.grantedBy?.isDerived && item.grantedBy?.parents?.length > 0" class="parent-label">
+              Added by: {{ getParentName(item.grantedBy.parents[0]) }}
             </span>
 
             <span *ngIf="item.description">

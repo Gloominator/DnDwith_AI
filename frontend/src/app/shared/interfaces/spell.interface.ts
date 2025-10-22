@@ -29,6 +29,9 @@ export interface Spell {
   /** List of modular effects; effect ids must match placeholders used in the template. */
   effects: Effect[];
 
+  /** Optional explicit tags for spells/abilities (snake_case) */
+  tags?: string[];
+
   /** When false, do not consider this spell's isMainArmor ARMOR_CLASS effects for AC. Default true. */
   armorAsMainEquipped?: boolean;
   /** UI-only: timestamp when armorAsMainEquipped was last turned on. */
@@ -38,4 +41,15 @@ export interface Spell {
   defensesEquipped?: boolean;
   /** UI-only: timestamp when defensesEquipped was last turned on. */
   defensesEquippedAt?: number;
+
+  /** Runtime-only metadata for system-spawned children. Manual copies typically omit this. */
+  grantedBy?: {
+    isDerived: boolean;
+    key: string;
+    parents: Array<{ kind: 'ITEM' | 'SPELL'; id: string }>;
+    dbId?: number;
+    suggestionId?: string;
+    /** If true, the user manually edited this derived entry; skip DB upgrades */
+    userEdited?: boolean;
+  };
 } 

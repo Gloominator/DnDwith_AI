@@ -1,9 +1,11 @@
 package com.dndwithai.controller;
 
+import com.dndwithai.model.Campaign;
 import com.dndwithai.model.User;
 import com.dndwithai.model.dto.PlayerCardCreateRequest;
 import com.dndwithai.model.dto.PlayerCardResponse;
 import com.dndwithai.model.game.PlayerCard;
+import com.dndwithai.service.CampaignService;
 import com.dndwithai.service.PlayerCardService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ import java.util.Optional;
 public class PlayerCardController {
 
     private final PlayerCardService playerCardService;
+    private final CampaignService campaignService;
 
     @GetMapping
     public ResponseEntity<List<PlayerCardResponse>> getUserPlayerCards(Authentication authentication) {
@@ -50,7 +53,7 @@ public class PlayerCardController {
         PlayerCard playerCard = playerCardOpt.get();
 
         // Проверить, что персонаж принадлежит пользователю
-        if (!playerCardService.isPlayerCardOwnedByUser(id, user)) {
+        if (!playerCardService.isPlayerCardOwnedByUser(id, user.getId())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
@@ -161,6 +164,14 @@ public class PlayerCardController {
         playerCard.setSpells(request.getSpells());
         playerCard.setSkills(request.getSkills());
         playerCard.setDefensesManual(request.getDefensesManual());
+
+        // Set campaign if campaignId is provided
+        if (request.getCampaignId() != null) {
+            Campaign campaign = campaignService.getCampaignById(request.getCampaignId())
+                    .orElseThrow(() -> new IllegalArgumentException("Campaign not found: " + request.getCampaignId()));
+            playerCard.setCampaign(campaign);
+        }
+
         return playerCard;
     }
 
@@ -181,7 +192,42 @@ public class PlayerCardController {
         response.setChargesLog(playerCard.getChargesLog());
         response.setExpLog(playerCard.getExpLog());
         response.setLoot(playerCard.getLoot());
-        response.setSpells(playerCard.getSpells());
+        // Build spells array: prefer flattening from spellSlots if present; fallback to legacy JSON spells
+        List<com.dndwithai.model.game.SpellSlot> slots = playerCard.getSpellSlots();
+        if (slots != null && !slots.isEmpty()) {
+            List<com.dndwithai.model.game.Spell> flat = slots.stream().map(slot -> {
+                com.dndwithai.model.game.Item it = slot.getItem();
+                com.dndwithai.model.game.Spell s = new com.dndwithai.model.game.Spell();
+                s.setId_suggestion(it != null ? it.getItemIdSuggestion() : null);
+                s.setName(it != null ? it.getName() : null);
+                s.setType(it != null ? it.getType() : null);
+                s.setDescription(it != null ? it.getDescription() : null);
+                s.setTemplate(it != null ? it.getTemplate() : null);
+                try {
+                    java.util.Map<String, Object> props = it != null ? it.getProperties() : null;
+                    if (props != null) {
+                        Object lvl = props.get("level");
+                        if (lvl instanceof Number) s.setLevel(((Number) lvl).intValue());
+                        Object pas = props.get("isPassive");
+                        if (pas instanceof Boolean) s.setIsPassive((Boolean) pas);
+                        Object ctype = props.get("castType");
+                        if (ctype instanceof String) s.setCastType((String) ctype);
+                        Object eff = props.get("effects");
+                        if (eff instanceof java.util.List<?>) {
+                            @SuppressWarnings("unchecked")
+                            java.util.List<com.dndwithai.model.game.Effect> list = (java.util.List<com.dndwithai.model.game.Effect>) eff;
+                            s.setEffects(list);
+                        }
+                    }
+                } catch (Exception ignore) {}
+                s.setArmorAsMainEquipped(Boolean.TRUE.equals(slot.getArmorAsMainEquipped()));
+                s.setArmorAsMainEquippedAt(null);
+                return s;
+            }).toList();
+            response.setSpells(flat);
+        } else {
+            response.setSpells(playerCard.getSpells());
+        }
         response.setSkills(playerCard.getSkills());
         response.setDefensesManual(playerCard.getDefensesManual());
         response.setIsUpdated(playerCard.getIsUpdated());

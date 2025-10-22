@@ -39,6 +39,9 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     // Check if campaign name exists for user
     boolean existsByNameAndUser(String name, User user);
 
+    // Find most recent campaign by name for user
+    Optional<Campaign> findTopByUserAndNameOrderByIdDesc(User user, String name);
+
     // Find active campaigns (played recently)
     @Query("SELECT c FROM Campaign c WHERE c.user = :user AND c.lastPlayed >= :since ORDER BY c.lastPlayed DESC")
     List<Campaign> findActiveCampaigns(@Param("user") User user, @Param("since") java.time.LocalDateTime since);

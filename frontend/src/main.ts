@@ -10,7 +10,8 @@ if (!environment.production) {
   const noisyWarnPatterns = [
     /AccordionTab is deprecated/i,
     /OverlayPanel is deprecated/i,
-    /Dropdown component is deprecated/i
+    /Dropdown component is deprecated/i,
+    /The configured tracking expression/i
   ];
   const noisyLogPatterns = [
     /Angular is running in development mode\./i
@@ -25,6 +26,8 @@ if (!environment.production) {
     if (noisyLogPatterns.some(r => r.test(text))) { return; }
     originalLog(...args);
   };
+  // Minimal startup breadcrumb for debugging env and logging overrides
+  try { originalLog('[Boot] Frontend starting in DEV mode. Log filtering enabled for noisy framework messages.'); } catch {}
 }
 
 bootstrapApplication(AppComponent, appConfig)
