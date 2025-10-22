@@ -271,7 +271,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             try { console.log('[DEBUG][ADD] adding ABILITY from DB dto'); } catch {}
             this.addSpellToPlayerCard(entity);
             results.push(`✓ Added ability: ${entity.name || entity.id_suggestion}`);
-          } else if (entity.type === 'ITEM' || entity.type === 'WEAPON' || entity.type === 'ARMOR' || entity.type === 'OTHER') {
+          } else if (entity.type === 'ITEM' || entity.type === 'MISC_ITEM' || entity.type === 'WEAPON' || entity.type === 'ARMOR' || entity.type === 'OTHER') {
             try { console.log('[DEBUG][ADD] adding ITEM from DB dto'); } catch {}
             this.playerCardStateService.addItemToInventory(entity);
             results.push(`✓ Added item: ${entity.name || entity.item_id_suggestion || entity.id_suggestion}`);
