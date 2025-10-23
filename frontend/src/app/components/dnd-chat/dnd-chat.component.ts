@@ -310,6 +310,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       const effectsTop = Array.isArray(dto?.effects) ? dto.effects : [];
       const effectsProps = Array.isArray(dto?.properties?.effects) ? dto.properties.effects : [];
       const effects = effectsTop.length ? effectsTop : effectsProps;
+      const tagsTop = Array.isArray(dto?.tags) ? dto.tags : [];
+      const tagsProps = Array.isArray(dto?.properties?.tags) ? dto.properties.tags : [];
+      const tags = (tagsTop && tagsTop.length ? tagsTop : tagsProps) || [];
       const normalized = {
         ...dto,
         id_suggestion: idSuggestion,
@@ -317,7 +320,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         isPassive,
         // keep castType only for non-passive; passive entries omit castType
         ...(isPassive ? {} : { castType: castType || 'utility' }),
-        effects
+        effects,
+        tags,
+        properties: { ...(dto?.properties || {}), tags: tagsProps && tagsProps.length ? tagsProps : tags }
       };
       try {
         console.log('[DEBUG][ADD] spell normalized', {
@@ -1399,6 +1404,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       const propsEffects = n?.properties?.effects;
       n.effects = Array.isArray(propsEffects) ? propsEffects : [];
     }
+    // Hydrate tags from properties if missing
+    if (!Array.isArray(n.tags) || n.tags.length === 0) {
+      const propTags = Array.isArray(n?.properties?.tags) ? n.properties.tags : [];
+      if (propTags && propTags.length) n.tags = propTags;
+    }
     return n;
   }
 
@@ -1738,7 +1748,19 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // Validate player card before saving
     let playerCardJson = '{}';
     if (currentCard && typeof currentCard === 'object' && (currentCard.name || currentCard.class || currentCard.level)) {
-      playerCardJson = JSON.stringify(currentCard);
+      // Normalize spells: mirror tags into properties.tags to preserve on backend
+      const normalizeCard = (card: any) => {
+        const out: any = { ...(card || {}) };
+        const spells: any[] = Array.isArray(out.spells) ? out.spells : [];
+        out.spells = spells.map((s: any) => {
+          const tagsTop: string[] = Array.isArray(s?.tags) ? s.tags : [];
+          const tagsProps: string[] = Array.isArray(s?.properties?.tags) ? s.properties.tags : [];
+          const merged = Array.from(new Set([...(tagsTop || []), ...(tagsProps || [])]));
+          return { ...s, tags: merged, properties: { ...(s?.properties || {}), tags: merged } };
+        });
+        return out;
+      };
+      playerCardJson = JSON.stringify(normalizeCard(currentCard));
     } else {
       console.warn('[Save] Player card is invalid, using empty object');
     }

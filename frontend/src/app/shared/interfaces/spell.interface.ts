@@ -32,6 +32,15 @@ export interface Spell {
   /** Optional explicit tags for spells/abilities (snake_case) */
   tags?: string[];
 
+  /** Optional persisted container for DB-unified shape (mirrors items) */
+  properties?: {
+    tags?: string[];
+    effects?: Effect[];
+    level?: number;
+    isPassive?: boolean;
+    castType?: SpellCastType;
+  };
+
   /** When false, do not consider this spell's isMainArmor ARMOR_CLASS effects for AC. Default true. */
   armorAsMainEquipped?: boolean;
   /** UI-only: timestamp when armorAsMainEquipped was last turned on. */

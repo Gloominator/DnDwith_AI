@@ -965,7 +965,9 @@ export class SpellbookDisplayComponent implements OnInit {
       level: 0,
       isPassive: true,
       template: '{{name}}',
-      effects: []
+      effects: [],
+      tags: [],
+      properties: { tags: [], effects: [] }
     };
     this.spellAdded.emit(newSpell);
     this.openEditModal(newSpell);

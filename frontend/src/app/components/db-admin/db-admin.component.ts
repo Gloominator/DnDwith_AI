@@ -134,7 +134,8 @@ export class DbAdminComponent {
             level: x.level,
             isPassive: x.isPassive,
             castType: x.castType,
-            effects: x.effects || (x.properties?.effects || [])
+            effects: x.effects || (x.properties?.effects || []),
+            tags: Array.isArray(x?.tags) ? x.tags : (Array.isArray(x?.properties?.tags) ? x.properties.tags : [])
           }
         };
       } else {

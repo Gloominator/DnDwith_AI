@@ -55,7 +55,7 @@ export class SpellEditorComponent implements OnInit {
       const explicit: string[] = Array.isArray((this.spell as any)?.tags) ? ((this.spell as any).tags as string[]) : [];
       const inferred: string[] = effectiveSpellTags(this.spell as any);
       const mergedTags = Array.from(new Set([...(explicit || []), ...(inferred || [])]));
-      const withTags = { ...this.spell, tags: mergedTags } as any;
+      const withTags = { ...this.spell, tags: mergedTags, properties: { ...(this.spell as any)?.properties, tags: mergedTags } } as any;
       // If derived, mark as userEdited to prevent DB upgrade overriding local edits
       const gb = (withTags as any)?.grantedBy;
       const patched = (gb && gb.isDerived) ? ({ ...withTags, grantedBy: { ...gb, userEdited: true } } as any) : withTags;

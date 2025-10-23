@@ -135,6 +135,7 @@ public class SpellSlotServiceImpl implements SpellSlotService {
             if (sp.getIsPassive() != null) props.put("isPassive", sp.getIsPassive());
             if (sp.getCastType() != null) props.put("castType", sp.getCastType());
             if (sp.getEffects() != null) props.put("effects", sp.getEffects());
+            if (sp.getTags() != null) props.put("tags", sp.getTags());
             ci.setProperties(props);
 
             com.dndwithai.model.game.CustomItem saved = itemService.createCustomItem(ci);
