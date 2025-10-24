@@ -15,7 +15,17 @@
           (click)="openLoadJson()"
           pTooltip="Paste character JSON to replace current"
           tooltipPosition="right"
-        >Load character JSON</button>
+        >Load char</button>
+        <button
+          *ngIf="debug"
+          pButton
+          type="button"
+          class="p-button-secondary p-button-sm"
+          style="margin-left: 8px;"
+          (click)="exportHeroToText()"
+          pTooltip="Export HERO from session storage as text"
+          tooltipPosition="right"
+        >Export HERO</button>
         <button
           *ngIf="debug"
           pButton

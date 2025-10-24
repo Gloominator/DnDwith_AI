@@ -1899,6 +1899,29 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     URL.revokeObjectURL(url);
   }
 
+  exportHeroToText(): void {
+    try {
+      const raw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+      const pretty = raw ? JSON.stringify(JSON.parse(raw), null, 2) : 'null';
+      const blob = new Blob([pretty], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const who = String(this.playerCard()?.name || 'HERO').trim() || 'HERO';
+      a.download = `${who}_HERO.txt`.replace(/\s+/g, '_');
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      const blob = new Blob(['<error reading HERO from session storage>'], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'HERO.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  }
+
   private tryRestoreActiveSave(): void {
     let id: string | null = null;
     try {
