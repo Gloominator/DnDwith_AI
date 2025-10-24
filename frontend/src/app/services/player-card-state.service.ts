@@ -260,7 +260,9 @@ export class PlayerCardStateService {
           parsedCard.savingThrows = ensureSaves(parsedCard);
         } catch {}
         // Normalize derived children on load as well
-        const normalizedOnLoad = this.applyDerivedEntities(parsedCard);
+    // Ensure tempHP numeric default
+    if (typeof (parsedCard as any)?.tempHP !== 'number') (parsedCard as any).tempHP = 0;
+    const normalizedOnLoad = this.applyDerivedEntities(parsedCard);
         try {
           const lootSig = Array.isArray(normalizedOnLoad?.loot) ? normalizedOnLoad.loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
           console.log('[Hydrate] Session snapshot summary', { lastLocalEditAt: (parsedCard as any)?.lastLocalEditAt, lootSig });
@@ -306,6 +308,7 @@ export class PlayerCardStateService {
                 try { console.log('[Hydrate] saves/read returned playerCardJson len=', pcJson ? pcJson.length : 'null'); } catch {}
                 if (pcJson && typeof pcJson === 'string' && pcJson.trim()) {
                   const serverCard = JSON.parse(pcJson);
+                  if (typeof (serverCard as any)?.tempHP !== 'number') (serverCard as any).tempHP = 0;
                   const sessionRaw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
                   const sessionCard = sessionRaw ? (() => { try { return JSON.parse(sessionRaw); } catch { return null; } })() : null;
                   const serverTs = Number((serverCard as any)?.lastLocalEditAt || 0) || 0;
@@ -1548,6 +1551,7 @@ export class PlayerCardStateService {
       exp: 0,
       expLog: '',
       hp: { current: 8, maximum: 8 },
+      tempHP: 0,
       hpLog: '',
       currency: 0,
       currencyLog: '',

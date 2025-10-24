@@ -615,6 +615,7 @@ NEW CAMPAIGN / CHARACTER CREATION:
         prompt.append("- Only include \"playerCard\" if you set at least one concrete field (e.g., name, class, abilities, loot/spells arrays with entries).\n");
         prompt.append("- Only include \"playerCardDelta\" if at least one array (lootUpsert, lootDeleteIds, spellsUpsert, spellsDeleteIds) is present and non-empty. Omit empty arrays entirely.\n");
         prompt.append("- Never emit {} for either \"playerCard\" or \"playerCardDelta\". Use null when there are no changes.\n");
+        prompt.append("- TEMP HP HANDLING: { \"playerCard\": { \"tempHP\": <number>, \"hpLog\": \"...\" } }.\n");
         prompt.append("\nExamples:\n");
         prompt.append("{\n  \"playerCard\": null,\n  \"playerCardDelta\": {\n    \"lootUpsert\": [{ \"item_id_suggestion\": \"longsword_001\", \"name\": \"Longsword\", \"type\": \"WEAPON\", \"quantity\": 1, \"template\": \"{{name}} {{attack_stat}} deals {{damage_1}}.\", \"properties\": { \"effects\": [ { \"id\": \"attack_stat\", \"type\": \"ATTACK_STAT\", \"properties\": { \"attackStat\": \"str\" } }, { \"id\": \"damage_1\", \"type\": \"DAMAGE\", \"properties\": { \"dice\": \"1d8\", \"damageType\": \"slashing\" } } ] } }],\n    \"lootDeleteIds\": [],\n    \"spellsUpsert\": [],\n    \"spellsDeleteIds\": []\n  }\n}\n");
         prompt.append("{\n  \"playerCard\": null,\n  \"playerCardDelta\": { \"lootUpsert\": [], \"lootDeleteIds\": [\"broken_dagger\"], \"spellsUpsert\": [], \"spellsDeleteIds\": [] }\n}\n");
@@ -734,9 +735,9 @@ You MUST adhere strictly to the schema below. Pay close attention to the'effects
 - If a field did not change this turn, omit it from playerCard.
 - If a field changed, include it with the updated value. For collections like loot/spells, include the complete updated array for that field when it changes.
 
-CHANGING HP,EXP,CURRENCY RULES (CRITICAL):
+CHANGING HP, TEMP HP, EXP, CURRENCY RULES (CRITICAL):
 - Watch out for duplicates! DO NOT apply the change if you see the same change in the character sheet.
-- When you propose a change to hp, exp, or currency, you must also prepend exactly one consolidated log line to the corresponding log string in your response
+- When you propose a change to hp, tempHP, exp, or currency, you must also prepend exactly one consolidated log line to the corresponding log string in your response
 - Format: "oldValue->newValue; actionDescription; Adventure Day HH:mm; location". Currency values must include "g" (e.g., "100g->50g; potion of healing bought; Day 1 10:40; Neverwinter Dock Inn").
 - Keep only the 5 most recent lines in each log (newest-first). If there is no change to that value, return the log string unchanged.
 - When you change any CHARGES pool (spell slots, ability uses, item charges) by updating a CHARGES effect's properties.chargesUsed, you must also prepend exactly one log line per changed pool to "chargesLog" with the same format. Use a descriptive label in the value, e.g., "Ki 3->2", "Spell Slot L2 2->1", "Wand of Web 7->6". 
@@ -851,6 +852,7 @@ ADDITIONAL SPELL AND INVENTORY GUIDELINES:
 {
     "playerCard": {
     "hp": { "current": "number", "maximum": "number" },
+    "tempHP": "number", // temporary hit points; default 0; include when non-zero or changed
     "hpLog": "string", // "14->9; goblin spear hit; Day 2 11:15; Neverwinter Road"
     "currency": "number", // keep track of player gold here
     "currencyLog": "string", // "100g->50g; bought healing potion; Day 1 11:15; Neverwinter Alchemist Shop"

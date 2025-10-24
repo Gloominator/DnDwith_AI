@@ -69,6 +69,9 @@
               {{ playerCardForm.get('hp.current')?.getRawValue() }}
               <span class="hp-divider">/</span>
               {{ playerCardForm.get('hp.maximum')?.getRawValue() }}
+              <ng-container *ngIf="(playerCard()?.tempHP || playerCardForm.get('tempHP')?.getRawValue() || 0) > 0">
+                <span class="hp-temphp" style="color:#16a34a"> ({{ (playerCardForm.get('tempHP')?.getRawValue() ?? playerCard()?.tempHP) || 0 }})</span>
+              </ng-container>
             </span>
           </ng-container>
           <ng-template #hpEditInputs>
@@ -90,6 +93,16 @@
                 [showButtons]="false"
                 [ngModel]="playerCardForm.get('hp.maximum')?.value"
                 (ngModelChange)="playerCardForm.get('hp.maximum')?.setValue($event)"
+                [ngModelOptions]="{standalone: true}"
+              ></p-inputNumber>
+              <span class="hp-divider">/</span>
+              <p-inputNumber
+                [min]="0"
+                [inputId]="'hp-temp-only'"
+                [useGrouping]="false"
+                [showButtons]="false"
+                [ngModel]="playerCardForm.get('tempHP')?.value"
+                (ngModelChange)="playerCardForm.get('tempHP')?.setValue($event)"
                 [ngModelOptions]="{standalone: true}"
               ></p-inputNumber>
             </div>

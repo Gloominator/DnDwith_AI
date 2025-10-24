@@ -36,6 +36,10 @@ public class PlayerCard {
     @Embedded
     private HP hp;
 
+    // Temporary hit points (not nullable by semantics). Treated as 0 when absent.
+    @Column(name = "temp_hp")
+    private Integer tempHP;
+
     private String hpLog;
     private Integer currency;
     private String currencyLog;
@@ -86,4 +90,12 @@ public class PlayerCard {
     // and should not appear in the user's general character library list
     @Column(name = "campaign_only")
     private Boolean campaignOnly = Boolean.FALSE;
+
+    public Integer getTempHP() {
+        return tempHP == null ? 0 : tempHP;
+    }
+
+    public void setTempHP(Integer tempHP) {
+        this.tempHP = (tempHP == null ? 0 : tempHP);
+    }
 }

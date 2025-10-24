@@ -397,6 +397,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       background: typeof cardSrc.background === 'string' ? cardSrc.background : (base.background || ''),
       level: this.coerceNumber(cardSrc.level, 1),
       exp: this.coerceNumber(cardSrc.exp, 0),
+      tempHP: this.coerceNumber((cardSrc as any).tempHP, (typeof base.tempHP === 'number' ? base.tempHP : 0)),
       hp: { current: curHp, maximum: maxHp },
       hpLog: typeof cardSrc.hpLog === 'string' ? cardSrc.hpLog : (base.hpLog || ''),
       currency: this.coerceNumber(cardSrc.currency, (typeof base.currency === 'number' ? base.currency : 0)),
@@ -1280,6 +1281,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         if (newCardFromAI?.hp) {
           finalUpdatedCard.hp = { current: newCardFromAI.hp.current, maximum: newCardFromAI.hp.maximum };
         }
+        if (typeof newCardFromAI?.tempHP === 'number') {
+          (finalUpdatedCard as any).tempHP = Number(newCardFromAI.tempHP);
+        }
         if (typeof newCardFromAI?.exp === 'number') {
           finalUpdatedCard.exp = newCardFromAI.exp;
         }
@@ -1305,6 +1309,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             finalUpdatedCard.hpLog = newCardFromAI.hpLog;
           }
         }
+        // Legacy tempHP add-on: if missing in current and provided by AI, set it directly
+        if (typeof (currentCard as any)?.tempHP !== 'number' && typeof newCardFromAI?.tempHP === 'number') {
+          (finalUpdatedCard as any).tempHP = Number(newCardFromAI.tempHP);
+          if (typeof newCardFromAI?.hpLog === 'string') {
+            finalUpdatedCard.hpLog = newCardFromAI.hpLog;
+          }
+        }
         if (typeof currentCard.exp !== 'number' && typeof newCardFromAI?.exp === 'number') {
           finalUpdatedCard.exp = newCardFromAI.exp;
           if (typeof newCardFromAI?.expLog === 'string') {
@@ -1326,13 +1337,27 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
       const getTop = (log: string | undefined | null) => (log || '').split('\n').filter(Boolean)[0]?.trim();
 
-      if (newCardFromAI?.hp && currentCard?.hp) {
-        const nextHp = newCardFromAI.hp;
-        const oldHp = currentCard.hp;
-        if (nextHp.current !== oldHp.current || nextHp.maximum !== oldHp.maximum) {
-          const currentTop = getTop(currentCard?.hpLog);
-          const aiTop = getTop(newCardFromAI?.hpLog);
-          pending.hp = { old: { current: oldHp.current, maximum: oldHp.maximum }, next: { current: nextHp.current, maximum: nextHp.maximum } };
+      // HP and tempHP pending proposal
+      const oldHpObj = currentCard?.hp;
+      const oldCur = Number(oldHpObj?.current ?? 0);
+      const oldMax = Number(oldHpObj?.maximum ?? 0);
+      const oldTemp = Number(((currentCard as any)?.tempHP ?? 0));
+      const hasIncomingHp = !!(newCardFromAI?.hp && typeof newCardFromAI.hp === 'object');
+      const incomingCur = hasIncomingHp ? Number(newCardFromAI.hp.current ?? oldCur) : oldCur;
+      const incomingMax = hasIncomingHp ? Number(newCardFromAI.hp.maximum ?? oldMax) : oldMax;
+      const hasIncomingTemp = (typeof newCardFromAI?.tempHP === 'number');
+      const incomingTemp = hasIncomingTemp ? Number(newCardFromAI.tempHP) : oldTemp;
+      if (currentCard) {
+        const currentTop = getTop(currentCard?.hpLog);
+        const aiTop = getTop(newCardFromAI?.hpLog);
+        const curChanged = hasIncomingHp && (incomingCur !== oldCur);
+        const maxChanged = hasIncomingHp && (incomingMax !== oldMax);
+        const tempChanged = hasIncomingTemp && (incomingTemp !== oldTemp);
+        if (curChanged || maxChanged || tempChanged) {
+          pending.hp = {
+            old: { current: oldCur, maximum: oldMax, tempHP: oldTemp },
+            next: { current: incomingCur, maximum: incomingMax, tempHP: incomingTemp }
+          } as any;
           if (aiTop && aiTop !== currentTop) {
             pending.hp.logLine = aiTop;
           }

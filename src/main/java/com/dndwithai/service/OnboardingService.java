@@ -171,6 +171,10 @@ public class OnboardingService {
             if (root.has("chargesLog")) active.setChargesLog(nullSafeText(root.get("chargesLog")));
             if (root.has("hpLog")) active.setHpLog(nullSafeText(root.get("hpLog")));
             if (root.has("isUpdated")) active.setIsUpdated(root.get("isUpdated").asBoolean(false));
+            // tempHP as scalar; default to 0 when missing/null
+            if (root.has("tempHP") && root.get("tempHP").canConvertToInt()) {
+                active.setTempHP(root.get("tempHP").asInt());
+            }
 
             // Embedded structs
             if (root.has("hp") && root.get("hp").isObject()) {

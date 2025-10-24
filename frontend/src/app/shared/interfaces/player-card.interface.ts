@@ -57,6 +57,7 @@ export interface PlayerCard {
     current: number,
     maximum: number,
   },
+  tempHP: number,
   hpLog?: string;
   currency: number,
   currencyLog?: string;

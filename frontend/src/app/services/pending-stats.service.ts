@@ -6,8 +6,8 @@ export type PendingKey = 'hp' | 'exp' | 'currency';
 
 export interface PendingNumberChange { old: number; next: number; logLine?: string; }
 export interface PendingHpChange {
-  old: { current: number; maximum: number };
-  next: { current: number; maximum: number };
+  old: { current: number; maximum: number; tempHP?: number };
+  next: { current: number; maximum: number; tempHP?: number };
   logLine?: string;
 }
 
@@ -60,7 +60,8 @@ export class PendingStatsService {
     if (key === 'hp') {
       const next = (entry as PendingHpChange).next;
       const logLine = (entry as PendingHpChange).logLine;
-      updated = { ...updated, hp: { current: next.current, maximum: next.maximum } };
+      const nextTemp = Number((next as any)?.tempHP ?? (updated as any)?.tempHP ?? 0);
+      updated = { ...updated, hp: { current: next.current, maximum: next.maximum }, tempHP: nextTemp } as PlayerCard;
       if (logLine) {
         const existing = (updated.hpLog || '').split('\n').filter(Boolean);
         const nextLines = [logLine, ...existing].slice(0, 5);

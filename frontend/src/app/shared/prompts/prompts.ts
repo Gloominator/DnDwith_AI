@@ -73,9 +73,9 @@ To determine if the inventory (playerCard.loot) or spellbook (playerCard.spells)
 - When changing currency, hp, or exp, you **MUST** update the corresponding log fields. 5 entries in one log field only, newest-first, line separated.
 
 
-**CHANGING HP,EXP,CURRENCY RULES (CRITICAL):**
-- Before you change hp,exp,currency check the corresponding Log variable (hpLog,expLog,currencyLog) = if you see the same amount,date and place, it means you're creating a duplicating, so cancel creating it.
-- When you propose a change to hp, exp, or currency, you must also prepend exactly one consolidated log line to the corresponding log string in your response 
+**CHANGING HP, TEMP HP, EXP, CURRENCY RULES (CRITICAL):**
+- Before you change hp, tempHP, exp, or currency check the corresponding Log variable (hpLog, expLog, currencyLog) = if you see the same amount,date and place, it means you're creating a duplicate, so cancel creating it.
+- When you propose a change to hp, tempHP, exp, or currency, you must also prepend exactly one consolidated log line to the corresponding log string in your response 
 - Format: "oldValue->newValue; actionDescription; Month Day HH:mm; location". Currency values must include "g" (e.g., "100g->50g").
 - Keep only the 5 most recent lines in each log (newest-first). If there is no change to that value, return the log string unchanged.
 - When you change any CHARGES pool (spell slots, ability uses, item charges) by updating a CHARGES effect's properties.chargesUsed, you must also prepend exactly one log line per changed pool to "chargesLog" with the same format. Use a descriptive label in the value, e.g., "Ki 3->2", "Spell Slot L2 2->1", "Wand of Web 7->6". Keep only the 10 most recent lines in chargesLog (newest-first).
@@ -188,6 +188,7 @@ To determine if the inventory (playerCard.loot) or spellbook (playerCard.spells)
 {
   "playerCard": {
     "hp": { "current": "number", "maximum": "number" },
+    "tempHP": "number", // temporary hit points; default 0; include when non-zero or changed
     "hpLog": "string", // "14->9; goblin spear hit; March 14 11:15; Neverwinter Road"
     "currency": "number", // keep track of player gold here
     "currencyLog": "string", // "100g->50g; bought healing potion; October 14 11:15; Neverwinter Alchemist Shop"
@@ -300,6 +301,7 @@ To determine if the inventory (playerCard.loot) or spellbook (playerCard.spells)
 
 
 **FINAL INSTRUCTION: Use the effect system for ALL items and spells. Each effect is modular and reusable. The template string determines how the item appears to players, and effect IDs must match placeholders exactly.**
+\n\nAdditional rules:\n- When the hero has temporary hit points (tempHP > 0), display UI uses the form currentHP/maximumHP (tempHP). tempHP should be consumed before regular HP when the hero receives damage.\n- If a character snapshot lacks the tempHP field, you may still set it by returning { "playerCard": { "tempHP": <number>, "hpLog": "..." } }.
 `;
 
 

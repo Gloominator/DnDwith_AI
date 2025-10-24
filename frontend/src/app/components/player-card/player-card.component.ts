@@ -171,6 +171,10 @@ export class PlayerCardComponent implements OnInit {
       current: new FormControl(null),
       maximum: new FormControl(null),
     }),
+    // tempHP is a top-level number field (0 default)
+    // Using standalone control outside hp group per schema
+    // @ts-ignore - augmenting runtime form with extra control
+    tempHP: new FormControl(0),
     name: new FormControl('Mysterious traveler'),
     race: new FormControl('-'),
     class: new FormControl('-'),
@@ -346,10 +350,18 @@ export class PlayerCardComponent implements OnInit {
 
   getHpChipText(): string {
     const p = this.pending();
-    const entry = (p as any)?.hp as { old: { current: number; maximum: number }; next: { current: number; maximum: number } } | undefined;
+    const entry = (p as any)?.hp as { old: { current: number; maximum: number; tempHP?: number }; next: { current: number; maximum: number; tempHP?: number } } | undefined;
     if (!entry) return '';
     const currentChanged = entry.next.current !== entry.old.current;
     const maxChanged = entry.next.maximum !== entry.old.maximum;
+    const tempChanged = (Number(entry.next.tempHP ?? 0) !== Number(entry.old.tempHP ?? 0));
+    if (tempChanged && !currentChanged && !maxChanged) {
+      const oldT = Number(entry.old.tempHP ?? 0);
+      const nextT = Number(entry.next.tempHP ?? 0);
+      const delta = nextT - oldT;
+      const sign = delta > 0 ? '+' : '';
+      return `Temp HP ${sign}${delta} OK?`;
+    }
     if (currentChanged && maxChanged) {
       return `${entry.old.current}/${entry.old.maximum} → ${entry.next.current}/${entry.next.maximum} OK?`;
     }
@@ -614,6 +626,7 @@ export class PlayerCardComponent implements OnInit {
   private updateHeroForm(playerStats: PlayerCard): void {
     const patch = {
       hp: playerStats?.hp ?? null,
+      tempHP: Number((playerStats as any)?.tempHP ?? 0),
       name: playerStats?.name ?? null,
       race: playerStats?.race ?? null,
       class: playerStats?.class ?? null,
