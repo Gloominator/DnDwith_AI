@@ -298,6 +298,22 @@
     font-weight: 700;
     line-height: 1.1;
   }
+  .hp-edit-inline {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .hp-edit-inline ::ng-deep .p-inputtext {
+    padding: 2px 6px;
+    height: 22px;
+    line-height: 18px;
+    font-size: 0.8rem;
+    width: 48px;
+    text-align: center;
+  }
+  .hp-edit-inline ::ng-deep .p-inputnumber-input {
+    text-align: center;
+  }
   .hp-divider {
     margin: 0 2px;
     color: #9ca3af;
