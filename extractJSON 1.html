@@ -72,7 +72,7 @@
         <textarea id="inputJson" placeholder="Paste the full JSON content... (supports both direct player card JSON and wrapped formats)"></textarea>
 
         <label for="searchName">2. Enter the name of the item/spell/ability to extract:</label>
-        <input type="text" id="searchName" placeholder="e.g., Wood Axe, Eldritch Blast, Dagger">
+        <input type="text" id="searchName" placeholder="e.g., Wood Axe, Eyes of the Rune Keeper, Eldritch Blast, Dagger">
 
         <button id="extractButton">3. Extract Item</button>
 
@@ -169,16 +169,28 @@
                     // Check if it's the array format with playerCardJson
                     else if (Array.isArray(data) && data.length > 0) {
                         const playerCardJsonString = data[0].playerCardJson;
-                        if (!playerCardJsonString) {
-                            throw new Error("Could not find 'playerCardJson' property in the provided JSON.");
+                        if (playerCardJsonString) {
+                            playerCard = JSON.parse(playerCardJsonString);
+                        } else {
+                            // If it's an array of player cards directly
+                            playerCard = data[0];
                         }
-                        playerCard = JSON.parse(playerCardJsonString);
+                    } else if (Array.isArray(data)) {
+                        throw new Error("Input JSON is an empty array.");
                     } else {
                         throw new Error("Input JSON must be an array with at least one object, or a direct player card object.");
                     }
                 } catch (parseError) {
                     // If initial parse fails, try parsing as direct player card
-                    playerCard = JSON.parse(inputJsonText);
+                    try {
+                        playerCard = JSON.parse(inputJsonText);
+                        // Validate that it looks like a player card
+                        if (!playerCard.name || (!playerCard.spells && !playerCard.loot)) {
+                            throw new Error("Parsed JSON doesn't appear to be a valid player card (missing name, spells, or loot).");
+                        }
+                    } catch (secondParseError) {
+                        throw new Error(`JSON parsing failed: ${parseError.message}. Please ensure your JSON is valid.`);
+                    }
                 }
 
                 const itemsToSearch = [
@@ -186,8 +198,16 @@
                     ...(playerCard.loot || [])
                 ];
 
-                const results = itemsToSearch.filter(item => 
-                    item.name && item.name.toLowerCase() === searchName.toLowerCase()
+                // Debug info
+                console.log('Player card loaded:', playerCard.name);
+                console.log('Items to search:', itemsToSearch.length, 'items');
+                console.log('Available item names:', itemsToSearch.map(item => item.name).filter(Boolean));
+
+                // Simple case-insensitive exact match after trimming whitespace
+                const normalizedSearchName = searchName.toLowerCase().trim();
+
+                const results = itemsToSearch.filter(item =>
+                    item.name && item.name.toLowerCase().trim() === normalizedSearchName
                 );
                 
                 if (results.length > 0) {
@@ -224,17 +244,28 @@
 
                     // Display the cleaned-up result(s).
                     if (results.length === 1) {
-                        outputArea.value = JSON.stringify(results[0], null, 2);
+                        const item = results[0];
+                        outputArea.value = `Found: "${item.name}" (matched with "${searchName}")\n\n` +
+                                          JSON.stringify(item, null, 2);
                     } else {
-                        outputArea.value = JSON.stringify(results, null, 2);
+                        outputArea.value = `Found ${results.length} matches for "${searchName}":\n\n` +
+                                          JSON.stringify(results, null, 2);
                     }
 
                 } else {
-                    outputArea.value = `No item, spell, or ability found with the name "${searchName}".`;
+                    // Show debugging info about what was searched
+                    const availableItems = itemsToSearch.map(item => item.name).filter(Boolean);
+                    outputArea.value = `No item, spell, or ability found with the name "${searchName}".\n\n` +
+                        `Available items/spells in the JSON:\n` +
+                        availableItems.map(name => `  - "${name}"`).join('\n') +
+                        `\n\nSearch tips:\n` +
+                        `- Names must match exactly (case-insensitive)\n` +
+                        `- Trailing spaces are automatically trimmed\n` +
+                        `- Make sure to use the complete item name as it appears in the JSON`;
                 }
 
             } catch (error) {
-                outputArea.value = `An error occurred: ${error.message}\n\nDebugging info:\n- Make sure your JSON is valid (use a JSON validator if needed)\n- The script supports both direct player card JSON and wrapped formats\n- Try searching for items like "Wood Axe", "Eldritch Blast", or "Dagger"`;
+                outputArea.value = `An error occurred: ${error.message}\n\nDebugging info:\n- Make sure your JSON is valid (use a JSON validator if needed)\n- The script supports both direct player card JSON and wrapped formats\n- Search is case-insensitive and handles trailing spaces\n- Try searching for items like "Wood Axe", "Eyes of the Rune Keeper", "Eldritch Blast", or "Dagger"`;
             }
         });
     </script>
