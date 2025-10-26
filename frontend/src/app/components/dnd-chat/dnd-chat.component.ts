@@ -1683,6 +1683,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private afterCommitSuccess(res: any): void {
     if (!(res && (res.success === true))) return;
+    // Persist playerCardId if backend returned it
+    try {
+      const returnedId = (res as any)?.playerCardId;
+      if (typeof returnedId === 'number' && Number.isFinite(returnedId)) {
+        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.PLAYER_CARD_ID, String(returnedId));
+        try { console.log('[Commit] Stored PLAYER_CARD_ID from commit response:', returnedId); } catch {}
+      } else {
+        try { console.warn('[Commit] No playerCardId in response; will rely on subsequent save/read flow.'); } catch {}
+      }
+    } catch {}
     // Mark onboarding complete locally
     this.onboardingCompleteState.set(true);
     // Clear message history locally
@@ -1733,7 +1743,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     this.chatService.completeSessionZero()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
+      .subscribe((res: any) => {
+        // Persist playerCardId if backend returned it (premade flow)
+        try {
+          const returnedId = res?.playerCardId;
+          if (typeof returnedId === 'number' && Number.isFinite(returnedId)) {
+            this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.PLAYER_CARD_ID, String(returnedId));
+            try { console.log('[StartGame] Stored PLAYER_CARD_ID from session0/complete response:', returnedId); } catch {}
+          } else {
+            try { console.warn('[StartGame] No playerCardId in session0/complete response; will rely on subsequent save/read flow.'); } catch {}
+          }
+        } catch {}
         // Reflect onboarding completed immediately in UI
         this.onboardingCompleteState.set(true);
         // Switch to normal campaign mode (Narrative + Editor agents)

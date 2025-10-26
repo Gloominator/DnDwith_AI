@@ -89,25 +89,46 @@ public class OnboardingController {
                 return ResponseEntity.badRequest().body(Map.of("missing", missing));
             }
 
-            if (!Boolean.TRUE.equals(skipSave)) {
+            Long resolvedPlayerCardId = null;
+
+            if (Boolean.TRUE.equals(skipSave)) {
+                // Premade flow: ensure/create a campaign-only active PlayerCard from JSON
+                try {
+                    var ensured = onboardingService.ensureActivePlayerCardFromJson(user, sessionId, json);
+                    if (ensured.isPresent()) {
+                        resolvedPlayerCardId = ensured.get().getId();
+                        log.info("[Onboarding/Commit] Ensured campaign-only player card id={} for session {} (skipSave=true)", resolvedPlayerCardId, sessionId);
+                    } else {
+                        log.warn("[Onboarding/Commit] Failed to ensure campaign-only player card for session {}", sessionId);
+                    }
+                } catch (Exception e) {
+                    log.warn("[Onboarding/Commit] Exception ensuring campaign-only player card for session {}", sessionId, e);
+                }
+            } else {
+                // Library flow: save character to user's library and set as active for campaign
                 if (!overwrite && onboardingService.characterExists(user, characterName)) {
                     return ResponseEntity.status(409).body(Map.of("reason", "name_exists"));
                 }
                 com.dndwithai.model.game.PlayerCard savedCard = onboardingService.saveCharacter(user, sessionId, characterName, json);
-                
+
                 // Set as active player card for this campaign
                 Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionId(sessionId);
                 if (campaignOpt.isPresent() && savedCard != null) {
                     try {
                         campaignService.setActivePlayerCard(campaignOpt.get().getId(), savedCard.getId(), user);
+                        resolvedPlayerCardId = savedCard.getId();
                         log.info("Set active player card {} for campaign {}", savedCard.getId(), campaignOpt.get().getId());
                     } catch (Exception e) {
                         log.warn("Failed to set active player card", e);
                     }
                 }
             }
+
             onboardingService.markOnboardingCompleted(sessionId);
-            return ResponseEntity.ok(Map.of("success", true));
+            java.util.Map<String, Object> out = new java.util.HashMap<>();
+            out.put("success", Boolean.TRUE);
+            if (resolvedPlayerCardId != null) out.put("playerCardId", resolvedPlayerCardId);
+            return ResponseEntity.ok(out);
         } catch (Exception e) {
             log.error("Commit failed", e);
             return ResponseEntity.internalServerError().body(Map.of("error", "commit_failed"));

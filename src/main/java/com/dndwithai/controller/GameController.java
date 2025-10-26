@@ -87,6 +87,18 @@ public class GameController {
         gameService.markSessionZeroCompleted(sessionId);
         campaignService.markSessionZeroCompleted(sessionId);
         onboardingService.markOnboardingCompleted(sessionId);
+        try {
+            Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+            Long playerCardId = null;
+            if (campaignOpt.isPresent() && campaignOpt.get().getActivePlayerCard() != null) {
+                try { playerCardId = campaignOpt.get().getActivePlayerCard().getId(); } catch (Exception ignore) {}
+            }
+            if (playerCardId != null) {
+                return ResponseEntity.ok(Map.of("success", true, "playerCardId", playerCardId));
+            }
+        } catch (Exception e) {
+            log.warn("[Session0/Complete] Could not fetch active player card id for session {}", sessionId, e);
+        }
         return ResponseEntity.ok(Map.of("success", true));
     }
     
