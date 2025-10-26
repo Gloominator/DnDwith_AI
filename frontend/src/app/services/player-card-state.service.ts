@@ -727,14 +727,21 @@ export class PlayerCardStateService {
       const resolveSpell = (id?: string, inline?: any) => {
         try { console.log('[Derived][RESOLVE_SPELL] choose source', { hasInline: !!inline, id }); } catch {}
         if (inline && typeof inline === 'object') return { ...inline };
-        if (id) return { id_suggestion: id, name: inline?.name || id, type: 'SPELL', level: 0, isPassive: true, template: '{{name}}', effects: [] };
+        if (id) {
+          // Minimal placeholder; DB upgrade handled elsewhere
+          try { console.warn('[Derived][PLACEHOLDER] creating derived spell shell (no effects/template yet)', { id, parentCount: intents.size }); } catch {}
+          return { id_suggestion: id, name: inline?.name || id, type: 'SPELL', level: 0, isPassive: true, template: '{{name}}', effects: [] };
+        }
         return null;
       };
       const resolveItem = (id?: string, inline?: any, quantity?: number) => {
         const qty = Number(quantity ?? 1) || 1;
         try { console.log('[Derived][RESOLVE_ITEM] choose source', { hasInline: !!inline, id, qty }); } catch {}
         if (inline && typeof inline === 'object') return { ...inline, quantity: inline.quantity ?? qty };
-        if (id) return { item_id_suggestion: id, name: inline?.name || id, type: 'OTHER', quantity: qty, properties: { effects: [] }, template: inline?.template };
+        if (id) {
+          try { console.warn('[Derived][PLACEHOLDER] creating derived item shell', { id, qty }); } catch {}
+          return { item_id_suggestion: id, name: inline?.name || id, type: 'OTHER', quantity: qty, properties: { effects: [] }, template: inline?.template };
+        }
         return null;
       };
 
@@ -788,7 +795,12 @@ export class PlayerCardStateService {
       });
 
       // Return normalized card
-      console.log('[Derived] normalized counts', { spells: nextSpells.length, items: nextItems.length });
+      try {
+        const derivedSpellsDebug = nextSpells
+          .filter((s: any) => !!(s?.grantedBy?.isDerived))
+          .map((s: any) => ({ id: s?.id_suggestion, tplLen: (s?.template ? String(s.template).length : 0), effTop: Array.isArray(s?.effects) ? s.effects.length : -1, effProps: Array.isArray(s?.properties?.effects) ? s.properties.effects.length : -1 }));
+        console.log('[Derived] normalized counts', { spells: nextSpells.length, items: nextItems.length, derivedSpells: derivedSpellsDebug });
+      } catch {}
       return { ...card, loot: nextItems, spells: nextSpells } as PlayerCard;
     } catch {
       return card;
@@ -1237,7 +1249,17 @@ export class PlayerCardStateService {
             const safeTemplate = (typeof incomingTemplate === 'string' && incomingTemplate.length > 0)
               ? incomingTemplate
               : (typeof (old as any)?.template === 'string' ? (old as any).template : undefined);
-            const merged = { ...res.db, id_suggestion: resolvedId, template: safeTemplate, effects: resolvedEffects, grantedBy: preservedMeta } as any;
+            // Normalize flags from either top-level or properties
+            const normIsPassive = (typeof (res.db as any)?.isPassive === 'boolean')
+              ? (res.db as any).isPassive
+              : (typeof (res.db as any)?.properties?.isPassive === 'boolean' ? (res.db as any).properties.isPassive : false);
+            const normCastTypeRaw = (typeof (res.db as any)?.castType === 'string')
+              ? (res.db as any).castType
+              : (typeof (res.db as any)?.properties?.castType === 'string' ? (res.db as any).properties.castType : undefined);
+            const normCastType = normIsPassive ? undefined : (normCastTypeRaw || 'utility');
+
+            const merged = { ...res.db, id_suggestion: resolvedId, template: safeTemplate, effects: resolvedEffects, grantedBy: preservedMeta, isPassive: normIsPassive, ...(normCastType ? { castType: normCastType } : {}) } as any;
+            try { console.log('[Derived/DB] normalized flags for spell', { idx: res.idx, id: resolvedId, isPassive: merged.isPassive, castType: merged.castType }); } catch {}
             // Preserve armor pills toggles
             if (typeof (old as any)?.armorAsMainEquipped !== 'undefined') merged.armorAsMainEquipped = (old as any).armorAsMainEquipped;
             if (typeof (old as any)?.armorAsMainEquippedAt !== 'undefined') merged.armorAsMainEquippedAt = (old as any).armorAsMainEquippedAt;

@@ -278,6 +278,11 @@ export class SpellbookDisplayComponent implements OnInit {
 
     if (spell.isPassive || !spell.castType) {
       // For passive/always-on, just render plain text via template (no rolls)
+      try {
+        const effTop = Array.isArray(spell?.effects) ? spell.effects.length : -1;
+        const effProps = Array.isArray((spell as any)?.properties?.effects) ? (spell as any).properties.effects.length : -1;
+        console.log('[Spell][Cast] passive/utility render', { id: spell?.id_suggestion, tplLen: (spell?.template ? String(spell.template).length : 0), effTop, effProps, isDerived: !!((spell as any)?.grantedBy?.isDerived) });
+      } catch {}
       this.actionResults[spell.id_suggestion] = this.templateRenderer.renderSpellText(spell);
     } else {
       // Crit tracking for attack-roll spells
@@ -288,6 +293,11 @@ export class SpellbookDisplayComponent implements OnInit {
       let capturedD20: number | null = null;
 
       // For active spells of any castType (attack, save, utility), iterate effects and compute outputs
+      try {
+        const effTop = Array.isArray(spell?.effects) ? spell.effects.length : -1;
+        const effProps = Array.isArray((spell as any)?.properties?.effects) ? (spell as any).properties.effects.length : -1;
+        console.log('[Spell][Cast] active pre-roll', { id: spell?.id_suggestion, tplLen: (spell?.template ? String(spell.template).length : 0), effTop, effProps, isDerived: !!((spell as any)?.grantedBy?.isDerived) });
+      } catch {}
       (spell.effects || []).forEach((eff) => {
         switch (eff.type) {
           case 'D20_ROLL': {
