@@ -313,6 +313,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       const tagsTop = Array.isArray(dto?.tags) ? dto.tags : [];
       const tagsProps = Array.isArray(dto?.properties?.tags) ? dto.properties.tags : [];
       const tags = (tagsTop && tagsTop.length ? tagsTop : tagsProps) || [];
+      // Clean up properties object by removing fields moved to top-level to avoid duplication
+      const cleanProperties: any = { ...(dto?.properties || {}) };
+      if (typeof cleanProperties.level === 'number') delete cleanProperties.level;
+      if (typeof cleanProperties.isPassive === 'boolean') delete cleanProperties.isPassive;
+      if (typeof cleanProperties.castType === 'string') delete cleanProperties.castType;
+      if (Array.isArray(cleanProperties.effects)) delete cleanProperties.effects;
+
       const normalized = {
         ...dto,
         id_suggestion: idSuggestion,
@@ -322,7 +329,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         ...(isPassive ? {} : { castType: castType || 'utility' }),
         effects,
         tags,
-        properties: { ...(dto?.properties || {}), tags: tagsProps && tagsProps.length ? tagsProps : tags }
+        properties: { ...cleanProperties, tags: tagsProps && tagsProps.length ? tagsProps : tags }
       };
       try {
         console.log('[DEBUG][ADD] spell normalized', {

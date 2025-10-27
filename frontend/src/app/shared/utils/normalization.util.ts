@@ -22,19 +22,50 @@ export function normalizeSpellForRuntime(raw: any): Spell {
   const n: any = { ...(raw || {}) };
   // Ensure runtime fields present
   n.id_suggestion = String(n.id_suggestion || n.itemIdSuggestion || n.item_id_suggestion || '');
-  n.level = typeof n.level === 'number' ? n.level : (typeof n?.properties?.level === 'number' ? n.properties.level : 0);
-  n.isPassive = typeof n.isPassive === 'boolean' ? n.isPassive : (typeof n?.properties?.isPassive === 'boolean' ? n.properties.isPassive : true);
-  const castType = (typeof n.castType === 'string') ? n.castType : (typeof n?.properties?.castType === 'string' ? n.properties.castType : undefined);
-  if (n.isPassive) delete n.castType; else if (castType) n.castType = castType;
-  // Effects: prefer top-level, fallback to properties.effects
+
+  // Level: prefer top-level, fallback to properties.level, then remove from properties to avoid duplication
+  if (typeof n.level !== 'number' && typeof n?.properties?.level === 'number') {
+    n.level = n.properties.level;
+    if (n.properties && typeof n.properties === 'object') delete n.properties.level;
+  }
+  if (typeof n.level !== 'number') n.level = 0;
+
+  // isPassive: prefer top-level, fallback to properties.isPassive, then remove
+  if (typeof n.isPassive !== 'boolean' && typeof n?.properties?.isPassive === 'boolean') {
+    n.isPassive = n.properties.isPassive;
+    if (n.properties && typeof n.properties === 'object') delete n.properties.isPassive;
+  }
+  if (typeof n.isPassive !== 'boolean') n.isPassive = true;
+
+  // castType: prefer top-level, fallback to properties.castType, then remove; omit for passive spells
+  const castTypeFromProps = (typeof n?.properties?.castType === 'string') ? n.properties.castType : undefined;
+  if (typeof n.castType !== 'string' && castTypeFromProps) {
+    n.castType = castTypeFromProps;
+    if (n.properties && typeof n.properties === 'object') delete n.properties.castType;
+  }
+  if (n.isPassive) delete n.castType;
+
+  // Effects: prefer top-level, fallback to properties.effects, then remove from properties
   const effectsTop = Array.isArray(n.effects) ? n.effects : [];
   const effectsProps = Array.isArray(n?.properties?.effects) ? n.properties.effects : [];
-  n.effects = effectsTop.length ? effectsTop : effectsProps;
-  // Tags: prefer top-level, fallback to properties.tags
+  if (effectsTop.length) {
+    n.effects = effectsTop;
+  } else if (effectsProps.length) {
+    n.effects = effectsProps;
+    if (n.properties && typeof n.properties === 'object') delete n.properties.effects;
+  } else {
+    n.effects = [];
+  }
+
+  // Tags: prefer top-level, fallback to properties.tags, then remove from properties
   if (!Array.isArray(n.tags)) {
     const pt = Array.isArray(n?.properties?.tags) ? n.properties.tags : [];
-    if (pt && pt.length) n.tags = pt;
+    if (pt && pt.length) {
+      n.tags = pt;
+      if (n.properties && typeof n.properties === 'object') delete n.properties.tags;
+    }
   }
+
   return n as Spell;
 }
 

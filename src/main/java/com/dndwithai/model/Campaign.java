@@ -36,7 +36,7 @@ public class Campaign {
 
     private String adventureSlug;
 
-    @Column(length = 1000)
+    @Column(length = 2000)
     private String description;
 
     // Timestamps

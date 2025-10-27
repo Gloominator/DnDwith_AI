@@ -66,14 +66,14 @@ public abstract class Item {
     /**
      * Detailed description of the item
      */
-    @Column(length = 1000)
+    @Column(length = 2000)
     private String description;
 
     /**
      * Template string for displaying item effects in chat/rolls.
      * Example: "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit"
      */
-    @Column(length = 1000)
+    @Column(length = 2000)
     private String template;
 
     /**
