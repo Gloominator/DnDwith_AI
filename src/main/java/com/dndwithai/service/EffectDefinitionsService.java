@@ -126,6 +126,7 @@ public class EffectDefinitionsService {
                     new EffectField("dexBonusCap", "Dex Bonus Cap", EffectFieldType.NUMBER, null, false, "0 = ignore; >0 = cap; negatives allowed", null),
                     new EffectField("conBonusCap", "Con Bonus Cap", EffectFieldType.NUMBER, null, false, "0 = ignore; >0 = cap; negatives allowed", null),
                     new EffectField("wisBonusCap", "Wis Bonus Cap", EffectFieldType.NUMBER, null, false, "0 = ignore; >0 = cap; negatives allowed", null),
+                    new EffectField("chaBonusCap", "Cha Bonus Cap", EffectFieldType.NUMBER, null, false, "0 = ignore; >0 = cap; negatives allowed", null),
                     new EffectField("noArmorOnly", "No Armor Only", EffectFieldType.CHECKBOX, null, false, null, null),
                     new EffectField("shieldAllowed", "Shield Allowed", EffectFieldType.CHECKBOX, null, false, null, null),
                     new EffectField("isMainArmor", "Is Main Armor?", EffectFieldType.CHECKBOX, null, false, null, null)

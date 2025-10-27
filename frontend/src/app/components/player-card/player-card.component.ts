@@ -1068,6 +1068,7 @@ export class PlayerCardComponent implements OnInit {
     statsBonuses: { [key: string]: number },
     allSpells: Spell[] = []
   ): number {
+    const acLog = (...args: any[]) => { try { console.log('[AC]', ...args); } catch {} };
     const getEffects = (item: InventoryItem): any[] => {
       const propsEffects = (item as any)?.properties?.effects;
       const directEffects = (item as any)?.effects;
@@ -1077,6 +1078,7 @@ export class PlayerCardComponent implements OnInit {
     };
 
     const items = (allItems || []).filter(i => this.isItemEquipped(i));
+    acLog('BEGIN calculateArmorClass', { itemsEquipped: items.length, spellsTotal: Array.isArray(allSpells) ? allSpells.length : 0 });
     const hasArmorEquipped = items.some(i => i?.type === 'ARMOR');
     const hasShieldEquipped = items.some(i => i?.type === 'SHIELD');
     const latestShieldAt: number | undefined = (() => {
@@ -1124,6 +1126,7 @@ export class PlayerCardComponent implements OnInit {
       dexCap: number | undefined;
       conCap: number | undefined;
       wisCap: number | undefined;
+      chaCap: number | undefined;
       isMainArmor: boolean;
       noArmorOnly: boolean;
       shieldAllowed: boolean;
@@ -1150,6 +1153,7 @@ export class PlayerCardComponent implements OnInit {
         const dexCap = (typeof props?.dexBonusCap === 'number') ? Number(props.dexBonusCap) : legacyMaxDex;
         const conCap = (typeof props?.conBonusCap === 'number') ? Number(props.conBonusCap) : undefined;
         const wisCap = (typeof props?.wisBonusCap === 'number') ? Number(props.wisBonusCap) : undefined;
+        const chaCap = (typeof props?.chaBonusCap === 'number') ? Number(props.chaBonusCap) : undefined;
 
         const acValue = Number(props?.acValue ?? 10);
 
@@ -1160,11 +1164,16 @@ export class PlayerCardComponent implements OnInit {
             dexCap,
             conCap,
             wisCap,
+            chaCap,
             isMainArmor: true,
             noArmorOnly,
             shieldAllowed,
             sourceKind: item.type === 'ARMOR' ? 'ARMOR_ITEM' : 'ITEM',
             sourceRef: item
+          });
+          acLog('Candidate[ITEM]', {
+            item: (item as any)?.item_id_suggestion || (item as any)?.id_suggestion || item?.name,
+            base: acValue, caps: { dexCap, conCap, wisCap, chaCap }, flags: { noArmorOnly, shieldAllowed }
           });
         } else {
           // Flat adder handled in additive pass
@@ -1191,6 +1200,7 @@ export class PlayerCardComponent implements OnInit {
         const dexCap = (typeof props?.dexBonusCap === 'number') ? Number(props.dexBonusCap) : legacyMaxDex;
         const conCap = (typeof props?.conBonusCap === 'number') ? Number(props.conBonusCap) : undefined;
         const wisCap = (typeof props?.wisBonusCap === 'number') ? Number(props.wisBonusCap) : undefined;
+        const chaCap = (typeof props?.chaBonusCap === 'number') ? Number(props.chaBonusCap) : undefined;
         const acValue = Number(props?.acValue ?? 10);
 
         // Skip main-armor AC from spells that are not currently marked as equipped
@@ -1203,11 +1213,16 @@ export class PlayerCardComponent implements OnInit {
             dexCap,
             conCap,
             wisCap,
+            chaCap,
             isMainArmor: true,
             noArmorOnly,
             shieldAllowed,
             sourceKind: 'SPELL',
             sourceRef: spell
+          });
+          acLog('Candidate[SPELL]', {
+            spell: (spell as any)?.id_suggestion || (spell as any)?.name,
+            base: acValue, caps: { dexCap, conCap, wisCap, chaCap }, flags: { noArmorOnly, shieldAllowed }
           });
         } else {
           // Flat adder handled in additive pass
@@ -1219,11 +1234,14 @@ export class PlayerCardComponent implements OnInit {
     const dexMod = getAbilityMod('dex');
     const conMod = getAbilityMod('con');
     const wisMod = getAbilityMod('wis');
+    const chaMod = getAbilityMod('cha');
+    acLog('AbilityMods', { dexMod, conMod, wisMod, chaMod });
 
     const evaluated: Array<{ total: number; candidate: ArmorCandidate }> = [];
     mainArmorCandidates.forEach(c => {
       // Condition checks
       if (c.noArmorOnly && hasArmorEquipped) {
+        acLog('Skip candidate due to noArmorOnly while armor equipped', c);
         return;
       }
 
@@ -1232,6 +1250,7 @@ export class PlayerCardComponent implements OnInit {
       if (hasShieldEquipped && c.shieldAllowed === false) {
         const baseAt = getBaseEquippedAt(c.sourceKind, c.sourceRef);
         if (typeof latestShieldAt === 'number' && typeof baseAt === 'number' && baseAt > latestShieldAt) {
+          acLog('Skip candidate due to shield precedence', { latestShieldAt, baseAt, candidate: c });
           return;
         }
       }
@@ -1239,9 +1258,12 @@ export class PlayerCardComponent implements OnInit {
       let total = c.base;
 
       // Ability adds: negatives allowed when cap > 0
-      total += addWithCap(dexMod, c.dexCap, true);
-      total += addWithCap(conMod, c.conCap, true);
-      total += addWithCap(wisMod, c.wisCap, true);
+      const dexAdd = addWithCap(dexMod, c.dexCap, true);
+      const conAdd = addWithCap(conMod, c.conCap, true);
+      const wisAdd = addWithCap(wisMod, c.wisCap, true);
+      const chaAdd = addWithCap(chaMod, c.chaCap, true);
+      total += dexAdd + conAdd + wisAdd + chaAdd;
+      acLog('Candidate total', { base: c.base, adds: { dexAdd, conAdd, wisAdd, chaAdd }, total, caps: { dexCap: c.dexCap, conCap: c.conCap, wisCap: c.wisCap, chaCap: c.chaCap } });
 
       evaluated.push({ total, candidate: c });
     });
@@ -1252,6 +1274,7 @@ export class PlayerCardComponent implements OnInit {
     if (evaluated.length > 0) {
       chosenBase = evaluated.reduce((best, cur) => (best == null || cur.total > best.total ? cur : best), null as any);
       baseAc = chosenBase.total;
+      acLog('Chosen base', { baseAc, chosenFrom: evaluated.length, candidate: chosenBase?.candidate });
       // AC evaluated/chosenBase traces removed
     } else {
       // Fallback behavior: if any equipped ARMOR has legacy ARMOR_CLASS, compute using that with legacy/derived caps
@@ -1273,10 +1296,13 @@ export class PlayerCardComponent implements OnInit {
           const dexCap = (typeof props?.dexBonusCap === 'number') ? Number(props.dexBonusCap) : legacyMaxDex;
           if (acVal > best) { best = acVal; bestDexCap = dexCap; }
         });
-        baseAc = best + addWithCap(dexMod, bestDexCap, true);
+        const addDex = addWithCap(dexMod, bestDexCap, true);
+        baseAc = best + addDex;
+        acLog('Fallback armor base', { bestAcValue: best, legacyBestDexCap: bestDexCap, dexAdd: addDex, baseAc });
         // AC fallback armor base trace removed
       } else {
         baseAc = 10 + dexMod; // unarmored default, negatives allowed
+        acLog('Fallback unarmored base', { dexMod, baseAc });
         // AC fallback unarmored base trace removed
       }
     }
@@ -1305,9 +1331,11 @@ export class PlayerCardComponent implements OnInit {
                 const blocked = (typeof shieldAt === 'number' && typeof baseAt === 'number' && shieldAt > baseAt);
                 if (!blocked) {
                   totalAc += add;
+                  acLog('Add flat ARMOR_CLASS', { add, totalAc });
                 }
               } else {
                 totalAc += add;
+                acLog('Add flat ARMOR_CLASS', { add, totalAc });
               }
             }
           }
@@ -1327,9 +1355,11 @@ export class PlayerCardComponent implements OnInit {
               const blocked = (typeof shieldAt === 'number' && typeof baseAt === 'number' && shieldAt > baseAt);
               if (!blocked) {
                 totalAc += add;
+                acLog('Add BUFF_STAT(ac)', { add, totalAc });
               }
             } else {
               totalAc += add;
+              acLog('Add BUFF_STAT(ac)', { add, totalAc });
             }
           }
         });
@@ -1348,9 +1378,11 @@ export class PlayerCardComponent implements OnInit {
                 const blocked = (typeof shieldAt === 'number' && typeof baseAt === 'number' && shieldAt > baseAt);
                 if (!blocked) {
                   totalAc += add;
+                  acLog('Add MAGIC_BONUS', { add, totalAc });
                 }
               } else {
                 totalAc += add;
+                acLog('Add MAGIC_BONUS', { add, totalAc });
               }
             }
           });
@@ -1373,7 +1405,7 @@ export class PlayerCardComponent implements OnInit {
       addBuffStatAndFlatFromContainer(effects, null, spell);
     });
 
-    // AC total trace removed
+    acLog('END calculateArmorClass', { totalAc });
     return totalAc;
   }
 

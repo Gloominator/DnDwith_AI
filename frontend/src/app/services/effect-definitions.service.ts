@@ -126,6 +126,7 @@ export class EffectDefinitionsService {
         { key: 'dexBonusCap', label: 'Dex Bonus Cap', type: 'number', placeholder: '0 = ignore; >0 = cap; negatives allowed', tooltip: 'Apply Dex modifier up to this cap (0 disables Dex)' },
         { key: 'conBonusCap', label: 'Con Bonus Cap', type: 'number', placeholder: '0 = ignore; >0 = cap; negatives allowed', tooltip: 'Apply Con modifier up to this cap (0 disables Con)' },
         { key: 'wisBonusCap', label: 'Wis Bonus Cap', type: 'number', placeholder: '0 = ignore; >0 = cap; negatives allowed', tooltip: 'Apply Wis modifier up to this cap (0 disables Wis)' },
+        { key: 'chaBonusCap', label: 'Cha Bonus Cap', type: 'number', placeholder: '0 = ignore; >0 = cap; negatives allowed', tooltip: 'Apply Cha modifier up to this cap (0 disables Cha)' },
         { key: 'noArmorOnly', label: 'No Armor Only', type: 'checkbox', tooltip: 'Applies only when no armor is equipped' },
         { key: 'shieldAllowed', label: 'Shield Allowed', type: 'checkbox', tooltip: 'Whether shields are compatible with this AC' },
         { key: 'isMainArmor', label: 'Is Main Armor?', type: 'checkbox', tooltip: 'Main AC formulas compete; only the best is used' }
