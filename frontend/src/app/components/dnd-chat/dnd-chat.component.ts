@@ -2112,12 +2112,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             const name = this.buildSaveName();
             const slug = this.currentAdventureSlug();
 
+            const sanitizedJson = JSON.stringify(this.playerCardStateService.getSanitizedPlayerCardForBackend(sessionCard));
             this.saves.createOrUpdate({
               id: currentSaveId,
               name,
               adventureSlug: slug,
               lastPlayed: now,
-              playerCardJson: sessionCardJson,
+              playerCardJson: sanitizedJson,
               preferences: this.preferencesService.getPreferences() || '',
               synopsis: this.synopsisService.getSynopsis() || '',
               adventureSummary: this.campaignSummary(),

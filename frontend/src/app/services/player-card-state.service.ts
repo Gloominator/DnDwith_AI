@@ -499,11 +499,12 @@ export class PlayerCardStateService {
         : [];
       console.log('[Store] HERO about to save, loot meta=', beforeStore);
     } catch {}
-    // Persist to sessionStorage and localStorage so state survives tab closes
-    const heroJson = JSON.stringify(normalized);
+    // Persist to sessionStorage and localStorage so state survives tab closes (sanitized)
+    const sanitizedForStorage = this.sanitizePlayerCardForBackend(normalized);
+    const heroJson = JSON.stringify(sanitizedForStorage);
     this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, heroJson);
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(String(sessionStorageKeys.HERO), heroJson); } catch {}
-    try { console.log('[Autosave] updatePlayerCard -> stored HERO len=', JSON.stringify(normalized).length); } catch {}
+    try { console.log('[Autosave] updatePlayerCard -> stored HERO len=', heroJson.length); } catch {}
     try { this.refreshServerMechanics(normalized.level, (normalized as any).abilities || {}); } catch {}
     // Fire and forget: upgrade derived placeholders from DB when possible
     queueMicrotask(() => this.upgradeDerivedFromDb());
@@ -533,7 +534,7 @@ export class PlayerCardStateService {
             next: () => {
               try {
                 // Ensure session snapshot matches what we just persisted
-                this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalized));
+                this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(this.sanitizePlayerCardForBackend(normalized)));
               } catch {}
             },
             error: (e: any) => {
@@ -1377,6 +1378,11 @@ export class PlayerCardStateService {
     const nextLoot = Array.isArray((card as any)?.loot) ? (card as any).loot.map(sanitizeItem) : [];
     const nextSpells = Array.isArray((card as any)?.spells) ? (card as any).spells.map(sanitizeSpell) : [];
     return { ...(card as any), loot: nextLoot, spells: nextSpells } as PlayerCard;
+  }
+
+  /** Public wrapper for sanitizing a player card before persistence. */
+  public getSanitizedPlayerCardForBackend(card: PlayerCard): PlayerCard {
+    return this.sanitizePlayerCardForBackend(card);
   }
 
   // Equip/Unequip helpers
