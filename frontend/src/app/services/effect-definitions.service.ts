@@ -7,6 +7,36 @@ import { EffectDefinition, EffectType, EffectProperties } from '../shared/interf
 export class EffectDefinitionsService {
   
   private readonly effectDefinitions: Record<EffectType, EffectDefinition> = {
+    // Shapeshift: floors for mods, saves, AC, and optional skill overrides
+    SHAPESHIFT: {
+      name: 'Shapeshift',
+      description: 'Sets floors for ability mods, saving throws, AC, and optional skills. When active, any higher values from the form override normal calculations; lower values are ignored. Multiple shapeshifts merge by max per field.',
+      fields: [
+        // Ability modifiers (floors)
+        { key: 'abilityMods.str', label: 'STR mod', type: 'number', required: true, tooltip: 'Shapeshift STR modifier floor' },
+        { key: 'abilityMods.dex', label: 'DEX mod', type: 'number', required: true, tooltip: 'Shapeshift DEX modifier floor' },
+        { key: 'abilityMods.con', label: 'CON mod', type: 'number', required: true, tooltip: 'Shapeshift CON modifier floor' },
+        { key: 'abilityMods.int', label: 'INT mod', type: 'number', required: true, tooltip: 'Shapeshift INT modifier floor' },
+        { key: 'abilityMods.wis', label: 'WIS mod', type: 'number', required: true, tooltip: 'Shapeshift WIS modifier floor' },
+        { key: 'abilityMods.cha', label: 'CHA mod', type: 'number', required: true, tooltip: 'Shapeshift CHA modifier floor' },
+
+        // Saving throws (final totals, floors)
+        { key: 'saveMods.str', label: 'STR save', type: 'number', required: true, tooltip: 'Final STR save total floor (ability + proficiency). If used, PB is not added again.' },
+        { key: 'saveMods.dex', label: 'DEX save', type: 'number', required: true, tooltip: 'Final DEX save total floor (ability + proficiency). If used, PB is not added again.' },
+        { key: 'saveMods.con', label: 'CON save', type: 'number', required: true, tooltip: 'Final CON save total floor (ability + proficiency). If used, PB is not added again.' },
+        { key: 'saveMods.int', label: 'INT save', type: 'number', required: true, tooltip: 'Final INT save total floor (ability + proficiency). If used, PB is not added again.' },
+        { key: 'saveMods.wis', label: 'WIS save', type: 'number', required: true, tooltip: 'Final WIS save total floor (ability + proficiency). If used, PB is not added again.' },
+        { key: 'saveMods.cha', label: 'CHA save', type: 'number', required: true, tooltip: 'Final CHA save total floor (ability + proficiency). If used, PB is not added again.' },
+
+        // Armor Class (final floor)
+        { key: 'armorClass', label: 'Armor Class', type: 'number', required: true, tooltip: 'Final AC floor after all calculations' },
+
+        // Optional multi-skill overrides entered in a compact JSON for now; specialized UI provided in editor
+        { key: 'skills', label: 'Skills (JSON rows, optional)', type: 'text', placeholder: '[{"key":"perception","mod":5}]', tooltip: 'Optional array of {key, mod}. UI provides a row editor.' }
+      ],
+      outputTemplate: () => '',
+      isSystemEffect: true
+    },
     // Toggle gate for passive spells/abilities
     TOGGLEABLE: {
       name: 'Toggleable',

@@ -73,8 +73,16 @@ export class SkillsDisplayComponent {
       const isDouble = typeof raw === 'boolean' ? false : (raw?.doubleprof ?? false);
 
       const proficiencyComponent = isProficient ? (isDouble ? (profBonus * 2) : profBonus) : 0;
-      // Do NOT include Jack of All Trades here; handled at roll-time to avoid timing/double-counting issues
-      const totalBonus = abilityMod + proficiencyComponent;
+      let totalBonus = abilityMod + proficiencyComponent;
+
+      // Apply SHAPESHIFT skill floor if present; if floor wins, do not add PB again here
+      try {
+        const floors: any = (this as any).playerCardStateService?.shapeshiftFloors$?.();
+        const floor = typeof floors?.skills?.[key] === 'number' ? Number(floors.skills[key]) : undefined;
+        if (typeof floor === 'number') {
+          totalBonus = Math.max(totalBonus, floor);
+        }
+      } catch {}
 
       return {
         key: key,

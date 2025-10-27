@@ -135,6 +135,36 @@ public class EffectDefinitionsService {
             )
         );
 
+        // SHAPESHIFT (system)
+        definitionsByType.put(
+            EffectType.SHAPESHIFT,
+            new EffectDefinition(
+                "Shapeshift",
+                "Sets floors for ability mods, saving throws, AC, and optional skills.",
+                List.of(
+                    // Ability mods
+                    new EffectField("abilityMods.str", "STR mod", EffectFieldType.NUMBER, null, true, null, null),
+                    new EffectField("abilityMods.dex", "DEX mod", EffectFieldType.NUMBER, null, true, null, null),
+                    new EffectField("abilityMods.con", "CON mod", EffectFieldType.NUMBER, null, true, null, null),
+                    new EffectField("abilityMods.int", "INT mod", EffectFieldType.NUMBER, null, true, null, null),
+                    new EffectField("abilityMods.wis", "WIS mod", EffectFieldType.NUMBER, null, true, null, null),
+                    new EffectField("abilityMods.cha", "CHA mod", EffectFieldType.NUMBER, null, true, null, null),
+                    // Save mods (final totals)
+                    new EffectField("saveMods.str", "STR save", EffectFieldType.NUMBER, null, true, null, null),
+                    new EffectField("saveMods.dex", "DEX save", EffectFieldType.NUMBER, null, true, null, null),
+                    new EffectField("saveMods.con", "CON save", EffectFieldType.NUMBER, null, true, null, null),
+                    new EffectField("saveMods.int", "INT save", EffectFieldType.NUMBER, null, true, null, null),
+                    new EffectField("saveMods.wis", "WIS save", EffectFieldType.NUMBER, null, true, null, null),
+                    new EffectField("saveMods.cha", "CHA save", EffectFieldType.NUMBER, null, true, null, null),
+                    // AC floor
+                    new EffectField("armorClass", "Armor Class", EffectFieldType.NUMBER, null, true, null, null),
+                    // Skills as JSON (UI has specialized editor in FE)
+                    new EffectField("skills", "Skills (JSON rows, optional)", EffectFieldType.TEXT, null, false, "[{\"key\":\"perception\",\"mod\":5}]", null)
+                ),
+                true
+            )
+        );
+
         // ATTACK_STAT
         definitionsByType.put(
             EffectType.ATTACK_STAT,

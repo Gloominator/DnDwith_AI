@@ -14,6 +14,7 @@ public enum EffectType {
     ARMOR_CLASS,
     ATTACK_STAT,
     MAGIC_BONUS,
+    SHAPESHIFT,
 
     // Tools ability selection (UI-oriented)
     TOOLS,

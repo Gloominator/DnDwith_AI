@@ -101,6 +101,77 @@ export class PlayerCardStateService {
     return result;
   });
 
+  // Aggregates active SHAPESHIFT effects from equipped items and eligible spells (passive or toggle-active)
+  // Produces max floors per category: abilityMods, saveMods, armorClass, and per-skill floors
+  public readonly shapeshiftFloors$ = computed(() => {
+    const card = this.playerCardState();
+    const out = {
+      abilityMods: { str: undefined as number | undefined, dex: undefined as number | undefined, con: undefined as number | undefined, int: undefined as number | undefined, wis: undefined as number | undefined, cha: undefined as number | undefined },
+      saveMods: { str: undefined as number | undefined, dex: undefined as number | undefined, con: undefined as number | undefined, int: undefined as number | undefined, wis: undefined as number | undefined, cha: undefined as number | undefined },
+      armorClass: undefined as number | undefined,
+      skills: {} as { [key: string]: number }
+    };
+    if (!card) return out;
+
+    const items: any[] = Array.isArray((card as any)?.loot) ? (card as any).loot : [];
+    const spells: any[] = Array.isArray((card as any)?.spells) ? (card as any).spells : [];
+
+    const considerShape = (eff: any) => {
+      if (!eff || String(eff?.type) !== 'SHAPESHIFT') return;
+      const p = eff?.properties || {};
+      const abs = (obj: any) => (obj && typeof obj === 'object') ? obj : {};
+      const abil = abs(p.abilityMods);
+      const save = abs(p.saveMods);
+      const ac = (typeof p.armorClass === 'number' && Number.isFinite(p.armorClass)) ? Number(p.armorClass) : undefined;
+      const skillsArr: Array<{ key: string; mod: number }> = Array.isArray(p.skills) ? p.skills : [];
+      // Merge by max per field; negatives allowed
+      const upd = (dst: any, k: string, v: any) => {
+        if (typeof v !== 'number' || !Number.isFinite(v)) return;
+        dst[k] = (typeof dst[k] === 'number') ? Math.max(dst[k] as number, v) : v;
+      };
+      upd(out.abilityMods, 'str', abil.str);
+      upd(out.abilityMods, 'dex', abil.dex);
+      upd(out.abilityMods, 'con', abil.con);
+      upd(out.abilityMods, 'int', abil.int);
+      upd(out.abilityMods, 'wis', abil.wis);
+      upd(out.abilityMods, 'cha', abil.cha);
+      upd(out.saveMods, 'str', save.str);
+      upd(out.saveMods, 'dex', save.dex);
+      upd(out.saveMods, 'con', save.con);
+      upd(out.saveMods, 'int', save.int);
+      upd(out.saveMods, 'wis', save.wis);
+      upd(out.saveMods, 'cha', save.cha);
+      if (typeof ac === 'number') out.armorClass = (typeof out.armorClass === 'number') ? Math.max(out.armorClass as number, ac) : ac;
+      for (const row of skillsArr) {
+        const key = String((row as any)?.key || '').toLowerCase();
+        const mod = Number((row as any)?.mod);
+        if (!key || !Number.isFinite(mod)) continue;
+        out.skills[key] = (typeof out.skills[key] === 'number') ? Math.max(out.skills[key], mod) : mod;
+      }
+    };
+
+    // Equipped items only
+    for (const it of (items || [])) {
+      const equipped = (it?.equipped !== false);
+      if (!equipped) continue;
+      const effs = Array.isArray((it as any)?.properties?.effects) ? (it as any).properties.effects : [];
+      for (const e of effs) considerShape(e);
+    }
+    // Spells: passive or toggleable-active (isActive !== false)
+    for (const sp of (spells || [])) {
+      const effsAll = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
+      let eligible = !!(sp as any)?.isPassive;
+      try {
+        const hasToggle = Array.isArray(effsAll) && effsAll.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+        if (hasToggle) eligible = (sp as any)?.isActive !== false;
+      } catch {}
+      if (!eligible) continue;
+      for (const e of effsAll) considerShape(e);
+    }
+
+    return out;
+  });
+
   private mechanics = inject(MechanicsService);
   private catalog = inject(CatalogService);
   private saves = inject(SavedGamesService);

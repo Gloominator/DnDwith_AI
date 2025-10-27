@@ -581,12 +581,17 @@ export class PlayerCardComponent implements OnInit {
     });
 
     const serverMods = this.playerCardStateService.serverMechanics$()?.abilityModifiers;
+    const shapeFloors = this.playerCardStateService.shapeshiftFloors$();
     Object.keys(baseAbilities).forEach(key => {
       const baseValue = baseAbilities[key] ?? 0;
       const itemBonus = itemBonuses[key] ?? 0;
       const totalValue = baseValue + itemBonus;
       const local = this.getAbilityModifier(totalValue);
-      finalModifiers[key] = typeof serverMods?.[key] === 'number' ? serverMods[key] : local;
+      const computed = typeof serverMods?.[key] === 'number' ? serverMods[key] : local;
+      const floorVal = (shapeFloors?.abilityMods && typeof (shapeFloors as any).abilityMods[key] === 'number')
+        ? Number((shapeFloors as any).abilityMods[key])
+        : undefined;
+      finalModifiers[key] = (typeof floorVal === 'number') ? Math.max(computed, floorVal) : computed;
     });
 
     return finalModifiers;
@@ -881,7 +886,16 @@ export class PlayerCardComponent implements OnInit {
     const proficient = !!(raw && raw.proficient);
     const doubleprof = !!(raw && raw.doubleprof);
     const profBonus = this.proficiencyBonus();
-    return baseMod + (proficient ? (doubleprof ? (profBonus * 2) : profBonus) : 0);
+    const normal = baseMod + (proficient ? (doubleprof ? (profBonus * 2) : profBonus) : 0);
+    // Apply SHAPESHIFT save floor (final total; if used, PB not added again)
+    try {
+      const floors = this.playerCardStateService.shapeshiftFloors$();
+      const floor = typeof (floors?.saveMods as any)?.[abilityKey] === 'number' ? Number((floors as any).saveMods[abilityKey]) : undefined;
+      if (typeof floor === 'number') {
+        return Math.max(normal, floor);
+      }
+    } catch {}
+    return normal;
   }
 
   private _savingThrowToggleState: Map<string, boolean> = new Map();
@@ -1404,6 +1418,16 @@ export class PlayerCardComponent implements OnInit {
       const effects = Array.isArray((spell as any)?.effects) ? (spell as any).effects : [];
       addBuffStatAndFlatFromContainer(effects, null, spell);
     });
+
+    // Apply SHAPESHIFT AC floor if present
+    try {
+      const floors = this.playerCardStateService.shapeshiftFloors$();
+      const floorAc = typeof floors?.armorClass === 'number' ? Number(floors.armorClass) : undefined;
+      if (typeof floorAc === 'number') {
+        totalAc = Math.max(totalAc, floorAc);
+        acLog('Apply SHAPESHIFT floor', { floorAc, totalAc });
+      }
+    } catch {}
 
     acLog('END calculateArmorClass', { totalAc });
     return totalAc;

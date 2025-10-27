@@ -54,6 +54,7 @@ export type EffectType =
   | 'ARMOR_CLASS'
   | 'ATTACK_STAT'
   | 'MAGIC_BONUS'
+  | 'SHAPESHIFT'
   // Toggle gate for passive spells/abilities
   | 'TOGGLEABLE'
   // Tools effect (ability selection via right-click; no auto output)

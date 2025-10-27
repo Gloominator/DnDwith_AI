@@ -22,6 +22,7 @@ import { ElementRef, HostListener, ViewChild } from '@angular/core';
 import { MultiSelectModule } from 'primeng/multiselect';
 
 import { Effect, EffectType, ItemWithEffects, SpellWithEffects } from '../../shared/interfaces/effects.interface';
+import { skillsDictionary } from '../../shared/const/skills';
 import { EffectDefinitionsService } from '../../services/effect-definitions.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { effectiveItemTags } from '../../shared/utils/tags.util';
@@ -61,6 +62,13 @@ export class EffectEditorComponent implements OnInit, OnChanges {
   selectedEffectType: EffectType | null = null;
   effectForm: FormGroup = this.fb.group({});
   highlightedCardId: string | null = null;
+
+  // SHAPESHIFT skills editor state
+  shapeshiftSkillsRows: Array<{ key: string; mod: number }> = [];
+  readonly shapeshiftSkillOptions: Array<{ label: string; value: string }> = Object
+    .entries(skillsDictionary)
+    .map(([label, value]) => ({ label, value }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
 
   // Picker (searchable list) state
   showEffectPicker = false;
@@ -400,6 +408,22 @@ export class EffectEditorComponent implements OnInit, OnChanges {
 
     this.effectForm = this.fb.group(formControls);
 
+    // Initialize SHAPESHIFT skills rows from effect when editing
+    if (effect.type === 'SHAPESHIFT') {
+      try {
+        const arr = Array.isArray((effect?.properties as any)?.skills) ? (effect.properties as any).skills : [];
+        this.shapeshiftSkillsRows = arr
+          .map((r: any) => ({ key: String(r?.key || '').toLowerCase(), mod: Number(r?.mod ?? 0) }))
+          .filter(r => !!r.key && Number.isFinite(r.mod));
+        // De-duplicate by key keeping highest mod
+        const byKey: { [k: string]: number } = {};
+        for (const r of this.shapeshiftSkillsRows) {
+          byKey[r.key] = (typeof byKey[r.key] === 'number') ? Math.max(byKey[r.key], r.mod) : r.mod;
+        }
+        this.shapeshiftSkillsRows = Object.keys(byKey).map(k => ({ key: k, mod: byKey[k] }));
+      } catch { this.shapeshiftSkillsRows = []; }
+    }
+
     // Additional validation: if DAMAGE has menuToggleEnabled true, require non-empty menuToggleLabel
     if (effect.type === 'DAMAGE') {
       this.effectForm.valueChanges.subscribe(val => {
@@ -534,6 +558,15 @@ export class EffectEditorComponent implements OnInit, OnChanges {
       }
     });
 
+    // Persist SHAPESHIFT skills rows from custom UI (override any text field value)
+    if (this.editingEffect.type === 'SHAPESHIFT') {
+      const rows = Array.isArray(this.shapeshiftSkillsRows) ? this.shapeshiftSkillsRows : [];
+      const cleaned = rows
+        .map(r => ({ key: String(r?.key || '').toLowerCase(), mod: Number(r?.mod ?? 0) }))
+        .filter(r => !!r.key && Number.isFinite(r.mod));
+      (this.editingEffect.properties as any).skills = cleaned;
+    }
+
     // Persist scaling for DAMAGE/HEALING
     if (this.editingEffect.type === 'DAMAGE' || this.editingEffect.type === 'HEALING') {
       const perSlotDice = formValue['perSlotDice'];
@@ -578,6 +611,18 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     this.closeEffectDialog();
     this.showEffectPicker = false;
     this.emitItemChanged();
+  }
+
+  // --- SHAPESHIFT skill rows UI actions ---
+  addShapeshiftSkillRow(): void {
+    this.shapeshiftSkillsRows = [...(this.shapeshiftSkillsRows || []), { key: 'acrobatics', mod: 0 }];
+  }
+
+  removeShapeshiftSkillRow(idx: number): void {
+    if (idx < 0 || idx >= (this.shapeshiftSkillsRows || []).length) return;
+    const next = [...this.shapeshiftSkillsRows];
+    next.splice(idx, 1);
+    this.shapeshiftSkillsRows = next;
   }
 
   addEditingEffectToChat(): void {

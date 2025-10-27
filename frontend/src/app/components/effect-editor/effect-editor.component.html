@@ -269,6 +269,32 @@
         <label>Effect Description</label>
         <div class="effect-description">{{ getEffectDefinition(selectedEffectType).description }}</div>
       </div>
+
+      <!-- SHAPESHIFT specialized skills editor -->
+      <div class="field" *ngIf="selectedEffectType === 'SHAPESHIFT'">
+        <label>Skills Overrides (optional)</label>
+        <div class="p-fluid p-formgrid p-grid">
+          <div class="p-field p-col-12" *ngIf="!(shapeshiftSkillsRows?.length)">
+            <small class="hint-text">Add one or more skills with target modifiers. Negative values allowed. Highest applies if duplicates.</small>
+          </div>
+          <div class="p-field p-col-12" *ngFor="let row of shapeshiftSkillsRows; let i = index">
+            <div class="p-grid p-ai-center">
+              <div class="p-col-7">
+                <p-dropdown [options]="shapeshiftSkillOptions" [(ngModel)]="row.key" [ngModelOptions]="{standalone: true}" optionLabel="label" optionValue="value" placeholder="Select skill"></p-dropdown>
+              </div>
+              <div class="p-col-3">
+                <p-inputNumber [(ngModel)]="row.mod" [ngModelOptions]="{standalone: true}" [showButtons]="true"></p-inputNumber>
+              </div>
+              <div class="p-col-2">
+                <button pButton type="button" class="p-button-text p-button-danger" icon="pi pi-trash" (click)="removeShapeshiftSkillRow(i)"></button>
+              </div>
+            </div>
+          </div>
+          <div class="p-field p-col-12">
+            <button pButton type="button" class="p-button-sm" label="Add Skill" icon="pi pi-plus" (click)="addShapeshiftSkillRow()"></button>
+          </div>
+        </div>
+      </div>
     </form>
   </div>
 
