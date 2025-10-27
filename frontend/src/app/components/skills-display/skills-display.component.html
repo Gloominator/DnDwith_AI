@@ -30,6 +30,7 @@
             (contextmenu)="callModeDialog(skill, $event)">
             {{ skill.modifier >= 0 ? '+' : '' }}{{ skill.modifier }}
           </button>
+          <span *ngIf="isSkillShapeshifted(skill.key)" class="paw-badge--skill" pTooltip="From Shapeshift">🐾</span>
         </div>
       </li>
     }

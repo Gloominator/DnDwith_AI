@@ -185,6 +185,11 @@
             </button>
 
             <span
+              *ngIf="isAbilityShapeshifted(ab)"
+              class="paw-badge"
+              pTooltip="From Shapeshift">🐾</span>
+
+            <span
               class="bonus-oval"
               [ngClass]="{'bonus-oval-disabled': !abilities()?.[ab]}"
             >{{ (equipmentBonuses()?.statsBonuses?.[ab] | statBonus)}}</span>
@@ -248,6 +253,10 @@
                       [appValueChangeRipple]="abilities()?.[ab]">
                       {{ savingThrowModifier(ab) >= 0 ? '+' : '' }}{{ savingThrowModifier(ab) }}
                     </button>
+                  <span
+                    *ngIf="isSaveShapeshifted(ab)"
+                    class="paw-badge"
+                    pTooltip="From Shapeshift">🐾</span>
                   </div>
                 </ng-container>
               </div>

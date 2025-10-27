@@ -100,6 +100,26 @@
     box-shadow: 0 0 5px rgba(0, 123, 255, 0.2);
   }
 }
+
+// Make actions column a positioning context for the paw
+.skill-entry .actions-col {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// Large paw badge positioned absolutely relative to actions-col (skills only)
+.paw-badge--skill {
+  position: absolute;
+  top: -3px;     // tweak vertical position here
+  right: -8px;  // tweak horizontal position here
+  font-size: 22px; // size of the paw for skills
+  z-index: 10;
+  line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25));
+  pointer-events: auto;
+}
 .dot {
   display: block;
   width: 12px;

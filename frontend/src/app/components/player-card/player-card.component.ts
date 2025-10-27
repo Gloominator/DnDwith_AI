@@ -597,6 +597,86 @@ export class PlayerCardComponent implements OnInit {
     return finalModifiers;
   }
 
+  // Compute ability modifiers ignoring SHAPESHIFT floors, used to detect if a floor overrides
+  private calculateNormalAbilityMods(
+    allItems: InventoryItem[],
+    baseAbilities: { [key: string]: number | null }
+  ): { [key: string]: number } {
+    if (!baseAbilities) return {};
+    const itemBonuses: { [key: string]: number } = {};
+    const equippedItems = (allItems || []).filter(i => this.isItemEquipped(i));
+
+    equippedItems.forEach(item => {
+      const props = item?.properties;
+      // Legacy: effect_details
+      if (props?.effect_details && Array.isArray(props.effect_details)) {
+        props.effect_details.forEach(effect => {
+          if (effect.type === 'BUFF_STAT' && effect.stat_buffed && typeof effect.buff_value === 'number') {
+            const statKey = String(effect.stat_buffed).toLowerCase();
+            const bonusValue = effect.buff_value;
+            itemBonuses[statKey] = (itemBonuses[statKey] || 0) + bonusValue;
+          }
+        });
+      }
+      // New model: properties.effects with BUFF_STAT
+      const newEffects = (props as any)?.effects;
+      if (Array.isArray(newEffects)) {
+        newEffects.forEach((eff: any) => {
+          if (eff?.type === 'BUFF_STAT') {
+            const statKey = String(eff?.properties?.stat || '').toLowerCase();
+            const bonusValue = Number(eff?.properties?.buffValue ?? 0);
+            if (statKey && !Number.isNaN(bonusValue)) {
+              itemBonuses[statKey] = (itemBonuses[statKey] || 0) + bonusValue;
+            }
+          }
+        });
+      }
+    });
+
+    const normal: { [key: string]: number } = {};
+    Object.keys(baseAbilities).forEach(key => {
+      const baseValue = baseAbilities[key] ?? 0;
+      const itemBonus = itemBonuses[key] ?? 0;
+      const totalValue = baseValue + itemBonus;
+      normal[key] = this.getAbilityModifier(totalValue);
+    });
+    return normal;
+  }
+
+  // Determine if a SHAPESHIFT floor overrides the normal ability modifier for the given key
+  isAbilityShapeshifted(abilityKey: 'str'|'dex'|'con'|'int'|'wis'|'cha'): boolean {
+    try {
+      const allItems = this.playerCard()?.loot ?? [];
+      const baseAbilities = this.playerCard()?.abilities || {} as any;
+      const normalMods = this.calculateNormalAbilityMods(allItems as any, baseAbilities);
+      const floors = this.playerCardStateService.shapeshiftFloors$();
+      const floorVal = (floors?.abilityMods as any)?.[abilityKey];
+      if (typeof floorVal !== 'number') return false;
+      const normal = Number(normalMods?.[abilityKey] ?? 0);
+      return floorVal > normal;
+    } catch { return false; }
+  }
+
+  // Determine if a SHAPESHIFT save floor overrides the normal save for the given key
+  isSaveShapeshifted(abilityKey: 'str'|'dex'|'con'|'int'|'wis'|'cha'): boolean {
+    try {
+      const floors = this.playerCardStateService.shapeshiftFloors$();
+      const floor = typeof (floors?.saveMods as any)?.[abilityKey] === 'number' ? Number((floors as any).saveMods[abilityKey]) : undefined;
+      if (typeof floor !== 'number') return false;
+      // Compute normal save using normal ability mods (no floors)
+      const allItems = this.playerCard()?.loot ?? [];
+      const baseAbilities = this.playerCard()?.abilities || {} as any;
+      const normalMods = this.calculateNormalAbilityMods(allItems as any, baseAbilities);
+      const card = this.playerCardStateService.playerCard$();
+      const raw = (card?.savingThrows as any)?.[abilityKey];
+      const proficient = !!(raw && raw.proficient);
+      const doubleprof = !!(raw && raw.doubleprof);
+      const profBonus = this.proficiencyBonus();
+      const normalSave = Number(normalMods?.[abilityKey] ?? 0) + (proficient ? (doubleprof ? (profBonus * 2) : profBonus) : 0);
+      return floor > normalSave;
+    } catch { return false; }
+  }
+
   trackByAbilityKey(index: number, item: any): string { return (item?.key ?? item ?? index) as string; }
 
   getAbilityModifier(value: number): number {

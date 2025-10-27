@@ -1,5 +1,5 @@
 import { Component, computed, EventEmitter, Output, input, WritableSignal, signal, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, NgIf } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
 import { RollEvent } from '../../shared/interfaces/dice-roll';
@@ -29,7 +29,7 @@ interface Skill {
 @Component({
   selector: 'app-skills-display',
   standalone: true,
-  imports: [CommonModule, ButtonModule, TooltipModule, ConfirmPopup, ConfirmPopupModule, RollOptionsPanelComponent],
+  imports: [CommonModule, NgIf, ButtonModule, TooltipModule, ConfirmPopup, ConfirmPopupModule, RollOptionsPanelComponent],
   templateUrl: './skills-display.component.html',
   styleUrls: ['./skills-display.component.scss'],
   providers: [
@@ -94,6 +94,23 @@ export class SkillsDisplayComponent {
       };
     });
   });
+
+  // Whether a skill display is being overridden by shapeshift
+  isSkillShapeshifted(skillKey: string): boolean {
+    try {
+      const modifiers = this.abilityModifiers();
+      const profBonus = this.proficiencyBonus();
+      const abilityKey = this.skillAbilityMap[skillKey];
+      const abilityMod = modifiers[abilityKey] ?? 0;
+      const raw = (this.skillsData() as any)?.[skillKey];
+      const isProficient = typeof raw === 'boolean' ? raw : (raw?.proficient ?? false);
+      const isDouble = typeof raw === 'boolean' ? false : (raw?.doubleprof ?? false);
+      const normal = abilityMod + (isProficient ? (isDouble ? (profBonus * 2) : profBonus) : 0);
+      const floors: any = (this as any).playerCardStateService?.shapeshiftFloors$?.();
+      const floor = typeof floors?.skills?.[skillKey] === 'number' ? Number(floors.skills[skillKey]) : undefined;
+      return (typeof floor === 'number') && floor > normal;
+    } catch { return false; }
+  }
 
   private _skillToggleState: Map<string, boolean> = new Map();
   readonly skillExtraToggles = computed(() => {
