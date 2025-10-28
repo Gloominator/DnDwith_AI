@@ -28,7 +28,12 @@ export function normalizeSpellForRuntime(raw: any): Spell {
     n.level = n.properties.level;
     if (n.properties && typeof n.properties === 'object') delete n.properties.level;
   }
-  if (typeof n.level !== 'number') n.level = 0;
+  if (typeof n.level !== 'number') {
+    try { console.log('[Normalize][Spell] level non-number -> default 0', { incomingType: typeof (raw?.level), propsType: typeof (raw?.properties?.level) }); } catch {}
+    n.level = 0;
+  } else {
+    try { console.log('[Normalize][Spell] level retained', { level: n.level }); } catch {}
+  }
 
   // isPassive: prefer top-level, fallback to properties.isPassive, then remove
   if (typeof n.isPassive !== 'boolean' && typeof n?.properties?.isPassive === 'boolean') {

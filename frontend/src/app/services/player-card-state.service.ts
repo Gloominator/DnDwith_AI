@@ -725,7 +725,21 @@ export class PlayerCardStateService {
         // Prefer DB key if available to dedupe precisely
         const key = typeof p?.uniqueKey === 'string' && p.uniqueKey.trim() ? p.uniqueKey.trim() : (dbId != null ? `${target}:db:${dbId}` : toKey(target, childId, inline));
         const quantity = Number(p?.quantity ?? 1) || 1;
-        console.log('[Derived][INTENT] collected', { parent, target, childId, dbId, hasInline: !!inline, minLevel, whileEquipped: p?.whileEquipped, key, quantity });
+        try {
+          console.log('[Derived][INTENT] collected', {
+            parent,
+            target,
+            childId,
+            dbId,
+            hasInline: !!inline,
+            inlineType: typeof inline,
+            inlineLevel: (inline && typeof inline === 'object') ? inline.level : undefined,
+            minLevel,
+            whileEquipped: p?.whileEquipped,
+            key,
+            quantity
+          });
+        } catch {}
         const prior = intents.get(key);
         if (prior) {
           // accumulate parents
@@ -797,13 +811,24 @@ export class PlayerCardStateService {
 
       // DB lookup placeholder: leverage inline when present; otherwise keep minimal shell
       const resolveSpell = (id?: string, inline?: any) => {
-        try { console.log('[Derived][RESOLVE_SPELL] choose source', { hasInline: !!inline, id }); } catch {}
-        if (inline && typeof inline === 'object') return { ...inline };
+        try {
+          console.log('[Derived][RESOLVE_SPELL] choose source', {
+            hasInline: !!inline,
+            inlineType: typeof inline,
+            id
+          });
+        } catch {}
+        if (inline && typeof inline === 'object') {
+          try { console.log('[Derived][RESOLVE_SPELL] using inline object', { level: inline.level, isPassive: inline?.isPassive }); } catch {}
+          return { ...inline };
+        }
         if (id) {
           // Minimal placeholder; DB upgrade handled elsewhere
           try { console.warn('[Derived][PLACEHOLDER] creating derived spell shell (no effects/template yet)', { id, parentCount: intents.size }); } catch {}
+          try { console.log('[Derived][RESOLVE_SPELL] using placeholder from id', { id, level: 0 }); } catch {}
           return { id_suggestion: id, name: inline?.name || id, type: 'SPELL', level: 0, isPassive: true, template: '{{name}}', effects: [] };
         }
+        try { console.warn('[Derived][RESOLVE_SPELL] no inline/id source -> null'); } catch {}
         return null;
       };
       const resolveItem = (id?: string, inline?: any, quantity?: number) => {
@@ -849,7 +874,10 @@ export class PlayerCardStateService {
             const base = resolveSpell(intent.id, intent.inline)
               || (intent.dbId != null ? { id_suggestion: `db:${intent.dbId}`, name: intent.id || 'Derived Spell', type: 'SPELL', level: 0, isPassive: true, template: '{{name}}', effects: [] } : null);
             console.log('[Derived] create derived spell placeholder for key', intent.key, '->', !!base);
-            if (base) nextSpells.push({ ...base, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
+            if (base) {
+              try { console.log('[Derived] derived SPELL base summary', { key: intent.key, level: (base as any)?.level, levelType: typeof (base as any)?.level, isPassive: (base as any)?.isPassive }); } catch {}
+              nextSpells.push({ ...base, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
+            }
           }
         } else {
           const existing = byKeyItems.get(intent.key);
@@ -1330,8 +1358,21 @@ export class PlayerCardStateService {
               : (typeof (res.db as any)?.properties?.castType === 'string' ? (res.db as any).properties.castType : undefined);
             const normCastType = normIsPassive ? undefined : (normCastTypeRaw || 'utility');
 
-            const merged = { ...res.db, id_suggestion: resolvedId, template: safeTemplate, effects: resolvedEffects, grantedBy: preservedMeta, isPassive: normIsPassive, ...(normCastType ? { castType: normCastType } : {}) } as any;
-            try { console.log('[Derived/DB] normalized flags for spell', { idx: res.idx, id: resolvedId, isPassive: merged.isPassive, castType: merged.castType }); } catch {}
+            // Resolve level from DB (prefer top-level, then properties), fallback to old
+            const dbLevelTop = typeof (res.db as any)?.level === 'number' ? (res.db as any).level : undefined;
+            const dbLevelProps = typeof (res.db as any)?.properties?.level === 'number' ? (res.db as any).properties.level : undefined;
+            const oldLevel = typeof (old as any)?.level === 'number' ? (old as any).level : undefined;
+            const levelSource = (dbLevelTop != null) ? 'db.top' : ((dbLevelProps != null) ? 'db.props' : ((oldLevel != null) ? 'old' : 'default'));
+            const mergedLevel = (dbLevelTop != null) ? dbLevelTop : ((dbLevelProps != null) ? dbLevelProps : ((oldLevel != null) ? oldLevel : 0));
+
+            // Avoid duplicating level/isPassive/castType inside properties
+            const mergedPropsRaw = ((res.db as any)?.properties && typeof (res.db as any).properties === 'object') ? { ...(res.db as any).properties } : {};
+            if (typeof (mergedPropsRaw as any).level === 'number') delete (mergedPropsRaw as any).level;
+            if (typeof (mergedPropsRaw as any).isPassive === 'boolean') delete (mergedPropsRaw as any).isPassive;
+            if (typeof (mergedPropsRaw as any).castType === 'string') delete (mergedPropsRaw as any).castType;
+
+            const merged = { ...res.db, id_suggestion: resolvedId, level: mergedLevel, template: safeTemplate, effects: resolvedEffects, properties: mergedPropsRaw, grantedBy: preservedMeta, isPassive: normIsPassive, ...(normCastType ? { castType: normCastType } : {}) } as any;
+            try { console.log('[Derived/DB] normalized flags for spell', { idx: res.idx, id: resolvedId, isPassive: merged.isPassive, castType: merged.castType, level: mergedLevel, levelSource }); } catch {}
             // Preserve armor pills toggles
             if (typeof (old as any)?.armorAsMainEquipped !== 'undefined') merged.armorAsMainEquipped = (old as any).armorAsMainEquipped;
             if (typeof (old as any)?.armorAsMainEquippedAt !== 'undefined') merged.armorAsMainEquippedAt = (old as any).armorAsMainEquippedAt;
