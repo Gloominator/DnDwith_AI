@@ -3,7 +3,7 @@
     {
       "id": "cowardly-lion",
       "name": "Cowardly Lion",
-      "class": "Barbarian",
+      "class": "Druid",
       "level": 1,
       "file": "cowardly-lion.json"
     },

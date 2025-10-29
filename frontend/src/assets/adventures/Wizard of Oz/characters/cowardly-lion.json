@@ -1,1 +1,721 @@
-{"name":"Cowardly Lion","race":"Leonin","class":"Barbarian","background":"","level":1,"exp":0,"hp":{"current":15,"maximum":15},"hpLog":"8->15; initial HP; January 1 10:20; Character Creation","currency":10,"currencyLog":"0g->10g; starting gold from Folk Hero background; January 1 10:25; Character Creation","chargesLog":"","abilities":{"str":16,"dex":13,"con":16,"int":8,"wis":12,"cha":10},"skills":{"acrobatics":{"proficient":false,"doubleprof":false},"animal_handling":{"proficient":true,"doubleprof":false},"arcana":{"proficient":false,"doubleprof":false},"athletics":{"proficient":true,"doubleprof":false},"deception":{"proficient":false,"doubleprof":false},"history":{"proficient":false,"doubleprof":false},"insight":{"proficient":false,"doubleprof":false},"intimidation":{"proficient":true,"doubleprof":false},"investigation":{"proficient":false,"doubleprof":false},"medicine":{"proficient":false,"doubleprof":false},"nature":{"proficient":false,"doubleprof":false},"perception":{"proficient":false,"doubleprof":false},"performance":{"proficient":false,"doubleprof":false},"persuasion":{"proficient":false,"doubleprof":false},"religion":{"proficient":false,"doubleprof":false},"sleight_of_hand":{"proficient":false,"doubleprof":false},"stealth":{"proficient":false,"doubleprof":false},"survival":{"proficient":true,"doubleprof":false}},"loot":[{"item_id_suggestion":"greataxe_001","name":"Greataxe","type":"WEAPON","description":"A heavy, two-handed axe.","quantity":1,"template":"{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg","properties":{"effects":[{"id":"d20_roll","name":"D20 Roll","type":"D20_ROLL","properties":{"dice":"1d20"},"isSystemEffect":false,"order":1},{"id":"proficiency","name":"Proficiency","type":"PROFICIENCY","properties":{},"isSystemEffect":false,"order":2},{"id":"attack_stat","name":"Attack Stat","type":"ATTACK_STAT","properties":{"attackStat":"str"},"isSystemEffect":false,"order":3},{"id":"weapon_damage","name":"Weapon Damage","type":"DAMAGE","properties":{"dice":"1d12","damageType":"slashing"},"isSystemEffect":false,"order":4}]}},{"item_id_suggestion":"handaxe_001","name":"Handaxe","type":"WEAPON","description":"A light, versatile axe.","quantity":2,"template":"{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg","properties":{"effects":[{"id":"d20_roll","name":"D20 Roll","type":"D20_ROLL","properties":{"dice":"1d20"},"isSystemEffect":false,"order":1},{"id":"proficiency","name":"Proficiency","type":"PROFICIENCY","properties":{},"isSystemEffect":false,"order":2},{"id":"attack_stat","name":"Attack Stat","type":"ATTACK_STAT","properties":{"attackStat":"str"},"isSystemEffect":false,"order":3},{"id":"weapon_damage","name":"Weapon Damage","type":"DAMAGE","properties":{"dice":"1d6","damageType":"slashing"},"isSystemEffect":false,"order":4}]}},{"item_id_suggestion":"shovel_001","name":"Shovel","type":"MISC_ITEM","description":"A sturdy tool for digging.","quantity":1,"template":"{{name}}","properties":{"effects":[]}},{"item_id_suggestion":"explorers_pack_001","name":"Explorer's Pack","type":"OTHER","description":"Contains a backpack, a bedroll, a mess kit, a tinderbox, 10 torches, 10 days of rations, and a waterskin.","quantity":1,"template":"{{name}}: {{description}}","properties":{"effects":[]}},{"item_id_suggestion":"javelin_001","name":"Javelin","type":"WEAPON","description":"A simple thrown weapon.","quantity":4,"template":"{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg","properties":{"effects":[{"id":"d20_roll","name":"D20 Roll","type":"D20_ROLL","properties":{"dice":"1d20"},"isSystemEffect":false,"order":1},{"id":"proficiency","name":"Proficiency","type":"PROFICIENCY","properties":{},"isSystemEffect":false,"order":2},{"id":"attack_stat","name":"Attack Stat","type":"ATTACK_STAT","properties":{"attackStat":"str"},"isSystemEffect":false,"order":3},{"id":"weapon_damage","name":"Weapon Damage","type":"DAMAGE","properties":{"dice":"1d6","damageType":"piercing"},"isSystemEffect":false,"order":4}]}},{"item_id_suggestion":"claws_leonin","name":"Claws","description":"Your natural weapons, sharp and deadly.","type":"WEAPON","quantity":1,"properties":{"attack_stat":"str","damage_dice":"1d4","damage_type":"slashing","effects":[{"id":"d20_roll","name":"D20 Roll","type":"D20_ROLL","properties":{"dice":"1d20"},"isSystemEffect":false,"order":1},{"id":"proficiency","name":"Proficiency","type":"PROFICIENCY","properties":{},"isSystemEffect":false,"order":2},{"id":"attack_stat","name":"Attack Stat","type":"ATTACK_STAT","properties":{"attackStat":"str"},"isSystemEffect":false,"order":3},{"id":"weapon_damage","name":"Weapon Damage","type":"DAMAGE","properties":{"dice":"1d4","damageType":"slashing"},"isSystemEffect":false,"order":4}]},"template":"{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg"},{"item_id_suggestion":"common_clothes_001","name":"Common Clothes","type":"OTHER","description":"Simple, everyday attire.","quantity":1,"template":"{{name}}","properties":{"effects":[]}},{"item_id_suggestion":"belt_pouch_001","name":"Belt Pouch","type":"OTHER","description":"A small pouch for carrying coins or small items.","quantity":1,"template":"{{name}}","properties":{"effects":[]}}],"spells":[{"id_suggestion":"strength_save_proficiency","name":"Strength Save Proficiency","type":"ABILITY","description":"Proficient in Strength saving throws.","level":-1,"isPassive":true,"template":"{{name}}","effects":[]},{"id_suggestion":"constitution_save_proficiency","name":"Constitution Save Proficiency","type":"ABILITY","description":"Proficient in Constitution saving throws.","level":-1,"isPassive":true,"template":"{{name}}","effects":[]},{"id_suggestion":"light_armor_proficiency","name":"Light Armor Proficiency","type":"ABILITY","description":"Proficient with light armor.","level":-1,"isPassive":true,"template":"{{name}}","effects":[]},{"id_suggestion":"medium_armor_proficiency","name":"Medium Armor Proficiency","type":"ABILITY","description":"Proficient with medium armor.","level":-1,"isPassive":true,"template":"{{name}}","effects":[]},{"id_suggestion":"shield_proficiency","name":"Shield Proficiency","type":"ABILITY","description":"Proficient with shields.","level":-1,"isPassive":true,"template":"{{name}}","effects":[]},{"id_suggestion":"simple_weapons_proficiency","name":"Simple Weapons Proficiency","type":"ABILITY","description":"Proficient with simple weapons.","level":-1,"isPassive":true,"template":"{{name}}","effects":[]},{"id_suggestion":"martial_weapons_proficiency","name":"Martial Weapons Proficiency","type":"ABILITY","description":"Proficient with martial weapons.","level":-1,"isPassive":true,"template":"{{name}}","effects":[]},{"id_suggestion":"daunting_roar","name":"Daunting Roar","type":"ABILITY","description":"As a bonus action, you can let out an intimidating roar.","level":-1,"isPassive":false,"castType":"utility","template":"{{name}}: You let out a terrifying roar.","effects":[]},{"id_suggestion":"darkvision_leonin","name":"Darkvision","type":"ABILITY","description":"You can see in dim light within 60 feet as if it were bright light, and in darkness as if it were dim light.","level":-1,"isPassive":true,"template":"{{name}}","effects":[]},{"id_suggestion":"rage_barbarian","name":"Rage","type":"ABILITY","description":"You can enter a rage as a bonus action. While raging, you gain benefits.","level":-1,"isPassive":false,"castType":"utility","template":"{{name}}: You enter a primal rage. {{rage_charges}}.","effects":[{"id":"rage_charges","name":"Rage Charges","type":"CHARGES","properties":{"label":"Rage Uses","resetCondition":"long_rest","mode":"fixed","max":2},"order":1}]},{"id_suggestion":"unarmored_defense_barbarian","name":"Unarmored Defense","type":"ABILITY","description":"While you are not wearing any armor, your AC equals 10 + your Dexterity modifier + your Constitution modifier.","level":-1,"isPassive":true,"template":"{{name}}","effects":[{"id":"ac_unarmored","name":"Unarmored AC","type":"ARMOR_CLASS","properties":{"acValue":10,"maxDexBonus":99,"maxConBonus":99,"isMainArmor":true,"noArmorOnly":true,"shieldAllowed":true,"dexBonusCap":99,"conBonusCap":99,"wisBonusCap":""},"isSystemEffect":true,"order":1}]},{"id_suggestion":"carpenters_tools_proficiency","name":"Carpenter's Tools Proficiency","type":"ABILITY","description":"Proficient with carpenter's tools.","level":-1,"isPassive":true,"template":"{{name}}","effects":[]},{"id_suggestion":"languages_common_leonin","name":"Languages: Common, Leonin","type":"ABILITY","description":"You can speak, read, and write Common and Leonin.","level":-1,"isPassive":true,"template":"{{name}}","effects":[]}],"expLog":"","isUpdated":true}
+{
+    "hp": {
+      "current": 11,
+      "maximum": 11
+    },
+    "currency": 10,
+    "name": "Cowardly Lion",
+    "race": "Human",
+    "background": "",
+    "level": 1,
+    "exp": 0,
+    "loot": [
+      {
+        "item_id_suggestion": "scimitar_001",
+        "name": "Scimitar",
+        "type": "WEAPON",
+        "description": "A curved, single-edged sword.",
+        "quantity": 1,
+        "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg",
+        "properties": {
+          "effects": [
+            {
+              "id": "d20_roll",
+              "name": "D20 Roll",
+              "type": "D20_ROLL",
+              "properties": {
+                "dice": "1d20"
+              },
+              "isSystemEffect": false,
+              "order": 1
+            },
+            {
+              "id": "proficiency",
+              "name": "Proficiency",
+              "type": "PROFICIENCY",
+              "properties": {},
+              "isSystemEffect": false,
+              "order": 2
+            },
+            {
+              "id": "attack_stat",
+              "name": "Attack Stat",
+              "type": "ATTACK_STAT",
+              "properties": {
+                "attackStat": "dex"
+              },
+              "isSystemEffect": false,
+              "order": 3
+            },
+            {
+              "id": "weapon_damage",
+              "name": "Weapon Damage",
+              "type": "DAMAGE",
+              "properties": {
+                "dice": "1d6",
+                "damageType": "slashing"
+              },
+              "isSystemEffect": false,
+              "order": 4
+            }
+          ]
+        }
+      },
+      {
+        "item_id_suggestion": "explorers_pack_001",
+        "name": "Explorer's Pack",
+        "type": "OTHER",
+        "description": "Contains a backpack, a bedroll, a mess kit, a tinderbox, 10 torches, 10 days of rations, and a waterskin.",
+        "quantity": 1,
+        "template": "",
+        "properties": {
+          "effects": []
+        }
+      },
+      {
+        "item_id_suggestion": "druidic_focus_001",
+        "name": "Druidic Focus",
+        "type": "OTHER",
+        "description": "A sprig of mistletoe or other natural item used to cast druid spells.",
+        "quantity": 1,
+        "template": "{{name}}",
+        "properties": {
+          "effects": []
+        }
+      }
+    ],
+    "spells": [
+      {
+        "name": "Druid spell slots",
+        "itemIdSuggestion": "druid_spell_slots",
+        "type": "SPELL",
+        "properties": {
+          "tags": [
+            "spell"
+          ]
+        },
+        "id_suggestion": "druid_spell_slots",
+        "level": -1,
+        "isPassive": true,
+        "effects": [
+          {
+            "id": "effect_druid_slots_lvl1",
+            "name": "LVL1",
+            "type": "CHARGES",
+            "order": 1,
+            "properties": {
+              "mode": "table",
+              "label": "LVL 1 spell slots",
+              "steps": [
+                {
+                  "max": 2,
+                  "level": 1
+                },
+                {
+                  "max": 3,
+                  "level": 2
+                },
+                {
+                  "max": 4,
+                  "level": 3
+                }
+              ],
+              "uiMode": "auto",
+              "resetCondition": "long_rest",
+              "sharedAcrossStack": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "effect_druid_slots_lvl2",
+            "name": "LVL2",
+            "type": "CHARGES",
+            "order": 2,
+            "properties": {
+              "mode": "table",
+              "label": "LVL 2 spell slots",
+              "steps": [
+                {
+                  "max": 2,
+                  "level": 3
+                },
+                {
+                  "max": 3,
+                  "level": 4
+                }
+              ],
+              "uiMode": "auto",
+              "resetCondition": "long_rest",
+              "sharedAcrossStack": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "effect_druid_slots_lvl3",
+            "name": "LVL3",
+            "type": "CHARGES",
+            "order": 3,
+            "properties": {
+              "mode": "table",
+              "label": "LVL 3 spell slots",
+              "steps": [
+                {
+                  "max": 2,
+                  "level": 5
+                },
+                {
+                  "max": 3,
+                  "level": 6
+                }
+              ],
+              "uiMode": "auto",
+              "resetCondition": "long_rest",
+              "sharedAcrossStack": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "effect_druid_slots_lvl4",
+            "name": "LVL4",
+            "type": "CHARGES",
+            "order": 4,
+            "properties": {
+              "mode": "table",
+              "label": "LVL 4 spell slots",
+              "steps": [
+                {
+                  "max": 1,
+                  "level": 7
+                },
+                {
+                  "max": 2,
+                  "level": 8
+                },
+                {
+                  "max": 3,
+                  "level": 9
+                }
+              ],
+              "uiMode": "auto",
+              "resetCondition": "long_rest",
+              "sharedAcrossStack": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "effect_druid_slots_lvl5",
+            "name": "LVL5",
+            "type": "CHARGES",
+            "order": 5,
+            "properties": {
+              "mode": "table",
+              "label": "LVL 5 spell slots",
+              "steps": [
+                {
+                  "max": 1,
+                  "level": 9
+                },
+                {
+                  "max": 2,
+                  "level": 10
+                },
+                {
+                  "max": 3,
+                  "level": 18
+                }
+              ],
+              "uiMode": "auto",
+              "resetCondition": "long_rest",
+              "sharedAcrossStack": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "effect_druid_slots_lvl6",
+            "name": "LVL6",
+            "type": "CHARGES",
+            "order": 6,
+            "properties": {
+              "mode": "table",
+              "label": "LVL 6 spell slots",
+              "steps": [
+                {
+                  "max": 1,
+                  "level": 11
+                },
+                {
+                  "max": 2,
+                  "level": 19
+                }
+              ],
+              "uiMode": "auto",
+              "resetCondition": "long_rest",
+              "sharedAcrossStack": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "effect_druid_slots_lvl7",
+            "name": "LVL7",
+            "type": "CHARGES",
+            "order": 7,
+            "properties": {
+              "mode": "table",
+              "label": "LVL 7 spell slots",
+              "steps": [
+                {
+                  "max": 1,
+                  "level": 13
+                },
+                {
+                  "max": 2,
+                  "level": 20
+                }
+              ],
+              "uiMode": "auto",
+              "resetCondition": "long_rest",
+              "sharedAcrossStack": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "effect_druid_slots_lvl8",
+            "name": "LVL8",
+            "type": "CHARGES",
+            "order": 8,
+            "properties": {
+              "mode": "table",
+              "label": "LVL 8 spell slots",
+              "steps": [
+                {
+                  "max": 1,
+                  "level": 15
+                }
+              ],
+              "uiMode": "auto",
+              "resetCondition": "long_rest",
+              "sharedAcrossStack": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "effect_druid_slots_lvl9",
+            "name": "LVL9",
+            "type": "CHARGES",
+            "order": 9,
+            "properties": {
+              "mode": "table",
+              "label": "LVL 9 spell slots",
+              "steps": [
+                {
+                  "max": 1,
+                  "level": 17
+                }
+              ],
+              "uiMode": "auto",
+              "resetCondition": "long_rest",
+              "sharedAcrossStack": true
+            },
+            "isSystemEffect": true
+          }
+        ],
+        "tags": [
+          "spell"
+        ],
+        "template": ""
+      },
+      {
+        "name": "Wild Shape",
+        "description": "As a Bonus Action, you can transform into a known Beast form for a duration of hours equal to half your Druid level. This effect ends early if you use the ability again, die, become incapacitated, or revert as a Bonus Action. You regain one use on a Short Rest and all uses on a Long Rest.\nThe power and number of your beast forms increase as you level up. At 2nd level, you know four forms of up to CR 1/4. This improves to six forms of CR 1/2 at 4th level, and eight forms of CR 1 at 8th level, at which point you can also choose beasts with a flying speed.\nWhile transformed, you gain Temporary Hit Points equal to your Druid level. Your game statistics are replaced by the beast's, but you retain your own hit points, mental ability scores (Intelligence, Wisdom, Charisma), and proficiencies. If the beast's modifier for a skill or saving throw is higher, you use its modifier. No spell cast while in beast form. You decide if your equipment drops, is worn, or merges into your new form.",
+        "itemIdSuggestion": "druid_wild_shape",
+        "type": "ABILITY",
+        "properties": {
+          "tags": [
+            "class_feature",
+            "druid"
+          ]
+        },
+        "id_suggestion": "druid_wild_shape",
+        "level": 2,
+        "isPassive": false,
+        "castType": "action",
+        "effects": [
+          {
+            "id": "effect_druid_wild_shape_charges",
+            "name": "Uses",
+            "type": "CHARGES",
+            "order": 1,
+            "properties": {
+              "mode": "table",
+              "label": "Wild Shape Uses",
+              "steps": [
+                {
+                  "max": 2,
+                  "level": 2
+                },
+                {
+                  "max": 3,
+                  "level": 6
+                },
+                {
+                  "max": 4,
+                  "level": 17
+                }
+              ],
+              "uiMode": "auto",
+              "resetCondition": "short_rest",
+              "sharedAcrossStack": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "shapes_known",
+            "name": "Shapes Known",
+            "type": "CHARGES",
+            "order": 2,
+            "properties": {
+              "max": 1,
+              "mode": "table",
+              "label": "Shapes Known",
+              "steps": "[   { \"level\": 2, \"max\": 4 },   { \"level\": 4, \"max\": 6 }, { \"level\": 4, \"max\": 8 } ]",
+              "uiMode": "counter",
+              "infoText": "How many beast shapes you know, grows with level",
+              "resetCondition": "custom",
+              "sharedAcrossStack": true
+            },
+            "isSystemEffect": true
+          }
+        ],
+        "tags": [
+          "class_feature",
+          "druid"
+        ],
+        "template": ""
+      },
+      {
+        "template": "I use my Wild Shape to turn into a Lion. I gain (my druid level) temp hp",
+        "name": "Wild Shape (Lion)",
+        "description": "Shapeshift into a Lion. AC 12. Str+3, Dex+2. Perception +3, Stealth +4. Speed 50ft. Darkvision 60ft, Pack Tactics, Running Leap, Rend, Roar.\n",
+        "itemIdSuggestion": "wild_shape_lion",
+        "type": "ABILITY",
+        "properties": {
+          "tags": [
+            "spell"
+          ]
+        },
+        "id_suggestion": "wild_shape_lion",
+        "level": -1,
+        "isPassive": false,
+        "castType": "utility",
+        "effects": [
+          {
+            "id": "shapeshift_lion",
+            "name": "Shapeshift",
+            "type": "SHAPESHIFT",
+            "order": 1,
+            "properties": {
+              "skills": [
+                {
+                  "key": "perception",
+                  "mod": 3
+                },
+                {
+                  "key": "stealth",
+                  "mod": 4
+                }
+              ],
+              "saveMods": {
+                "cha": -10,
+                "con": 0,
+                "dex": 2,
+                "int": -10,
+                "str": 3,
+                "wis": -10
+              },
+              "armorClass": 12,
+              "abilityMods": {
+                "cha": -10,
+                "con": 0,
+                "dex": 2,
+                "int": -10,
+                "str": 3,
+                "wis": -10
+              }
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "toggle",
+            "name": "Toggleable",
+            "type": "TOGGLEABLE",
+            "order": 2,
+            "properties": {
+              "label": "LION!"
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "ink_cloud",
+            "name": "Pack Tactics",
+            "type": "ADD_CHILD_ENTITY",
+            "order": 3,
+            "properties": {
+              "id": "pack_tactics",
+              "target": "SPELL",
+              "uniqueKey": "pack_tactics",
+              "whileEquipped": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "dv_thirty",
+            "name": "DV sixty",
+            "type": "ADD_CHILD_ENTITY",
+            "order": 4,
+            "properties": {
+              "id": "darkvision_sixty_ft",
+              "target": "SPELL",
+              "uniqueKey": "darkvision_sixty_ft",
+              "whileEquipped": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "wb",
+            "name": "Rend",
+            "type": "ADD_CHILD_ENTITY",
+            "order": 5,
+            "properties": {
+              "id": "rend_lion",
+              "target": "SPELL",
+              "uniqueKey": "rend_lion",
+              "whileEquipped": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "tentacles",
+            "name": "Roar",
+            "type": "ADD_CHILD_ENTITY",
+            "order": 6,
+            "properties": {
+              "id": "roar_lion",
+              "target": "SPELL",
+              "uniqueKey": "roar_lion",
+              "whileEquipped": true
+            },
+            "isSystemEffect": true
+          },
+          {
+            "id": "compression",
+            "name": "Running Leap",
+            "type": "ADD_CHILD_ENTITY",
+            "order": 7,
+            "properties": {
+              "id": "running_leap",
+              "target": "SPELL",
+              "uniqueKey": "running_leap",
+              "whileEquipped": true
+            },
+            "isSystemEffect": true
+          }
+        ],
+        "tags": [
+          "spell"
+        ],
+        "isActive": false
+      },
+      {
+        "name": "Primal Order (Warden)",
+        "description": "Trained for battle, you gain proficiency with Martial weapons and training with Medium armor.",
+        "itemIdSuggestion": "primal_order_warden",
+        "type": "SPELL",
+        "properties": {
+          "tags": [
+            "spell"
+          ]
+        },
+        "id_suggestion": "primal_order_warden",
+        "level": -1,
+        "isPassive": true,
+        "effects": [],
+        "tags": [
+          "spell"
+        ],
+        "template": ""
+      },
+      {
+        "name": "Druidic",
+        "description": "You know Druidic, the secret language of Druids. \nYou can use Druidic to leave hidden messages. You and others who know Druidic automatically spot such a message. Others spot the message’s presence \nwith a successful DC 15 Intelligence (Investigation) check but can’t decipher it without magic.\n\nYou always have the Speak with Animals spell prepared.",
+        "itemIdSuggestion": "druidic",
+        "type": "SPELL",
+        "properties": {
+          "tags": [
+            "spell"
+          ]
+        },
+        "id_suggestion": "druidic",
+        "level": -1,
+        "isPassive": true,
+        "effects": [
+          {
+            "id": "grant_speak_w_animals",
+            "name": "Grant Speak w Animals",
+            "type": "ADD_CHILD_ENTITY",
+            "order": 1,
+            "properties": {
+              "id": "speak_with_animals",
+              "target": "SPELL",
+              "uniqueKey": "speak_with_animals"
+            },
+            "description": "",
+            "isSystemEffect": true
+          }
+        ],
+        "tags": [
+          "spell"
+        ],
+        "template": ""
+      },
+      {
+        "template": "I cast Speak with Animals",
+        "name": "Speak with Animals",
+        "description": "1st level divination (ritual)\n\nYou gain the ability to comprehend and verbally communicate with beasts for the duration. The knowledge and awareness of many beasts is limited by their intelligence, but at minimum, beasts can give you information about nearby locations and monsters, including whatever they can perceive or have perceived within the past day. You might be able to persuade a beast to perform a small favor for you.",
+        "itemIdSuggestion": "speak_with_animals",
+        "type": "SPELL",
+        "properties": {
+          "tags": [
+            "spell"
+          ],
+          "effects": []
+        },
+        "id_suggestion": "speak_with_animals",
+        "level": 1,
+        "effects": [],
+        "grantedBy": {
+          "isDerived": true,
+          "key": "speak_with_animals",
+          "parents": [
+            {
+              "kind": "SPELL",
+              "id": "druidic"
+            }
+          ],
+          "suggestionId": "speak_with_animals"
+        },
+        "isPassive": false,
+        "castType": "utility"
+      }
+    ],
+    "abilities": {
+      "str": 11,
+      "dex": 14,
+      "con": 16,
+      "int": 9,
+      "wis": 13,
+      "cha": 15
+    },
+    "skills": {
+      "arcana": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "nature": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "history": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "insight": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "stealth": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "medicine": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "religion": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "survival": {
+        "proficient": true,
+        "doubleprof": false
+      },
+      "athletics": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "deception": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "acrobatics": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "perception": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "persuasion": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "performance": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "intimidation": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "investigation": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "animal_handling": {
+        "proficient": true,
+        "doubleprof": false
+      },
+      "sleight_of_hand": {
+        "proficient": false,
+        "doubleprof": false
+      }
+    },
+    "class": "Druid",
+    "tempHP": 0,
+    "savingThrows": {
+      "str": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "dex": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "con": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "int": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "wis": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "cha": {
+        "proficient": false,
+        "doubleprof": false
+      }
+    },
+    "inventory": []
+  }

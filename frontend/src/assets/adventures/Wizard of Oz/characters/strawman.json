@@ -9,10 +9,9 @@
     "current": 4,
     "maximum": 4
   },
-  "hpLog": "0->4; Initial HP (6 for Wizard + -2 CON modifier); September 19 17:58; Character Creation",
   "currency": 0,
-  "currencyLog": "",
-  "chargesLog": "",
+  
+  
   "abilities": {
     "str": 6,
     "dex": 6,
@@ -22,24 +21,78 @@
     "cha": 12
   },
   "skills": {
-    "acrobatics": { "proficient": false, "doubleprof": false },
-    "animal_handling": { "proficient": false, "doubleprof": false },
-    "arcana": { "proficient": true, "doubleprof": false },
-    "athletics": { "proficient": false, "doubleprof": false },
-    "deception": { "proficient": false, "doubleprof": false },
-    "history": { "proficient": false, "doubleprof": false },
-    "insight": { "proficient": true, "doubleprof": false },
-    "intimidation": { "proficient": false, "doubleprof": false },
-    "investigation": { "proficient": true, "doubleprof": false },
-    "medicine": { "proficient": false, "doubleprof": false },
-    "nature": { "proficient": false, "doubleprof": false },
-    "perception": { "proficient": false, "doubleprof": false },
-    "performance": { "proficient": false, "doubleprof": false },
-    "persuasion": { "proficient": false, "doubleprof": false },
-    "religion": { "proficient": true, "doubleprof": false },
-    "sleight_of_hand": { "proficient": false, "doubleprof": false },
-    "stealth": { "proficient": false, "doubleprof": false },
-    "survival": { "proficient": false, "doubleprof": false }
+    "acrobatics": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "animal_handling": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "arcana": {
+      "proficient": true,
+      "doubleprof": false
+    },
+    "athletics": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "deception": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "history": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "insight": {
+      "proficient": true,
+      "doubleprof": false
+    },
+    "intimidation": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "investigation": {
+      "proficient": true,
+      "doubleprof": false
+    },
+    "medicine": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "nature": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "perception": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "performance": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "persuasion": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "religion": {
+      "proficient": true,
+      "doubleprof": false
+    },
+    "sleight_of_hand": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "stealth": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "survival": {
+      "proficient": false,
+      "doubleprof": false
+    }
   },
   "loot": [
     {
@@ -52,6 +105,80 @@
       "properties": {
         "effects": []
       }
+    },
+    {
+      "item_id_suggestion": "quarterstaff",
+      "name": "Quarterstaff",
+      "description": "A long staff. Properties: Versatile (1d8), Topple.",
+      "type": "WEAPON",
+      "quantity": 1,
+      "properties": {
+        "attack_stat": "str",
+        "damage_dice": "1d6",
+        "damage_type": "bludgeoning",
+        "effects": [
+          {
+            "id": "d20_roll",
+            "name": "D20",
+            "type": "D20_ROLL",
+            "order": 1,
+            "properties": {
+              "dice": "1d20"
+            }
+          },
+          {
+            "id": "proficiency",
+            "name": "Proficiency",
+            "type": "PROFICIENCY",
+            "order": 2,
+            "properties": {}
+          },
+          {
+            "id": "attack_stat",
+            "name": "Attack Stat",
+            "type": "ATTACK_STAT",
+            "order": 3,
+            "properties": {
+              "attackStat": "str"
+            }
+          },
+          {
+            "id": "weapon_damage",
+            "name": "Damage",
+            "type": "DAMAGE",
+            "order": 4,
+            "properties": {
+              "dice": "1d6",
+              "damageType": "bludgeoning",
+              "customTemplate": "{{DAMAGE}}{{TYPE_SUFFIX}}",
+              "menuToggleEnabled": "",
+              "menuToggleLabel": "",
+              "menuToggleChecked": ""
+            }
+          }
+        ],
+        "tags": [
+          "weapon",
+          "melee_wep",
+          "str",
+          "versatile",
+          "topple",
+          "vers_wep",
+          "one_handed_wep"
+        ]
+      },
+      "template": "Quarterstaff: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg"
+    },
+    {
+      "item_id_suggestion": "component_pouch",
+      "name": "Component Pouch",
+      "type": "OTHER",
+      "description": "A small, belt-worn pouch containing all the material components needed for spellcasting, except those with a specified cost.",
+      "quantity": 1,
+      "template": "{{name}}",
+      "properties": {
+        "effects": []
+      }
     }
   ],
   "spells": [
@@ -59,41 +186,31 @@
       "id_suggestion": "fire_vulnerability_strawman",
       "name": "Fire Vulnerability",
       "type": "ABILITY",
-      "description": "You are made of flammable material and are extremely susceptible to fire.",
+      "description": "You are made of flammable material and are extremely susceptible to fire\n\nYou take triple damage from all fire sources.",
       "level": -1,
       "isPassive": true,
-      "template": "{{name}}: You take triple damage from all fire sources.",
-      "effects": []
+      "template": "",
+      "effects": [],
+      "castType": "utility",
+      "tags": [],
+      "properties": {
+        "tags": []
+      }
     },
     {
       "id_suggestion": "constructed_resilience_warforged",
-      "name": "Constructed Resilience",
+      "name": "Construct",
       "type": "ABILITY",
-      "description": "Advantage on saves vs. poison, immunity to disease, can't be magically put to sleep.",
+      "description": "Advantage on saves vs. poison, immunity to disease, can't be magically put to sleep.\nYou don't need to sleep. You remain conscious during a long rest.",
       "level": -1,
       "isPassive": true,
-      "template": "{{name}}",
-      "effects": []
-    },
-    {
-      "id_suggestion": "sentrys_rest_warforged",
-      "name": "Sentry's Rest",
-      "type": "ABILITY",
-      "description": "You don't need to sleep. You remain conscious during a long rest.",
-      "level": -1,
-      "isPassive": true,
-      "template": "{{name}}",
-      "effects": []
-    },
-	{
-      "id_suggestion": "arcane_recovery_wizard",
-      "name": "Arcane Recovery",
-      "type": "ABILITY",
-      "description": "Once per day when you finish a short rest, you can choose expended spell slots to recover.",
-      "level": -1,
-      "isPassive": true,
-      "template": "{{name}}",
-      "effects": []
+      "template": "",
+      "effects": [],
+      "castType": "utility",
+      "tags": [],
+      "properties": {
+        "tags": []
+      }
     },
     {
       "id_suggestion": "mage_hand_cantrip",
@@ -116,11 +233,35 @@
       "castType": "attack_roll",
       "template": "{{name}}: {{d20}}+{{prof}}+{{attack}} to hit. Deals {{damage}}. Target's speed is reduced by 10 feet.",
       "effects": [
-        { "id": "d20", "type": "D20_ROLL", "properties": { "dice": "1d20" } },
-        { "id": "prof", "type": "PROFICIENCY", "properties": {} },
-        { "id": "attack", "type": "ATTACK_STAT", "properties": { "attackStat": "int" } },
-        { "id": "damage", "type": "DAMAGE", "properties": { "dice": "1d8", "damageType": "cold" } }
+        {
+          "id": "d20",
+          "type": "D20_ROLL",
+          "properties": {
+            "dice": "1d20"
+          }
+        },
+        {
+          "id": "prof",
+          "type": "PROFICIENCY",
+          "properties": {}
+        },
+        {
+          "id": "attack",
+          "type": "ATTACK_STAT",
+          "properties": {
+            "attackStat": "int"
+          }
+        },
+        {
+          "id": "damage",
+          "type": "DAMAGE",
+          "properties": {
+            "dice": "1d8",
+            "damageType": "cold"
+          }
+        }
       ]
+      
     },
     {
       "id_suggestion": "light_cantrip",
@@ -134,17 +275,6 @@
       "effects": []
     },
     {
-      "id_suggestion": "mage_armor_spell",
-      "name": "Mage Armor",
-      "type": "SPELL",
-      "description": "You touch a willing creature who isn't wearing armor, and a protective magical force surrounds it.",
-      "level": 1,
-      "isPassive": false,
-      "castType": "utility",
-      "template": "{{name}}: Target's base AC becomes 13 + its Dexterity modifier.",
-      "effects": []
-    },
-    {
       "id_suggestion": "magic_missile_spell",
       "name": "Magic Missile",
       "type": "SPELL",
@@ -154,21 +284,339 @@
       "castType": "utility",
       "template": "{{name}}: Fires {{missiles}} that automatically hit.",
       "effects": [
-        { "id": "missiles", "type": "DAMAGE", "properties": { "dice": "1d4+1, 1d4+1, 1d4+1", "damageType": "force", "slotScaling": { "perSlotDice": "1d4+1", "separateRoll": true } } }
+        {
+          "id": "missiles",
+          "type": "DAMAGE",
+          "properties": {
+            "dice": "1d4+1, 1d4+1, 1d4+1",
+            "damageType": "force",
+            "slotScaling": {
+              "perSlotDice": "1d4+1",
+              "separateRoll": true
+            }
+          }
+        }
       ]
+      
     },
     {
       "id_suggestion": "shield_spell",
       "name": "Shield",
       "type": "SPELL",
-      "description": "An invisible barrier of magical force appears and protects you.",
+      "description": "An invisible barrier of magical force appears and protects you and gives you +5AC and immunity to Magic Missiles",
       "level": 1,
       "isPassive": false,
       "castType": "utility",
-      "template": "{{name}}: As a reaction, gain +5 bonus to AC until the start of your next turn.",
-      "effects": []
+      "template": "Shield: As a reaction, I gain +5 bonus to AC until the start of my next turn.",
+      "effects": [],
+      
+      "tags": [
+        "spell"
+      ],
+      "properties": {
+        "tags": [
+          "spell"
+        ]
+      }
+    },
+    {
+      "id_suggestion": "brilliant_idea_ability",
+      "name": "Brilliant Idea",
+      "type": "ABILITY",
+      "description": "You can use the Help action as a bonus action once per encounter.",
+      "level": -1,
+      "isPassive": false,
+      "template": "Brilliant Idea: I Use Help as a bonus action",
+      "effects": [
+        {
+          "id": "uses",
+          "name": "Uses",
+          "type": "CHARGES",
+          "properties": {
+            "label": "Uses per Encounter",
+            "resetCondition": "custom",
+            "mode": "fixed",
+            "max": 1
+          },
+          "order": 1
+        }
+      ],
+      
+      "castType": "utility",
+      "tags": [],
+      "properties": {
+        "tags": []
+      }
+    },
+    {
+      "template": "{{name}}: Grants the target a base AC of 13 + DEX modifier.",
+      "name": "Mage Armor",
+      "description": "You touch a willing creature who isn't wearing armor, and a protective magical force surrounds it until the spell ends. The target's base AC becomes 13 + its Dexterity modifier.",
+      "itemIdSuggestion": "mage_armor",
+      "type": "SPELL",
+      "properties": {
+        "tags": []
+      },
+      "id_suggestion": "mage_armor",
+      "level": 1,
+      "isPassive": false,
+      "castType": "utility",
+      "effects": [
+        {
+          "id": "ac_bonus",
+          "name": "Mage Armor",
+          "type": "ARMOR_CLASS",
+          "order": 1,
+          "properties": {
+            "acValue": 13,
+            "conBonusCap": "",
+            "dexBonusCap": 99,
+            "isMainArmor": true,
+            "maxDexBonus": 99,
+            "noArmorOnly": true,
+            "wisBonusCap": "",
+            "shieldAllowed": true
+          },
+          "isSystemEffect": true
+        }
+      ],
+      "tags": []
+    },
+    {
+      "name": "Wizard spell slots",
+      "itemIdSuggestion": "wizard_spell_slots",
+      "type": "SPELL",
+      "properties": {
+        "tags": []
+      },
+      "id_suggestion": "wizard_spell_slots",
+      "level": -1,
+      "isPassive": true,
+      "effects": [
+        {
+          "id": "effect_wiz_slots_lvl1",
+          "name": "LVL1",
+          "type": "CHARGES",
+          "order": 1,
+          "properties": {
+            "mode": "table",
+            "label": "LVL 1 spell slots",
+            "steps": [
+              {
+                "max": 2,
+                "level": 1
+              },
+              {
+                "max": 3,
+                "level": 2
+              },
+              {
+                "max": 4,
+                "level": 3
+              }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true
+        },
+        {
+          "id": "effect_wiz_slots_lvl2",
+          "name": "LVL2",
+          "type": "CHARGES",
+          "order": 2,
+          "properties": {
+            "mode": "table",
+            "label": "LVL 2 spell slots",
+            "steps": [
+              {
+                "max": 2,
+                "level": 3
+              },
+              {
+                "max": 3,
+                "level": 4
+              }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true
+        },
+        {
+          "id": "effect_wiz_slots_lvl3",
+          "name": "LVL3",
+          "type": "CHARGES",
+          "order": 3,
+          "properties": {
+            "mode": "table",
+            "label": "LVL 3 spell slots",
+            "steps": [
+              {
+                "max": 2,
+                "level": 5
+              },
+              {
+                "max": 3,
+                "level": 6
+              }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true
+        },
+        {
+          "id": "effect_wiz_slots_lvl4",
+          "name": "LVL4",
+          "type": "CHARGES",
+          "order": 4,
+          "properties": {
+            "mode": "table",
+            "label": "LVL 4 spell slots",
+            "steps": [
+              {
+                "max": 1,
+                "level": 7
+              },
+              {
+                "max": 2,
+                "level": 8
+              },
+              {
+                "max": 3,
+                "level": 9
+              }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true
+        },
+        {
+          "id": "effect_wiz_slots_lvl5",
+          "name": "LVL5",
+          "type": "CHARGES",
+          "order": 5,
+          "properties": {
+            "mode": "table",
+            "label": "LVL 5 spell slots",
+            "steps": [
+              {
+                "max": 1,
+                "level": 9
+              },
+              {
+                "max": 2,
+                "level": 10
+              },
+              {
+                "max": 3,
+                "level": 18
+              }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true
+        },
+        {
+          "id": "effect_wiz_slots_lvl6",
+          "name": "LVL6",
+          "type": "CHARGES",
+          "order": 6,
+          "properties": {
+            "mode": "table",
+            "label": "LVL 6 spell slots",
+            "steps": [
+              {
+                "max": 1,
+                "level": 11
+              },
+              {
+                "max": 2,
+                "level": 19
+              }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true
+        },
+        {
+          "id": "effect_wiz_slots_lvl7",
+          "name": "LVL7",
+          "type": "CHARGES",
+          "order": 7,
+          "properties": {
+            "mode": "table",
+            "label": "LVL 7 spell slots",
+            "steps": [
+              {
+                "max": 1,
+                "level": 13
+              },
+              {
+                "max": 2,
+                "level": 20
+              }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true
+        },
+        {
+          "id": "effect_wiz_slots_lvl8",
+          "name": "LVL8",
+          "type": "CHARGES",
+          "order": 8,
+          "properties": {
+            "mode": "table",
+            "label": "LVL 8 spell slots",
+            "steps": [
+              {
+                "max": 1,
+                "level": 15
+              }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true
+        },
+        {
+          "id": "effect_wiz_slots_lvl9",
+          "name": "LVL9",
+          "type": "CHARGES",
+          "order": 9,
+          "properties": {
+            "mode": "table",
+            "label": "LVL 9 spell slots",
+            "steps": [
+              {
+                "max": 1,
+                "level": 17
+              }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true
+        }
+      ],
+      "tags": [],
+      "template": ""
     }
-  ],
-  "expLog": "",
-  "isUpdated": true
+  ]
+  
 }

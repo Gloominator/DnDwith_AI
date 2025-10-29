@@ -1,1 +1,642 @@
-{"name":"Dorothy","race":"Human","class":"Ranger","background":"","level":1,"exp":0,"expLog":"","hp":{"current":11,"maximum":11},"hpLog":"0->11; Initial character creation (1d10+Con mod for Ranger); May 6 08:00; Munchkinland","currency":10,"currencyLog":"0g->10g; Initial character creation - Folk Hero starting gear; May 6 08:00; Munchkinland","chargesLog":"","abilities":{"str":10,"dex":15,"con":13,"int":12,"wis":14,"cha":8},"skills":{"acrobatics":{"proficient":false,"doubleprof":false},"animal_handling":{"proficient":true,"doubleprof":false},"arcana":{"proficient":false,"doubleprof":false},"athletics":{"proficient":true,"doubleprof":false},"deception":{"proficient":false,"doubleprof":false},"history":{"proficient":false,"doubleprof":false},"insight":{"proficient":false,"doubleprof":false},"intimidation":{"proficient":false,"doubleprof":false},"investigation":{"proficient":false,"doubleprof":false},"medicine":{"proficient":false,"doubleprof":false},"nature":{"proficient":true,"doubleprof":false},"perception":{"proficient":true,"doubleprof":false},"performance":{"proficient":false,"doubleprof":false},"persuasion":{"proficient":false,"doubleprof":false},"religion":{"proficient":false,"doubleprof":false},"sleight_of_hand":{"proficient":false,"doubleprof":false},"stealth":{"proficient":true,"doubleprof":false},"survival":{"proficient":true,"doubleprof":false}},"isUpdated":false,"loot":[{"item_id_suggestion":"leather_armor","name":"Leather Armor","type":"ARMOR","description":"Flexible and light, made from hardened leather.","quantity":1,"template":"{{name}}: AC {{ac_value}}","properties":{"effects":[{"id":"ac_value","name":"Armor Class","type":"ARMOR_CLASS","properties":{"acValue":11,"maxDexBonus":99,"isMainArmor":true},"isSystemEffect":true,"order":1}]}},{"item_id_suggestion":"shortsword_001","name":"Shortsword","type":"WEAPON","description":"A light, versatile blade.","quantity":1,"template":"{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg","properties":{"effects":[{"id":"d20_roll","name":"D20 Roll","type":"D20_ROLL","properties":{"dice":"1d20"},"isSystemEffect":false,"order":1},{"id":"proficiency","name":"Proficiency","type":"PROFICIENCY","properties":{},"isSystemEffect":false,"order":2},{"id":"attack_stat","name":"Attack Stat","type":"ATTACK_STAT","properties":{"attackStat":"dex"},"isSystemEffect":false,"order":3},{"id":"weapon_damage","name":"Weapon Damage","type":"DAMAGE","properties":{"dice":"1d6","damageType":"piercing"},"isSystemEffect":false,"order":4}]}},{"item_id_suggestion":"shortsword_002","name":"Shortsword","type":"WEAPON","description":"A light, versatile blade.","quantity":1,"template":"{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg","properties":{"effects":[{"id":"d20_roll","name":"D20 Roll","type":"D20_ROLL","properties":{"dice":"1d20"},"isSystemEffect":false,"order":1},{"id":"proficiency","name":"Proficiency","type":"PROFICIENCY","properties":{},"isSystemEffect":false,"order":2},{"id":"attack_stat","name":"Attack Stat","type":"ATTACK_STAT","properties":{"attackStat":"dex"},"isSystemEffect":false,"order":3},{"id":"weapon_damage","name":"Weapon Damage","type":"DAMAGE","properties":{"dice":"1d6","damageType":"piercing"},"isSystemEffect":false,"order":4}]}},{"item_id_suggestion":"light_crossbow","name":"Light Crossbow","type":"WEAPON","description":"A simple, yet effective ranged weapon.","quantity":1,"template":"{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg","properties":{"effects":[{"id":"d20_roll","name":"D20 Roll","type":"D20_ROLL","properties":{"dice":"1d20"},"isSystemEffect":false,"order":1},{"id":"proficiency","name":"Proficiency","type":"PROFICIENCY","properties":{},"isSystemEffect":false,"order":2},{"id":"attack_stat","name":"Attack Stat","type":"ATTACK_STAT","properties":{"attackStat":"dex"},"isSystemEffect":false,"order":3},{"id":"weapon_damage","name":"Weapon Damage","type":"DAMAGE","properties":{"dice":"1d8","damageType":"piercing"},"isSystemEffect":false,"order":4}]}},{"item_id_suggestion":"bolts_001","name":"Bolts","type":"AMMUNITION","description":"Standard crossbow bolts.","quantity":20,"template":"{{name}}","properties":{"effects":[]}},{"item_id_suggestion":"explorers_pack","name":"Explorer's Pack","type":"MISC_ITEM","description":"Contains a backpack, a bedroll, a mess kit, a tinderbox, 10 torches, 10 days of rations, and a waterskin.","quantity":1,"template":"{{name}}","properties":{"effects":[]}},{"item_id_suggestion":"woodcarvers_tools","name":"Woodcarver's Tools","type":"MISC_ITEM","description":"Tools for carving wood.","quantity":1,"template":"{{name}}","properties":{"effects":[]}},{"item_id_suggestion":"shovel","name":"Shovel","type":"MISC_ITEM","description":"A sturdy digging tool.","quantity":1,"template":"{{name}}","properties":{"effects":[]}},{"item_id_suggestion":"iron_pot","name":"Iron Pot","type":"MISC_ITEM","description":"A heavy iron pot for cooking.","quantity":1,"template":"{{name}}","properties":{"effects":[]}},{"item_id_suggestion":"common_clothes","name":"Common Clothes","type":"MISC_ITEM","description":"Simple, everyday attire.","quantity":1,"template":"{{name}}","properties":{"effects":[]}},{"item_id_suggestion":"belt_pouch","name":"Belt Pouch","type":"MISC_ITEM","description":"A small pouch worn on a belt, often used for coins.","quantity":1,"template":"{{name}}","properties":{"effects":[]}}],"spells":[{"id_suggestion":"toto_bite_attack","name":"Toto's Bite","type":"ABILITY","description":"Toto bites, dealing piercing damage. Target must succeed on a DC 11 Strength saving throw or be knocked prone.","level":-1,"isPassive":false,"castType":"attack_roll","template":"{{name}}: {{d20_roll}}+{{attack_bonus}} to hit. {{bite_damage}}.","effects":[{"id":"d20_roll","name":"D20 Roll","type":"D20_ROLL","properties":{"dice":"1d20"},"order":1},{"id":"attack_bonus","name":"Attack Bonus","type":"MAGIC_BONUS","properties":{"bonus":4},"order":2},{"id":"bite_damage","name":"Bite Damage","type":"DAMAGE","properties":{"dice":"2d4+2","damageType":"piercing"},"order":3},{"id":"prone_save","name":"Prone Save","type":"SAVE_THROW","properties":{"dc":11,"saveAbility":"str"},"order":4}],"armorAsMainEquipped":true},{"id_suggestion":"favored_enemy_humanoids_beasts","name":"Favored Enemy (Humanoids & Beasts)","type":"ABILITY","description":"You have significant experience studying, tracking, hunting, and even talking to a certain type of enemy. You have advantage on Wisdom (Survival) checks to track your favored enemies, as well as on Intelligence checks to recall information about them.","level":-1,"isPassive":true,"template":"{{name}}","effects":[],"armorAsMainEquipped":true},{"id_suggestion":"natural_explorer_forests","name":"Natural Explorer (Forests)","type":"ABILITY","description":"You are adept at traveling and surviving in certain natural environments. Movement is not hampered by non-magical difficult terrain. You have advantage on initiative rolls. Other benefits as per Ranger class feature.","level":-1,"isPassive":true,"template":"{{name}}","effects":[],"armorAsMainEquipped":true}]}
+{
+    "hp": {
+      "current": 11,
+      "maximum": 11
+    },
+    "currency": 10,
+    "name": "Dorothy",
+    "race": "Human",
+    "background": "",
+    "level": 1,
+    "exp": 0,
+    "loot": [
+      {
+        "item_id_suggestion": "belt_pouch",
+        "name": "Belt Pouch",
+        "quantity": 1,
+        "type": "MISC_ITEM",
+        "description": "A small pouch worn on a belt, often used for coins.",
+        "template": "{{name}}",
+        "properties": {
+          "effects": []
+        },
+        "equipped": true
+      },
+      {
+        "item_id_suggestion": "light_crossbow",
+        "name": "Light Crossbow",
+        "quantity": 1,
+        "type": "WEAPON",
+        "description": "A simple, yet effective ranged weapon.",
+        "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg {{hm_dmg}}",
+        "properties": {
+          "effects": [
+            {
+              "id": "d20_roll",
+              "name": "D20 Roll",
+              "type": "D20_ROLL",
+              "order": 1,
+              "properties": {
+                "dice": "1d20"
+              },
+              "isSystemEffect": false
+            },
+            {
+              "id": "proficiency",
+              "name": "Proficiency",
+              "type": "PROFICIENCY",
+              "order": 2,
+              "properties": {},
+              "isSystemEffect": false
+            },
+            {
+              "id": "attack_stat",
+              "name": "Attack Stat",
+              "type": "ATTACK_STAT",
+              "order": 3,
+              "properties": {
+                "attackStat": "dex"
+              },
+              "isSystemEffect": false
+            },
+            {
+              "id": "weapon_damage",
+              "name": "Weapon Damage",
+              "type": "DAMAGE",
+              "order": 4,
+              "properties": {
+                "dice": "1d8",
+                "damageType": "piercing"
+              },
+              "isSystemEffect": false
+            },
+            {
+              "id": "hm_dmg",
+              "name": "Hunter's Mark (grant)",
+              "type": "DAMAGE",
+              "order": 5,
+              "grantedBy": {
+                "key": "hunters_mark_damage_v1::light_crossbow",
+                "parents": [
+                  {
+                    "kind": "SPELL",
+                    "id": "hunters_mark_favored_enemy"
+                  }
+                ],
+                "isDerivedEffect": true
+              },
+              "properties": {
+                "dice": "1d6",
+                "menuToggleLabel": "Hunter's Mark",
+                "menuToggleChecked": true,
+                "menuToggleEnabled": true
+              },
+              "isSystemEffect": false
+            }
+          ]
+        },
+        "equipped": true
+      },
+      {
+        "item_id_suggestion": "shortsword_001",
+        "name": "Shortsword(offhand)",
+        "quantity": 1,
+        "type": "WEAPON",
+        "description": "A light, piercing sword. Properties: Finesse, Light, Vex.",
+        "template": "Shortsword: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}{{hm_dmg}}",
+        "properties": {
+          "tags": [
+            "weapon",
+            "melee_wep",
+            "dex",
+            "finesse",
+            "light",
+            "vex",
+            "one_handed_wep"
+          ],
+          "effects": [
+            {
+              "id": "d20_roll",
+              "name": "D20 Roll",
+              "type": "D20_ROLL",
+              "order": 1,
+              "properties": {
+                "dice": "1d20"
+              },
+              "isSystemEffect": false
+            },
+            {
+              "id": "proficiency",
+              "name": "Proficiency",
+              "type": "PROFICIENCY",
+              "order": 2,
+              "properties": {},
+              "isSystemEffect": false
+            },
+            {
+              "id": "attack_stat",
+              "name": "Attack Stat",
+              "type": "ATTACK_STAT",
+              "order": 3,
+              "properties": {
+                "attackStat": "dex"
+              },
+              "isSystemEffect": false
+            },
+            {
+              "id": "weapon_damage",
+              "name": "Weapon Damage",
+              "type": "DAMAGE",
+              "order": 4,
+              "properties": {
+                "dice": "1d6",
+                "damageType": "piercing",
+                "customTemplate": "{{DAMAGE}}{{TYPE_SUFFIX}}",
+                "menuToggleLabel": "",
+                "menuToggleChecked": "",
+                "menuToggleEnabled": ""
+              },
+              "isSystemEffect": false
+            },
+            {
+              "id": "hm_dmg",
+              "name": "Hunter's Mark (grant)",
+              "type": "DAMAGE",
+              "order": 5,
+              "grantedBy": {
+                "key": "hunters_mark_damage_v1::shortsword_001",
+                "parents": [
+                  {
+                    "kind": "SPELL",
+                    "id": "hunters_mark_favored_enemy"
+                  }
+                ],
+                "isDerivedEffect": true
+              },
+              "properties": {
+                "dice": "1d6",
+                "menuToggleLabel": "Hunter's Mark",
+                "menuToggleChecked": true,
+                "menuToggleEnabled": true
+              },
+              "isSystemEffect": false
+            }
+          ],
+          "attack_stat": "dex",
+          "damage_dice": "1d6"
+        },
+        "equipped": true
+      },
+      {
+        "item_id_suggestion": "shortsword",
+        "name": "Shortsword (mainhand)",
+        "quantity": 1,
+        "type": "WEAPON",
+        "description": "A light, piercing sword. Properties: Finesse, Light, Vex.",
+        "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg",
+        "properties": {
+          "tags": [
+            "weapon",
+            "melee_wep",
+            "str",
+            "dex",
+            "finesse",
+            "light",
+            "vex",
+            "one_handed_wep"
+          ],
+          "effects": [
+            {
+              "id": "d20_roll",
+              "name": "D20",
+              "type": "D20_ROLL",
+              "order": 1,
+              "properties": {
+                "dice": "1d20"
+              }
+            },
+            {
+              "id": "proficiency",
+              "name": "Proficiency",
+              "type": "PROFICIENCY",
+              "order": 2,
+              "properties": {}
+            },
+            {
+              "id": "attack_stat",
+              "name": "Attack Stat",
+              "type": "ATTACK_STAT",
+              "order": 3,
+              "properties": {
+                "attackStat": "dex"
+              }
+            },
+            {
+              "id": "weapon_damage",
+              "name": "Damage",
+              "type": "DAMAGE",
+              "order": 4,
+              "properties": {
+                "dice": "1d6",
+                "damageType": "piercing"
+              }
+            }
+          ],
+          "attack_stat": "dex",
+          "damage_dice": "1d6",
+          "damage_type": "piercing"
+        },
+        "equipped": true
+      },
+      {
+        "name": "Crossbow Bolts",
+        "description": "Bolts for use with a crossbow.",
+        "type": "CONSUMABLE",
+        "quantity": 20,
+        "properties": {
+          "effects": []
+        },
+        "template": "{{name}}"
+      },
+      {
+        "item_id_suggestion": "new-vj04yfs",
+        "name": "Leather Armor",
+        "description": "Armor (light)\n\nThe breastplate and shoulder protectors of this armor are made of leather that has been stiffened by being boiled in oil. The rest of the armor is made of softer and more flexible materials.",
+        "type": "ARMOR",
+        "quantity": 1,
+        "properties": {
+          "armor_class_value": 11,
+          "effects": [
+            {
+              "id": "effect_1761733985793_x8gt9j1jh",
+              "name": "Armor Class",
+              "type": "ARMOR_CLASS",
+              "properties": {
+                "acValue": 11,
+                "dexBonusCap": 99,
+                "conBonusCap": "",
+                "wisBonusCap": "",
+                "chaBonusCap": "",
+                "noArmorOnly": true,
+                "shieldAllowed": true,
+                "isMainArmor": true
+              },
+              "isSystemEffect": true,
+              "order": 1
+            }
+          ]
+        },
+        "template": ""
+      }
+    ],
+    "spells": [
+      {
+        "id_suggestion": "rustic_hospitality",
+        "name": "Rustic Hospitality",
+        "type": "ABILITY",
+        "description": "You can always find a place to rest and recuperate among other commoners, unless you have shown yourself to be a danger to them. They will shield you from the law or anyone else searching for you.",
+        "level": -1,
+        "isPassive": true,
+        "castType": null,
+        "template": "{{name}}",
+        "effects": [],
+        "tags": [],
+        "grantedBy": null
+      },
+      {
+        "id_suggestion": "new-vq328nr",
+        "name": " Favored Enemy",
+        "type": "SPELL",
+        "description": "You always have the Hunter’s Mark spell prepared. You can cast it without expending a spell slot, and you regain all expended uses of this ability when you finish a Long Rest.\nThe number of times you can cast the spell without a spell slot increases when you reach certain Ranger levels",
+        "level": -1,
+        "isPassive": true,
+        "castType": null,
+        "template": "",
+        "effects": [
+          {
+            "id": "effect_1761731118257_y35lfy5mp",
+            "name": "Uses",
+            "type": "CHARGES",
+            "properties": {
+              "cap": "",
+              "max": 1,
+              "min": "",
+              "mode": "table",
+              "label": "Hunter's Mark Uses",
+              "steps": "[   { \"level\": 1, \"max\": 2 },   { \"level\": 3, \"max\": 4 },   { \"level\": 4, \"max\": 5 },   { \"level\": 5, \"max\": 6 },   { \"level\": 7, \"max\": 7 },   { \"level\": 9, \"max\": 9 },   { \"level\": 11, \"max\": 10 },   { \"level\": 13, \"max\": 11 },   { \"level\": 15, \"max\": 12 },   { \"level\": 17, \"max\": 14 },   { \"level\": 19, \"max\": 15 } ]",
+              "uiMode": "auto",
+              "ability": "",
+              "infoText": "reset on long rest",
+              "perLevel": "",
+              "profBonus": "",
+              "multiplier": "",
+              "chargesUsed": 0,
+              "baseAtLevel1": "",
+              "profMultiplier": "",
+              "resetCondition": "long_rest",
+              "sharedAcrossStack": true
+            },
+            "isSystemEffect": true,
+            "order": 1
+          },
+          {
+            "id": "effect_1761731160476_tsm5meu93",
+            "name": "Grant Hunter's Mark",
+            "type": "ADD_CHILD_ENTITY",
+            "properties": {
+              "id": "hunters_mark_favored_enemy",
+              "dbId": "",
+              "target": "SPELL",
+              "minLevel": "",
+              "quantity": "",
+              "uniqueKey": "hunters_mark_favored_enemy",
+              "whileEquipped": ""
+            },
+            "isSystemEffect": true,
+            "order": 2
+          }
+        ],
+        "tags": [
+          "spell"
+        ],
+        "grantedBy": null
+      },
+      {
+        "id_suggestion": "new-fwdn8wq",
+        "name": "Weapon Mastery",
+        "type": "SPELL",
+        "description": "Your training with weapons allows you to use the mastery properties of two kinds of weapons of your choice with which you have proficiency. Whenever you finish a Long Rest, you can change the kinds of weapons you chose. \n\nCurrent proficiencies chosen: Light Crossbow, Shortsword",
+        "level": -1,
+        "isPassive": true,
+        "castType": null,
+        "template": "",
+        "effects": [],
+        "tags": [
+          "spell"
+        ],
+        "grantedBy": null
+      },
+      {
+        "id_suggestion": "new-ctrjpgw",
+        "name": "Toto",
+        "type": "SPELL",
+        "description": "You have Toto, the loyal companion with you.\nToto is a:\n\nMastiff\nMedium Beast, Lawful Good\nAC 12 Initiative +2\nHP 5 \nSpeed 40 ft.\n\nStr 13 +1  Dex 14  +2 Con 12 +1 \nInt 3 −4 Wis 12 +1  Cha 7 −2 \nSkills Perception +5\nSenses Darkvision 60 ft.; Passive Perception 15\nLanguages: Common\n",
+        "level": -1,
+        "isPassive": true,
+        "castType": null,
+        "template": "",
+        "effects": [
+          {
+            "id": "effect_1761732555320_vpef6cr08",
+            "name": "Bite",
+            "type": "ADD_CHILD_ENTITY",
+            "properties": {
+              "id": "totos_bite",
+              "dbId": "",
+              "target": "SPELL",
+              "minLevel": "",
+              "quantity": "",
+              "uniqueKey": "totos_bite",
+              "whileEquipped": ""
+            },
+            "isSystemEffect": true,
+            "order": 1
+          }
+        ],
+        "tags": [
+          "spell"
+        ],
+        "grantedBy": null
+      },
+      {
+        "id_suggestion": "hunters_mark_favored_enemy",
+        "name": "Hunter's Mark",
+        "type": "ABILITY",
+        "description": "You choose a creature you can see within range and mystically mark it as your quarry. Until the spell ends, you deal an extra 1d6 damage to the target whenever you hit it with a weapon attack, and you have advantage on any Wisdom (Perception) or Wisdom (Survival) check you make to find it. If the target drops to 0 hit points before this spell ends, you can use a bonus action on a subsequent turn of yours to mark a new creature.",
+        "level": -1,
+        "isPassive": false,
+        "castType": "utility",
+        "template": "I use a charge of Favored Enemy and cast Hunter's Mark!",
+        "effects": [
+          {
+            "id": "hunters_mark_grant",
+            "name": "Hunter's Mark (grant)",
+            "type": "ADD_CHILD_EFFECT",
+            "properties": {
+              "child": {
+                "id": "hm_dmg",
+                "type": "DAMAGE",
+                "properties": {
+                  "dice": "1d6",
+                  "menuToggleLabel": "Hunter's Mark",
+                  "menuToggleChecked": true,
+                  "menuToggleEnabled": true
+                },
+                "isSystemEffect": false
+              },
+              "match": {
+                "allOf": [],
+                "anyOf": [
+                  "weapon"
+                ],
+                "noneOf": []
+              },
+              "target": "ITEM",
+              "minLevel": 0,
+              "uniqueKey": "hunters_mark_damage_v1"
+            },
+            "isSystemEffect": true,
+            "order": 1
+          }
+        ],
+        "tags": [],
+        "grantedBy": {
+          "isDerived": true,
+          "key": "hunters_mark_favored_enemy",
+          "parents": [
+            {
+              "kind": "SPELL",
+              "id": "new-vq328nr"
+            }
+          ],
+          "suggestionId": "hunters_mark_favored_enemy",
+          "userEdited": true
+        }
+      },
+      {
+        "template": "Toto's Bite: {{d20_roll}}+4 to hit. {{bite_damage}}. Target must succeed on a DC 11 Strength saving throw or be knocked prone.",
+        
+        "name": "Toto's Bite",
+        "description": "Toto bites, dealing piercing damage. Target must succeed on a DC 11 Strength saving throw or be knocked prone.",
+        "itemIdSuggestion": "totos_bite",
+        "type": "ABILITY",
+        "properties": {
+          "tags": [
+            "spell_has_save",
+            "spell_has_hit"
+          ],
+          "effects": [
+            {
+              "id": "d20_roll",
+              "name": "D20 Roll",
+              "type": "D20_ROLL",
+              "order": 1,
+              "properties": {
+                "dice": "1d20"
+              }
+            },
+            {
+              "id": "bite_damage",
+              "name": "Bite Damage",
+              "type": "DAMAGE",
+              "order": 3,
+              "properties": {
+                "dice": "2d4+2",
+                "damageType": "piercing"
+              }
+            },
+            {
+              "id": "prone_save",
+              "name": "Prone Save",
+              "type": "SAVE_THROW",
+              "order": 4,
+              "properties": {
+                "dc": 11,
+                "saveAbility": "str"
+              }
+            }
+          ]
+        },
+        "id_suggestion": "totos_bite",
+        "level": -1,
+        "effects": [
+          {
+            "id": "d20_roll",
+            "name": "D20 Roll",
+            "type": "D20_ROLL",
+            "order": 1,
+            "properties": {
+              "dice": "1d20"
+            }
+          },
+          {
+            "id": "bite_damage",
+            "name": "Bite Damage",
+            "type": "DAMAGE",
+            "order": 3,
+            "properties": {
+              "dice": "2d4+2",
+              "damageType": "piercing"
+            }
+          },
+          {
+            "id": "prone_save",
+            "name": "Prone Save",
+            "type": "SAVE_THROW",
+            "order": 4,
+            "properties": {
+              "dc": 11,
+              "saveAbility": "str"
+            }
+          }
+        ],
+        "grantedBy": {
+          "isDerived": true,
+          "key": "totos_bite",
+          "parents": [
+            {
+              "kind": "SPELL",
+              "id": "new-ctrjpgw"
+            }
+          ],
+          "suggestionId": "totos_bite",
+          "userEdited": false
+        },
+        "isPassive": false,
+        "castType": "attack_roll"
+      }
+    ],
+    "abilities": {
+      "str": 10,
+      "dex": 15,
+      "con": 13,
+      "wis": 14,
+      "cha": 8,
+      "int": 12
+    },
+    "skills": {
+      "arcana": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "nature": {
+        "proficient": true,
+        "doubleprof": false
+      },
+      "history": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "insight": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "stealth": {
+        "proficient": true,
+        "doubleprof": false
+      },
+      "medicine": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "religion": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "survival": {
+        "proficient": true,
+        "doubleprof": false
+      },
+      "athletics": {
+        "proficient": true,
+        "doubleprof": false
+      },
+      "deception": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "acrobatics": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "perception": {
+        "proficient": true,
+        "doubleprof": false
+      },
+      "persuasion": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "performance": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "intimidation": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "investigation": {
+        "proficient": false,
+        "doubleprof": false
+      },
+      "animal_handling": {
+        "proficient": true,
+        "doubleprof": false
+      },
+      "sleight_of_hand": {
+        "proficient": false,
+        "doubleprof": false
+      }
+    },
+    "class": "Ranger"
+  }
