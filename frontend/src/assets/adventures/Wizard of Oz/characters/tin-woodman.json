@@ -175,7 +175,7 @@
     ],
     "spells": [
       {
-        "id_suggestion": "composite_plating",
+        "id_suggestion": "plating",
         "name": "Plating",
         "type": "ABILITY",
         "description": "Your body is naturally armored. You have +4 AC",
@@ -209,7 +209,7 @@
         }
       },
       {
-        "id_suggestion": "sentrys_rest",
+        "id_suggestion": "construct",
         "name": "Construct ",
         "type": "ABILITY",
         "description": "You don't need to sleep and can remain motionless for hours.\nYou have advantage on saves vs. poison, immunity to disease, and can't be magically put to sleep.",
@@ -280,6 +280,73 @@
         ],
         "tags": [],
         "template": ""
+      },
+      {
+        "id_suggestion": "weapon_mastery",
+        "name": "Weapon Mastery",
+        "description": "Your training with weapons allows you to use the mastery properties of two kinds of weapons of your choice with which you have proficiency. Whenever you finish a Long Rest, you can change the kinds of weapons you chose. \n\nCurrent proficiencies chosen: Greataxe, Greatsword",
+        "type": "SPELL",
+        "level": -1,
+        "isPassive": true,
+        "tags": [
+          "spell"
+        ],
+        "properties": {
+          "tags": [
+            "spell"
+          ]
+        },
+        "castType": "utility",
+        "_effectiveTags": [
+          "spell"
+        ]
+      },
+      {
+        "id_suggestion": "second_wind",
+        "name": "Second Wind",
+        "type": "ABILITY",
+        "description": "You can use a bonus action to regain 1d10 + your fighter level hit points.",
+        "level": -1,
+        "isPassive": false,
+        "castType": "utility",
+        "template": "Second Wind: I regain {{d10}} + my level HP",
+        "effects": [
+          {
+            "id": "second_wind_charges",
+            "name": "Second Wind Uses",
+            "type": "CHARGES",
+            "properties": {
+              "cap": "",
+              "max": 1,
+              "min": "",
+              "mode": "fixed",
+              "label": "Uses",
+              "steps": "",
+              "uiMode": "",
+              "ability": "",
+              "infoText": "",
+              "perLevel": "",
+              "profBonus": "",
+              "multiplier": "",
+              "baseAtLevel1": "",
+              "profMultiplier": "",
+              "resetCondition": "short_rest",
+              "sharedAcrossStack": ""
+            },
+            "isSystemEffect": false,
+            "order": 2
+          },
+          {
+            "id": "d10",
+            "name": "Dice",
+            "type": "D20_ROLL",
+            "properties": {
+              "dice": "1d10"
+            },
+            "isSystemEffect": false,
+            "order": 3
+          }
+        ]
       }
     ],
     
