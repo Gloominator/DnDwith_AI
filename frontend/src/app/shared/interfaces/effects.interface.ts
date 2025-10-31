@@ -121,8 +121,6 @@ export interface AddChildEntityProperties {
   target: AddChildEntityTarget;
   /** Suggested id of the child (preferred). For spells uses `id_suggestion`, for items uses `item_id_suggestion`. */
   id?: string;
-  /** Numeric database id of the child (preferred when available). */
-  dbId?: number;
   /** Inline fallback definition when catalog lookup is unavailable. */
   inline?: any;
   /** If true (default for item parents), grant only while the parent item is equipped. Ignored for spell parents. */

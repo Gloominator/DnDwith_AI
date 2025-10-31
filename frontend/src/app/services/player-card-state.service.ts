@@ -720,17 +720,14 @@ export class PlayerCardStateService {
           }
         }
         const childId = typeof p?.id === 'string' ? p.id : undefined;
-        const dbId = (typeof p?.dbId === 'number' && Number.isFinite(p.dbId)) ? p.dbId : undefined;
         const inline = p?.inline;
-        // Prefer DB key if available to dedupe precisely
-        const key = typeof p?.uniqueKey === 'string' && p.uniqueKey.trim() ? p.uniqueKey.trim() : (dbId != null ? `${target}:db:${dbId}` : toKey(target, childId, inline));
+        const key = typeof p?.uniqueKey === 'string' && p.uniqueKey.trim() ? p.uniqueKey.trim() : toKey(target, childId, inline);
         const quantity = Number(p?.quantity ?? 1) || 1;
         try {
           console.log('[Derived][INTENT] collected', {
             parent,
             target,
             childId,
-            dbId,
             hasInline: !!inline,
             inlineType: typeof inline,
             inlineLevel: (inline && typeof inline === 'object') ? inline.level : undefined,
@@ -746,12 +743,10 @@ export class PlayerCardStateService {
           prior.parents.push(parent);
           // prefer explicit id, keep first inline fallback
           if (!prior.id && childId) prior.id = childId;
-          if (!(prior as any).dbId && dbId != null) (prior as any).dbId = dbId;
           if (!prior.inline && inline) prior.inline = inline;
           if (target === 'ITEM') prior.quantity = Math.max(prior.quantity || 1, quantity);
         } else {
           const payload: any = { key, target, id: childId, inline, quantity: target === 'ITEM' ? quantity : undefined, parents: [parent] };
-          if (dbId != null) payload.dbId = dbId;
           intents.set(key, payload as Intent);
         }
       };
@@ -869,14 +864,13 @@ export class PlayerCardStateService {
           const existing = byKeySpells.get(intent.key);
           if (existing) {
             console.log('[Derived] keep existing derived spell for key', intent.key);
-            nextSpells.push({ ...existing, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id, userEdited: (existing as any)?.grantedBy?.userEdited === true } });
+            nextSpells.push({ ...existing, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, suggestionId: intent.id, userEdited: (existing as any)?.grantedBy?.userEdited === true } });
           } else {
-            const base = resolveSpell(intent.id, intent.inline)
-              || (intent.dbId != null ? { id_suggestion: `db:${intent.dbId}`, name: intent.id || 'Derived Spell', type: 'SPELL', level: 0, isPassive: true, template: '{{name}}', effects: [] } : null);
+            const base = resolveSpell(intent.id, intent.inline);
             console.log('[Derived] create derived spell placeholder for key', intent.key, '->', !!base);
             if (base) {
               try { console.log('[Derived] derived SPELL base summary', { key: intent.key, level: (base as any)?.level, levelType: typeof (base as any)?.level, isPassive: (base as any)?.isPassive }); } catch {}
-              nextSpells.push({ ...base, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
+              nextSpells.push({ ...base, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, suggestionId: intent.id } });
             }
           }
         } else {
@@ -884,12 +878,11 @@ export class PlayerCardStateService {
           if (existing) {
             const qty = Number(intent.quantity ?? (existing as any)?.quantity ?? 1) || 1;
             console.log('[Derived] keep existing derived item for key', intent.key, 'qty=', qty);
-            nextItems.push({ ...existing, quantity: qty, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id, userEdited: (existing as any)?.grantedBy?.userEdited === true } });
+            nextItems.push({ ...existing, quantity: qty, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, suggestionId: intent.id, userEdited: (existing as any)?.grantedBy?.userEdited === true } });
           } else {
-            const base = resolveItem(intent.id, intent.inline, intent.quantity)
-              || (intent.dbId != null ? { item_id_suggestion: `db:${intent.dbId}`, name: intent.id || 'Derived Item', type: 'OTHER', quantity: Number(intent.quantity ?? 1) || 1, properties: { effects: [] } } : null);
+            const base = resolveItem(intent.id, intent.inline, intent.quantity);
             console.log('[Derived] create derived item placeholder for key', intent.key, 'qty=', intent.quantity, '->', !!base);
-            if (base) nextItems.push({ ...base, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, dbId: intent.dbId, suggestionId: intent.id } });
+            if (base) nextItems.push({ ...base, grantedBy: { isDerived: true, key: intent.key, parents: intent.parents, suggestionId: intent.id } });
           }
         }
       });
@@ -1288,9 +1281,7 @@ export class PlayerCardStateService {
         if (!meta?.isDerived) return;
         if (meta?.userEdited === true) return; // do not upgrade user-edited derived entries
         if (typeof meta?.key === 'string' && suppressed.has(meta.key)) return; // suppressed
-        if (typeof meta?.dbId === 'number' && Number.isFinite(meta.dbId)) {
-          pendingSpellUpgrades.push(this.catalog.getById(meta.dbId).toPromise().then(db => ({ kind: 'SPELL', idx, db })).catch(() => null));
-        } else if (typeof meta?.suggestionId === 'string' && meta.suggestionId) {
+        if (typeof meta?.suggestionId === 'string' && meta.suggestionId) {
           if (!campaignId || !Number.isFinite(playerCardId)) {
             console.warn('[Derived/DB] skip suggestion lookup for spell (missing ids)', { idx, suggestionId: meta.suggestionId });
           } else {
@@ -1303,9 +1294,7 @@ export class PlayerCardStateService {
         if (!meta?.isDerived) return;
         if (meta?.userEdited === true) return; // do not upgrade user-edited derived entries
         if (typeof meta?.key === 'string' && suppressed.has(meta.key)) return; // suppressed
-        if (typeof meta?.dbId === 'number' && Number.isFinite(meta.dbId)) {
-          pendingItemUpgrades.push(this.catalog.getById(meta.dbId).toPromise().then(db => ({ kind: 'ITEM', idx, db })).catch(() => null));
-        } else if (typeof meta?.suggestionId === 'string' && meta.suggestionId) {
+        if (typeof meta?.suggestionId === 'string' && meta.suggestionId) {
           if (!campaignId || !Number.isFinite(playerCardId)) {
             console.warn('[Derived/DB] skip suggestion lookup for item (missing ids)', { idx, suggestionId: meta.suggestionId });
           } else {
@@ -1752,9 +1741,8 @@ export class PlayerCardStateService {
         const minLevel = Number(p?.minLevel ?? 0) || 0;
         if (level < minLevel) return;
         const childId = typeof p?.id === 'string' ? p.id : undefined;
-        const dbId = (typeof p?.dbId === 'number' && Number.isFinite(p.dbId)) ? p.dbId : undefined;
         const inline = p?.inline;
-        const key = typeof p?.uniqueKey === 'string' && p.uniqueKey.trim() ? p.uniqueKey.trim() : (dbId != null ? `${target}:db:${dbId}` : toKey(target, childId, inline));
+        const key = typeof p?.uniqueKey === 'string' && p.uniqueKey.trim() ? p.uniqueKey.trim() : toKey(target, childId, inline);
         if (key) keysFromParent.push(key);
       });
       if (!keysFromParent.length) return card;

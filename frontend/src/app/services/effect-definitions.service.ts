@@ -368,7 +368,6 @@ export class EffectDefinitionsService {
       fields: [
         { key: 'target', label: 'Target', type: 'select', required: true, options: ['SPELL','ITEM'], tooltip: 'What to grant' },
         { key: 'id', label: 'Suggested ID', type: 'text', placeholder: 'fire_bolt or club', tooltip: 'Catalog id_suggestion (SPELL) or item_id_suggestion (ITEM)' },
-        { key: 'dbId', label: 'DB ID (optional)', type: 'number', tooltip: 'Prefer when known; avoids ambiguity' },
         { key: 'whileEquipped', label: 'While Equipped (items only)', type: 'checkbox', tooltip: 'If on, grant only while the parent item is equipped' },
         { key: 'minLevel', label: 'Min Level', type: 'number', tooltip: 'Grant becomes active at this level or higher' },
         { key: 'quantity', label: 'Quantity (items only)', type: 'number', tooltip: 'Only for item targets' },

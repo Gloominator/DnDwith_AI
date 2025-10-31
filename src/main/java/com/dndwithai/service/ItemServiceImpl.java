@@ -174,9 +174,17 @@ public class ItemServiceImpl implements ItemService {
                     item.getClass().getSimpleName());
         }
 
-        // Check if item is in any inventory slots
-        if (!canDeleteItem(id)) {
-            throw new IllegalStateException("Cannot delete item: it is in use in inventory slots");
+        // Proactively remove any inventory slots referencing this item to satisfy DB FK constraints
+        try {
+            List<InventorySlot> slots = inventorySlotService.getSlotsWithItem(id);
+            if (!slots.isEmpty()) {
+                log.info("Deleting {} inventory slot(s) referencing item {} before item delete", slots.size(), id);
+                for (InventorySlot slot : slots) {
+                    inventorySlotService.removeSlot(slot.getId());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed cleaning up inventory slots for item {}: {}", id, e.getMessage());
         }
 
         itemRepository.deleteById(id);
@@ -187,9 +195,19 @@ public class ItemServiceImpl implements ItemService {
         log.info("[ADMIN] Deleting item (any type): {}", id);
         Item item = itemRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Item not found: " + id));
-        if (!canDeleteItem(id)) {
-            throw new IllegalStateException("Cannot delete item: it is in use in inventory slots");
+        // Proactively remove any inventory slots referencing this item to satisfy DB FK constraints
+        try {
+            List<InventorySlot> slots = inventorySlotService.getSlotsWithItem(id);
+            if (!slots.isEmpty()) {
+                log.info("[ADMIN] Deleting {} inventory slot(s) referencing item {} before item delete", slots.size(), id);
+                for (InventorySlot slot : slots) {
+                    inventorySlotService.removeSlot(slot.getId());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[ADMIN] Failed cleaning up inventory slots for item {}: {}", id, e.getMessage());
         }
+
         itemRepository.deleteById(id);
     }
 
