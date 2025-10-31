@@ -33,6 +33,7 @@ public class ResponseSanitizer {
                 clampLog(playerCard, "expLog", 5, 140, sessionId);
                 clampLog(playerCard, "currencyLog", 5, 140, sessionId);
                 clampLog(playerCard, "chargesLog", 10, 140, sessionId);
+                clampLog(playerCard, "consumablesLog", 10, 140, sessionId);
 
                 // Loot / Spells elements
                 clampCollectionItems(playerCard, "loot", sessionId);

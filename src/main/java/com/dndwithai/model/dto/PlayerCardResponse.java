@@ -40,6 +40,8 @@ public class PlayerCardResponse {
     private String currencyLog;
 
     private String chargesLog;
+    
+    private String consumablesLog;
 
     private String expLog;
 

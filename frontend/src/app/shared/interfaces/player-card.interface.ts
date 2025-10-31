@@ -62,6 +62,7 @@ export interface PlayerCard {
   currency: number,
   currencyLog?: string;
   chargesLog?: string;
+  consumablesLog?: string;
   name: string;
   race: string;
   class: string;

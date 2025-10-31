@@ -1207,6 +1207,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         if (typeof newCardFromAI?.chargesLog === 'string') {
           (finalUpdatedCard as any).chargesLog = newCardFromAI.chargesLog;
         }
+        if (typeof newCardFromAI?.consumablesLog === 'string') {
+          (finalUpdatedCard as any).consumablesLog = newCardFromAI.consumablesLog;
+        }
 
         // Legacy array handling (disabled when delta present)
         if (!hasDelta) {
@@ -1337,6 +1340,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         }
         if (typeof (currentCard as any).chargesLog !== 'string' && typeof newCardFromAI?.chargesLog === 'string') {
           (finalUpdatedCard as any).chargesLog = newCardFromAI.chargesLog;
+        }
+        if (typeof (currentCard as any).consumablesLog !== 'string' && typeof newCardFromAI?.consumablesLog === 'string') {
+          (finalUpdatedCard as any).consumablesLog = newCardFromAI.consumablesLog;
         }
       }
 

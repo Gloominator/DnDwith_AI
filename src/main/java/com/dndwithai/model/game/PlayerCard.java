@@ -44,6 +44,7 @@ public class PlayerCard {
     private Integer currency;
     private String currencyLog;
     private String chargesLog;
+    private String consumablesLog;
     private String name;
     private String race;
 

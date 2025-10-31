@@ -166,7 +166,7 @@ export class SelectCharacterComponent implements OnInit {
   createNew(): void {
     this.playerState.updatePlayerCard({
       name: '', race: '', class: '', background: '', level: 1, exp: 0,
-      hp: { current: 8, maximum: 8 }, hpLog: '', currency: 0, currencyLog: '', chargesLog: '',
+      hp: { current: 8, maximum: 8 }, hpLog: '', currency: 0, currencyLog: '', chargesLog: '', consumablesLog: '',
       abilities: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 },
       skills: {}, loot: [], spells: [], expLog: '', isUpdated: false
     } as any);

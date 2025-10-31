@@ -255,7 +255,48 @@ public class GameService {
                     }
                 }
 
-                return dumpAndReturn(sessionId, isSessionZero, baseSanitized, "chat");
+                // Handle furtherEditRequest -> ItemCreator handoff
+                String further = null;
+                try {
+                    var fer = editorNode.get("furtherEditRequest");
+                    if (fer != null && fer.isTextual()) further = fer.asText();
+                } catch (Exception ignore) {}
+
+                boolean hasFurther = further != null && !further.trim().isEmpty() && !"none".equalsIgnoreCase(further.trim());
+                if (!hasFurther) {
+                    return dumpAndReturn(sessionId, isSessionZero, baseSanitized, "chat");
+                }
+
+                // Build updated playerCard JSON to pass to ItemCreator (apply editor deltas)
+                String updatedPlayerCardJson = applyDeltaToPlayerCardJson(currentPlayerCard, playerCardNode, playerCardDeltaNode);
+
+                dumpCreatorRequest(sessionId, updatedPlayerCardJson, further);
+                String creatorJson = aiService.callItemCreatorAI(sessionId, updatedPlayerCardJson, further, shortContext);
+                dumpEditorResponse(sessionId, creatorJson); // reuse dumper
+                String creatorFixed = attemptJsonFix(creatorJson);
+                try {
+                    var creatorNode = objectMapper.readTree(creatorFixed);
+                    var creatorPlayer = creatorNode.get("playerCard");
+                    var creatorDelta = creatorNode.get("playerCardDelta");
+                    // Merge only deltas from ItemCreator
+                    var merged = mergeDeltaOnly(baseResult, buildResultNode(null, creatorPlayer, creatorDelta));
+                    String finalCombined = objectMapper.writeValueAsString(merged);
+                    String finalSanitized = responseSanitizer.sanitize(finalCombined, sessionId);
+                    objectMapper.readTree(finalSanitized);
+                    return dumpAndReturn(sessionId, isSessionZero, finalSanitized, "chat");
+                } catch (JsonProcessingException e) {
+                    // Deterministic repair pass for creator
+                    String repaired = aiService.callItemCreatorRepair(sessionId, updatedPlayerCardJson, further, shortContext, baseCombined, creatorFixed, "creator invalid JSON");
+                    try {
+                        var repairedNode = objectMapper.readTree(repaired);
+                        var merged = mergeDeltaOnly(baseResult, repairedNode);
+                        String finalCombined = objectMapper.writeValueAsString(merged);
+                        return sanitizeValidateAndDump(sessionId, isSessionZero, finalCombined, "chat");
+                    } catch (JsonProcessingException ignore) {
+                        String salvaged = trySalvageDeltaAndWarn(messageOut, baseResult, repaired, sessionId);
+                        return dumpAndReturn(sessionId, isSessionZero, salvaged, "chat");
+                    }
+                }
             } catch (JsonProcessingException jsonEx) {
                 log.error("Editor JSON validation failed", jsonEx);
                 log.error("Fixed editor response that failed validation: {}", editorFixed);
@@ -302,6 +343,20 @@ public class GameService {
         String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
         String fileName = String.format("editor_response_%s_%s.json", sessionId, ts);
         writeDumpFile("editor response", fileName, editorJson);
+    }
+
+    private void dumpCreatorRequest(String sessionId, String updatedPlayerCardJson, String furtherEditRequest) {
+        String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+        String fileName = String.format("creator_request_%s_%s.txt", sessionId, ts);
+        StringBuilder sb = new StringBuilder();
+        sb.append("FURTHER EDIT REQUEST (natural language):\n");
+        sb.append(furtherEditRequest == null ? "none" : furtherEditRequest).append("\n\n");
+        sb.append("UPDATED PLAYER CARD (pre-creator):\n");
+        String card = updatedPlayerCardJson == null ? "{}" : updatedPlayerCardJson;
+        // limit preview to avoid huge files
+        String preview = card.length() > 4000 ? card.substring(0, 4000) + "\n... (truncated)" : card;
+        sb.append(preview);
+        writeDumpFile("creator request", fileName, sb.toString());
     }
     
     public void markSessionZeroCompleted(String sessionId) {
@@ -973,6 +1028,101 @@ public class GameService {
             }
         }
         return merged;
+    }
+
+    private String applyDeltaToPlayerCardJson(String currentPlayerCardJson,
+                                              com.fasterxml.jackson.databind.JsonNode playerCardNode,
+                                              com.fasterxml.jackson.databind.JsonNode playerCardDeltaNode) {
+        try {
+            com.fasterxml.jackson.databind.node.ObjectNode root = (currentPlayerCardJson == null || currentPlayerCardJson.isBlank())
+                    ? objectMapper.createObjectNode()
+                    : (com.fasterxml.jackson.databind.node.ObjectNode) objectMapper.readTree(currentPlayerCardJson);
+
+            // Overlay scalar fields from playerCard
+            if (playerCardNode != null && playerCardNode.isObject()) {
+                com.fasterxml.jackson.databind.node.ObjectNode pc = (com.fasterxml.jackson.databind.node.ObjectNode) playerCardNode;
+                pc.fieldNames().forEachRemaining(fn -> root.set(fn, pc.get(fn)));
+            }
+
+            if (playerCardDeltaNode == null || !playerCardDeltaNode.isObject()) {
+                return objectMapper.writeValueAsString(root);
+            }
+
+            com.fasterxml.jackson.databind.node.ObjectNode delta = (com.fasterxml.jackson.databind.node.ObjectNode) playerCardDeltaNode;
+
+            // Ensure arrays exist
+            com.fasterxml.jackson.databind.node.ArrayNode loot = ensureArray(root, "loot");
+            com.fasterxml.jackson.databind.node.ArrayNode spells = ensureArray(root, "spells");
+
+            // Deletes first
+            removeByIds(loot, delta.get("lootDeleteIds"), "item_id_suggestion");
+            removeByIds(spells, delta.get("spellsDeleteIds"), "id_suggestion");
+
+            // Upserts
+            upsertById(loot, delta.get("lootUpsert"), "item_id_suggestion");
+            upsertById(spells, delta.get("spellsUpsert"), "id_suggestion");
+
+            return objectMapper.writeValueAsString(root);
+        } catch (Exception e) {
+            return currentPlayerCardJson == null ? "{}" : currentPlayerCardJson;
+        }
+    }
+
+    private com.fasterxml.jackson.databind.node.ArrayNode ensureArray(com.fasterxml.jackson.databind.node.ObjectNode root, String field) {
+        com.fasterxml.jackson.databind.JsonNode node = root.get(field);
+        if (node != null && node.isArray()) return (com.fasterxml.jackson.databind.node.ArrayNode) node;
+        com.fasterxml.jackson.databind.node.ArrayNode created = objectMapper.createArrayNode();
+        root.set(field, created);
+        return created;
+    }
+
+    private void removeByIds(com.fasterxml.jackson.databind.node.ArrayNode arr, com.fasterxml.jackson.databind.JsonNode idsNode, String idField) {
+        if (arr == null || idsNode == null || !idsNode.isArray()) return;
+        java.util.Set<String> toRemove = new java.util.HashSet<>();
+        for (com.fasterxml.jackson.databind.JsonNode id : idsNode) {
+            if (id != null && id.isTextual()) toRemove.add(id.asText().trim().toLowerCase());
+        }
+        if (toRemove.isEmpty()) return;
+        com.fasterxml.jackson.databind.node.ArrayNode next = objectMapper.createArrayNode();
+        for (com.fasterxml.jackson.databind.JsonNode el : arr) {
+            if (el != null && el.isObject()) {
+                com.fasterxml.jackson.databind.JsonNode id = el.get(idField);
+                String val = (id == null || !id.isTextual()) ? "" : id.asText().trim().toLowerCase();
+                if (toRemove.contains(val)) continue;
+            }
+            next.add(el);
+        }
+        // replace content
+        while (arr.size() > 0) arr.remove(0);
+        for (com.fasterxml.jackson.databind.JsonNode el : next) arr.add(el);
+    }
+
+    private void upsertById(com.fasterxml.jackson.databind.node.ArrayNode arr, com.fasterxml.jackson.databind.JsonNode upserts, String idField) {
+        if (arr == null || upserts == null || !upserts.isArray()) return;
+        for (com.fasterxml.jackson.databind.JsonNode up : upserts) {
+            if (up == null || !up.isObject()) continue;
+            com.fasterxml.jackson.databind.JsonNode id = up.get(idField);
+            String val = (id == null || !id.isTextual()) ? null : id.asText().trim().toLowerCase();
+            if (val == null || val.isEmpty()) continue;
+            int idx = indexOfId(arr, idField, val);
+            if (idx >= 0) {
+                arr.set(idx, up);
+            } else {
+                arr.add(up);
+            }
+        }
+    }
+
+    private int indexOfId(com.fasterxml.jackson.databind.node.ArrayNode arr, String idField, String idLower) {
+        for (int i = 0; i < arr.size(); i++) {
+            com.fasterxml.jackson.databind.JsonNode el = arr.get(i);
+            if (el != null && el.isObject()) {
+                com.fasterxml.jackson.databind.JsonNode id = el.get(idField);
+                String val = (id == null || !id.isTextual()) ? "" : id.asText().trim().toLowerCase();
+                if (idLower.equals(val)) return i;
+            }
+        }
+        return -1;
     }
 
     private void mergeArrayAppend(com.fasterxml.jackson.databind.node.ObjectNode baseDelta, com.fasterxml.jackson.databind.JsonNode deltaDelta, String field) {

@@ -432,6 +432,7 @@ public class SavesController {
             s.currency = card.getCurrency();
             s.currencyLog = card.getCurrencyLog();
             s.chargesLog = card.getChargesLog();
+            s.consumablesLog = card.getConsumablesLog();
             s.name = card.getName();
             s.race = card.getRace();
             s.playerClass = card.getPlayerClass();
@@ -523,6 +524,7 @@ public class SavesController {
         private Integer currency;
         private String currencyLog;
         private String chargesLog;
+        private String consumablesLog;
         private String name;
         private String race;
         @JsonProperty("class")

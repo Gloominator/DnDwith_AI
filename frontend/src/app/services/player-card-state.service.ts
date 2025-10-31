@@ -1696,6 +1696,7 @@ export class PlayerCardStateService {
       currency: 0,
       currencyLog: '',
       chargesLog: '',
+      consumablesLog: '',
       abilities: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 },
       skills: {
         acrobatics: { proficient: false, doubleprof: false },

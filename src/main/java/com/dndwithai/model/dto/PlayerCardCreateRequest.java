@@ -42,6 +42,8 @@ public class PlayerCardCreateRequest {
 
     private String chargesLog;
 
+    private String consumablesLog;
+
     private String expLog;
 
     private List<InventorySlot> loot;

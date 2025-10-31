@@ -169,6 +169,7 @@ public class OnboardingService {
             if (root.has("currency") && root.get("currency").canConvertToInt()) active.setCurrency(root.get("currency").asInt());
             if (root.has("currencyLog")) active.setCurrencyLog(nullSafeText(root.get("currencyLog")));
             if (root.has("chargesLog")) active.setChargesLog(nullSafeText(root.get("chargesLog")));
+            if (root.has("consumablesLog")) active.setConsumablesLog(nullSafeText(root.get("consumablesLog")));
             if (root.has("hpLog")) active.setHpLog(nullSafeText(root.get("hpLog")));
             if (root.has("isUpdated")) active.setIsUpdated(root.get("isUpdated").asBoolean(false));
             // tempHP as scalar; default to 0 when missing/null
