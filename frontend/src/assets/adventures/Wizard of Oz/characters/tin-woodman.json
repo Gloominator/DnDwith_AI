@@ -2,7 +2,7 @@
     "name": "Tin Woodman",
     "race": "Construct",
     "class": "Fighter",
-    "background": "",
+    "background": "Soldier",
     "level": 1,
     "exp": 0,
     "hp": {
@@ -191,10 +191,6 @@
               "acValue": 4,
               "maxDexBonus": 0,
               "isMainArmor": false,
-              "dexBonusCap": "",
-              "conBonusCap": "",
-              "wisBonusCap": "",
-              "chaBonusCap": "",
               "noArmorOnly": false,
               "shieldAllowed": true
             },
@@ -321,17 +317,7 @@
               "min": "",
               "mode": "fixed",
               "label": "Uses",
-              "steps": "",
-              "uiMode": "",
-              "ability": "",
-              "infoText": "",
-              "perLevel": "",
-              "profBonus": "",
-              "multiplier": "",
-              "baseAtLevel1": "",
-              "profMultiplier": "",
-              "resetCondition": "short_rest",
-              "sharedAcrossStack": ""
+              "resetCondition": "short_rest"
             },
             "isSystemEffect": false,
             "order": 2

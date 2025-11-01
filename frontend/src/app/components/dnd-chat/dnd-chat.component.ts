@@ -452,19 +452,25 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         return;
       }
       const cl = el.classList;
-      const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : (cl.contains('kind-savingthrow') ? 'savingThrow' : (cl.contains('kind-initiative') ? 'initiative' : '')));
+      const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : (cl.contains('kind-savingthrow') ? 'savingThrow' : (cl.contains('kind-initiative') ? 'initiative' : (cl.contains('kind-dice') ? 'dice' : ''))));
       const key = Array.from(cl).find(c => c.startsWith('key-'))?.replace('key-', '') || '';
       const modeCls = Array.from(cl).find(c => c.startsWith('mode-'))?.replace('mode-', '') || 'normal';
       const mode = (modeCls.toUpperCase() as RollMode) || 'NORMAL';
       // Roll click handler logs disabled to reduce console clutter
-      if (!kind || !key) {
+      if (!kind) {
         // Roll click handler logs disabled to reduce console clutter
         return;
       }
       if (kind === 'skill') this.rollBus.requestSkill(key, mode);
       else if (kind === 'ability') this.rollBus.requestAbility(key, mode);
       else if (kind === 'savingThrow') this.rollBus.requestSavingThrow(key as any, mode);
-      else this.rollBus.requestInitiative(mode);
+      else if (kind === 'initiative') this.rollBus.requestInitiative(mode);
+      else if (kind === 'dice') {
+        const notation = (el.getAttribute('data-notation') || '').trim();
+        if (notation) {
+          (this.rollBus as any).requestDice(notation);
+        }
+      }
     });
 
     root.addEventListener('contextmenu', (ev: Event) => {
@@ -864,6 +870,89 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       if (!overlaps) matches.push({ start, end, html });
     };
 
+    // 0) Explicit [[...]] roll tokens (highest priority)
+    // V1 accepted forms:
+    // [[Persuasion]]
+    // [[Persuasion|dc=15]]
+    // [[DEX save|dc=15]]
+    // [[1d20+5]]
+    try {
+      const bracketRe = /\[\[([\s\S]*?)\]\]/g;
+      let bm: RegExpExecArray | null;
+      bracketRe.lastIndex = 0;
+      while ((bm = bracketRe.exec(src)) !== null) {
+        const start = bm.index;
+        const end = start + bm[0].length;
+        const overlaps = matches.some(x => !(end <= x.start || start >= x.end));
+        if (overlaps) continue;
+
+        const inner = (bm[1] || '').trim();
+        if (!inner) continue;
+        // Split label and optional params after '|'
+        const [rawLabel, rawParams] = inner.split('|', 2);
+        const label = (rawLabel || '').trim();
+        const paramsStr = (rawParams || '').trim();
+
+        // Parse params into a map: key=value, space-separated; allow quoted values
+        const params: Record<string,string> = {};
+        if (paramsStr) {
+          const tokenRe = /(dc|adv|comment)\s*=\s*("([^"]*)"|'([^']*)'|[^\s]+)\b/gi;
+          let pm: RegExpExecArray | null;
+          while ((pm = tokenRe.exec(paramsStr)) !== null) {
+            const k = pm[1].toLowerCase();
+            const v = (pm[3] ?? pm[4] ?? pm[2] ?? '').replace(/^['"]|['"]$/g, '');
+            params[k] = v;
+          }
+        }
+
+        // Normalize adv to mode class
+        const advNorm = (params['adv'] || '').toLowerCase();
+        const mode: RollMode = advNorm === 'adv' || advNorm === 'advantage' ? 'ADVANTAGE' : advNorm === 'dis' || advNorm === 'disadvantage' ? 'DISADVANTAGE' : 'NORMAL';
+
+        const dc = params['dc'] ? String(params['dc']).trim() : '';
+        const comment = params['comment'] ? String(params['comment']).trim() : '';
+
+        // Classify label
+        const diceMatch = label.match(/^\s*(\d+)\s*[dD]\s*(\d+)(?:\s*([+-])\s*(\d+))?\s*$/);
+        const saveMatch = label.match(/^\s*(STR|DEX|CON|INT|WIS|CHA|Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s+(?:saving\s*throw|save)\s*$/i);
+
+        let html = '';
+        if (diceMatch) {
+          const safe = this.escapeHtml(label);
+          const attrs: string[] = [`data-notation=\"${this.escapeHtml(label)}\"`];
+          if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
+          if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
+          html = `<span class=\"roll-token kind-dice key-dice mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${safe}</span>`;
+        } else if (saveMatch) {
+          const abilRaw = saveMatch[1];
+          const map: Record<string,string> = { 'strength':'str','dexterity':'dex','constitution':'con','intelligence':'int','wisdom':'wis','charisma':'cha','str':'str','dex':'dex','con':'con','int':'int','wis':'wis','cha':'cha' };
+          const key = map[(abilRaw || '').toLowerCase()];
+          if (!key) continue;
+          const safe = this.escapeHtml(label);
+          const attrs: string[] = [];
+          if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
+          if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
+          html = `<span class=\"roll-token kind-savingthrow key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${safe}</span>`;
+        } else {
+          // Try skill by friendly name
+          const norm = label.replace(/\s+/g, ' ').trim().toLowerCase();
+          const key = skillsDictionary[norm];
+          if (key) {
+            const safe = this.escapeHtml(label);
+            const attrs: string[] = [];
+            if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
+            if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
+            html = `<span class=\"roll-token kind-skill key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${safe}</span>`;
+          } else {
+            // Unknown form; leave as plain text
+            continue;
+          }
+        }
+
+        addMatch(start, end, html);
+      }
+    } catch {}
+
     // A) Ability(Skill) pairs — highest priority remains first
     // 1) Ability(Skill) pairs — highest priority
     {
@@ -1260,8 +1349,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           if (!incomingId) continue;
           const idx = nextLoot.findIndex((it: any) => fold((it?.item_id_suggestion || it?.id_suggestion || '').toString()) === incomingId);
           if (idx >= 0) {
-            const preserved = this.preserveLootClientState(nextLoot[idx], incoming);
-            nextLoot[idx] = preserved as any;
+            if (this.isChargesOnlyItemUpsert(raw)) {
+              const merged = this.applyChargesOnlyToExistingItem(nextLoot[idx], raw);
+              nextLoot[idx] = merged as any;
+            } else {
+              const preserved = this.preserveLootClientState(nextLoot[idx], incoming);
+              nextLoot[idx] = preserved as any;
+            }
           } else {
             nextLoot = [...nextLoot, incoming as any];
           }
@@ -1278,8 +1372,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           if (!incomingId) continue;
           const idx = nextSpells.findIndex((s: any) => fold((s?.id_suggestion || '').toString()) === incomingId);
           if (idx >= 0) {
-            const preserved = this.preserveSpellClientState(nextSpells[idx], incoming);
-            nextSpells[idx] = preserved as any;
+            if (this.isChargesOnlySpellUpsert(raw)) {
+              const merged = this.applyChargesOnlyToExistingSpell(nextSpells[idx], raw);
+              nextSpells[idx] = merged as any;
+            } else {
+              const preserved = this.preserveSpellClientState(nextSpells[idx], incoming);
+              nextSpells[idx] = preserved as any;
+            }
           } else {
             nextSpells = [...nextSpells, incoming as any];
           }
@@ -1448,6 +1547,70 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       if (propTags && propTags.length) n.tags = propTags;
     }
     return n;
+  }
+
+  private isChargesOnlyEffectsArray(effects: any[]): boolean {
+    if (!Array.isArray(effects) || effects.length === 0) return false;
+    return effects.every((e: any) => (
+      e && typeof e === 'object' && typeof e.id === 'string' && (e.type === 'CHARGES') &&
+      e.properties && typeof e.properties === 'object' &&
+      Object.keys(e.properties).every((k: string) => k === 'chargesUsed') &&
+      typeof e.properties.chargesUsed === 'number'
+    ));
+  }
+
+  private isChargesOnlySpellUpsert(raw: any): boolean {
+    if (!raw || typeof raw !== 'object') return false;
+    const allowedTop = new Set(['id_suggestion', 'effects']);
+    const keys = Object.keys(raw);
+    if (!keys.includes('id_suggestion') || !keys.includes('effects')) return false;
+    if (!keys.every(k => allowedTop.has(k))) return false;
+    return this.isChargesOnlyEffectsArray(raw.effects);
+  }
+
+  private isChargesOnlyItemUpsert(raw: any): boolean {
+    if (!raw || typeof raw !== 'object') return false;
+    const allowedTop = new Set(['item_id_suggestion', 'properties']);
+    const keys = Object.keys(raw);
+    if (!keys.includes('item_id_suggestion') || !keys.includes('properties')) return false;
+    if (!keys.every(k => allowedTop.has(k))) return false;
+    const props = raw.properties;
+    if (!props || typeof props !== 'object') return false;
+    const propKeys = Object.keys(props);
+    if (!(propKeys.length === 1 && propKeys[0] === 'effects')) return false;
+    return this.isChargesOnlyEffectsArray(props.effects);
+  }
+
+  private applyChargesOnlyToExistingSpell(existing: any, partial: any): any {
+    if (!existing || typeof existing !== 'object') return existing;
+    const nextEffects = (Array.isArray(existing.effects) ? existing.effects : []).map((e: any) => {
+      const incoming = (partial.effects || []).find((ie: any) => ie && ie.id === e?.id);
+      if (incoming && (e?.type === 'CHARGES')) {
+        const used = incoming?.properties?.chargesUsed;
+        if (typeof used === 'number') {
+          return { ...e, properties: { ...(e.properties || {}), chargesUsed: used } };
+        }
+      }
+      return e;
+    });
+    return { ...existing, effects: nextEffects };
+  }
+
+  private applyChargesOnlyToExistingItem(existing: any, partial: any): any {
+    if (!existing || typeof existing !== 'object') return existing;
+    const existingEffects = (((existing as any)?.properties?.effects) || []) as any[];
+    const nextEffects = existingEffects.map((e: any) => {
+      const incoming = (((partial as any)?.properties?.effects) || []).find((ie: any) => ie && ie.id === e?.id);
+      if (incoming && (e?.type === 'CHARGES')) {
+        const used = incoming?.properties?.chargesUsed;
+        if (typeof used === 'number') {
+          return { ...e, properties: { ...(e.properties || {}), chargesUsed: used } };
+        }
+      }
+      return e;
+    });
+    const nextProps = { ...(existing.properties || {}), effects: nextEffects };
+    return { ...existing, properties: nextProps };
   }
 
   private preserveLootClientState(oldItem: any, newItem: any): any {

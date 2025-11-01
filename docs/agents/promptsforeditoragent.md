@@ -98,7 +98,7 @@ Possible output:
     "spellsUpsert": [
       {
         "spell_db_suggestion": "Rage",
-        "effects": [ { "id": "rage_charges", "type": "CHARGES", "properties": { "chargesUsed": 2 } } ]
+        "effects": [ { "id": "rage_charges", "type": "CHARGES", "properties": { "chargesUsed": 1 } } ]
       }
     ]
   },

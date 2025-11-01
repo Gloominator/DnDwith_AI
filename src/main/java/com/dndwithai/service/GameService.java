@@ -1106,11 +1106,161 @@ public class GameService {
             if (val == null || val.isEmpty()) continue;
             int idx = indexOfId(arr, idField, val);
             if (idx >= 0) {
-                arr.set(idx, up);
+                // Micro-merge: CHARGES-only partial update for custom entities (non-DB)
+                try {
+                    com.fasterxml.jackson.databind.node.ObjectNode upObj = (com.fasterxml.jackson.databind.node.ObjectNode) up;
+                    com.fasterxml.jackson.databind.JsonNode existingNode = arr.get(idx);
+                    if (existingNode != null && existingNode.isObject()) {
+                        com.fasterxml.jackson.databind.node.ObjectNode existingObj = (com.fasterxml.jackson.databind.node.ObjectNode) existingNode;
+                        boolean applied = false;
+                        if ("id_suggestion".equals(idField) && isChargesOnlySpellUpsert(upObj)) {
+                            applyChargesOnlyToExistingSpell(existingObj, upObj);
+                            applied = true;
+                        } else if ("item_id_suggestion".equals(idField) && isChargesOnlyItemUpsert(upObj)) {
+                            applyChargesOnlyToExistingItem(existingObj, upObj);
+                            applied = true;
+                        }
+                        if (applied) {
+                            arr.set(idx, existingObj);
+                        } else {
+                            arr.set(idx, up);
+                        }
+                    } else {
+                        arr.set(idx, up);
+                    }
+                } catch (Exception ignore) {
+                    arr.set(idx, up);
+                }
             } else {
                 arr.add(up);
             }
         }
+    }
+
+    private boolean isChargesOnlySpellUpsert(com.fasterxml.jackson.databind.node.ObjectNode up) {
+        // Allowed top-level keys: id_suggestion, effects
+        java.util.Iterator<String> it = up.fieldNames();
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        while (it.hasNext()) keys.add(it.next());
+        if (!(keys.contains("id_suggestion") && keys.contains("effects"))) return false;
+        if (!keys.stream().allMatch(k -> k.equals("id_suggestion") || k.equals("effects"))) return false;
+        com.fasterxml.jackson.databind.JsonNode eff = up.get("effects");
+        return isChargesOnlyEffectsArray(eff);
+    }
+
+    private boolean isChargesOnlyItemUpsert(com.fasterxml.jackson.databind.node.ObjectNode up) {
+        // Allowed top-level keys: item_id_suggestion, properties with only effects
+        java.util.Iterator<String> it = up.fieldNames();
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        while (it.hasNext()) keys.add(it.next());
+        if (!(keys.contains("item_id_suggestion") && keys.contains("properties"))) return false;
+        if (!keys.stream().allMatch(k -> k.equals("item_id_suggestion") || k.equals("properties"))) return false;
+        com.fasterxml.jackson.databind.JsonNode props = up.get("properties");
+        if (props == null || !props.isObject()) return false;
+        java.util.Iterator<String> pit = props.fieldNames();
+        java.util.Set<String> pkeys = new java.util.HashSet<>();
+        while (pit.hasNext()) pkeys.add(pit.next());
+        if (!(pkeys.size() == 1 && pkeys.contains("effects"))) return false;
+        return isChargesOnlyEffectsArray(props.get("effects"));
+    }
+
+    private boolean isChargesOnlyEffectsArray(com.fasterxml.jackson.databind.JsonNode node) {
+        if (node == null || !node.isArray() || node.isEmpty()) return false;
+        for (com.fasterxml.jackson.databind.JsonNode e : node) {
+            if (e == null || !e.isObject()) return false;
+            com.fasterxml.jackson.databind.JsonNode id = e.get("id");
+            com.fasterxml.jackson.databind.JsonNode type = e.get("type");
+            if (id == null || !id.isTextual()) return false;
+            if (type == null || !type.isTextual() || !"CHARGES".equals(type.asText())) return false;
+            com.fasterxml.jackson.databind.JsonNode props = e.get("properties");
+            if (props == null || !props.isObject()) return false;
+            java.util.Iterator<String> it = props.fieldNames();
+            java.util.Set<String> keys = new java.util.HashSet<>();
+            while (it.hasNext()) keys.add(it.next());
+            if (!(keys.size() == 1 && keys.contains("chargesUsed"))) return false;
+            com.fasterxml.jackson.databind.JsonNode used = props.get("chargesUsed");
+            if (used == null || !used.canConvertToInt()) return false;
+        }
+        return true;
+    }
+
+    private void applyChargesOnlyToExistingSpell(com.fasterxml.jackson.databind.node.ObjectNode existing, com.fasterxml.jackson.databind.node.ObjectNode up) {
+        com.fasterxml.jackson.databind.JsonNode existingEff = existing.get("effects");
+        if (existingEff == null || !existingEff.isArray()) return;
+        com.fasterxml.jackson.databind.node.ArrayNode next = objectMapper.createArrayNode();
+        for (com.fasterxml.jackson.databind.JsonNode cur : existingEff) {
+            if (cur != null && cur.isObject()) {
+                com.fasterxml.jackson.databind.node.ObjectNode curObj = (com.fasterxml.jackson.databind.node.ObjectNode) cur;
+                String curId = String.valueOf(curObj.get("id") != null ? curObj.get("id").asText() : "");
+                String curType = String.valueOf(curObj.get("type") != null ? curObj.get("type").asText() : "");
+                if ("CHARGES".equals(curType)) {
+                    com.fasterxml.jackson.databind.JsonNode incArr = up.get("effects");
+                    if (incArr != null && incArr.isArray()) {
+                        for (com.fasterxml.jackson.databind.JsonNode inc : incArr) {
+                            if (inc != null && inc.isObject()) {
+                                String incId = String.valueOf(inc.get("id") != null ? inc.get("id").asText() : "");
+                                if (curId.equals(incId)) {
+                                    com.fasterxml.jackson.databind.JsonNode used = inc.get("properties") != null ? inc.get("properties").get("chargesUsed") : null;
+                                    if (used != null && used.canConvertToInt()) {
+                                        com.fasterxml.jackson.databind.node.ObjectNode props = curObj.has("properties") && curObj.get("properties").isObject()
+                                                ? (com.fasterxml.jackson.databind.node.ObjectNode) curObj.get("properties")
+                                                : objectMapper.createObjectNode();
+                                        props.put("chargesUsed", used.asInt());
+                                        curObj.set("properties", props);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                next.add(curObj);
+            } else {
+                next.add(cur);
+            }
+        }
+        existing.set("effects", next);
+    }
+
+    private void applyChargesOnlyToExistingItem(com.fasterxml.jackson.databind.node.ObjectNode existing, com.fasterxml.jackson.databind.node.ObjectNode up) {
+        com.fasterxml.jackson.databind.JsonNode props = existing.get("properties");
+        if (props == null || !props.isObject()) return;
+        com.fasterxml.jackson.databind.node.ObjectNode propsObj = (com.fasterxml.jackson.databind.node.ObjectNode) props;
+        com.fasterxml.jackson.databind.JsonNode existingEff = propsObj.get("effects");
+        if (existingEff == null || !existingEff.isArray()) return;
+        com.fasterxml.jackson.databind.node.ArrayNode next = objectMapper.createArrayNode();
+        for (com.fasterxml.jackson.databind.JsonNode cur : existingEff) {
+            if (cur != null && cur.isObject()) {
+                com.fasterxml.jackson.databind.node.ObjectNode curObj = (com.fasterxml.jackson.databind.node.ObjectNode) cur;
+                String curId = String.valueOf(curObj.get("id") != null ? curObj.get("id").asText() : "");
+                String curType = String.valueOf(curObj.get("type") != null ? curObj.get("type").asText() : "");
+                if ("CHARGES".equals(curType)) {
+                    com.fasterxml.jackson.databind.JsonNode upProps = up.get("properties");
+                    com.fasterxml.jackson.databind.JsonNode incArr = (upProps != null && upProps.isObject()) ? upProps.get("effects") : null;
+                    if (incArr != null && incArr.isArray()) {
+                        for (com.fasterxml.jackson.databind.JsonNode inc : incArr) {
+                            if (inc != null && inc.isObject()) {
+                                String incId = String.valueOf(inc.get("id") != null ? inc.get("id").asText() : "");
+                                if (curId.equals(incId)) {
+                                    com.fasterxml.jackson.databind.JsonNode used = inc.get("properties") != null ? inc.get("properties").get("chargesUsed") : null;
+                                    if (used != null && used.canConvertToInt()) {
+                                        com.fasterxml.jackson.databind.node.ObjectNode propsE = curObj.has("properties") && curObj.get("properties").isObject()
+                                                ? (com.fasterxml.jackson.databind.node.ObjectNode) curObj.get("properties")
+                                                : objectMapper.createObjectNode();
+                                        propsE.put("chargesUsed", used.asInt());
+                                        curObj.set("properties", propsE);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                next.add(curObj);
+            } else {
+                next.add(cur);
+            }
+        }
+        propsObj.set("effects", next);
+        existing.set("properties", propsObj);
     }
 
     private int indexOfId(com.fasterxml.jackson.databind.node.ArrayNode arr, String idField, String idLower) {

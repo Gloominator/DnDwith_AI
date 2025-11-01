@@ -593,7 +593,21 @@ public class AIService {
         prompt.append("- If you described any mechanical change (hp/exp/currency updates, skill/ability proficiency changes, inventory or spellbook changes, charges used), you MUST include an 'editRequest' that exactly lists those changes.\n");
         prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
         prompt.append("- DO NOT include JSON, braces {}, brackets [], or quoted object literals inside 'editRequest'. Do not add any details if the entity is standard.\n");
-     
+        
+        // Inline roll badges (explicit markup for the chat renderer)
+        prompt.append("ROLL BADGES (IMPORTANT):\n");
+        prompt.append("- When you want the player to make a roll, wrap the roll request in double square brackets so it becomes a clickable badge in chat.\n");
+        prompt.append("- Minimal supported forms:\n");
+        prompt.append("  [[Persuasion]]\n");
+        prompt.append("  [[Persuasion|dc=15]]\n");
+        prompt.append("  [[DEX save|dc=15]]\n");
+        prompt.append("  [[1d20+5]] (any XdY(+/-Z) is supported, e.g., [[1d6-1]], [[3d8+2]])\n");
+        prompt.append("- Optional keys: dc, adv, comment. Example: [[Persuasion|dc=15 adv=adv comment=\"Seduce the guard\"]]\n");
+        prompt.append("- adv=adv → advantage\n");
+        prompt.append("- adv=dis → disadvantage\n");
+        prompt.append("- omitted or adv=none → no advantage (normal)\n");
+        prompt.append("- Do not invent parameters you don't know. If DC is unknown, omit it.\n");
+        prompt.append("- Keep the surrounding prose natural, but always mark the roll with [[...]]. Everything inside [[ ]] shows as a rollable badge for the player.\n\n");
         
 
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {

@@ -473,6 +473,12 @@ export class PlayerCardComponent implements OnInit {
       .subscribe(({ mode }) => {
         try { this.rollInitiative(mode); } catch {}
       });
+
+    (this.rollBus as any).onDiceRequested
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ notation }: { notation: string }) => {
+        try { this.rollRawDice(notation); } catch {}
+      });
   }
 
   private rollSkillCheckFromBus(skillKey: string, rollMode: string = RollStateEnum.NORMAL): void {
@@ -1155,6 +1161,38 @@ export class PlayerCardComponent implements OnInit {
     const resultDescription = `Initiative: ${final} (${details} ${modifierString}${partsString})`;
     this.emitRollResults.emit({ type: 'INITIATIVE', description: resultDescription });
     this.confirmationService.close();
+  }
+
+  private rollRawDice(notation: string): void {
+    if (!notation || typeof notation !== 'string') return;
+    const trimmed = notation.trim();
+    const m = trimmed.match(/^(\d+)[dD](\d+)(?:\s*([+-])\s*(\d+))?$/);
+    if (!m) {
+      const staticValue = parseInt(trimmed, 10);
+      if (!isNaN(staticValue)) {
+        this.emitRollResults.emit({ type: 'DICE', description: `Roll ${trimmed}: ${staticValue}` });
+      }
+      return;
+    }
+    const numDice = parseInt(m[1], 10);
+    const die = parseInt(m[2], 10);
+    let modifier = 0;
+    if (m[3] && m[4]) {
+      modifier = parseInt(m[4], 10);
+      if (m[3] === '-') modifier = -modifier;
+    }
+    const rolls: number[] = [];
+    let sum = 0;
+    for (let i = 0; i < numDice; i++) {
+      const r = Math.floor(Math.random() * die) + 1;
+      rolls.push(r);
+      sum += r;
+    }
+    const total = sum + modifier;
+    const modStr = modifier ? (modifier > 0 ? `+${modifier}` : String(modifier)) : '';
+    const breakdown = `${rolls.join('+')}${modStr}`;
+    const desc = `Roll ${trimmed}: ${total} (${breakdown})`;
+    this.emitRollResults.emit({ type: 'DICE', description: desc });
   }
 
   private calculateArmorClass(

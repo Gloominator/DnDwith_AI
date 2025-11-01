@@ -7,7 +7,8 @@ export type RollRequest =
 	| { kind: 'skill'; key: string; mode: RollMode }
 	| { kind: 'ability'; key: string; mode: RollMode }
 	| { kind: 'savingThrow'; key: 'str'|'dex'|'con'|'int'|'wis'|'cha'; mode: RollMode }
-	| { kind: 'initiative'; key: 'initiative'; mode: RollMode };
+	| { kind: 'initiative'; key: 'initiative'; mode: RollMode }
+	| { kind: 'dice'; notation: string };
 
 @Injectable({ providedIn: 'root' })
 export class RollRequestBusService {
@@ -15,12 +16,14 @@ export class RollRequestBusService {
 	private readonly abilitySubject = new Subject<{ key: string; mode: RollMode }>();
 	private readonly savingThrowSubject = new Subject<{ key: 'str'|'dex'|'con'|'int'|'wis'|'cha'; mode: RollMode }>();
 	private readonly initiativeSubject = new Subject<{ key: 'initiative'; mode: RollMode }>();
+	private readonly diceSubject = new Subject<{ notation: string }>();
 	private readonly debug = true;
 
 	readonly onSkillRequested = this.skillSubject.asObservable();
 	readonly onAbilityRequested = this.abilitySubject.asObservable();
 	readonly onSavingThrowRequested = this.savingThrowSubject.asObservable();
 	readonly onInitiativeRequested = this.initiativeSubject.asObservable();
+	readonly onDiceRequested = this.diceSubject.asObservable();
 
 	requestSkill(key: string, mode: RollMode = 'NORMAL'): void {
 		if (this.debug) console.log('[RollBus] requestSkill', { key, mode });
@@ -40,5 +43,11 @@ export class RollRequestBusService {
 	requestInitiative(mode: RollMode = 'NORMAL'): void {
 		if (this.debug) console.log('[RollBus] requestInitiative', { mode });
 		this.initiativeSubject.next({ key: 'initiative', mode });
+	}
+
+	requestDice(notation: string): void {
+		if (!notation) return;
+		if (this.debug) console.log('[RollBus] requestDice', { notation });
+		this.diceSubject.next({ notation });
 	}
 } 
