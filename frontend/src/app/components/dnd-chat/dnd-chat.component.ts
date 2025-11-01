@@ -1300,6 +1300,21 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           });
           (finalUpdatedCard as any).abilities = mergedAbilities;
         }
+        if (newCardFromAI && typeof newCardFromAI.savingThrows === 'object' && newCardFromAI.savingThrows !== null && !Array.isArray(newCardFromAI.savingThrows)) {
+          const mergedSavingThrows: any = { ...(finalUpdatedCard.savingThrows || {}) };
+          const incomingSavingThrows: any = newCardFromAI.savingThrows;
+          Object.keys(incomingSavingThrows).forEach(key => {
+            const incoming = (incomingSavingThrows as any)[key];
+            if (incoming && typeof incoming === 'object') {
+              const base = mergedSavingThrows[key] && typeof mergedSavingThrows[key] === 'object' ? mergedSavingThrows[key] : {};
+              mergedSavingThrows[key] = {
+                ...base,
+                ...incoming
+              };
+            }
+          });
+          (finalUpdatedCard as any).savingThrows = mergedSavingThrows;
+        }
         // ignore legacy notes field from AI
         if (typeof newCardFromAI.isUpdated === 'boolean') {
           finalUpdatedCard.isUpdated = newCardFromAI.isUpdated;
