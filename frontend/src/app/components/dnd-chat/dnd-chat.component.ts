@@ -917,32 +917,43 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         const saveMatch = label.match(/^\s*(STR|DEX|CON|INT|WIS|CHA|Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s+(?:saving\s*throw|save)\s*$/i);
 
         let html = '';
+        // Build visible label with optional ADV/DISADV prefix and comment/DC
+        const safeLabel = this.escapeHtml(label);
+        const safeComment = comment ? this.escapeHtml(comment) : '';
+        const visibleParts: string[] = [];
+        if (mode === 'ADVANTAGE') {
+          visibleParts.push('(ADV)');
+        } else if (mode === 'DISADVANTAGE') {
+          visibleParts.push('(DISADV)');
+        }
+        if (safeComment) visibleParts.push(safeComment + ':');
+        if (dc) visibleParts.push(`DC ${this.escapeHtml(dc)}`);
+        visibleParts.push(safeLabel);
+        const visibleText = visibleParts.join(' ');
+
         if (diceMatch) {
-          const safe = this.escapeHtml(label);
           const attrs: string[] = [`data-notation=\"${this.escapeHtml(label)}\"`];
           if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
           if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
-          html = `<span class=\"roll-token kind-dice key-dice mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${safe}</span>`;
+          html = `<span class=\"roll-token kind-dice key-dice mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
         } else if (saveMatch) {
           const abilRaw = saveMatch[1];
           const map: Record<string,string> = { 'strength':'str','dexterity':'dex','constitution':'con','intelligence':'int','wisdom':'wis','charisma':'cha','str':'str','dex':'dex','con':'con','int':'int','wis':'wis','cha':'cha' };
           const key = map[(abilRaw || '').toLowerCase()];
           if (!key) continue;
-          const safe = this.escapeHtml(label);
           const attrs: string[] = [];
           if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
           if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
-          html = `<span class=\"roll-token kind-savingthrow key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${safe}</span>`;
+          html = `<span class=\"roll-token kind-savingthrow key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
         } else {
           // Try skill by friendly name
           const norm = label.replace(/\s+/g, ' ').trim().toLowerCase();
           const key = skillsDictionary[norm];
           if (key) {
-            const safe = this.escapeHtml(label);
             const attrs: string[] = [];
             if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
             if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
-            html = `<span class=\"roll-token kind-skill key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${safe}</span>`;
+            html = `<span class=\"roll-token kind-skill key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
           } else {
             // Unknown form; leave as plain text
             continue;

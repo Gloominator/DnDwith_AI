@@ -20,6 +20,7 @@ public class PromptLoader {
     private static final String CREATOR_DOCS_PATH = "docs/agents/promptsforcreatoragent.md";
     private static final String EDITOR_ZERO_PATH = "docs/agents/promptsforeditoragent_zerotemp.md";
     private static final String CREATOR_ZERO_PATH = "docs/agents/promptsforcreatoragent_zerotemp.md";
+    private static final String NARRATIVE_DOCS_PATH = "docs/agents/promptsfornarrativeagent.md";
 
     public String loadEditorSystemPrompt() {
         return loadFirstAvailable(
@@ -43,6 +44,33 @@ public class PromptLoader {
     public String loadCreatorZeroTempPromptOrDefault(String fallback) {
         String s = loadFirstAvailable("agents/promptsforcreatoragent_zerotemp.md", CREATOR_ZERO_PATH);
         return s == null || s.isBlank() ? fallback : s;
+    }
+
+    public String loadNarrativeSystemPrompt() {
+        String md = loadFirstAvailable(
+                "agents/promptsfornarrativeagent.md",
+                NARRATIVE_DOCS_PATH
+        );
+        String section = extractSection(md, "Narrative");
+        return section == null || section.isBlank() ? md : section;
+    }
+
+    public String loadNarrativeSessionZeroPrompt() {
+        String md = loadFirstAvailable(
+                "agents/promptsfornarrativeagent.md",
+                NARRATIVE_DOCS_PATH
+        );
+        String section = extractSection(md, "Session0");
+        return section == null || section.isBlank() ? md : section;
+    }
+
+    public String loadNarrativeNewCampaignBlockOrDefault(String fallback) {
+        String md = loadFirstAvailable(
+                "agents/promptsfornarrativeagent.md",
+                NARRATIVE_DOCS_PATH
+        );
+        String section = extractSection(md, "NewCampaignBlock");
+        return section == null || section.isBlank() ? fallback : section;
     }
 
     private String loadFirstAvailable(String classpath, String filesystem) {
@@ -74,6 +102,28 @@ public class PromptLoader {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    private String extractSection(String markdown, String header) {
+        if (markdown == null || markdown.isBlank()) return null;
+        String[] lines = markdown.split("\r?\n");
+        String target = "## " + header;
+        boolean in = false;
+        StringBuilder out = new StringBuilder();
+        for (String line : lines) {
+            if (!in) {
+                if (line.trim().equalsIgnoreCase(target)) {
+                    in = true;
+                }
+                continue;
+            }
+            if (line.startsWith("## ")) {
+                break;
+            }
+            out.append(line).append("\n");
+        }
+        String s = out.toString().trim();
+        return s.isEmpty() ? null : s;
     }
 }
 

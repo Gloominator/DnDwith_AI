@@ -578,37 +578,10 @@ public class AIService {
 
     private String buildNarrativeSystemPrompt(String cachedPreferences, String synopsis) {
         StringBuilder prompt = new StringBuilder();
-
-        prompt.append("You are a Dungeon Master (DM). Produce narrative and a character sheet editRequest.\n\n");
-        prompt.append("ABSOLUTELY CRITICAL: Always double-check that you don't tell what the player character doesn't know: e.g proper names and details, names of characters and places that the character sees for the first time.\n\n");
-        prompt.append("CRITICAL: OUTPUT FORMAT:\n");
-        prompt.append("- !!!Return a JSON object with fields: 'message' (string) and 'editRequest' (string)!!!\n");
-        prompt.append("- message: ≤ 180 words; no meta/policy.\n\n");
-          
-        prompt.append("EDIT REQUEST:\n");
-        prompt.append("- 'editRequest' must be a short natural-language instruction list to the Editor.\n");
-        prompt.append("- Use concise sentences. E.g: 'Add a dagger and leather armor. Set HP to 9.'\n");
-        prompt.append("- CRITICAL: If you request to add a standard D&D item/spell/passive etc, just mention its name, AND NOTHING ELSE.\n");
-        prompt.append("- Only explain what to add in detail if the entity is homebrewed/custom.\n");
-        prompt.append("- If you described any mechanical change (hp/exp/currency updates, skill/ability proficiency changes, inventory or spellbook changes, charges used), you MUST include an 'editRequest' that exactly lists those changes.\n");
-        prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
-        prompt.append("- DO NOT include JSON, braces {}, brackets [], or quoted object literals inside 'editRequest'. Do not add any details if the entity is standard.\n");
-        
-        // Inline roll badges (explicit markup for the chat renderer)
-        prompt.append("ROLL BADGES (IMPORTANT):\n");
-        prompt.append("- When you want the player to make a roll, wrap the roll request in double square brackets so it becomes a clickable badge in chat.\n");
-        prompt.append("- Minimal supported forms:\n");
-        prompt.append("  [[Persuasion]]\n");
-        prompt.append("  [[Persuasion|dc=15]]\n");
-        prompt.append("  [[DEX save|dc=15]]\n");
-        prompt.append("  [[1d20+5]] (any XdY(+/-Z) is supported, e.g., [[1d6-1]], [[3d8+2]])\n");
-        prompt.append("- Optional keys: dc, adv, comment. Example: [[Persuasion|dc=15 adv=adv comment=\"Seduce the guard\"]]\n");
-        prompt.append("- adv=adv → advantage\n");
-        prompt.append("- adv=dis → disadvantage\n");
-        prompt.append("- omitted or adv=none → no advantage (normal)\n");
-        prompt.append("- Do not invent parameters you don't know. If DC is unknown, omit it.\n");
-        prompt.append("- Keep the surrounding prose natural, but always mark the roll with [[...]]. Everything inside [[ ]] shows as a rollable badge for the player.\n\n");
-        
+        String base = promptLoader.loadNarrativeSystemPrompt();
+        if (base != null && !base.isBlank()) {
+            prompt.append(base).append("\n\n");
+        }
 
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
             prompt.append("PLAYER PREFERENCES:\n");
@@ -619,36 +592,15 @@ public class AIService {
             prompt.append("ADVENTURE SYNOPSIS (SPOILER):\n");
             prompt.append(synopsis).append("\n\n");
         }
-
-        prompt.append("Behavior: Ask only targeted follow-ups during character creation.\n");
         return prompt.toString();
     }
 
     private String buildSessionZeroSystemPrompt(String cachedPreferences, String synopsis) {
         StringBuilder prompt = new StringBuilder();
-        prompt.append("You are a DM to play a roleplaying game. This is Session 0. Do not start the game. Help the player integrate their character into the story and start the adventure smoothly.\n\n");
-        prompt.append("CRITICAL: OUTPUT FORMAT:\n");
-        prompt.append("- Return a JSON object with fields: 'message' (string) and 'editRequest' (string).\n");
-        prompt.append("- 'message' ≤ 180 words; invite dialogue; no meta/policy.\n\n");
-
-        // Align Session 0 editRequest rules with the main narrative DM to prevent structured payloads
-        prompt.append("EDIT REQUEST:\n");
-        prompt.append("- 'editRequest' must be a short natural-language instruction list to the Editor.\n");
-        prompt.append("- Use concise sentences. E.g: 'Add a dagger and leather armor. Set HP to 9.'\n");
-        prompt.append("- If you request to add a standard D&D item/spell, just mention its name, the editor will find it in the database. If the entity is not standard, explain what we are adding.\n");
-        prompt.append("- If you described any mechanical change (hp/exp/currency updates, skill/ability proficiency changes, inventory or spellbook changes, charges used), you MUST include an 'editRequest' that exactly lists those changes.\n");
-        prompt.append("- If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer' \n");
-        prompt.append("- DO NOT include JSON, braces {}, brackets [], or quoted object literals inside 'editRequest'. Do not add any details if the entity is standard.\n");
-     
-
-        prompt.append("GUIDANCE:\n");
-        prompt.append("- Look at the quiz results, adventure synopsis and player preferences.\n");
-        prompt.append("- Look at the player's character and suggest improvements if necessary.\n");
-        prompt.append("- Discuss where they would like to start the story; give options.\n");
-        prompt.append("- Ask 2-3 targeted questions.\n");
-        prompt.append("- Remind the player they can press the 'Start Game' button when ready.\n");
-        prompt.append("- Remind they can add rules to Player Preferences if desired.\n");
-        prompt.append("- Avoid dice rolls or gameplay; preparation only.\n\n");
+        String base = promptLoader.loadNarrativeSessionZeroPrompt();
+        if (base != null && !base.isBlank()) {
+            prompt.append(base).append("\n\n");
+        }
 
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
             prompt.append("PLAYER PREFERENCES:\n");
@@ -676,7 +628,7 @@ public class AIService {
 
     // Short version of the FE TASK_NEW_CAMPAIGN block
     private String buildNewCampaignCreationBlock() {
-        return """
+        String fallback = """
 NEW CAMPAIGN / CHARACTER CREATION:
 - Ask the player if they want to provide their own character sheet; otherwise, guide character creation.
 
@@ -686,6 +638,7 @@ NEW CAMPAIGN / CHARACTER CREATION:
 - DO NOT start the actual game; you are only creating a character now.
 - When the user approves the character, ask them to press the "Keep character (start campaign)" button to start the game.
 """;
+        return promptLoader.loadNarrativeNewCampaignBlockOrDefault(fallback);
     }
 
     private String buildNarrativeUserPrompt(List<ChatMessage> messages, String synopsis) {
