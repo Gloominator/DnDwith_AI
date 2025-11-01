@@ -9,7 +9,7 @@
     @for(skill of skills(); track skill.key) {
       <li class="skill-entry">
         <div class="prof-indicator">
-          <span class="dot" [class.proficient]="skill.proficient"></span>
+          <span class="dot" [class.proficient]="skill.proficient" [class.doubleprof]="skill.doubleprof"></span>
         </div>
         <div class="mod-name">{{ skill.ability }}</div>
         <div class="skill-name">{{ skill.name }}</div>

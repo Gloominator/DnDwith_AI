@@ -697,6 +697,21 @@ export class PlayerCardComponent implements OnInit {
     return this.savingThrowsGroup.get(k) as FormGroup;
   }
 
+  // UI helpers to reflect proficiency states for saving throws
+  isSaveProficient(k: 'str'|'dex'|'con'|'int'|'wis'|'cha'): boolean {
+    try {
+      const raw = (this.playerCardStateService.playerCard$()?.savingThrows as any)?.[k];
+      return !!(raw && raw.proficient);
+    } catch { return false; }
+  }
+
+  isSaveDoubleProficient(k: 'str'|'dex'|'con'|'int'|'wis'|'cha'): boolean {
+    try {
+      const raw = (this.playerCardStateService.playerCard$()?.savingThrows as any)?.[k];
+      return !!(raw && raw.doubleprof);
+    } catch { return false; }
+  }
+
   saveChanges(): void {
     this.playerCardForm.updateValueAndValidity();
 
@@ -731,6 +746,15 @@ export class PlayerCardComponent implements OnInit {
         int: playerStats?.abilities?.int,
         wis: playerStats?.abilities?.wis,
         cha: playerStats?.abilities?.cha,
+      },
+      // Ensure saving throws in the form mirror state so edit view reflects true values
+      savingThrows: {
+        str: { proficient: !!playerStats?.savingThrows?.str?.proficient, doubleprof: !!playerStats?.savingThrows?.str?.doubleprof },
+        dex: { proficient: !!playerStats?.savingThrows?.dex?.proficient, doubleprof: !!playerStats?.savingThrows?.dex?.doubleprof },
+        con: { proficient: !!playerStats?.savingThrows?.con?.proficient, doubleprof: !!playerStats?.savingThrows?.con?.doubleprof },
+        int: { proficient: !!playerStats?.savingThrows?.int?.proficient, doubleprof: !!playerStats?.savingThrows?.int?.doubleprof },
+        wis: { proficient: !!playerStats?.savingThrows?.wis?.proficient, doubleprof: !!playerStats?.savingThrows?.wis?.doubleprof },
+        cha: { proficient: !!playerStats?.savingThrows?.cha?.proficient, doubleprof: !!playerStats?.savingThrows?.cha?.doubleprof }
       },
     
     };

@@ -318,7 +318,10 @@ export class PlayerCardStateService {
         try {
           const ensureSaves = (src: any) => {
             const base = (src && typeof src === 'object' && src.savingThrows) ? src.savingThrows : {};
-            const coerce = (v: any) => ({ proficient: !!(v && v.proficient), doubleprof: !!(v && v.doubleprof) });
+            const coerce = (v: any) => {
+              if (typeof v === 'boolean') return { proficient: v, doubleprof: false };
+              return { proficient: !!(v && v.proficient), doubleprof: !!(v && v.doubleprof) };
+            };
             return {
               str: coerce(base.str),
               dex: coerce(base.dex),

@@ -120,6 +120,16 @@
       margin-bottom: 4px;
       text-align: center;
     }
+    // Visual cues for saving throw proficiency
+    .attribute-name.prof {
+      color: #f97316; // orange for proficiency
+      font-weight: 900;
+    }
+    .attribute-name.doubleprof {
+      color: #7e22ce; // purple for double proficiency
+      font-weight: 1200;
+      text-decoration: underline;
+    }
 
     .stat-button {
       width: 68px;

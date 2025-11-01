@@ -242,7 +242,7 @@
               <div class="attributes-grid">
                 <ng-container *ngFor="let ab of savingThrowKeys">
                   <div class="attribute-card">
-                    <span class="attribute-name">{{ abilitiesMap[ab] | uppercase }}</span>
+                    <span class="attribute-name" [ngClass]="{ 'prof': isSaveProficient(ab), 'doubleprof': isSaveDoubleProficient(ab) }">{{ abilitiesMap[ab] | uppercase }}</span>
 
                     <button
                       class="stat-button"
