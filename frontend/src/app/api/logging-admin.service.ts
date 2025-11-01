@@ -1,0 +1,57 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+export interface AdminLogUserSummary {
+  username: string;
+  logsCount: number;
+  lastLogAt: string | null;
+  tariff: string | null; // stub
+  tokenUsage: number | null; // stub
+}
+
+export interface LogFileDto {
+  id: number;
+  username: string;
+  sessionId?: string;
+  category: string;
+  agent?: string;
+  cacheMode?: string;
+  createdAt: string;
+  sizeBytes?: number;
+  pathOrKey: string;
+  extra?: any;
+}
+
+export interface Page<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
+}
+
+@Injectable({ providedIn: 'root' })
+export class LoggingAdminService {
+  private http = inject(HttpClient);
+
+  listUsers(): Observable<AdminLogUserSummary[]> {
+    return this.http.get<AdminLogUserSummary[]>('/api/logs/users');
+  }
+
+  listUserLogs(username: string, page = 0, size = 20, category?: string): Observable<Page<LogFileDto>> {
+    const params: any = { page, size };
+    if (category) params.category = category;
+    return this.http.get<Page<LogFileDto>>(`/api/logs/${encodeURIComponent(username)}`, { params });
+  }
+
+  downloadLog(id: number): Observable<Blob> {
+    return this.http.get(`/api/logs/download/${id}`, { responseType: 'blob' });
+  }
+
+  viewText(id: number): Observable<string> {
+    return this.http.get(`/api/logs/text/${id}`, { responseType: 'text' as 'json' });
+  }
+}
+
+

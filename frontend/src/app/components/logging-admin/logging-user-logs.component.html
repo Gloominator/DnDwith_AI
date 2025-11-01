@@ -1,0 +1,60 @@
+<div *ngIf="loading">Loading…</div>
+<div *ngIf="error">{{ error }}</div>
+
+<div *ngIf="!loading && !error">
+  <h3>Logs for {{ username }}</h3>
+  <label>Category:
+    <select [(ngModel)]="category" (change)="load()">
+      <option value="">All</option>
+      <option>AGENT_PROMPTS</option>
+      <option>GEMINI_REQUEST</option>
+      <option>GEMINI_RESPONSE</option>
+      <option>SANITIZED_RESPONSE</option>
+      <option>SAVE</option>
+    </select>
+  </label>
+
+  <table *ngIf="page">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Category</th>
+        <th>Agent</th>
+        <th>Session</th>
+        <th>Size</th>
+        <th>File</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let l of page.content">
+        <td>{{ l.createdAt }}</td>
+        <td>{{ l.category }}</td>
+        <td>{{ l.agent || '—' }}</td>
+        <td>{{ l.sessionId || '—' }}</td>
+        <td>{{ l.sizeBytes || '—' }}</td>
+        <td>{{ l.pathOrKey }}</td>
+        <td>
+          <button (click)="download(l)">Download</button>
+          <button *ngIf="l.sizeBytes && l.sizeBytes <= 200000" (click)="view(l)">View</button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div *ngIf="page">
+    <button [disabled]="page.number===0" (click)="load(page!.number-1)">Prev</button>
+    <span>Page {{ page.number + 1 }} / {{ page.totalPages }}</span>
+    <button [disabled]="page.number+1>=page.totalPages" (click)="load(page!.number+1)">Next</button>
+  </div>
+
+  <div *ngIf="previewText !== null" style="margin-top:12px; border:1px solid #ddd; padding:8px; background:#fafafa;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <strong>Preview</strong>
+      <button (click)="closePreview()">Close</button>
+    </div>
+    <pre style="white-space:pre-wrap; max-height:400px; overflow:auto;">{{ previewText }}</pre>
+  </div>
+</div>
+
+

@@ -54,8 +54,8 @@ public class GeminiClientAdapter implements LlmClient {
 		}
 		String fullUrl = apiUrl();
 		String responseBody;
-		try {
-			responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
+        try {
+            responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody, req.getSessionId());
 		} catch (java.io.IOException ioe) {
 			String msg = ioe.getMessage() == null ? "" : ioe.getMessage();
 			boolean looksLikeSchema400 = msg.contains("Unexpected response code: 400") && (msg.contains("response_schema") || msg.contains("additionalProperties"));
@@ -70,7 +70,7 @@ public class GeminiClientAdapter implements LlmClient {
 				} else {
 					requestBody = buildRequestWithSystem(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens());
 				}
-				responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody);
+                responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody, req.getSessionId());
 			} else {
 				throw ioe;
 			}

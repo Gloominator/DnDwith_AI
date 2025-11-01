@@ -4,6 +4,7 @@ import com.dndwithai.config.GeminiConfig;
 import com.dndwithai.model.Campaign;
 import com.dndwithai.model.ChatMessage;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.dndwithai.service.logging.AppLogService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import com.dndwithai.service.llm.LlmRouter;
@@ -31,6 +32,7 @@ public class AIService {
     private final ObjectMapper objectMapper;
     private final LlmRouter llmRouter;
     private final PromptLoader promptLoader;
+    private final AppLogService appLogService;
     
     // Small helpers reused across request builders
     
@@ -758,59 +760,13 @@ CONSTRAINTS (STRICT):
 
     private void dumpAgentPrompts(String sessionId, TokenUsageService.Agent agent, String cacheMode, String systemPrompt, String userPrompt, String cachedContentName) {
         try {
-            String dirName = "logs";
-            Path dir = Paths.get(dirName);
-            if (!Files.exists(dir)) {
-                Files.createDirectories(dir);
-            }
-            String ts = java.time.ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-            String safeAgent = agent == null ? "UNKNOWN" : agent.name();
-            String fileName = String.format("agent_prompts_%s_%s_%s.json", safeAgent.toLowerCase(), sessionId, ts);
-            Path out = dir.resolve(fileName);
-
-            var root = objectMapper.createObjectNode();
-            root.put("sessionId", sessionId);
-            root.put("agent", safeAgent);
-            root.put("cacheMode", cacheMode);
-            if (cachedContentName != null) root.put("cachedContentName", cachedContentName);
-            root.put("systemPromptLength", systemPrompt == null ? 0 : systemPrompt.length());
-            root.put("userPromptLength", userPrompt == null ? 0 : userPrompt.length());
-            root.put("timestamp", ts);
-
-            root.put("systemPrompt", systemPrompt == null ? "" : systemPrompt);
-            root.put("userPrompt", userPrompt == null ? "" : userPrompt);
-
-            // Derived metadata to confirm what the model "sees"
-            boolean hasPrefsSys = systemPrompt != null && systemPrompt.contains("PLAYER PREFERENCES:");
-            boolean hasPrefsUser = userPrompt != null && userPrompt.contains("PLAYER PREFERENCES:");
-            boolean hasSynopsisSys = systemPrompt != null && systemPrompt.contains("ADVENTURE SYNOPSIS (SPOILER):");
-            boolean hasSynopsisUser = userPrompt != null && userPrompt.contains("Adventure Synopsis (SPOILER):");
-            boolean hasDmInstruction = systemPrompt != null && systemPrompt.startsWith("You are a Dungeon Master (DM)");
-
-            root.put("preferencesInSystem", hasPrefsSys);
-            root.put("preferencesInUser", hasPrefsUser);
-            root.put("synopsisInSystem", hasSynopsisSys);
-            root.put("synopsisInUser", hasSynopsisUser);
-            root.put("dmInstructionPresent", hasDmInstruction);
-
-            // Extract synopsis snippet and basic tokens (first/last words) for validation
-            var synopsisMeta = extractSynopsisMeta(systemPrompt, userPrompt);
-            if (synopsisMeta != null) {
-                root.put("synopsisSource", synopsisMeta.source);
-                root.put("synopsisLength", synopsisMeta.length);
-                root.put("synopsisFirstWord", synopsisMeta.firstWord == null ? "" : synopsisMeta.firstWord);
-                root.put("synopsisLastWord", synopsisMeta.lastWord == null ? "" : synopsisMeta.lastWord);
-            } else {
-                root.put("synopsisSource", "none");
-                root.put("synopsisLength", 0);
-                root.put("synopsisFirstWord", "");
-                root.put("synopsisLastWord", "");
-            }
-
-            String json = objectMapper.writeValueAsString(root);
-            Files.writeString(out, json);
-        } catch (Exception e) {
-            
+            TokenUsageService.CacheMode cm = null;
+            if ("EXPLICIT".equalsIgnoreCase(cacheMode)) cm = TokenUsageService.CacheMode.EXPLICIT;
+            else if ("IMPLICIT".equalsIgnoreCase(cacheMode)) cm = TokenUsageService.CacheMode.IMPLICIT;
+            else if (cacheMode != null) cm = TokenUsageService.CacheMode.NONE;
+            // Delegate to centralized logger (handles per-user directories + metadata)
+            appLogService.logAgentPrompts(sessionId, agent, cm, systemPrompt, userPrompt, cachedContentName);
+        } catch (Exception ignored) {
         }
     }
 

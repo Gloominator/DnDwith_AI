@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public class TokenUsageService {
 
     public enum CacheMode { EXPLICIT, IMPLICIT, NONE }
-    public enum Agent { NARRATIVE, EDITOR, SUMMARY, OTHER }
+    public enum Agent { NARRATIVE, EDITOR, SUMMARY, ITEMCREATOR, OTHER }
 
     @Data
     public static class UsageStats {
@@ -119,6 +119,9 @@ public class TokenUsageService {
                 stats.getSummarySent().addAndGet(sentWithoutCache);
                 if (cacheMode == CacheMode.IMPLICIT) stats.getSummaryImplicit().addAndGet(Math.max(0, cachedContentTokenCount));
                 stats.getSummaryOutput().addAndGet(Math.max(0, candidatesTokenCount));
+            }
+            case ITEMCREATOR -> {
+                // No separate per-agent bucket; totals already updated
             }
             case OTHER -> {
                 // No per-agent bucket; totals already updated

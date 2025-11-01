@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.dndwithai.service.logging.AppLogService;
 
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,7 @@ public class GameService {
     private final CampaignService campaignService;
     private final ChatMessageRepository chatMessageRepository;
     private final ItemService itemService;
+    private final AppLogService appLogService;
     private static final int MAX_PREFERENCES_LEN = 60_000; // shared cap per tab
     private static final int MAX_SYNOPSIS_LEN = 60_000; // shared cap per tab
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
@@ -368,23 +370,7 @@ public class GameService {
     // Removed deprecated callSessionZeroAgent()
 
     private void dumpSanitizedResponse(String sessionId, String kind, String json) {
-        String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-        String safeKind = kind == null || kind.isBlank() ? "general" : kind.toLowerCase();
-        String fileName = String.format("sanitized_response_%s_%s_%s.json", safeKind, sessionId, ts);
-        writeDumpFile("sanitized " + safeKind + " response", fileName, json);
-    }
-
-    private void writeDumpFile(String label, String fileName, String content) {
-        try {
-            Path dir = Paths.get("logs");
-            if (!Files.exists(dir)) {
-                Files.createDirectories(dir);
-            }
-            Path out = dir.resolve(fileName);
-            Files.writeString(out, content == null ? "" : content);
-        } catch (Exception e) {
-            
-        }
+        appLogService.logSanitizedResponse(sessionId, kind, json);
     }
     
     public String generateSummary(String sessionId, List<ChatMessage> messages) {

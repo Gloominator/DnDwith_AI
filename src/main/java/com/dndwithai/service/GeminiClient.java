@@ -8,6 +8,7 @@ import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 import org.springframework.stereotype.Service;
+import com.dndwithai.service.logging.AppLogService;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -24,6 +25,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class GeminiClient {
 
 	private final OkHttpClient okHttpClient;
+    private final AppLogService appLogService;
 
 	// Mirrors AIService.postJsonWithRetries behavior (no semantics change)
 	public String postJsonWithRetries(String url, String jsonBody) throws IOException {
@@ -70,6 +72,45 @@ public class GeminiClient {
 		}
 		throw new IOException("Retries exhausted for POST " + maskApiKey(url));
 	}
+
+    // Overload that attaches session context and logs request/response to per-user folders on 4xx
+    public String postJsonWithRetries(String url, String jsonBody, String sessionId) throws IOException {
+        int maxAttempts = 3;
+        long baseMs = 1500;
+        long maxMs = 12000;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            Request request = new Request.Builder()
+                    .url(url)
+                    .post(RequestBody.create(jsonBody, MediaType.parse("application/json")))
+                    .addHeader("Content-Type", "application/json")
+                    .build();
+            try (Response response = okHttpClient.newCall(request).execute()) {
+                int code = response.code();
+                String body = response.body() != null ? response.body().string() : "";
+                if (code >= 200 && code < 300) {
+                    return body;
+                }
+                if (code == 429 || code == 503 || code >= 500) {
+                    long ra = parseRetryAfterMillis(response);
+                    long backoff = ra > 0 ? ra : computeBackoffDelay(baseMs, attempt, maxMs);
+                    sleepSilently(backoff);
+                    continue;
+                }
+                // For 4xx errors - capture request/response under the user derived from sessionId
+                try {
+                    String tag = "HTTP_" + code;
+                    appLogService.logGeminiRequest(sessionId, tag, jsonBody);
+                    appLogService.logGeminiResponse(sessionId, tag, body);
+                } catch (Exception ignored) {}
+                throw new IOException("Unexpected response code: " + code + " body=" + body);
+            } catch (IOException ioe) {
+                if (attempt == maxAttempts) throw ioe;
+                long backoff = computeBackoffDelay(baseMs, attempt, maxMs);
+                sleepSilently(backoff);
+            }
+        }
+        throw new IOException("Retries exhausted for POST " + maskApiKey(url));
+    }
 
 	/**
 	 * Masks API keys embedded as "?key=..." or "&key=..." query params in URLs to avoid leaking secrets in logs/errors.

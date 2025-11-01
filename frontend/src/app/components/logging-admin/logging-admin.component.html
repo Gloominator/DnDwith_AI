@@ -1,0 +1,27 @@
+<div *ngIf="loading">Loading…</div>
+<div *ngIf="error">{{ error }}</div>
+
+<table *ngIf="!loading && !error">
+  <thead>
+    <tr>
+      <th>Username</th>
+      <th>Tariff</th>
+      <th>Token usage</th>
+      <th>Logs</th>
+      <th>Last log</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr *ngFor="let u of users">
+      <td>{{ u.username }}</td>
+      <td>{{ u.tariff || 'n/a' }}</td>
+      <td>{{ u.tokenUsage ?? 'n/a' }}</td>
+      <td>{{ u.logsCount }}</td>
+      <td>{{ u.lastLogAt || '—' }}</td>
+      <td><button (click)="openUser(u)">View logs</button></td>
+    </tr>
+  </tbody>
+  </table>
+
+
