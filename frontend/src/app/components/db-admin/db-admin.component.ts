@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environment/environment';
+import { DialogModule } from 'primeng/dialog';
 
 @Component({
   standalone: true,
   selector: 'app-db-admin',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DialogModule],
   template: `
   <div class="page">
     <h2>DB Admin</h2>
@@ -24,11 +25,22 @@ import { environment } from '../../../environment/environment';
       <label>Search:
         <input [(ngModel)]="q" (ngModelChange)="load()" placeholder="Search by name" />
       </label>
+      <label style="display:flex; align-items:center; gap:6px">
+        <input type="checkbox" [(ngModel)]="skipDeleteConfirm" (ngModelChange)="saveSkipDeletePref($event)"/>
+        No delete confirm
+      </label>
       <button (click)="load()">Refresh</button>
       <button (click)="addNew()">Add</button>
       <button (click)="openBulk()">Bulk Import</button>
     </div>
+    <div *ngIf="success" class="success">{{success}}</div>
     <div *ngIf="error" class="error">{{error}}</div>
+    <div *ngIf="bulkFailedNames.length" class="error" style="margin-top:4px">
+      <div>error in:</div>
+      <ul class="error-list">
+        <li *ngFor="let n of bulkFailedNames">{{n}}</li>
+      </ul>
+    </div>
     <table class="grid" *ngIf="items.length">
       <thead>
         <tr>
@@ -54,6 +66,30 @@ import { environment } from '../../../environment/environment';
       </tbody>
     </table>
   </div>
+
+  <p-dialog
+    header="{{ jsonMode === 'add' ? 'Add Item (JSON)' : 'Edit Item (JSON)' }}"
+    [(visible)]="showJsonDialog"
+    [modal]="true"
+    [appendTo]="'body'"
+    [resizable]="true"
+    [maximizable]="true"
+    [style]="{ width: '70vw' }">
+    <div>
+      <small>Paste or edit the full item JSON. For add, object should include at least name, type, description, template, properties.</small>
+      <div style="margin-top:8px">
+        <textarea
+          [(ngModel)]="jsonText"
+          style="width:100%; height:55vh; font-family: monospace; font-size: 12px; white-space: pre;"
+        ></textarea>
+      </div>
+      <div *ngIf="jsonError" class="error" style="margin-top:6px">{{ jsonError }}</div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px">
+        <button (click)="closeJsonDialog()">Cancel</button>
+        <button (click)="saveJson()">Save</button>
+      </div>
+    </div>
+  </p-dialog>
   `,
   styles: [`
     .page{ padding:16px }
@@ -61,6 +97,8 @@ import { environment } from '../../../environment/environment';
     .grid{ width:100%; border-collapse: collapse }
     .grid th,.grid td{ border:1px solid #ddd; padding:6px }
     .error{ color:#b00 }
+    .success{ color:#070 }
+    .error-list{ margin:4px 0 0 16px; }
   `]
 })
 export class DbAdminComponent {
@@ -74,8 +112,20 @@ export class DbAdminComponent {
   error: string = '';
   sortBy: 'name' | 'id' | '' = '';
   sortDir: 'asc' | 'desc' = 'asc';
+  success: string = '';
+  bulkFailedNames: string[] = [];
 
-  constructor(){ this.load(); }
+  showJsonDialog: boolean = false;
+  jsonText: string = '';
+  jsonError: string = '';
+  jsonMode: 'add' | 'edit' = 'add';
+  editTargetId: number | null = null;
+  skipDeleteConfirm: boolean = false;
+
+  constructor(){
+    try { this.skipDeleteConfirm = localStorage.getItem('db.skipDeleteConfirm') === '1'; } catch {}
+    this.load();
+  }
 
   load(){
     const params: any = {};
@@ -117,14 +167,19 @@ export class DbAdminComponent {
   openBulk(){
     const raw = prompt('Paste items/spells (raw JSON or Google Sheets-quoted objects, multiple allowed):');
     if (!raw) return;
+    // reset messages
+    this.success = '';
+    this.error = '';
+    this.bulkFailedNames = [];
     let arr: any[] = this.parseBulk(raw);
     if (!arr.length) { this.error = 'Invalid JSON'; return; }
     // Normalize samples: spells use id_suggestion and flat effects; items use item_id_suggestion
+    const clientSkipped: string[] = [];
     const items = arr.map(x => {
-      if (!x || typeof x !== 'object') return null;
+      if (!x || typeof x !== 'object') { clientSkipped.push('(Invalid JSON object)'); return null; }
       const isSpell = x.type === 'SPELL' || x.type === 'ABILITY';
       if (isSpell) {
-        return {
+        const mapped = {
           itemIdSuggestion: x.id_suggestion || x.item_id_suggestion || x.name?.toLowerCase()?.replace(/[^a-z0-9_-]/g,'_'),
           name: x.name,
           type: x.type,
@@ -138,8 +193,10 @@ export class DbAdminComponent {
             tags: Array.isArray(x?.tags) ? x.tags : (Array.isArray(x?.properties?.tags) ? x.properties.tags : [])
           }
         };
+        if (!mapped?.name) { clientSkipped.push('(Unnamed spell/ability)'); return null; }
+        return mapped;
       } else {
-        return {
+        const mapped = {
           itemIdSuggestion: x.item_id_suggestion || x.id_suggestion || x.name?.toLowerCase()?.replace(/[^a-z0-9_-]/g,'_'),
           name: x.name,
           type: x.type,
@@ -147,49 +204,88 @@ export class DbAdminComponent {
           template: x.template,
           properties: x.properties || { effects: [] }
         };
+        if (!mapped?.name) { clientSkipped.push('(Unnamed item)'); return null; }
+        return mapped;
       }
     }).filter(Boolean);
 
     const scope = this.scope || 'system';
     const payload = { scope, campaignId: undefined, items } as any;
     this.http.post<any>(`${this.apiUrl}/api/db/items/bulk`, payload)
-      .subscribe({ next: () => this.load(), error: () => this.error = 'Bulk import failed' });
+      .subscribe({ next: (res) => { 
+        const created = Number(res?.created ?? 0);
+        const failed = Number(res?.failed ?? 0);
+        this.bulkFailedNames = [...clientSkipped];
+        if (failed > 0) {
+          // We cannot know which ones failed on the server; mark as unknown entries
+          for (let i = 0; i < failed; i++) this.bulkFailedNames.push('Unknown (server validation)');
+          this.error = `Bulk import: created ${created}, failed ${failed}`;
+        } else {
+          this.error = '';
+        }
+        const totalRequested = items.length + clientSkipped.length;
+        const totalSucceeded = created;
+        this.success = totalSucceeded > 0 && failed === 0 && clientSkipped.length === 0
+          ? `Bulk import complete: created ${totalSucceeded}`
+          : (totalSucceeded > 0 ? `Bulk import partial: created ${totalSucceeded}` : '');
+        this.load();
+      }, error: () => { this.error = 'Bulk import failed'; this.success = ''; } });
   }
 
   private parseBulk(raw: string): any[] {
-    const out: any[] = [];
+    const results: any[] = [];
     const trimmed = (raw || '').trim();
-    if (!trimmed) return out;
-    // 1) Try direct JSON first
+    if (!trimmed) return results;
+    // 1) Direct JSON (array or single object)
     try {
       const parsed = JSON.parse(trimmed);
       if (Array.isArray(parsed)) return parsed;
       if (parsed && typeof parsed === 'object') return [parsed];
     } catch {}
-    // 2) Extract Google Sheets style: each object is quoted, inner quotes doubled
-    try {
-      const re = /"\s*(\{[\s\S]*?\})\s*"/g; // matches "{ ... }"
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(trimmed)) !== null) {
-        const inner = m[1].replace(/""/g, '"');
-        try { out.push(JSON.parse(inner)); } catch {}
+    // 2) Normalize Google Sheets style outer quotes ("..." with doubled quotes inside)
+    let s = trimmed;
+    if (s.startsWith('"') && s.endsWith('"')) s = s.slice(1, -1);
+    s = s.replace(/""/g, '"');
+    // 3) Brace-balanced extraction of JSON objects
+    let inString = false;
+    let escape = false;
+    let depth = 0;
+    let start = -1;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (inString) {
+        if (escape) { escape = false; continue; }
+        if (ch === '\\') { escape = true; continue; }
+        if (ch === '"') { inString = false; continue; }
+        continue;
+      } else {
+        if (ch === '"') { inString = true; continue; }
+        if (ch === '{') {
+          if (depth === 0) start = i;
+          depth++;
+          continue;
+        }
+        if (ch === '}') {
+          depth--;
+          if (depth === 0 && start !== -1) {
+            const chunk = s.slice(start, i + 1);
+            try { results.push(JSON.parse(chunk)); } catch {}
+            start = -1;
+          }
+          continue;
+        }
       }
-      if (out.length) return out;
-    } catch {}
-    // 3) One big quoted blob containing multiple objects: remove outer quotes, unescape, then split at "}\s*\n*\s*\"\{"
-    try {
-      let s = trimmed;
-      if (s.startsWith('"') && s.endsWith('"')) s = s.slice(1, -1);
-      s = s.replace(/""/g, '"');
-      // insert commas between end/start of objects when separated by quotes or newlines
-      s = s.replace(/}"\s*\n*\s*"\{/g, '},{');
-      // also handle objects back-to-back without quotes: }{ -> },{
-      s = s.replace(/}\s*{\s*/g, '},{');
-      const maybeArray = s.trim().startsWith('[') ? s : `[${s}]`;
-      const parsed = JSON.parse(maybeArray);
-      if (Array.isArray(parsed)) return parsed;
-    } catch {}
-    return out;
+    }
+    if (results.length) return results;
+    // 4) Fallback: try line-by-line JSON objects
+    const lines = s.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    for (const line of lines) {
+      try {
+        const obj = JSON.parse(line);
+        if (obj && typeof obj === 'object') results.push(obj);
+      } catch {}
+    }
+    return results;
   }
 
   duplicate(it:any){
@@ -199,33 +295,68 @@ export class DbAdminComponent {
   }
 
   remove(it:any){
-    if (!confirm('Delete?')) return;
+    if (!this.skipDeleteConfirm) {
+      if (!confirm('Delete?')) return;
+    }
     this.http.delete<any>(`${this.apiUrl}/api/db/items/${it.id}`)
       .subscribe({ next: () => this.load(), error: (e) => this.error = (e?.error?.message || 'Delete failed') });
   }
 
   addNew(){
-    // Minimal prompt-driven add (system scope by default)
-    const name = prompt('Name:'); if (!name) return;
-    const suggestion = prompt('Suggestion ID:'); if (!suggestion) return;
-    const type = prompt('Type (e.g., WEAPON|ARMOR|SPELL|ABILITY):') || 'OTHER';
-    const body = { itemIdSuggestion: suggestion, name, type, description: '', template: '', properties: { effects: [] }};
-    this.http.post<any>(`${this.apiUrl}/api/db/items/system`, body)
-      .subscribe({ next: () => this.load(), error: () => this.error = 'Add failed' });
+    this.jsonMode = 'add';
+    this.editTargetId = null;
+    const skeleton = { itemIdSuggestion: '', name: '', type: this.type || 'OTHER', description: '', template: '', properties: { effects: [] } } as any;
+    this.jsonText = JSON.stringify(skeleton, null, 2);
+    this.jsonError = '';
+    this.showJsonDialog = true;
   }
 
   edit(it:any){
-    const name = prompt('Name:', it.name) ?? it.name;
-    const type = prompt('Type:', it.type) ?? it.type;
-    const description = prompt('Description:', it.description || '') ?? it.description;
-    const template = prompt('Template:', it.template || '') ?? it.template;
-    const itemType = it.itemType || 'SYSTEM';
-    const propertiesStr = prompt('Properties JSON (effects, tags etc):', JSON.stringify(it.properties || { effects: [], tags: [] })) || JSON.stringify(it.properties || { effects: [], tags: [] });
-    let properties: any = it.properties || { effects: [] };
-    try { properties = JSON.parse(propertiesStr); } catch {}
-    const body = { name, type, description, template, properties, itemType };
-    this.http.put<any>(`${this.apiUrl}/api/db/items/${it.id}`, body)
-      .subscribe({ next: () => this.load(), error: () => this.error = 'Update failed' });
+    this.jsonMode = 'edit';
+    this.editTargetId = it?.id ?? null;
+    const body = { name: it.name, type: it.type, description: it.description || '', template: it.template || '', properties: it.properties || { effects: [] }, itemType: it.itemType || 'SYSTEM' };
+    this.jsonText = JSON.stringify(body, null, 2);
+    this.jsonError = '';
+    this.showJsonDialog = true;
+  }
+
+  closeJsonDialog(){
+    this.showJsonDialog = false;
+    this.jsonError = '';
+  }
+
+  saveJson(){
+    this.jsonError = '';
+    let obj: any;
+    try {
+      obj = JSON.parse(this.jsonText || '{}');
+    } catch (e:any) {
+      this.jsonError = 'Invalid JSON';
+      return;
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+      this.jsonError = 'JSON must be a single object.';
+      return;
+    }
+    if (this.jsonMode === 'add') {
+      const scope = this.scope || 'system';
+      this.http.post<any>(`${this.apiUrl}/api/db/items/${scope}`, obj)
+        .subscribe({
+          next: () => { this.showJsonDialog = false; this.load(); },
+          error: (e) => { this.jsonError = (e?.error?.message || 'Add failed'); }
+        });
+    } else {
+      if (!this.editTargetId) { this.jsonError = 'Missing target id'; return; }
+      this.http.put<any>(`${this.apiUrl}/api/db/items/${this.editTargetId}`, obj)
+        .subscribe({
+          next: () => { this.showJsonDialog = false; this.load(); },
+          error: (e) => { this.jsonError = (e?.error?.message || 'Update failed'); }
+        });
+    }
+  }
+
+  saveSkipDeletePref(on: boolean){
+    try { localStorage.setItem('db.skipDeleteConfirm', on ? '1' : '0'); } catch {}
   }
 }
 
