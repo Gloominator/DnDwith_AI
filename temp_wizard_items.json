@@ -1,0 +1,204 @@
+{
+  "silver_shoes": {
+    "item_id_suggestion": "silver_shoes",
+    "name": "Silver Shoes",
+    "description": "These shimmering silver shoes grant magical protection and the ability to teleport short distances.",
+    "type": "ACCESSORY",
+    "quantity": 1,
+    "template": "{{name}} allow you to teleport up to 30 feet to an unoccupied space you can see.",
+    "properties": {
+      "effects": [
+        {
+          "id": "misty_step_grant",
+          "name": "Misty Step Grant",
+          "type": "ADD_CHILD_ENTITY",
+          "properties": {
+            "id": "misty_step_silvershoes",
+            "target": "SPELL"
+          },
+          "isSystemEffect": true,
+          "order": 1
+        }
+      ]
+    },
+    "equipped": true
+  },
+  "porcelain_armor": {
+    "item_id_suggestion": "porcelain_armor",
+    "name": "Porcelain Armor",
+    "description": "Delicate porcelain armor that was once worn by the guards of the Wicked Witch of the East. 16 AC, no dex bonus",
+    "type": "ARMOR",
+    "quantity": 1,
+    "template": "",
+    "properties": {
+      "armor_class_value": 16,
+      "effects": [
+        {
+          "id": "armor_class",
+          "name": "Armor Class",
+          "type": "ARMOR_CLASS",
+          "properties": {
+            "acValue": 16,
+            "maxDexBonus": 0,
+            "dexBonusCap": 0,
+           
+            "noArmorOnly": true,
+            "shieldAllowed": true,
+            "isMainArmor": true
+          },
+          "isSystemEffect": true,
+          "order": 1
+        }
+      ]
+    },
+    "equipped": false
+  },
+  "witchs_broomstick": {
+    "item_id_suggestion": "witchs_broomstick",
+    "name": "Witch's Broomstick",
+    "description": "The legendary broomstick of the Wicked Witch of the West, a symbol of her power.",
+    "type": "MISC_ITEM",
+    "quantity": 1,
+    "template": "{{name}}",
+    "properties": {
+      "effects": []
+    }
+  },
+  "witchs_hat": {
+    "item_id_suggestion": "witchs_hat",
+    "name": "Witch's Hat",
+    "description": "The iconic pointed hat worn by the Wicked Witch of the West, left behind when she dissolved into dust. A symbol of dark magic and authority.",
+    "type": "ACCESSORY",
+    "quantity": 1,
+    "template": "{{name}}",
+    "properties": {
+      "effects": []
+    }
+  },
+  "pink_crystal_shard": {
+    "item_id_suggestion": "pink_crystal_shard",
+    "name": "Pink Crystal Shard",
+    "description": "A shimmering pink crystal that was used by Glinda to control the mind of the Wicked Witch of the West. A focus for Glinda's mind-control magic.",
+    "type": "MISC_ITEM",
+    "quantity": 1,
+    "template": "{{name}}",
+    "properties": {
+      "effects": []
+    }
+  },
+  "golden_cap": {
+    "item_id_suggestion": "golden_cap",
+    "name": "Golden Cap",
+    "description": "A magical golden cap that allows its wearer to command the Winged Monkeys of Oz. Grants control over the Winged Monkeys.",
+    "type": "ACCESSORY",
+    "quantity": 1,
+    "template": "{{name}}",
+    "properties": {
+      "effects": []
+    }
+  },
+  "helm_telepathy_shielding": {
+    "item_id_suggestion": "helm_telepathy_shielding",
+    "name": "Helm of Telepathy Shielding (Shattered)",
+    "description": "The shattered remains of a helm that was designed to protect against mental intrusion and mind control. Broken components of a powerful defensive item.",
+    "type": "MISC_ITEM",
+    "quantity": 1,
+    "template": "{{name}}",
+    "properties": {
+      "effects": []
+    }
+  },
+  "scroll_protection_evil_good": {
+    "item_id_suggestion": "scroll_protection_evil_good",
+    "name": "Scroll of Protection from Evil and Good",
+    "description": "A magical scroll containing the spell Protection from Evil and Good.",
+    "type": "CONSUMABLE",
+    "quantity": 1,
+    "template": "{{name}}: For the duration, one willing creature you touch is protected against certain types of creatures: aberrations, celestials, elementals, fey, fiends, and undead. The protection grants several benefits. Creatures of those types have disadvantage on attack rolls against the target. The target also can't be charmed, frightened, or possessed by them. If the target is already charmed, frightened, or possessed by such a creature, the target has advantage on any new saving throw against the relevant effect.",
+    "properties": {
+      "effects": []
+    }
+  },
+  "green_tinted_glasses": {
+    "item_id_suggestion": "green_tinted_glasses",
+    "name": "Green-Tinted Glasses",
+    "description": "Special glasses that are mandatory for citizens of the Emerald City, creating the illusion that everything is green and perfect. Required eyewear that maintains the Emerald City's illusions.",
+    "type": "ACCESSORY",
+    "quantity": 1,
+    "template": "{{name}}",
+    "properties": {
+      "effects": []
+    }
+  },
+  "pink_crystal_wand": {
+    "item_id_suggestion": "pink_crystal_wand",
+    "name": "Pink Crystal Magic Wand",
+    "description": "A wand with a pink crystal tip used by stablehands in the Emerald City to cast prestidigitation and maintain illusions.",
+    "type": "WEAPON",
+    "quantity": 1,
+    "template": "{{name}}: {{d20_roll}}+{{attack_stat}} to hit. {{wand_damage}} force dmg",
+    "properties": {
+      "effects": [
+        {
+          "id": "d20_roll",
+          "name": "D20 Roll",
+          "type": "D20_ROLL",
+          "properties": {
+            "dice": "1d20"
+          },
+          "isSystemEffect": false,
+          "order": 1
+        },
+        {
+          "id": "attack_stat",
+          "name": "Attack Stat",
+          "type": "ATTACK_STAT",
+          "properties": {
+            "attackStat": "dex"
+          },
+          "isSystemEffect": false,
+          "order": 2
+        },
+        {
+          "id": "wand_damage",
+          "name": "Wand Damage",
+          "type": "DAMAGE",
+          "properties": {
+            "dice": "1d6",
+            "damageType": "force"
+          },
+          "isSystemEffect": false,
+          "order": 3
+        }
+      ]
+    },
+    "equipped": false
+  },
+  "misty_step_silvershoes": {
+    "id_suggestion": "misty_step_silvershoes",
+    "name": "Misty Step (Silver Shoes)",
+    "type": "SPELL",
+    "description": "Briefly surrounded by silvery mist, you teleport up to 30 feet to an unoccupied space that you can see.",
+    "level": 2,
+    "isPassive": false,
+    "castType": "utility",
+    "template": "{{name}}: You teleport up to 30 feet to an unoccupied space you can see, surrounded by silvery mist.",
+    "effects": [
+      {
+        "id": "misty_step_charges",
+        "name": "Misty Step Charges",
+        "type": "CHARGES",
+        "properties": {
+          "label": "Silver Shoes Charge",
+          "resetCondition": "long_rest",
+          "mode": "fixed",
+          "max": 1,
+          "chargesUsed": 0
+        },
+        "isSystemEffect": true,
+        "order": 1
+      }
+    ],
+    "tags": ["spell"]
+  }
+}
