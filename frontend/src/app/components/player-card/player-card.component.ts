@@ -104,6 +104,8 @@ interface CharacterBase {
 export class PlayerCardComponent implements OnInit {
   @Output() emitRollResults: EventEmitter<{ [key: string]: string }> = new EventEmitter();
   @Output() openBugReport: EventEmitter<void> = new EventEmitter<void>();
+  bugThanks = input<number | null>(null);
+  showBugThanks = false;
   private confirmationService: ConfirmationService = inject(ConfirmationService);
   private messageService: MessageService = inject(MessageService);
   playerCard = input(null);
@@ -160,6 +162,8 @@ export class PlayerCardComponent implements OnInit {
     const d = this.playerCardStateService.defenses$() || {} as any;
     return Object.keys(d).map(k => ({ key: k, value: d[k] }));
   });
+
+  
   readonly defensesNonNeutral = computed(() => this.defensesEntries().filter((e: any) => e?.value && e.value !== 'neutral'));
   readonly hasDefenses = computed(() => (this.defensesNonNeutral()?.length || 0) > 0);
   damageTypes: string[] = ['slashing','piercing','bludgeoning','fire','cold','lightning','thunder','acid','poison','necrotic','radiant','psychic','force'];
@@ -386,6 +390,15 @@ export class PlayerCardComponent implements OnInit {
       if (!pc) { return; }
       const lootLen = Array.isArray(pc?.loot) ? pc.loot.length : 0;
       this.updateHeroForm(pc);
+    });
+
+    // Show a brief thank-you message when bugThanks input changes
+    effect(() => {
+      const tick = this.bugThanks();
+      if (tick) {
+        this.showBugThanks = true;
+        setTimeout(() => { this.showBugThanks = false; }, 3000);
+      }
     });
   }
 

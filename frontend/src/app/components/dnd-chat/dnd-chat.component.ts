@@ -2090,6 +2090,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   bugError: string | null = null;
   bugSending = false;
   private _lastBugReportAt = 0;
+  bugThanksTick = 0;
 
   openBugReportDialog(): void {
     this.bugError = null;
@@ -2174,6 +2175,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           this._lastBugReportAt = Date.now();
           this.bugSending = false;
           this.bugDialogOpen = false;
+          this.bugThanksTick = Date.now();
         },
         error: () => {
           try { console.error('[BugReport] send failed'); } catch {}

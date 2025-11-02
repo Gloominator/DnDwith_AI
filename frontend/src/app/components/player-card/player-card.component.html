@@ -34,18 +34,19 @@
             styleClass="p-button-sm p-button-outlined manage-btn"
             (emitRollResults)="setDiceRollResult($event)"
           />
-
         <button
-          pButton
           type="button"
-          class="p-button-warning p-button-sm manage-btn"
+          class="bug-triangle manage-btn"
           style="margin-left: 8px;"
           (click)="openBugReport.emit()"
           pTooltip="Report a problem"
           tooltipPosition="right">
-          <i class="pi pi-exclamation-triangle" style="margin-right:6px"></i>
-          BUG
+          !
         </button>
+
+        @if (showBugThanks) {
+          <span class="bug-thanks">Thanks for the bug report!</span>
+        }
         </div>
 
         <p class="char-specialization">
