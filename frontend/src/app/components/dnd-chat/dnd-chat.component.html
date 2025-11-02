@@ -5,6 +5,7 @@
         [playerCard]="playerCard()"
         [campaignSummary]="campaignSummary()"
         (emitRollResults)="setDiceRollResult($event)"
+        (openBugReport)="openBugReportDialog()"
       />
       <div class="card-actions">
         <button
@@ -229,6 +230,24 @@
           [disabled]="isLoading() || !userInput.trim()">
           Send
         </button>
+      </div>
+
+      <!-- Bug report dialog -->
+      <div *ngIf="bugDialogOpen" class="bug-dialog-overlay">
+        <div class="bug-dialog">
+          <h3 style="margin-top:0">
+            <i class="pi pi-exclamation-triangle" style="color:#f59e0b; margin-right:6px"></i>
+            Report a Bug
+          </h3>
+          <p>опишите проблему как можно подробнее и что вы делали до того как она произошла. Большое спасибо за баг репорт <3</p>
+          <p>Please describe the problem in as much detail as possible and what you did right before it happened. Thank you for the bug report <3</p>
+          <textarea [(ngModel)]="bugMessage" rows="5" placeholder="Your message..."></textarea>
+          <div *ngIf="bugError" style="color:#dc2626; margin-top:6px;">{{ bugError }}</div>
+          <div style="margin-top:10px; display:flex; gap:8px; justify-content:flex-end;">
+            <button pButton class="p-button-text" (click)="closeBugReportDialog()" [disabled]="bugSending">Close</button>
+            <button pButton class="p-button-warning" (click)="sendBugReport()" [disabled]="bugSending || !bugMessage.trim()">Send</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

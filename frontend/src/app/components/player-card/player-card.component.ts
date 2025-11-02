@@ -103,6 +103,7 @@ interface CharacterBase {
 })
 export class PlayerCardComponent implements OnInit {
   @Output() emitRollResults: EventEmitter<{ [key: string]: string }> = new EventEmitter();
+  @Output() openBugReport: EventEmitter<void> = new EventEmitter<void>();
   private confirmationService: ConfirmationService = inject(ConfirmationService);
   private messageService: MessageService = inject(MessageService);
   playerCard = input(null);

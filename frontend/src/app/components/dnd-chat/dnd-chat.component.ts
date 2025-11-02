@@ -39,6 +39,7 @@ import { skillsDictionary } from '../../shared/const/skills';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RouteNames } from '../../shared/const/route-names';
 import { SavedGamesService } from '../../services/saved-games.service';
+import { BugReportService } from '../../api/bug-report.service';
 
 @Component({
   selector: 'app-dnd-chat',
@@ -69,6 +70,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private cdRef: ChangeDetectorRef = inject(ChangeDetectorRef);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private bugReportService = inject(BugReportService);
   messages: ChatMessage[] = [];
   userInput: string = '';
   isLoading: WritableSignal<boolean> = signal(false);
@@ -2079,6 +2081,110 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       this.createInitialSave();
     } else {
       this.autoSaveSnapshot();
+    }
+  }
+
+  // Bug report dialog state
+  bugDialogOpen = false;
+  bugMessage = '';
+  bugError: string | null = null;
+  bugSending = false;
+  private _lastBugReportAt = 0;
+
+  openBugReportDialog(): void {
+    this.bugError = null;
+    try { console.log('[BugReport] dialog opened'); } catch {}
+    this.bugMessage = '';
+    this.bugDialogOpen = true;
+  }
+
+  closeBugReportDialog(): void {
+    try { console.log('[BugReport] dialog closed'); } catch {}
+    this.bugDialogOpen = false;
+  }
+
+  private collectHeroJson(): any {
+    try {
+      const raw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  }
+
+  private collectAdventureSnapshotAsync(): Promise<any> {
+    return new Promise((resolve) => {
+      const id = this.saves.activeSaveId();
+      if (!id) {
+        const name = this.buildSaveName();
+        const slug = this.currentAdventureSlug();
+        const snap = this.snapshotState();
+        const now = Date.now();
+        resolve({ id: '', name, adventureSlug: slug, lastPlayed: now, ...snap });
+        return;
+      }
+      this.saves.read(id).subscribe({
+        next: (save) => resolve(save),
+        error: () => {
+          const name = this.buildSaveName();
+          const slug = this.currentAdventureSlug();
+          const snap = this.snapshotState();
+          const now = Date.now();
+          resolve({ id, name, adventureSlug: slug, lastPlayed: now, ...snap });
+        }
+      });
+    });
+  }
+
+  async sendBugReport(): Promise<void> {
+    if (this.bugSending) return;
+    const now = Date.now();
+    if (now - this._lastBugReportAt < 15000) {
+      this.bugError = 'Please wait a few seconds before sending another report.';
+      return;
+    }
+    const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sessionId) {
+      this.bugError = "Seems like you're not logged in";
+      return;
+    }
+    this.bugSending = true;
+    this.bugError = null;
+    try {
+      const adventure = await this.collectAdventureSnapshotAsync();
+      const hero = this.collectHeroJson();
+      try {
+        const dbg = {
+          msgLen: (this.bugMessage || '').length,
+          hasHero: !!hero,
+          hasAdventure: !!adventure,
+          advSize: adventure ? JSON.stringify(adventure).length : 0,
+          heroSize: hero ? JSON.stringify(hero).length : 0
+        };
+        console.log('[BugReport] payload prep', dbg);
+      } catch {}
+      const client: any = {
+        url: typeof location !== 'undefined' ? location.href : null,
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
+        screen: (typeof screen !== 'undefined' && screen) ? `${screen.width}x${screen.height}` : null
+      };
+      const payload = { message: this.bugMessage || '', sessionId, hero, adventure, client };
+      try { console.log('[BugReport] sending POST /api/bug-report'); } catch {}
+      this.bugReportService.send(payload).subscribe({
+        next: () => {
+          try { console.log('[BugReport] send OK'); } catch {}
+          this._lastBugReportAt = Date.now();
+          this.bugSending = false;
+          this.bugDialogOpen = false;
+        },
+        error: () => {
+          try { console.error('[BugReport] send failed'); } catch {}
+          this.bugSending = false;
+          this.bugError = 'Failed to send. Are you logged in?';
+        }
+      });
+    } catch (e) {
+      try { console.error('[BugReport] unexpected error', e); } catch {}
+      this.bugSending = false;
+      this.bugError = 'Unexpected error';
     }
   }
 

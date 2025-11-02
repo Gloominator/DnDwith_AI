@@ -20,7 +20,8 @@ public class LogFile {
         GEMINI_REQUEST,
         GEMINI_RESPONSE,
         SANITIZED_RESPONSE,
-        SAVE
+        SAVE,
+        BUG_REPORT
     }
 
     @Id

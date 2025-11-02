@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -147,6 +148,30 @@ public class AppLogService {
             logFileRepository.save(lf);
         } catch (Exception e) {
             log.warn("Failed to log Gemini response: {}", e.toString());
+        }
+    }
+
+    @Transactional
+    public void logBugReport(String sessionId, String authUsername, String jsonBody) {
+        try {
+            // Always attribute bug reports to the authenticated user for discoverability in /logging
+            String username = (authUsername == null || authUsername.isBlank()) ? resolveUsername(sessionId) : authUsername;
+            log.info("[BugReport] logBugReport start: username='{}' sessionId='{}' bodyLen={}",
+                    username, sessionId, jsonBody == null ? 0 : jsonBody.length());
+            String fileName = String.format("BUGREPORT_%s.json", timestamp());
+            String content = jsonBody == null ? "" : jsonBody;
+            String path = logStorage.write(username, currentDateFolder(), fileName, content);
+
+            LogFile lf = new LogFile();
+            lf.setUsername(username == null ? "_unknown_user" : username);
+            lf.setSessionId(sessionId);
+            lf.setCategory(LogFile.LogCategory.BUG_REPORT);
+            lf.setPathOrKey(path);
+            lf.setSizeBytes((long) content.length());
+            logFileRepository.save(lf);
+            log.info("[BugReport] logBugReport saved path='{}' sizeBytes={} id will be assigned by JPA", path, content.length());
+        } catch (Exception e) {
+            log.error("[BugReport] Failed to log bug report", e);
         }
     }
 }
