@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../environment/environment';
 
 export interface AdminLogUserSummary {
   username: string;
@@ -34,23 +35,24 @@ export interface Page<T> {
 @Injectable({ providedIn: 'root' })
 export class LoggingAdminService {
   private http = inject(HttpClient);
+  private base = environment.apiUrl + '/api/logs';
 
   listUsers(): Observable<AdminLogUserSummary[]> {
-    return this.http.get<AdminLogUserSummary[]>('/api/logs/users');
+    return this.http.get<AdminLogUserSummary[]>(`${this.base}/users`);
   }
 
   listUserLogs(username: string, page = 0, size = 20, category?: string): Observable<Page<LogFileDto>> {
     const params: any = { page, size };
     if (category) params.category = category;
-    return this.http.get<Page<LogFileDto>>(`/api/logs/${encodeURIComponent(username)}`, { params });
+    return this.http.get<Page<LogFileDto>>(`${this.base}/${encodeURIComponent(username)}`, { params });
   }
 
   downloadLog(id: number): Observable<Blob> {
-    return this.http.get(`/api/logs/download/${id}`, { responseType: 'blob' });
+    return this.http.get(`${this.base}/download/${id}`, { responseType: 'blob' });
   }
 
   viewText(id: number): Observable<string> {
-    return this.http.get(`/api/logs/text/${id}`, { responseType: 'text' as 'json' });
+    return this.http.get(`${this.base}/text/${id}`, { responseType: 'text' });
   }
 }
 

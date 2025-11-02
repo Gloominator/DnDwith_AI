@@ -336,20 +336,14 @@ public class GameService {
     }
 
     private void dumpEditorRequest(String sessionId, String editRequestText) {
-        String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-        String fileName = String.format("editor_request_%s_%s.txt", sessionId, ts);
-        writeDumpFile("editor request", fileName, editRequestText);
+        appLogService.logSanitizedResponse(sessionId, "editor_request", editRequestText);
     }
 
     private void dumpEditorResponse(String sessionId, String editorJson) {
-        String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-        String fileName = String.format("editor_response_%s_%s.json", sessionId, ts);
-        writeDumpFile("editor response", fileName, editorJson);
+        appLogService.logSanitizedResponse(sessionId, "editor_response", editorJson);
     }
 
     private void dumpCreatorRequest(String sessionId, String updatedPlayerCardJson, String furtherEditRequest) {
-        String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-        String fileName = String.format("creator_request_%s_%s.txt", sessionId, ts);
         StringBuilder sb = new StringBuilder();
         sb.append("FURTHER EDIT REQUEST (natural language):\n");
         sb.append(furtherEditRequest == null ? "none" : furtherEditRequest).append("\n\n");
@@ -358,7 +352,7 @@ public class GameService {
         // limit preview to avoid huge files
         String preview = card.length() > 4000 ? card.substring(0, 4000) + "\n... (truncated)" : card;
         sb.append(preview);
-        writeDumpFile("creator request", fileName, sb.toString());
+        appLogService.logSanitizedResponse(sessionId, "creator_request", sb.toString());
     }
     
     public void markSessionZeroCompleted(String sessionId) {
@@ -1409,7 +1403,7 @@ public class GameService {
             var campaignOpt = campaignService.getCampaignBySessionId(sessionId);
             if (campaignOpt.isEmpty()) {
                 dump.append("Reason: campaign not found by sessionId. hints_appended=false\n");
-                writeDumpFile("db hints", fileName, dump.toString());
+                appLogService.logSanitizedResponse(sessionId, "db_hints", dump.toString());
                 return editRequestText;
             }
             Campaign campaign = campaignOpt.get();
@@ -1453,7 +1447,7 @@ public class GameService {
             dump.append("- tokens: ").append(tokens.toString()).append("\n\n");
             if (candidates.isEmpty()) {
                 dump.append("Reason: no candidates extracted. hints_appended=false\n");
-                writeDumpFile("db hints", fileName, dump.toString());
+                appLogService.logSanitizedResponse(sessionId, "db_hints", dump.toString());
                 return editRequestText;
             }
 
@@ -1500,7 +1494,7 @@ public class GameService {
             boolean appended = !foundBySuggestion.isEmpty();
             if (!appended) {
                 dump.append("Reason: zero resolved suggestions. hints_appended=false\n");
-                writeDumpFile("db hints", fileName, dump.toString());
+                appLogService.logSanitizedResponse(sessionId, "db_hints", dump.toString());
                 return editRequestText;
             }
 
@@ -1519,11 +1513,11 @@ public class GameService {
             dump.append("hints_appended=true\n");
             dump.append("Final editRequestWithHints length: ").append(editRequestWithHints.length()).append("\n");
             dump.append("Final editRequestWithHints preview: ").append(editRequestWithHints.substring(0, Math.min(200, editRequestWithHints.length()))).append("\n");
-            writeDumpFile("db hints", fileName, dump.toString());
+            appLogService.logSanitizedResponse(sessionId, "db_hints", dump.toString());
             return editRequestWithHints;
         } catch (Exception e) {
             dump.append("Unexpected error: ").append(e.getClass().getSimpleName()).append(". hints_appended=false\n");
-            try { writeDumpFile("db hints", fileName, dump.toString()); } catch (Exception ignore) {}
+            try { appLogService.logSanitizedResponse(sessionId, "db_hints", dump.toString()); } catch (Exception ignore) {}
             return editRequestText;
         }
     }
@@ -1640,9 +1634,7 @@ public class GameService {
             }
             deltaObj.set("lootUpsert", next);
             try {
-                String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-                String fileName = String.format("db_materialization_%s_%s.txt", sessionId, ts);
-                writeDumpFile("db materialization", fileName, matLog.toString());
+                appLogService.logSanitizedResponse(sessionId, "db_materialization", matLog.toString());
             } catch (Exception ignore) {}
         } catch (Exception e) {
             
@@ -1771,9 +1763,7 @@ public class GameService {
             }
             deltaObj.set("spellsUpsert", next);
             try {
-                String ts = java.time.ZonedDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-                String fileName = String.format("db_materialization_%s_%s.txt", sessionId, ts);
-                writeDumpFile("db materialization", fileName, matLog.toString());
+                appLogService.logSanitizedResponse(sessionId, "db_materialization", matLog.toString());
             } catch (Exception ignore) {}
         } catch (Exception e) {
             

@@ -33,7 +33,9 @@ public class AdminLogController {
 
     @GetMapping("/users")
     public ResponseEntity<List<Map<String, Object>>> listUsers() {
+        log.info("[LogsAdmin] /api/logs/users requested");
         List<Object[]> rows = logFileRepository.aggregateByUser();
+        log.info("[LogsAdmin] aggregateByUser returned {} row(s)", rows == null ? 0 : rows.size());
         return ResponseEntity.ok(rows.stream().map(r -> {
             String username = (String) r[0];
             long count = (long) r[1];
