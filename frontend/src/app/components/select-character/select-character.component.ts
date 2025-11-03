@@ -170,6 +170,30 @@ export class SelectCharacterComponent implements OnInit {
       abilities: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 },
       skills: {}, loot: [], spells: [], expLog: '', isUpdated: false
     } as any);
+    // Begin New Game hygiene and request kickoff on chat screen
+    try {
+      // Clear any active save to avoid restore
+      sessionStorage.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID as any);
+      // Clear histories and Session 0 artifacts
+      sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
+      sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
+      sessionStorage.removeItem(sessionStorageKeys.SESSION0_QUIZ_BLOCK as any);
+      // Clear hero and summary snapshots
+      sessionStorage.removeItem(sessionStorageKeys.HERO as any);
+      sessionStorage.removeItem(sessionStorageKeys.SUMMARY as any);
+      // Mirror cleanup in localStorage if present
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
+        localStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
+        localStorage.removeItem(sessionStorageKeys.HERO as any);
+        localStorage.removeItem(sessionStorageKeys.SUMMARY as any);
+      }
+      // Generate a fresh session id
+      const newSessionId = Date.now().toString(36);
+      this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, newSessionId);
+      // Flag the chat screen to auto-kickoff the conversation
+      sessionStorage.setItem('NEW_CAMPAIGN_KICKOFF', '1');
+    } catch {}
     void this.router.navigate([RouteNames.campaign]);
   }
 }

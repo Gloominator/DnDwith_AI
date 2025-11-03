@@ -165,6 +165,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         this.tryRestoreActiveSave();
         // Guarantee a save exists as soon as we enter Campaign
         this.triggerInitialSaveIfMissing();
+        // If arriving from + New Character, auto-kickoff the first turn
+        this.kickoffNewCampaignIfFlagged();
       });
     }
   }
@@ -1216,6 +1218,61 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         })
       )
       .subscribe();
+  }
+
+  private sendNewCampaignKickoff(kickoff: string): void {
+    // Ensure pending stat changes are committed before serializing state
+    this.pendingStats.acceptAll();
+
+    this.isLoading.set(true);
+
+    const userPrompt = `
+      Player current playerCard state -> ${JSON.stringify(this.playerCard())}
+      ---
+      **Game Context (History):**
+      ${JSON.stringify(this.buildOutgoingHistory())}
+      ---
+      Kickoff: ${kickoff}
+      Previous summary: ${JSON.stringify(this.campaignSummary())}
+    `;
+
+    const messages: ChatMessage[] = [{ role: 'user', content: userPrompt }];
+
+    // On first normal turn, always send preferences and synopsis if available
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 60000).trim();
+    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 60000).trim();
+    const payload: any = { preferencesUpdated: true, preferences };
+    if (synopsis) { payload.synopsisUpdated = true; payload.synopsis = synopsis; }
+
+    this.chatService.sendMessage(messages, payload)
+      .pipe(
+        tap(result => {
+          this.parseMessage(result);
+        }),
+        switchMap(result => {
+          const count = this.messages?.length ?? 0;
+          return this.resolveGenerateSummeryObservble(count, result);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.isLoading.set(false);
+          this.autoSaveSnapshot();
+        })
+      )
+      .subscribe();
+  }
+
+  private kickoffNewCampaignIfFlagged(): void {
+    try {
+      const flagged = (typeof sessionStorage !== 'undefined') ? (sessionStorage.getItem('NEW_CAMPAIGN_KICKOFF') || '') : '';
+      if (!flagged) return;
+      // Consume the flag immediately to avoid duplicate sends
+      try { sessionStorage.removeItem('NEW_CAMPAIGN_KICKOFF'); } catch {}
+      if (this.sessionZeroMode()) return;
+      if (Array.isArray(this.messages) && this.messages.length > 0) return;
+      const kickoff = "Let's start the game. Please begin the opening scene.";
+      this.sendNewCampaignKickoff(kickoff);
+    } catch {}
   }
 
   private resolveGenerateSummeryObservble(count: number, result: ChatMessage): Observable<ChatMessage> {
