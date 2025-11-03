@@ -99,8 +99,8 @@ public class GeminiClientAdapter implements LlmClient {
 	}
 
 	@Override
-	public String ensureCachedContent(String sessionId, String compositeText, int ttlSeconds) throws Exception {
-		return explicitCacheService.ensureGlobalCompositeCache(sessionId, compositeText, ttlSeconds);
+    public String ensureCachedContent(String sessionId, TokenUsageService.Agent agent, String compositeText, int ttlSeconds) throws Exception {
+        return explicitCacheService.ensureGlobalCompositeCache(sessionId, agent, compositeText, ttlSeconds);
 	}
 
 	@Override

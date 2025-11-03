@@ -57,7 +57,7 @@ public class AdminLogController {
             try {
                 String periodKey = com.dndwithai.service.UserUsageService.currentPeriodKeyUtc();
                 List<Object[]> agg = userUsageRepository.aggregateByUsernameAndPeriod(username, periodKey);
-                long input = 0, output = 0, implicit = 0, expl = 0, tokenHours = 0;
+                long input = 0, output = 0, implicit = 0, expl = 0, tokenHours = 0, explReads = 0;
                 if (agg != null && !agg.isEmpty() && agg.get(0) != null) {
                     Object[] row = agg.get(0);
                     input = ((Number) row[0]).longValue();
@@ -65,6 +65,7 @@ public class AdminLogController {
                     implicit = ((Number) row[2]).longValue();
                     expl = ((Number) row[3]).longValue();
                     tokenHours = ((Number) row[4]).longValue();
+                    explReads = ((Number) row[5]).longValue();
                 }
                 // Rates aligned with GameController.getUsageMeta
                 double cost = 0.0;
@@ -168,7 +169,7 @@ public class AdminLogController {
     public ResponseEntity<Map<String, Object>> userUsage(@PathVariable String username) {
         String periodKey = com.dndwithai.service.UserUsageService.currentPeriodKeyUtc();
         List<com.dndwithai.model.UserUsage> rows = userUsageRepository.findByUserUsernameAndPeriodKey(username, periodKey);
-        long input = 0, output = 0, implicit = 0, expl = 0, tokenHours = 0;
+        long input = 0, output = 0, implicit = 0, expl = 0, tokenHours = 0, explReads = 0;
         Map<String, Map<String, Long>> byAgent = new HashMap<>();
         for (var u : rows) {
             input += u.getInputTokens();
@@ -176,12 +177,14 @@ public class AdminLogController {
             implicit += u.getImplicitCacheTokens();
             expl += u.getExplicitCacheTokens();
             tokenHours += u.getExplicitCacheTokenHours();
+            explReads += u.getExplicitCacheReadTokens();
             Map<String, Long> a = byAgent.computeIfAbsent(u.getAgent(), k -> new HashMap<>());
             a.merge("inputTokens", u.getInputTokens(), Long::sum);
             a.merge("outputTokens", u.getOutputTokens(), Long::sum);
             a.merge("implicitCacheTokens", u.getImplicitCacheTokens(), Long::sum);
             a.merge("explicitCacheTokens", u.getExplicitCacheTokens(), Long::sum);
             a.merge("explicitCacheTokenHours", u.getExplicitCacheTokenHours(), Long::sum);
+            a.merge("explicitCacheReadTokens", u.getExplicitCacheReadTokens(), Long::sum);
         }
         double cost = 0.0;
         cost += (input / 1_000_000.0) * 0.30;
@@ -197,6 +200,7 @@ public class AdminLogController {
                 "implicitCacheTokens", implicit,
                 "explicitCacheTokens", expl,
                 "explicitCacheTokenHours", tokenHours,
+                "explicitCacheReadTokens", explReads,
                 "costUsd", rounded
         ));
         out.put("byAgent", byAgent);

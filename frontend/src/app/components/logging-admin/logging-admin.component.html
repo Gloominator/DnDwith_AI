@@ -28,7 +28,7 @@
   </tbody>
   </table>
 
-<p-dialog [(visible)]="usageOpen" [modal]="true" [style]="{width: '720px'}" [draggable]="false" [resizable]="false" header="Token usage — {{ selectedUsername }}">
+<p-dialog [(visible)]="usageOpen" [modal]="true" [style]="{width: '1100px', maxWidth: '95vw'}" [draggable]="false" [resizable]="false" header="Token usage — {{ selectedUsername }}">
   <ng-container *ngIf="usageSummary as s; else loadingUsage">
     <div>
       <div style="margin-bottom:8px;">Period: <strong>{{ s.periodKey }}</strong></div>
@@ -39,9 +39,10 @@
           <ul>
             <li>Input tokens: {{ s.totals?.inputTokens || 0 }}</li>
             <li>Output tokens: {{ s.totals?.outputTokens || 0 }}</li>
-            <li>Implicit cache tokens: {{ s.totals?.implicitCacheTokens || 0 }}</li>
-            <li>Explicit cache tokens: {{ s.totals?.explicitCacheTokens || 0 }}</li>
+            <li>Implicit cache reads (tokens): {{ s.totals?.implicitCacheTokens || 0 }}</li>
+            <li>Explicit cache ingest (tokens): {{ s.totals?.explicitCacheTokens || 0 }}</li>
             <li>Explicit cache token-hours: {{ s.totals?.explicitCacheTokenHours || 0 }}</li>
+            <li>Explicit cache reads (tokens): {{ s.totals?.explicitCacheReadTokens || 0 }}</li>
           </ul>
         </div>
         <div style="flex:1; min-width:320px;">
@@ -52,8 +53,10 @@
                 <th style="text-align:left;">Agent</th>
                 <th style="text-align:right;">Input</th>
                 <th style="text-align:right;">Output</th>
-                <th style="text-align:right;">Implicit</th>
-                <th style="text-align:right;">Explicit</th>
+                <th style="text-align:right;">Implicit reads</th>
+                <th style="text-align:right;">Explicit ingest</th>
+                <th style="text-align:right;">Explicit reads</th>
+                <th style="text-align:right;">Explicit token-hours</th>
               </tr>
             </thead>
             <tbody>
@@ -63,6 +66,8 @@
                 <td style="text-align:right;">{{ a.value.outputTokens || 0 }}</td>
                 <td style="text-align:right;">{{ a.value.implicitCacheTokens || 0 }}</td>
                 <td style="text-align:right;">{{ a.value.explicitCacheTokens || 0 }}</td>
+                <td style="text-align:right;">{{ a.value.explicitCacheReadTokens || 0 }}</td>
+                <td style="text-align:right;">{{ a.value.explicitCacheTokenHours || 0 }}</td>
               </tr>
             </tbody>
           </table>

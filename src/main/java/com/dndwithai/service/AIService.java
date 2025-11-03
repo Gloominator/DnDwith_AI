@@ -96,7 +96,7 @@ public class AIService {
             try {
                 LlmClient client = llmRouter.resolve(null, null);
                 String cacheName = client.supportsExplicitCache()
-                        ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
+                        ? client.ensureCachedContent(sessionId, TokenUsageService.Agent.NARRATIVE, systemPrompt, (int) CACHE_TTL_SECONDS)
                         : null;
                 if (cacheName != null && !cacheName.isEmpty()) {
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "EXPLICIT", systemPrompt, userPrompt, cacheName);
@@ -149,7 +149,7 @@ public class AIService {
             try {
                 LlmClient client = llmRouter.resolve(null, null);
                 String cacheName = client.supportsExplicitCache()
-                        ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
+                        ? client.ensureCachedContent(sessionId, TokenUsageService.Agent.NARRATIVE, systemPrompt, (int) CACHE_TTL_SECONDS)
                         : null;
                 if (cacheName != null && !cacheName.isEmpty()) {
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "EXPLICIT", systemPrompt, userPrompt, cacheName);
@@ -199,7 +199,7 @@ public class AIService {
             try {
                 LlmClient client = llmRouter.resolve(null, null);
                 String cacheName = client.supportsExplicitCache()
-                        ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
+                        ? client.ensureCachedContent(sessionId, TokenUsageService.Agent.EDITOR, systemPrompt, (int) CACHE_TTL_SECONDS)
                         : null;
                 if (cacheName != null && !cacheName.isEmpty()) {
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.EDITOR, "EXPLICIT", systemPrompt, userPrompt, cacheName);
@@ -306,7 +306,7 @@ public class AIService {
             try {
                 LlmClient client = llmRouter.resolve(null, null);
                 String cacheName = client.supportsExplicitCache()
-                        ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
+                        ? client.ensureCachedContent(sessionId, TokenUsageService.Agent.ITEMCREATOR, systemPrompt, (int) CACHE_TTL_SECONDS)
                         : null;
                 if (cacheName != null && !cacheName.isEmpty()) {
                     dumpAgentPrompts(sessionId, TokenUsageService.Agent.ITEMCREATOR, "EXPLICIT", systemPrompt, userPrompt, cacheName);
