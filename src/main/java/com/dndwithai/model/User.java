@@ -31,4 +31,17 @@ public class User {
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Campaign> campaigns;
+
+    // Tariff/billing controls
+    // tariff: one of [test, basic, luxury, none]; null means not set
+    @Column(name = "tariff", length = 20)
+    private String tariff;
+
+    // Start timestamp of the current tariff cycle (UTC)
+    @Column(name = "tariff_start_at")
+    private java.time.Instant tariffStartAt;
+
+    // Accumulated USD cost within the current tariff cycle
+    @Column(name = "tariff_cycle_cost_usd")
+    private Double tariffCycleCostUsd;
 }

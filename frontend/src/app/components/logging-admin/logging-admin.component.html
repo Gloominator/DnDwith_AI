@@ -19,6 +19,7 @@
       <td>
         <span>{{ u.tokenUsage ?? 'n/a' }}</span>
         <button style="margin-left:8px;" (click)="openUsage(u)">Show usage</button>
+        <button style="margin-left:8px;" (click)="openTariff(u)">Set tariff</button>
       </td>
       <td>{{ u.logsCount }}</td>
       <td>{{ u.lastLogAt || '—' }}</td>
@@ -71,6 +72,29 @@
   </ng-container>
   <ng-template #loadingUsage>
     <div>Loading usage…</div>
+  </ng-template>
+</p-dialog>
+
+
+<p-dialog [(visible)]="tariffOpen" [modal]="true" [style]="{width: '520px'}" [draggable]="false" [resizable]="false" header="Set tariff — {{ selectedUsername }}">
+  <ng-container *ngIf="tariffs?.length; else loadingTariffs">
+    <div>
+      <div *ngFor="let t of tariffs" style="margin: 8px 0; display:flex; align-items:center; gap:8px;">
+        <input type="radio" name="tariff" [value]="t.name" [(ngModel)]="selectedTariff" />
+        <span style="min-width:100px;">{{ t.name }}</span>
+        <span style="opacity:0.8;">limit: {{ t.limitUsd | number:'1.2-2' }}$</span>
+      </div>
+      <div style="margin-top:16px; display:flex; gap:8px; justify-content:flex-end;">
+        <button (click)="tariffOpen=false">Cancel</button>
+        <button (click)="saveTariff()" [disabled]="!selectedTariff">OK</button>
+      </div>
+      <div style="margin-top:8px; font-size:12px; opacity:0.7;">
+        Selecting a plan starts your monthly cycle now and resets your current usage.
+      </div>
+    </div>
+  </ng-container>
+  <ng-template #loadingTariffs>
+    <div>Loading tariffs…</div>
   </ng-template>
 </p-dialog>
 

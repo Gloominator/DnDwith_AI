@@ -11,6 +11,8 @@ export interface AdminLogUserSummary {
   tokenUsage: number | null; // stub
 }
 
+export interface TariffPlan { name: string; limitUsd: number; }
+
 export interface LogFileDto {
   id: number;
   username: string;
@@ -57,6 +59,14 @@ export class LoggingAdminService {
 
   getUserUsage(username: string): Observable<{ periodKey: string; totals: any; byAgent: Record<string, any>; rates: any; ttlSeconds: number; }> {
     return this.http.get<{ periodKey: string; totals: any; byAgent: Record<string, any>; rates: any; ttlSeconds: number; }>(`${this.base}/usage/${encodeURIComponent(username)}`);
+  }
+
+  listTariffs(): Observable<TariffPlan[]> {
+    return this.http.get<TariffPlan[]>(`${this.base}/tariffs`);
+  }
+
+  setUserTariff(username: string, tariff: string): Observable<{ username: string; tariff: string; tariffStartAt: string; tariffCycleCostUsd: number; }> {
+    return this.http.post<{ username: string; tariff: string; tariffStartAt: string; tariffCycleCostUsd: number; }>(`${this.base}/users/${encodeURIComponent(username)}/tariff`, { tariff });
   }
 }
 

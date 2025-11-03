@@ -31,6 +31,8 @@ public class AdminLogController {
     private final LogFileRepository logFileRepository;
     private final LogStorage logStorage;
     private final com.dndwithai.repository.UserUsageRepository userUsageRepository;
+    private final com.dndwithai.repository.UserRepository userRepository;
+    private final com.dndwithai.service.TariffService tariffService;
 
     @GetMapping("/users")
     public ResponseEntity<List<Map<String, Object>>> listUsers() {
@@ -45,7 +47,12 @@ public class AdminLogController {
             m.put("username", username);
             m.put("logsCount", count);
             m.put("lastLogAt", lastAt);
-            m.put("tariff", "basic"); // still stub
+            try {
+                var u = userRepository.findByUsername(username).orElse(null);
+                m.put("tariff", u == null ? null : u.getTariff());
+            } catch (Exception e) {
+                m.put("tariff", null);
+            }
             // Compute current-period usage cost using aggregated tokens by username
             try {
                 String periodKey = com.dndwithai.service.UserUsageService.currentPeriodKeyUtc();
@@ -72,6 +79,39 @@ public class AdminLogController {
             }
             return m;
         }).toList());
+    }
+
+    // --- Tariffs admin ---
+
+    @GetMapping("/tariffs")
+    public ResponseEntity<List<Map<String, Object>>> listTariffs() {
+        var plans = tariffService.listTariffs();
+        var out = plans.stream()
+                .map(p -> {
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("name", p.name());
+                    m.put("limitUsd", p.limitUsd());
+                    return m;
+                })
+                .toList();
+        return ResponseEntity.ok(out);
+    }
+
+    @PostMapping("/users/{username}/tariff")
+    public ResponseEntity<Map<String, Object>> setUserTariff(@PathVariable String username, @RequestBody Map<String, Object> body) {
+        String tariff = body == null ? null : String.valueOf(body.get("tariff"));
+        if (tariff == null || tariff.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Missing tariff"));
+        }
+        tariffService.onTariffSelected(username, tariff);
+        var user = userRepository.findByUsername(username).orElse(null);
+        if (user == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(Map.of(
+                "username", user.getUsername(),
+                "tariff", user.getTariff(),
+                "tariffStartAt", user.getTariffStartAt(),
+                "tariffCycleCostUsd", user.getTariffCycleCostUsd()
+        ));
     }
 
     @GetMapping("/{username}")

@@ -24,11 +24,20 @@ public class GeminiClientAdapter implements LlmClient {
 	private final ObjectMapper objectMapper;
 	private final TokenUsageService tokenUsageService;
 	private final GeminiExplicitCacheService explicitCacheService;
+    private final com.dndwithai.service.TariffService tariffService;
 
 	private String apiUrl() { return geminiConfig.getUrl() + "?key=" + geminiConfig.getKey(); }
 
 	@Override
 	public LlmResponse generate(LlmRequest req) throws Exception {
+        // Enforce tariff limits centrally before making any provider calls
+        try {
+            tariffService.assertNotBlocked(req.getSessionId());
+        } catch (org.springframework.web.server.ResponseStatusException rse) {
+            throw rse;
+        } catch (Exception e) {
+            // Fail-open on unexpected errors in tariff check to avoid hard outages
+        }
 		// Never attach schema for EDITOR agent, regardless of caller
 		if (req.getAgent() == TokenUsageService.Agent.EDITOR) {
 			req.setResponseSchema(null);
@@ -207,6 +216,8 @@ public class GeminiClientAdapter implements LlmClient {
 			int cachedContentTokenCount = usageMetadata.path("cachedContentTokenCount").asInt(0);
 			try {
                 tokenUsageService.recordAgent(sessionId, agent, cacheMode, promptTokenCount, cachedContentTokenCount, candidatesTokenCount);
+                // Also record dollar-cost into the active tariff cycle (if any)
+                tariffService.recordImplicitCallCost(sessionId, cacheMode, agent, promptTokenCount, cachedContentTokenCount, candidatesTokenCount);
 			} catch (Exception ignored) {}
 		}
 		JsonNode candidates = responseJson.get("candidates");

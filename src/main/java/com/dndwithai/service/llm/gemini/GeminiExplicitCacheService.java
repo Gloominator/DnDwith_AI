@@ -29,6 +29,7 @@ public class GeminiExplicitCacheService {
 	private final OkHttpClient okHttpClient;
 	private final ObjectMapper objectMapper;
 	private final TokenUsageService tokenUsageService;
+    private final com.dndwithai.service.TariffService tariffService;
 
 	private record CachedEntry(String cachedName, long expiresAtMillis, Long cooldownUntilMillis) {
 		CachedEntry withCooldown(long cooldownUntilMillis) {
@@ -64,7 +65,7 @@ public class GeminiExplicitCacheService {
 		}
 
 		CreateResult created = createCachedContentResourceWithBackoff("dm-cache-" + fingerprint.substring(0, 8), compositeText, ttlSeconds, fingerprint, entry);
-		if (created != null && created.name != null && !created.name.isEmpty()) {
+            if (created != null && created.name != null && !created.name.isEmpty()) {
 			long expiresAt = now + (ttlSeconds * 1000L) - SAFETY_MARGIN_MILLIS;
 			globalCacheByHash.put(fingerprint, new CachedEntry(created.name, expiresAt, null));
 			log.info("Created/updated explicit cache {} for hash {} (expires ~{})", created.name, fingerprint.substring(0, 8), Instant.ofEpochMilli(expiresAt));
@@ -72,6 +73,8 @@ public class GeminiExplicitCacheService {
 				try {
                     // Use the already computed estimate for recording usage
                     tokenUsageService.recordExplicitCacheCreation(sessionId, estimatedTokens, ttlSeconds);
+                    // Add dollar-cost to the user's active tariff cycle, if any
+                    try { tariffService.recordExplicitCacheCreation(sessionId, estimatedTokens, ttlSeconds); } catch (Exception ignore) {}
 				} catch (Exception e) {
 					log.debug("Failed to record explicit cache creation tokens: {}", e.toString());
 				}
