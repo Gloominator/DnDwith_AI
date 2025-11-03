@@ -34,8 +34,7 @@ public class UserUsageService {
                          long outputTokens,
                          long implicitCacheTokens,
                          long explicitCacheTokens,
-                         long explicitCacheTokenHours,
-                         long explicitCacheReadTokens) {
+                         long explicitCacheTokenHours) {
         if (user == null || periodKey == null || periodKey.isBlank() || agent == null || agent.isBlank()) return;
         UserUsage row = repository.findByUserAndPeriodKeyAndAgent(user, periodKey, agent)
                 .orElseGet(() -> {
@@ -48,11 +47,10 @@ public class UserUsageService {
                     u.setImplicitCacheTokens(0);
                     u.setExplicitCacheTokens(0);
                     u.setExplicitCacheTokenHours(0);
-                    u.setExplicitCacheReadTokens(0);
                     return repository.save(u);
                 });
         repository.incrementById(row.getId(),
-                safe(inputTokens), safe(outputTokens), safe(implicitCacheTokens), safe(explicitCacheTokens), safe(explicitCacheTokenHours), safe(explicitCacheReadTokens));
+                safe(inputTokens), safe(outputTokens), safe(implicitCacheTokens), safe(explicitCacheTokens), safe(explicitCacheTokenHours));
     }
 
     private long safe(long v) { return Math.max(0L, v); }
@@ -65,7 +63,7 @@ public class UserUsageService {
         Map<String, Object> out = new HashMap<>();
         List<UserUsage> rows = repository.findByUserAndPeriodKey(user, periodKey);
         Map<String, Map<String, Long>> byAgent = new HashMap<>();
-        long totalIn = 0, totalOut = 0, totalImpl = 0, totalExpl = 0, totalTokenHours = 0, totalExplReads = 0;
+        long totalIn = 0, totalOut = 0, totalImpl = 0, totalExpl = 0, totalTokenHours = 0;
         for (UserUsage u : rows) {
             Map<String, Long> a = byAgent.computeIfAbsent(u.getAgent(), k -> new HashMap<>());
             a.merge("inputTokens", u.getInputTokens(), Long::sum);
@@ -73,13 +71,11 @@ public class UserUsageService {
             a.merge("implicitCacheTokens", u.getImplicitCacheTokens(), Long::sum);
             a.merge("explicitCacheTokens", u.getExplicitCacheTokens(), Long::sum);
             a.merge("explicitCacheTokenHours", u.getExplicitCacheTokenHours(), Long::sum);
-            a.merge("explicitCacheReadTokens", u.getExplicitCacheReadTokens(), Long::sum);
             totalIn += u.getInputTokens();
             totalOut += u.getOutputTokens();
             totalImpl += u.getImplicitCacheTokens();
             totalExpl += u.getExplicitCacheTokens();
             totalTokenHours += u.getExplicitCacheTokenHours();
-            totalExplReads += u.getExplicitCacheReadTokens();
         }
         double cost = 0.0;
         cost += (totalIn / 1_000_000.0) * inputUsdPerMillion;
@@ -93,7 +89,6 @@ public class UserUsageService {
                 "implicitCacheTokens", totalImpl,
                 "explicitCacheTokens", totalExpl,
                 "explicitCacheTokenHours", totalTokenHours,
-                "explicitCacheReadTokens", totalExplReads,
                 "costUsd", round2(cost)
         ));
         out.put("byAgent", byAgent);

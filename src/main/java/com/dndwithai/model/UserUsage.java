@@ -39,10 +39,6 @@ public class UserUsage {
     @Column(name = "explicit_cache_token_hours", nullable = false)
     private long explicitCacheTokenHours;
 
-    // number of tokens served from explicit cache (reads), informational only
-    @Column(name = "explicit_cache_read_tokens", nullable = false)
-    private long explicitCacheReadTokens;
-
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -69,9 +65,6 @@ public class UserUsage {
 
     public long getExplicitCacheTokenHours() { return explicitCacheTokenHours; }
     public void setExplicitCacheTokenHours(long explicitCacheTokenHours) { this.explicitCacheTokenHours = explicitCacheTokenHours; }
-
-    public long getExplicitCacheReadTokens() { return explicitCacheReadTokens; }
-    public void setExplicitCacheReadTokens(long explicitCacheReadTokens) { this.explicitCacheReadTokens = explicitCacheReadTokens; }
 }
 
 

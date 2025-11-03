@@ -40,7 +40,7 @@ public class GeminiExplicitCacheService {
 	private final Map<String, CachedEntry> globalCacheByHash = new ConcurrentHashMap<>();
 	private static final long SAFETY_MARGIN_MILLIS = 10 * 60 * 1000; // 10m
 
-    public String ensureGlobalCompositeCache(String sessionId, com.dndwithai.service.TokenUsageService.Agent agent, String compositeText, int ttlSeconds) throws IOException, NoSuchAlgorithmException {
+	public String ensureGlobalCompositeCache(String sessionId, String compositeText, int ttlSeconds) throws IOException, NoSuchAlgorithmException {
 		// Provider requires a minimum total token count for cached contents (observed 1024)
 		// Skip explicit caching to avoid 400 INVALID_ARGUMENT on small prompts
 		int estimatedTokens = estimateTokens(compositeText);
@@ -72,7 +72,7 @@ public class GeminiExplicitCacheService {
             if (created.createdNew) {
 				try {
                     // Use the already computed estimate for recording usage
-                    tokenUsageService.recordExplicitCacheCreation(sessionId, agent, estimatedTokens, ttlSeconds);
+                    tokenUsageService.recordExplicitCacheCreation(sessionId, estimatedTokens, ttlSeconds);
                     // Add dollar-cost to the user's active tariff cycle, if any
                     try { tariffService.recordExplicitCacheCreation(sessionId, estimatedTokens, ttlSeconds); } catch (Exception ignore) {}
 				} catch (Exception e) {

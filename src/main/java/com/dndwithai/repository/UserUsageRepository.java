@@ -19,7 +19,7 @@ public interface UserUsageRepository extends JpaRepository<UserUsage, Long> {
 
     List<UserUsage> findByUserUsernameAndPeriodKey(String username, String periodKey);
 
-    @Query("select coalesce(sum(u.inputTokens),0), coalesce(sum(u.outputTokens),0), coalesce(sum(u.implicitCacheTokens),0), coalesce(sum(u.explicitCacheTokens),0), coalesce(sum(u.explicitCacheTokenHours),0), coalesce(sum(u.explicitCacheReadTokens),0) " +
+    @Query("select coalesce(sum(u.inputTokens),0), coalesce(sum(u.outputTokens),0), coalesce(sum(u.implicitCacheTokens),0), coalesce(sum(u.explicitCacheTokens),0), coalesce(sum(u.explicitCacheTokenHours),0) " +
             "from UserUsage u where u.user.username = :username and u.periodKey = :periodKey")
     List<Object[]> aggregateByUsernameAndPeriod(@Param("username") String username, @Param("periodKey") String periodKey);
 
@@ -30,16 +30,14 @@ public interface UserUsageRepository extends JpaRepository<UserUsage, Long> {
             "u.outputTokens = u.outputTokens + :incrOutput, " +
             "u.implicitCacheTokens = u.implicitCacheTokens + :incrImplicit, " +
             "u.explicitCacheTokens = u.explicitCacheTokens + :incrExplicit, " +
-            "u.explicitCacheTokenHours = u.explicitCacheTokenHours + :incrTokenHours, " +
-            "u.explicitCacheReadTokens = u.explicitCacheReadTokens + :incrExplicitReads " +
+            "u.explicitCacheTokenHours = u.explicitCacheTokenHours + :incrTokenHours " +
             "where u.id = :id")
     void incrementById(@Param("id") Long id,
                        @Param("incrInput") long incrInput,
                        @Param("incrOutput") long incrOutput,
                        @Param("incrImplicit") long incrImplicit,
                        @Param("incrExplicit") long incrExplicit,
-                       @Param("incrTokenHours") long incrTokenHours,
-                       @Param("incrExplicitReads") long incrExplicitReads);
+                       @Param("incrTokenHours") long incrTokenHours);
 }
 
 
