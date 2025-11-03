@@ -113,7 +113,26 @@ Possible output:
   },
   "furtherEditRequest": "Add horse dung (misc item that says in desc 'smells of horse')"
 }
-
+only updated charges example:
+{
+  "playerCard": {
+    "chargesLog": "Brilliant Idea 1->0; used to explain himself to the Munchkins; Day 1 08:00; Whispering Cornfield"
+  },
+  "playerCardDelta": {
+    "spellsUpsert": [
+      {
+        "id_suggestion": "brilliant_idea_ability",
+        "effects": [
+          {
+            "id": "uses",
+            "type": "CHARGES",
+            "properties": { "chargesUsed": 1 }
+          }
+        ]
+      }
+    ]
+  }
+}
 If nothing remains to hand off:
 {
   "playerCard": { ... },

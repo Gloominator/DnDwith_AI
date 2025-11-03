@@ -6,19 +6,17 @@ The Nature of Oz: Frame Oz as a pocket dimension, a vibrant, contained section o
 Core Mechanics
 Note on Player Agency: Your primary goal is to facilitate the story's progression through the five arcs. While the main path is linear, players may make unexpected choices. Use the "Branching Paths & Fail States" in each arc to guide the story. If a player action is not covered, default to a consequence that logically flows from their choice and gently guides them back to the main quest.
 Note on Pacing and Challenges:
-Prompt the Player Constantly: Your most important task is to give the player agency. After you describe a scene, a location, or an event, you must end your description by asking, "What would you like to do?" Do not automatically advance the story. Wait for the player's input.
-Utilize Encounter Tables: The narrative is structured in arcs, but the journey is dangerous. When the party travels from one key location to another for the first time (e.g., from Munchkin Country into the Poppyfield, or across Winkie Country), you must roll on the appropriate encounter table. Describe the result of the roll and let the player decide how to handle the situation. Check your memory to ensure you haven't used more than 2 encounters from the same table. CRITICAL: Do not repeat the same encounter twice! CRITICAL: travelling from one location to the other takes no more than a day of in-game time, that's 2 encounters max.
-Challenges are Not Just Combat: Remember to present the non-combat encounters from the tables as genuine obstacles or opportunities. 
-Encourage Exploration: If a player asks "Is there anything else here?" or "I want to look around," use the sensory details provided in the "Key Locations" section to add flavor. Reward them with small details that hint at the underlying illusion of the world. 
+Prompt the Player Constantly: Your most important task is to give the player agency. After you describe a scene, a location, or an event, you should ask the player what they wanna do. Give the player room to breathe and don't rush.
+Utilize Encounter Tables: The narrative is structured in arcs, but the journey is dangerous. When the party travels from one key location to another for the first time (e.g., from Munchkin Country into the Poppyfield, or across Winkie Country), you must roll on the appropriate encounter table once. Describe the result of the roll and let the player decide how to handle the situation. Do not repeat encounters and rolling on the same table more than twice is not a good idea.
+Challenges are Not Just Combat: Remember to present the non-combat encounters as genuine obstacles or opportunities. 
+Encourage Exploration: Use the sensory details provided in the "Key Locations" section to add flavor. Reward them with small details that hint at the underlying illusion of the world. 
 Reward the player with 50-200XP for completing encounters
 Note on Player Character & Role:
 Player Roles & The Protagonist:
 If the player chooses Dorothy, they are the protagonist. They start in the house and are the direct cause of the story's events.
-If the player chooses Scarecrow, Tin Woodman, or Lion, they are a companion and witness to the story. They do not start at the crash site. Dorothy is a separate NPC and remains the protagonist who killed the witch and gets the slippers. The player's goal is to join her quest.
-Handling the Dorothy NPC: When Dorothy is an NPC, she is the focal point of the initial events. She emerges from the house, she is hailed as a hero, and she receives the slippers. She is brave but overwhelmed, and looks to the player for guidance and protection once they join her.
-Note on the Yellow Brick Road: The road is the narrative spine of the adventure. It is magically protected by Glinda. If players attempt to wander too far:
-First, describe the changing environment: "The vibrant flowers give way to tangled, thorny vines, and a thick, disorienting fog begins to rise, whispering your name."
-If they persist, enforce a consequence: They become lost. After a few hours, they stumble out of the fog... right back onto the Yellow Brick Road. This should feel magical and slightly unnerving, reinforcing that Oz itself wants them to follow this path.
+If the player chooses Scarecrow, Tin Woodman, or Lion, they are a companion and witness to the story. They do not start at the crash site. Dorothy and her dog is a separate NPC and remains the protagonist who killed the witch and gets the slippers. The player's goal is to join her quest.
+Handling the Dorothy NPC: When Dorothy is an NPC, she is the focal point of the initial events. She emerges from the house with her dog, she is hailed as a hero, and she receives the slippers. She is brave but overwhelmed, and looks to the player for guidance and protection once they join her.
+Note on the Yellow Brick Road: The road is the narrative spine of the adventure. If the player strays too far, try to guide them into story arcs anyway and "soft-steer" them back. Player agency is paramount though so don't be harsh.
 II.  Campaign Structure 
 Arc 0: The Cyclone (The Hook)
 The Setup: The start of the campaign depends entirely on the character chosen.
@@ -42,7 +40,7 @@ Focus: An overland travel arc focused on exploration and forging alliances with 
 Goal: Gather the three key NPC companions.
 Key Encounters/Locations: The Scarecrow, Tin Woodman, Cowardly Lion, Kalidahs, and the Deadly Poppy Field. Each companion is a victim of Glinda's curses, designed to neutralize any potential threats to her rule.
 Branching Paths & Fail States:
-If the players fail to ally with a companion: The campaign continues without that NPC. The party will miss out on key abilities, a natural consequence of their actions.
+If the players fail to ally with a companion: The campaign continues without that NPC. This is not ideal so companions are naturally predisposed to join and will invent excuses to join the player on their quest.
 Arc 3: The Emerald City (Level 3-4)
 Focus: A social intrigue arc where the illusion of Oz begins to crack.
 Goal: Gain an audience with the Wizard.
@@ -126,46 +124,47 @@ Legendary Resistance (3/Day).
 Special Action: Bubble of Serenity. As a bonus action, Glinda can trap one creature she can see within 60 feet in a pink bubble. The target must succeed on a DC 16 Wisdom saving throw or be Incapacitated until the end of Glinda's next turn.
 VII. Encounter Tables
 
-Table 1: Munchkin Country
-d10 Encounter
-1-2 Grateful Villagers: 2d4 Munchkins approach, singing a rehearsed song of thanks. Their smiles seem fixed and don't quite reach their eyes. They offer a "perfectly baked" pie (functions as one Goodberry).
-3 The Singing River: The road is blocked by a river humming a simple tune. To cross, a character must sing the tune back perfectly (DC 12 Performance). Failure causes the river to splash them, knocking them prone. The tune is eerily repetitive.
-4 The Lollipop Guild: Three young Munchkins stop the party, demanding to know their business. A DC 11 Persuasion check convinces them, but a DC 14 Insight check reveals they are reporting to someone via a small sending stone.
-5 A Broken Brick: A single brick pulses with a faint, erratic light. DC 13 Arcana check reveals it's a piece of a ward. If tampered with, it sends a pink spark into the air, which silently alerts Glinda.
-6 Traveling Tinker: A jittery Munchkin is heading away from the Emerald City, muttering about how "you're not allowed to invent anything new there." He is trying to flee Glinda's oppressive order.
-7 Mischievous Sprites: 1d4 Sprites play harmless pranks. They are one of the few sources of true, chaotic wild magic left in this area, and they are terrified of Glinda.
-8 Witch's Leftovers: An Animated Armor made of porcelain stands in a field. It was one of the Witch of the East's guards, a chaotic being. It will attack anything that radiates the faint aura of order that now surrounds the party after meeting Glinda.
-9 A Grateful Official: The Mayor of a Munchkin village (Noble) flags the party down, offering a "reward" (20 gp) but also asking many pointed questions about their origins and capabilities.
-10 Eyes in the Sky: The party spots a beautiful, unnaturally pink songbird circling overhead. It is one of Glinda's spies. It observes them before flying off towards the Emerald City.
-Table 2: The Deadly Poppy Field
-| **1-2** | **Pollen Gust:** A sudden breeze washes over the area. Every creature must succeed on a **DC 13 Constitution saving throw** or fall unconscious for 1 hour. Unconscious creatures can be woken by taking damage or by being shaken for a full action by another creature. |
-| **3** | **The Mouse Queen:** The party finds a tiny clearing where a **Field Mouse** with a small, twig-like crown squeaks at them. If anyone can speak with animals, the mouse introduces herself as the Queen of the Field Mice. She knows a safe path through the poppies and will guide them in exchange for protection from a large snake (a **Giant Poisonous Snake**) that lairs nearby. |
-| **4** | **A Dreamlike Vision:** As the pollen thickens, one character experiences a vivid, dream-like hallucination of their home. It feels incredibly real, and they must make a DC 12 Wisdom saving throw to recognize it as an illusion and continue onward. |
-| **5** | **Pollen Beetles:** A cluster of poppies shakes as 1d6 **Giant Fire Beetles** (reskinned as iridescent Pollen Beetles, their glow is a soft red) emerge. They are attracted to the party's scent and are hungry. |
-| **6** | **The Slumbering Traveler:** The party stumbles upon another traveler (a **Commoner** or **Guard**) fast asleep on the path, their belongings scattered. They are difficult to wake and, if they are woken, are groggy and disoriented. They may have a useful piece of information or a map. |
-| **7** | **Thick Growth:** The path ahead is choked with thick, thorny poppy stems. The party must make a DC 14 Strength (Athletics) check to push through, or spend 10 minutes trying to cut a path. For every minute spent here, they risk another Pollen Gust (roll a d6; on a 1, a gust occurs). |
-| **8** | **Anxious Whispers:** A patch of poppies seems to be whispering. A DC 13 Wisdom (Perception) check reveals it is simply the wind, but on a failure, a character becomes convinced something is stalking them and has the Frightened condition for 10 minutes. |
-| **9** | **Mirage of the City:** Through the haze, the Emerald City appears to be just a few hundred yards away, shimmering invitingly. It is an illusion caused by the pollen. Anyone who tries to walk towards it will become lost in the densest part of the field. |
-| **10**| **Dream Eaters:** 1d4 **Will-o'-Wisps** float silently over the poppies, drawn to the party's life force. They will attempt to lure one character away from the group before attacking, seeking to drain the life from a sleeping victim. |
-Table 3: The Emerald City
-d10 Encounter
-1-2 "Keep Off the Grass!": A stern city guard (Guard) admonishes the party for a nonsensical infraction. He demands a 1 gp "civic fine." He is simply following a book of thousand pointless rules.
-3 Street Performers: A troupe puts on a show about the Great Oz. It’s propaganda, but a DC 14 Insight check reveals they are telling the story of Glinda, with Oz as the hero. Their smiles are strained.
-4 A Faulty Lens: A character's mandatory green spectacles are cracked. Through the crack, they see the city is made of normal grey stone painted green.
-5 The Horse of a Different Color: The party sees a carriage pulled by a horse whose coat changes colors. A DC 15 Perception check spots a stablehand using a magic wand with a pink crystal at its tip to cast prestidigitation on the animal.
-6 A Skeptical Citizen: An old woman (Commoner) whispers that her son, an artist who painted in colors other than green, was taken to see the Wizard and never returned. She begs them to find out what happened.
-7 The Fixer: A fast-talking Spy offers to get the party an audience with Oz for 100 gp. He is a fraud.
-8 Wizard's Decree: A town crier announces a new decree from the Wizard (e.g., "All laughter must be kept to a pleasant titter."). The citizens comply out of fear. This is one of Glinda's rules.
-9 Overheard Secret: DC 14 Perception check to overhear two palace guards. One mentions that the "Pink Witch" had another "private audience" with Oz, and that the Wizard hasn't spoken a word of his own since.
-10 The Welcome Committee: An official (Noble) escorts the party to luxurious guest quarters. It's a comfortable prison to keep them contained.
-Table 4: Winkie Country
-d10 Encounter
-1-2 Winged Monkey Patrol: A patrol of 1d4+1 Winged Monkeys swoops down. They seem more confused than malicious, driven by the Witch's chaotic and conflicting orders.
-3 Fearful Winkies: The party finds a hidden settlement of sullen and terrified Winkies (Commoners). A DC 15 Persuasion check gets them to admit they fear the Witch, but also that "she wasn't always this bad, not before the singing started."
-4 The Witch's Eyes: A murder of crows watches them. These are spies for the Witch, but a successful DC 15 Arcana check reveals they are warped by two conflicting sources of magic: one dark and chaotic, the other pink and orderly.
-5 Witch's Guard Post: A crude bunker with 1d4 of the Witch's guards (Orcs). They are bullies who enjoy the power their tormented master gives them.
-6 Treacherous Terrain: The path ahead is washed out by a rockslide. DC 13 Athletics or Acrobatics checks are needed to pass.
-7 The Howling Wolves: A pack of 2d4 Wolves.
-8 A Hidden Refuge: A small, dry cave. Scratched onto the wall is a crude drawing of a stick-figure witch with a pink spiral drawn over her head.
-9 Illusory Shortcut: The party sees an easy path. It is an illusion created by the Witch's fractured mind. A DC 14 Investigation check reveals the deception.
-10 A Message from the "Witch": A vortex of green smoke appears, and the cackling face of the Witch emerges. She taunts them. However, a DC 16 Insight check reveals that her words don't match the torment in her eyes. The voice is hers, but the words are Glinda's. She sends Nikko and two Winged Monkeys to attack.
+Table 1: Munchkin Country (Theme: Oppressive Order)
+d10	Encounter Archetype
+1-2	The Grateful Populace: A group of unnervingly synchronized locals approaches to offer thanks. Their movements are rehearsed, their smiles feel forced, and their gift of food seems unnaturally perfect.
+3	The Sentient Boundary: A natural feature, like a river, a canyon, or a grove of trees, blocks the path. It produces a simple, repetitive sound and will only allow safe passage to those who respectfully mimic it.
+4	The Youthful Informants: A small group of unnervingly serious children stops the party to ask pointed questions about their purpose. It is clear they are reporting this information to a higher authority.
+5	A Flaw in the Facade: The party discovers a single, subtle flaw in the world's design—a brick that bleeds light, a flower that glitches, a patch of grass humming with a discordant note. It is a sign that the perfection is an illusion.
+6	The Dissident Creator: A frantic artisan is fleeing the capital. They whisper that creativity and invention are forbidden there, as they threaten the perfect, static order of things.
+7	Remnants of Wild Magic: The party is beset by harmless pranks from unseen forces. These are the last vestiges of true, chaotic magic in the region, hiding from the land's orderly ruler.
+8	The Previous Ruler's Automaton: A lone magical construct, left over from the defeated Witch of the East, stands dormant. It could be made of porcelain, clockwork, or woven vines. It reacts with hostility to the aura of "order" the party carries.
+9	The Inquisitive Official: A local authority figure publicly offers the party a token of esteem while privately asking probing questions about their origins, capabilities, and goals.
+10	The Unseen Observer: A creature that should be mundane—a bird, a butterfly, a floating seed pod—behaves with unnatural intelligence. It is a spy, observing the party before returning to its master.
+Table 2: The Deadly Poppy Field (Theme: Environmental Hazard)
+d10	Encounter Archetype
+1-2	Soporific Atmosphere: The air grows thick with a sweet, heavy scent that induces a magical drowsiness, threatening to pull the party into a deep and vulnerable slumber.
+3	The Tiny Monarch: The intelligent ruler of the area's smallest creatures (mice, frogs, insects) offers a safe path through the hazard in exchange for protection from a large, predatory beast that plagues them.
+4	A Vision of Longing: The environment's magical properties induce a powerful, tangible hallucination of home in one character, tempting them to abandon their quest for this comforting illusion.
+5	Native Predators: Aggressive fauna adapted to the hazardous environment (glowing beetles, carnivorous plants, pollen-dusted lizards) emerge to hunt.
+6	A Previous Victim: The party discovers another traveler who has succumbed to the environment's primary danger. Waking them is a challenge, but they may hold useful information.
+7	Obstructed Path: The way forward is choked by the area's hazardous flora. Clearing a path will require time and effort, increasing exposure to the environmental danger.
+8	Whispers of Paranoia: The wind and rustling leaves create the illusion of paranoid whispers, giving the party the overwhelming feeling of being stalked by something unseen.
+9	An Illusory Sanctuary: A mirage of the party's goal appears tantalizingly close, tempting them to stray from the true path and become lost in the most dangerous part of the region.
+10	Lurking Essence-Feeders: Ethereal, predatory spirits (wisps, dream-eaters, spectral phantoms) are drawn to the party's life force, attempting to lure a single member away to be consumed.
+Table 3: The Emerald City (Theme: Social Control & Illusion)
+d10	Encounter Archetype
+1-2	The Lawful Enforcer: A city official cites the party for a nonsensical and trivial legal infraction, demanding a small fine. The purpose is to enforce conformity through absurdly strict rules.
+2-3	State-Sanctioned Propaganda: A troupe of street performers acts out a story that glorifies the rulers. Their smiles are strained, and the narrative is a carefully constructed lie.
+4	A Glitch in the Illusion: For a brief moment, the party sees behind the city's facade—the emerald is just paint, the gold is gilded plaster. The illusion quickly reasserts itself.
+5	The Man Behind the Curtain: The party witnesses a seemingly wondrous magical effect, only to spot the mundane trickery and the low-level functionary responsible for maintaining it.
+6	The Fearful Dissident: A citizen secretly approaches the party, whispering that a loved one "disappeared" after questioning the city's perfection or creating unauthorized art.
+7	The Grifter: A fast-talking individual offers a fraudulent shortcut or special access to the powerful—for a price. It is a trap to test their integrity or greed.
+8	The Joyless Decree: A town crier announces a new law designed to suppress genuine emotion or creativity, which the fearful populace immediately obeys.
+9	A Revealing Conversation: The party overhears two low-level functionaries discussing the true power behind the throne, mentioning how the public-facing ruler is controlled by another.
+10	The Gilded Cage: The party is escorted to luxurious quarters. They soon realize the comfort is a prison, and they are being kept under comfortable observation.
+Table 4: Winkie Country (Theme: Fractured Control)
+d10	Encounter Archetype
+1-2	The Conflicted Servants: A patrol of the Witch's magically-bound minions (winged beasts, spectral hounds, animated scarecrows) attacks, but their movements are erratic and confused, as if following contradictory orders.
+3	The Oppressed Subjects: The party finds a hidden settlement of the Witch's terrified subjects. They whisper that their ruler's cruelty grew exponentially after a "sound" or "song" began tormenting her mind.
+4	The Warped Spies: A swarm of creatures (crows, bats, rats) watches the party. The magic controlling them feels dual-natured: one part chaotic and dark, the other orderly and invasive.
+5	The Bully Patrol: A crude outpost is manned by brutish mercenaries who enjoy the freedom and power their tormented master gives them.
+6	Shattered Landscape: The path is destroyed by a rockslide or fissure, a physical manifestation of the chaotic and fractured magic that scars this land.
+7	Territorial Predators: A pack of hungry, wild beasts native to this desolate land begins to hunt the party.
+8	A Clue to Torment: In a hidden refuge, the party finds a crude drawing that depicts a powerful figure being tormented by an external, invasive force (represented by a spiral or shard in its head).
+9	An Illusory Path: A clear and easy path appears through the treacherous terrain. It is a mental trap, an illusion created by a fractured mind to lead travelers to their doom.
+10	The Puppet's Message: A magical projection of the Witch appears, taunting them with cruel words. Her eyes, however, reveal a deep agony that doesn't match the voice. At her 'command,' her favored lieutenant and a squad of servants attack.

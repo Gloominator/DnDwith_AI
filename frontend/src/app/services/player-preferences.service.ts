@@ -31,7 +31,7 @@ export class PlayerPreferencesService {
 		'',
 		'- Any challenges try to make into skill checks. When you ask the player for a skillcheck, end your message with it and pause the game until the player tells you what they rolled',
 		'- Speak A2 English, avoid hard words',
-		'- If the player engages in combat, start a proper DND 5e combat with combatant stats. Monitor player level and make sure his opponents aren\'t pushovers, look at player\'s preferred adventure difficulty to determine combat difficulty.',
+		'- If the player engages in combat, start a proper DND 5e combat with combatant stats. Monitor player level and make sure his opponents aren\'t pushovers, look at player\'s preferred adventure difficulty to determine combat difficulty. Separate combatant descriptions from the rest of your message with 2 empty lines for better readability.',
 	].join('\n');
 
 	private readonly preferencesState: WritableSignal<string> = signal<string>('');
