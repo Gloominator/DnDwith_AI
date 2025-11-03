@@ -3,6 +3,7 @@ import { ButtonModule } from 'primeng/button';
 import { CommonModule } from '@angular/common';
 import { StickyHeaderDirective } from '../../shared/directives/sticky-header.directive';
 import { Drawer } from 'primeng/drawer';
+import { Dialog } from 'primeng/dialog';
 import { Menu } from 'primeng/menu';
 import { MenuItem } from 'primeng/api';
 import { ChatService } from '../../api/chat.service';
@@ -13,7 +14,7 @@ import { RouteNames } from '../../shared/const/route-names';
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [CommonModule, ButtonModule, StickyHeaderDirective, Drawer, Menu ],
+  imports: [CommonModule, ButtonModule, StickyHeaderDirective, Drawer, Menu, Dialog ],
   templateUrl: './app-header.component.html',
   styleUrls: ['./app-header.component.scss']
 })
@@ -25,8 +26,10 @@ export class AppHeaderComponent {
   isSidebarVisible: boolean = false;
   activeSection: WritableSignal<string> = signal('HOME');
   usageOpen: boolean = false;
+  persistentOpen: boolean = false;
   usage = signal<{ tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; narrative?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }, editor?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }, summary?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; } } | null>(null);
   meta = signal<{ ttlSeconds: number; inputUsdPerMillion: number; outputUsdPerMillion: number; explicitCacheIngestUsdPerMillion: number; explicitCacheStorageUsdPerMillionPerHour: number; } | null>(null);
+  persistent = signal<{ periodKey: string; totals: any; byAgent: Record<string, any>; rates: any; ttlSeconds: number; } | null>(null);
 
   userMenuItems: MenuItem[] = [
     {
@@ -63,6 +66,11 @@ export class AppHeaderComponent {
       this.refreshUsage();
       this.chatService.getUsageMeta().subscribe(m => this.meta.set(m));
     }
+  }
+
+  openPersistentUsage() {
+    this.persistentOpen = true;
+    this.chatService.getPersistentUsage().subscribe(data => this.persistent.set(data));
   }
 
   refreshUsage() {

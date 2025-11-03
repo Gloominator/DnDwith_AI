@@ -68,10 +68,10 @@ public class GeminiExplicitCacheService {
 			long expiresAt = now + (ttlSeconds * 1000L) - SAFETY_MARGIN_MILLIS;
 			globalCacheByHash.put(fingerprint, new CachedEntry(created.name, expiresAt, null));
 			log.info("Created/updated explicit cache {} for hash {} (expires ~{})", created.name, fingerprint.substring(0, 8), Instant.ofEpochMilli(expiresAt));
-			if (created.createdNew) {
+            if (created.createdNew) {
 				try {
-					// Ucse the already computed estimate for recording usage
-					tokenUsageService.recordExplicitCacheCreation(sessionId, estimatedTokens);
+                    // Use the already computed estimate for recording usage
+                    tokenUsageService.recordExplicitCacheCreation(sessionId, estimatedTokens, ttlSeconds);
 				} catch (Exception e) {
 					log.debug("Failed to record explicit cache creation tokens: {}", e.toString());
 				}

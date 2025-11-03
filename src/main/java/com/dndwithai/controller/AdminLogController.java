@@ -30,6 +30,7 @@ public class AdminLogController {
 
     private final LogFileRepository logFileRepository;
     private final LogStorage logStorage;
+    private final com.dndwithai.repository.UserUsageRepository userUsageRepository;
 
     @GetMapping("/users")
     public ResponseEntity<List<Map<String, Object>>> listUsers() {
@@ -44,8 +45,31 @@ public class AdminLogController {
             m.put("username", username);
             m.put("logsCount", count);
             m.put("lastLogAt", lastAt);
-            m.put("tariff", "basic"); // stub
-            m.put("tokenUsage", null);  // stub
+            m.put("tariff", "basic"); // still stub
+            // Compute current-period usage cost using aggregated tokens by username
+            try {
+                String periodKey = com.dndwithai.service.UserUsageService.currentPeriodKeyUtc();
+                List<Object[]> agg = userUsageRepository.aggregateByUsernameAndPeriod(username, periodKey);
+                long input = 0, output = 0, implicit = 0, expl = 0, tokenHours = 0;
+                if (agg != null && !agg.isEmpty() && agg.get(0) != null) {
+                    Object[] row = agg.get(0);
+                    input = ((Number) row[0]).longValue();
+                    output = ((Number) row[1]).longValue();
+                    implicit = ((Number) row[2]).longValue();
+                    expl = ((Number) row[3]).longValue();
+                    tokenHours = ((Number) row[4]).longValue();
+                }
+                // Rates aligned with GameController.getUsageMeta
+                double cost = 0.0;
+                cost += (input / 1_000_000.0) * 0.30;
+                cost += (output / 1_000_000.0) * 2.50;
+                cost += (expl / 1_000_000.0) * 0.075;
+                cost += (tokenHours / 1_000_000.0) * 1.00;
+                double rounded = Math.round(cost * 100.0) / 100.0;
+                m.put("tokenUsage", rounded);
+            } catch (Exception ignore) {
+                m.put("tokenUsage", null);
+            }
             return m;
         }).toList());
     }
@@ -97,6 +121,53 @@ public class AdminLogController {
             log.warn("Failed to view log {}: {}", id, e.toString());
             return ResponseEntity.internalServerError().build();
         }
+    }
+
+    // Detailed persistent usage for a username (current period)
+    @GetMapping("/usage/{username}")
+    public ResponseEntity<Map<String, Object>> userUsage(@PathVariable String username) {
+        String periodKey = com.dndwithai.service.UserUsageService.currentPeriodKeyUtc();
+        List<com.dndwithai.model.UserUsage> rows = userUsageRepository.findByUserUsernameAndPeriodKey(username, periodKey);
+        long input = 0, output = 0, implicit = 0, expl = 0, tokenHours = 0;
+        Map<String, Map<String, Long>> byAgent = new HashMap<>();
+        for (var u : rows) {
+            input += u.getInputTokens();
+            output += u.getOutputTokens();
+            implicit += u.getImplicitCacheTokens();
+            expl += u.getExplicitCacheTokens();
+            tokenHours += u.getExplicitCacheTokenHours();
+            Map<String, Long> a = byAgent.computeIfAbsent(u.getAgent(), k -> new HashMap<>());
+            a.merge("inputTokens", u.getInputTokens(), Long::sum);
+            a.merge("outputTokens", u.getOutputTokens(), Long::sum);
+            a.merge("implicitCacheTokens", u.getImplicitCacheTokens(), Long::sum);
+            a.merge("explicitCacheTokens", u.getExplicitCacheTokens(), Long::sum);
+            a.merge("explicitCacheTokenHours", u.getExplicitCacheTokenHours(), Long::sum);
+        }
+        double cost = 0.0;
+        cost += (input / 1_000_000.0) * 0.30;
+        cost += (output / 1_000_000.0) * 2.50;
+        cost += (expl / 1_000_000.0) * 0.075;
+        cost += (tokenHours / 1_000_000.0) * 1.00;
+        double rounded = Math.round(cost * 100.0) / 100.0;
+        Map<String, Object> out = new HashMap<>();
+        out.put("periodKey", periodKey);
+        out.put("totals", Map.of(
+                "inputTokens", input,
+                "outputTokens", output,
+                "implicitCacheTokens", implicit,
+                "explicitCacheTokens", expl,
+                "explicitCacheTokenHours", tokenHours,
+                "costUsd", rounded
+        ));
+        out.put("byAgent", byAgent);
+        out.put("rates", Map.of(
+                "inputUsdPerMillion", 0.30,
+                "outputUsdPerMillion", 2.50,
+                "explicitCacheIngestUsdPerMillion", 0.075,
+                "explicitCacheStorageUsdPerMillionPerHour", 1.00
+        ));
+        out.put("ttlSeconds", 3 * 60 * 60);
+        return ResponseEntity.ok(out);
     }
 }
 

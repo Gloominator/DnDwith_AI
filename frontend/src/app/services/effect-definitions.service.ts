@@ -57,7 +57,7 @@ export class EffectDefinitionsService {
         { key: 'damageType', label: 'Damage Type', type: 'select', required: false, 
           options: ['slashing', 'piercing', 'bludgeoning', 'fire', 'cold', 'lightning', 'thunder', 'acid', 'poison', 'necrotic', 'radiant', 'psychic', 'force'], tooltip: 'Sets damage flavor for chat and interactions' },
         // New: optional custom template with required {{DAMAGE}} token and optional {{TYPE_SUFFIX}}
-        { key: 'customTemplate', label: 'Custom Template', type: 'text', placeholder: '+{{DAMAGE}}{{TYPE_SUFFIX}}', tooltip: 'Use {{DAMAGE}} for dice and {{TYPE_SUFFIX}} for type suffix (e.g., " fire dmg" or " dmg")' },
+        { key: 'customTemplate', label: 'Custom Template', type: 'text', placeholder: '{{DAMAGE}}{{TYPE_SUFFIX}}', tooltip: 'Use {{DAMAGE}} for dice and {{TYPE_SUFFIX}} for type suffix (e.g., " fire dmg" or " dmg")' },
         // New: optional right-click toggle exposure
         { key: 'menuToggleEnabled', label: 'Expose in right-click menu', type: 'checkbox', tooltip: 'If on, this damage can be toggled per attack in the context menu' },
         { key: 'menuToggleLabel', label: 'Menu label', type: 'text', placeholder: 'e.g., Sneak Attack', tooltip: 'Label shown in the right-click toggles panel' },
@@ -66,7 +66,7 @@ export class EffectDefinitionsService {
       outputTemplate: (props: EffectProperties) => {
         const dice = String(props.dice || '').trim();
         const typeSuffix = props.damageType ? ` ${props.damageType} dmg` : ' dmg';
-        const defaultTpl = '+{{DAMAGE}}{{TYPE_SUFFIX}}';
+        const defaultTpl = '{{DAMAGE}}{{TYPE_SUFFIX}}';
         const rawTpl = (typeof (props as any)?.customTemplate === 'string' && String((props as any).customTemplate).trim())
           ? String((props as any).customTemplate).trim()
           : defaultTpl;

@@ -335,6 +335,7 @@ public class GameService {
         }
     }
 
+
     private void dumpEditorRequest(String sessionId, String editRequestText) {
         appLogService.logSanitizedResponse(sessionId, "editor_request", editRequestText);
     }

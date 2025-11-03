@@ -73,10 +73,52 @@
       <div class="usage-actions">
         <button pButton type="button" label="Reset" (click)="resetUsage()"></button>
         <button pButton type="button" label="Refresh" class="p-button-text" (click)="refreshUsage()"></button>
+        <button pButton type="button" label="View token usage" class="p-button-text" (click)="openPersistentUsage()"></button>
       </div>
     </div>
   </ng-template>
 </p-drawer>
+
+<p-dialog [(visible)]="persistentOpen" [modal]="true" [style]="{width: '600px'}" [draggable]="false" [resizable]="false" header="Token usage (account / period)">
+  <ng-container *ngIf="persistent() as p; else loadingPersist">
+    <div>
+      <div style="margin-bottom:8px;">Period: <strong>{{ p.periodKey }}</strong></div>
+      <div style="margin-bottom:8px;">Total cost: <strong>{{ p.totals?.costUsd || 0 | number:'1.2-2' }}$</strong></div>
+      <div style="margin-bottom:8px;">Totals:</div>
+      <ul>
+        <li>Input tokens: {{ p.totals?.inputTokens || 0 }}</li>
+        <li>Output tokens: {{ p.totals?.outputTokens || 0 }}</li>
+        <li>Implicit cache tokens: {{ p.totals?.implicitCacheTokens || 0 }}</li>
+        <li>Explicit cache tokens: {{ p.totals?.explicitCacheTokens || 0 }}</li>
+        <li>Explicit cache token-hours: {{ p.totals?.explicitCacheTokenHours || 0 }}</li>
+      </ul>
+      <div style="margin-top:8px;">By agent:</div>
+      <table class="p-datatable-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>Agent</th>
+            <th>Input</th>
+            <th>Output</th>
+            <th>Implicit</th>
+            <th>Explicit</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let a of (p.byAgent | keyvalue)">
+            <td>{{ a.key }}</td>
+            <td>{{ a.value.inputTokens || 0 }}</td>
+            <td>{{ a.value.outputTokens || 0 }}</td>
+            <td>{{ a.value.implicitCacheTokens || 0 }}</td>
+            <td>{{ a.value.explicitCacheTokens || 0 }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+  <ng-template #loadingPersist>
+    <div>Loading…</div>
+  </ng-template>
+</p-dialog>
 
 <p-drawer
   [(visible)]="isSidebarVisible"

@@ -54,6 +54,10 @@ export class LoggingAdminService {
   viewText(id: number): Observable<string> {
     return this.http.get(`${this.base}/text/${id}`, { responseType: 'text' });
   }
+
+  getUserUsage(username: string): Observable<{ periodKey: string; totals: any; byAgent: Record<string, any>; rates: any; ttlSeconds: number; }> {
+    return this.http.get<{ periodKey: string; totals: any; byAgent: Record<string, any>; rates: any; ttlSeconds: number; }>(`${this.base}/usage/${encodeURIComponent(username)}`);
+  }
 }
 
 

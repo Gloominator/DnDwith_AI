@@ -129,6 +129,11 @@ export class ChatService {
     return this.http.get<{ ttlSeconds: number; inputUsdPerMillion: number; outputUsdPerMillion: number; explicitCacheIngestUsdPerMillion: number; explicitCacheStorageUsdPerMillionPerHour: number; }>(`${this.apiUrl}/usage/meta`);
   }
 
+  // Persistent (per-user/period) usage summary
+  getPersistentUsage(): Observable<{ periodKey: string; totals: any; byAgent: Record<string, any>; rates: any; ttlSeconds: number; }> {
+    return this.http.get<{ periodKey: string; totals: any; byAgent: Record<string, any>; rates: any; ttlSeconds: number; }>(`${this.apiUrl}/usage/persistent`);
+  }
+
   // Characters API (JWT auth provides user context)
   listCharacters(): Observable<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }> {
     return this.http.get<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }>(`${this.apiUrl}/characters`);

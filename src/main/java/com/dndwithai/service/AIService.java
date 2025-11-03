@@ -83,12 +83,14 @@ public class AIService {
 
     public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis) {
         try {
-            String systemPrompt = buildNarrativeSystemPrompt(cachedPreferences, synopsis);
+            // Cache base DM guide + synopsis only (exclude preferences from system to stabilize cache)
+            String systemPrompt = buildNarrativeSystemPrompt(synopsis);
             // Append Character Creation block while onboarding is NOT completed
             if (!onboardingService.isOnboardingCompleted(sessionId)) {
                 systemPrompt = systemPrompt + "\n\n" + buildNewCampaignCreationBlock();
             }
-            String userPrompt = buildNarrativeUserPrompt(messages, synopsis);
+            // Move preferences to user prompt so edits won't invalidate cached fingerprint
+            String userPrompt = buildNarrativeUserPrompt(messages, cachedPreferences);
 
             // Try EXPLICIT cache first (composite: DM guide + preferences)
             try {
@@ -105,7 +107,7 @@ public class AIService {
                 log.error("Failed to use explicit cache for narrative, falling back to implicit path", ex);
             }
 
-            // Implicit path with systemInstruction
+            // Implicit path with systemInstruction (includes synopsis in system only)
             dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT", systemPrompt, userPrompt, null);
             LlmClient client = llmRouter.resolve(null, null);
             var req = LlmRequest.builder()
@@ -138,8 +140,10 @@ public class AIService {
 
     public String callSessionZeroAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis, String currentPlayerCardJson) {
         try {
-            String systemPrompt = buildSessionZeroSystemPrompt(cachedPreferences, synopsis);
-            String userPrompt = buildSessionZeroUserPrompt(messages, currentPlayerCardJson);
+            // Cache base Session 0 guide + synopsis only
+            String systemPrompt = buildSessionZeroSystemPrompt(synopsis);
+            // Move preferences to user prompt for Session 0 flow as well
+            String userPrompt = buildSessionZeroUserPrompt(messages, currentPlayerCardJson, cachedPreferences);
 
             // Try EXPLICIT cache first (composite: Session 0 guide + preferences)
             try {
@@ -305,7 +309,7 @@ public class AIService {
                         ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
                         : null;
                 if (cacheName != null && !cacheName.isEmpty()) {
-                    dumpAgentPrompts(sessionId, TokenUsageService.Agent.OTHER, "EXPLICIT", systemPrompt, userPrompt, cacheName);
+                    dumpAgentPrompts(sessionId, TokenUsageService.Agent.ITEMCREATOR, "EXPLICIT", systemPrompt, userPrompt, cacheName);
                     // Use unstructured output (no response schema)
                     return callGeminiAPIWithCacheEditor(sessionId, cacheName, userPrompt, null);
                 }
@@ -313,7 +317,7 @@ public class AIService {
                 log.error("Failed to use explicit cache for item-creator, falling back to implicit path", ex);
             }
 
-            dumpAgentPrompts(sessionId, TokenUsageService.Agent.OTHER, "IMPLICIT", systemPrompt, userPrompt, null);
+            dumpAgentPrompts(sessionId, TokenUsageService.Agent.ITEMCREATOR, "IMPLICIT", systemPrompt, userPrompt, null);
             LlmClient client = llmRouter.resolve(null, null);
             var req = LlmRequest.builder()
                 .sessionId(sessionId)
@@ -323,7 +327,7 @@ public class AIService {
                 .maxOutputTokens(8000)
                 .responseSchema(null)
                 .mimeJson(true)
-                .agent(TokenUsageService.Agent.OTHER)
+                .agent(TokenUsageService.Agent.ITEMCREATOR)
                 .build();
             LlmResponse llmResp;
             try {
@@ -369,7 +373,7 @@ public class AIService {
                 .temperature(0.0)
                 .maxOutputTokens(8000)
                 .mimeJson(true)
-                .agent(TokenUsageService.Agent.OTHER)
+                .agent(TokenUsageService.Agent.ITEMCREATOR)
                 .build();
             LlmResponse llmResp;
             try {
@@ -578,18 +582,13 @@ public class AIService {
         return schema;
     }
 
-    private String buildNarrativeSystemPrompt(String cachedPreferences, String synopsis) {
+    private String buildNarrativeSystemPrompt(String synopsis) {
         StringBuilder prompt = new StringBuilder();
         String base = promptLoader.loadNarrativeSystemPrompt();
         if (base != null && !base.isBlank()) {
             prompt.append(base).append("\n\n");
         }
 
-        if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
-            prompt.append("PLAYER PREFERENCES:\n");
-            prompt.append(cachedPreferences).append("\n\n");
-        }
-
         if (synopsis != null && !synopsis.isEmpty()) {
             prompt.append("ADVENTURE SYNOPSIS (SPOILER):\n");
             prompt.append(synopsis).append("\n\n");
@@ -597,17 +596,12 @@ public class AIService {
         return prompt.toString();
     }
 
-    private String buildSessionZeroSystemPrompt(String cachedPreferences, String synopsis) {
+    private String buildSessionZeroSystemPrompt(String synopsis) {
         StringBuilder prompt = new StringBuilder();
         String base = promptLoader.loadNarrativeSessionZeroPrompt();
         if (base != null && !base.isBlank()) {
             prompt.append(base).append("\n\n");
         }
-
-        if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
-            prompt.append("PLAYER PREFERENCES:\n");
-            prompt.append(cachedPreferences).append("\n\n");
-        }
         if (synopsis != null && !synopsis.isEmpty()) {
             prompt.append("ADVENTURE SYNOPSIS (SPOILER):\n");
             prompt.append(synopsis).append("\n\n");
@@ -615,8 +609,12 @@ public class AIService {
         return prompt.toString();
     }
 
-    private String buildSessionZeroUserPrompt(List<ChatMessage> messages, String currentPlayerCardJson) {
+    private String buildSessionZeroUserPrompt(List<ChatMessage> messages, String currentPlayerCardJson, String cachedPreferences) {
         StringBuilder sb = new StringBuilder();
+        if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
+            sb.append("PLAYER PREFERENCES:\n");
+            sb.append(cachedPreferences).append("\n---\n");
+        }
         sb.append("CURRENT PLAYER CARD (JSON):\n");
         sb.append(currentPlayerCardJson == null || currentPlayerCardJson.isBlank() ? "{}" : currentPlayerCardJson).append("\n---\n");
         sb.append("Recent messages:\n");
@@ -643,11 +641,11 @@ NEW CAMPAIGN / CHARACTER CREATION:
         return promptLoader.loadNarrativeNewCampaignBlockOrDefault(fallback);
     }
 
-    private String buildNarrativeUserPrompt(List<ChatMessage> messages, String synopsis) {
+    private String buildNarrativeUserPrompt(List<ChatMessage> messages, String cachedPreferences) {
         StringBuilder sb = new StringBuilder();
-        if (synopsis != null && !synopsis.isEmpty()) {
-            sb.append("Adventure Synopsis (SPOILER):\n");
-            sb.append(synopsis).append("\n---\n");
+        if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
+            sb.append("PLAYER PREFERENCES:\n");
+            sb.append(cachedPreferences).append("\n---\n");
         }
         sb.append("Recent messages:\n");
         int maxMessages = 8;

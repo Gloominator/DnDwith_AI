@@ -16,12 +16,62 @@
     <tr *ngFor="let u of users">
       <td>{{ u.username }}</td>
       <td>{{ u.tariff || 'n/a' }}</td>
-      <td>{{ u.tokenUsage ?? 'n/a' }}</td>
+      <td>
+        <span>{{ u.tokenUsage ?? 'n/a' }}</span>
+        <button style="margin-left:8px;" (click)="openUsage(u)">Show usage</button>
+      </td>
       <td>{{ u.logsCount }}</td>
       <td>{{ u.lastLogAt || '—' }}</td>
       <td><button (click)="openUser(u)">View logs</button></td>
     </tr>
   </tbody>
   </table>
+
+<p-dialog [(visible)]="usageOpen" [modal]="true" [style]="{width: '720px'}" [draggable]="false" [resizable]="false" header="Token usage — {{ selectedUsername }}">
+  <ng-container *ngIf="usageSummary as s; else loadingUsage">
+    <div>
+      <div style="margin-bottom:8px;">Period: <strong>{{ s.periodKey }}</strong></div>
+      <div style="margin-bottom:8px;">Total cost: <strong>{{ s.totals?.costUsd || 0 | number:'1.2-2' }}$</strong></div>
+      <div style="display:flex; gap:32px; flex-wrap:wrap;">
+        <div>
+          <div><strong>Totals</strong></div>
+          <ul>
+            <li>Input tokens: {{ s.totals?.inputTokens || 0 }}</li>
+            <li>Output tokens: {{ s.totals?.outputTokens || 0 }}</li>
+            <li>Implicit cache tokens: {{ s.totals?.implicitCacheTokens || 0 }}</li>
+            <li>Explicit cache tokens: {{ s.totals?.explicitCacheTokens || 0 }}</li>
+            <li>Explicit cache token-hours: {{ s.totals?.explicitCacheTokenHours || 0 }}</li>
+          </ul>
+        </div>
+        <div style="flex:1; min-width:320px;">
+          <div><strong>By agent</strong></div>
+          <table style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr>
+                <th style="text-align:left;">Agent</th>
+                <th style="text-align:right;">Input</th>
+                <th style="text-align:right;">Output</th>
+                <th style="text-align:right;">Implicit</th>
+                <th style="text-align:right;">Explicit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let a of (s.byAgent | keyvalue)">
+                <td>{{ a.key }}</td>
+                <td style="text-align:right;">{{ a.value.inputTokens || 0 }}</td>
+                <td style="text-align:right;">{{ a.value.outputTokens || 0 }}</td>
+                <td style="text-align:right;">{{ a.value.implicitCacheTokens || 0 }}</td>
+                <td style="text-align:right;">{{ a.value.explicitCacheTokens || 0 }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+  <ng-template #loadingUsage>
+    <div>Loading usage…</div>
+  </ng-template>
+</p-dialog>
 
 
