@@ -224,6 +224,21 @@ export class SpellbookDisplayComponent implements OnInit {
     }
   }
 
+  // Programmatic cast for chat token: choose default slot (like handleCastClick) and cast immediately
+  castByToken(spell: Spell, rollMode: RollState = RollStateEnum.NORMAL): void {
+    const spellLevel = spell.level ?? 0;
+    if (spellLevel === -1 || spellLevel === 0) {
+      this.castSpell(spell, 0, rollMode);
+      return;
+    }
+    const playerLevel = this.playerCardStateService.playerCard$()?.level ?? 1;
+    const availableSlots = this.spellcastingService.getAvailableSlots(playerLevel);
+    const baseLevel = Math.max(1, spellLevel || 1);
+    const validSlots = availableSlots.filter(l => l >= baseLevel);
+    const defaultSlot = validSlots.length ? validSlots[0] : baseLevel;
+    this.castSpell(spell, defaultSlot, rollMode);
+  }
+
   castAtSlot(slotLevel: number): void {
     const spell = this.selectedItem();
     if (spell) {

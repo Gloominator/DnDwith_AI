@@ -6,7 +6,8 @@ import {
   input,
   OnInit,
   inject,
-  Output, EventEmitter, WritableSignal, computed, DestroyRef
+  Output, EventEmitter, WritableSignal, computed, DestroyRef,
+  ViewChild
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -49,7 +50,7 @@ import { AdventureSynopsisService } from '../../services/adventure-synopsis.serv
 import { PendingStatsService } from '../../services/pending-stats.service';
 import { PlayerPreferencesService } from '../../services/player-preferences.service';
 import { PlayerNotesService } from '../../services/player-notes.service';
-import { RollRequestBusService } from '../../services/roll-request-bus.service';
+import { RollRequestBusService, RollMode } from '../../services/roll-request-bus.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DefenseKind } from '../../shared/interfaces/player-card.interface';
 
@@ -149,6 +150,14 @@ export class PlayerCardComponent implements OnInit {
     if(!bonuses?.statsBonuses || !bonuses?.armorClass) return;
     return bonuses;
   });
+
+  // Child components to trigger item/spell actions programmatically
+  // Note: there may be multiple instances across tabs; template has one of each in the accordion
+  // Using static: false to resolve after view init implicitly by Angular
+  // These components will emit results back via (emitRollResults) and (spellCasted)
+  // which we already handle and forward to chat.
+  @ViewChild(InventoryDisplayComponent) private inventoryDisplay?: InventoryDisplayComponent;
+  @ViewChild(SpellbookDisplayComponent) private spellbookDisplay?: SpellbookDisplayComponent;
   // Expose a spells array for UI that always reflects centralized state (fallback to input when absent)
   readonly spellsForDisplay = computed<Spell[]>(() => {
     const stateSpells: any = this.playerCardStateService.playerCard$()?.spells;
@@ -493,6 +502,75 @@ export class PlayerCardComponent implements OnInit {
       .subscribe(({ notation }: { notation: string }) => {
         try { this.rollRawDice(notation); } catch {}
       });
+
+    // Handle item/spell requests from chat tokens
+    (this.rollBus as any).onItemRequested
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ id, mode }: { id: string; mode: RollMode }) => {
+        try { this.handleItemTokenRequest(id, mode); } catch (e) { console.warn('[PlayerCard] item token request failed', e); }
+      });
+    (this.rollBus as any).onSpellRequested
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ id, mode }: { id: string; mode: RollMode }) => {
+        try { this.handleSpellTokenRequest(id, mode); } catch (e) { console.warn('[PlayerCard] spell token request failed', e); }
+      });
+  }
+
+  private normalizeKeyForLookup(s: string): string { return String(s || '').toLowerCase().replace(/[\s-]+/g, ''); }
+
+  private handleItemTokenRequest(id: string, mode: RollMode): void {
+    const card = this.playerCardStateService.playerCard$();
+    if (!card) return;
+    const target = this.normalizeKeyForLookup(id);
+    const items = Array.isArray(card.loot) ? card.loot : [];
+    const item = items.find(it => this.normalizeKeyForLookup((it as any)?.item_id_suggestion || (it as any)?.id_suggestion) === target);
+    if (!item) return;
+    const inv = this.inventoryDisplay;
+    if (!inv) return;
+    // Route by item type/action availability
+    if ((item.type === 'WEAPON') && Array.isArray(item.properties?.effects) && item.properties.effects.length) {
+      inv.rollAttackAndDamage(item as any, mode as any);
+      return;
+    }
+    if ((item.type === 'CONSUMABLE') && Array.isArray(item.properties?.effect_details) && item.properties.effect_details.length) {
+      inv.useConsumable(item as any);
+      return;
+    }
+    // Generic tools use
+    if (Array.isArray(item.properties?.effects) && (item.properties.effects as any[]).some((e: any) => e?.type === 'TOOLS')) {
+      inv.useItemGeneric(item as any, mode as any);
+      return;
+    }
+    // Fallback: emit description as chat text
+    const description = String(item?.description || item?.name || '').trim();
+    if (description) this.setFromInventoryDiceRollResult({ type: `ITEM_INFO_${(item as any).item_id_suggestion || (item as any).id_suggestion}`, description });
+  }
+
+  private handleSpellTokenRequest(id: string, mode: RollMode): void {
+    const card = this.playerCardStateService.playerCard$();
+    if (!card) return;
+    const target = this.normalizeKeyForLookup(id);
+    const spells = Array.isArray(card.spells) ? card.spells : [];
+    const spell = spells.find(sp => this.normalizeKeyForLookup((sp as any)?.id_suggestion) === target);
+    if (!spell) return;
+
+    // For passive spells, output description directly
+    if ((spell as any).isPassive || !(spell as any).castType) {
+      const description = String((spell as any)?.description || (spell as any)?.name || '').trim();
+      if (description) this.handleSpellCast({ type: `SPELL_INFO_${(spell as any).id_suggestion}`, description } as any);
+      return;
+    }
+
+    const sb = this.spellbookDisplay as any;
+    if (!sb) return;
+    // For active spells, try to cast using a helper that mirrors default slot logic
+    if (typeof sb.castByToken === 'function') {
+      sb.castByToken(spell, mode as any);
+      return;
+    }
+    // Fallback: append description
+    const description = String((spell as any)?.description || (spell as any)?.name || '').trim();
+    if (description) this.handleSpellCast({ type: `SPELL_INFO_${(spell as any).id_suggestion}`, description } as any);
   }
 
   private rollSkillCheckFromBus(skillKey: string, rollMode: string = RollStateEnum.NORMAL): void {

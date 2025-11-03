@@ -151,7 +151,7 @@
         @if(isLoading()) {
           <div class="message assistant">
             <div class="message-content-loader">
-              <app-loading-indicator [label]="'Master:'" />
+              <app-loading-indicator [label]="loadingLabel()" />
             </div>
           </div>
         }

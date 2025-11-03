@@ -134,6 +134,12 @@ export class ChatService {
     return this.http.get<{ periodKey: string; totals: any; byAgent: Record<string, any>; rates: any; ttlSeconds: number; }>(`${this.apiUrl}/usage/persistent`);
   }
 
+  // Chat progress polling (agent stage)
+  getChatProgress(): Observable<{ stage: 'narrative' | 'editor' | 'itemcreator' | null }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    return this.http.get<{ stage: 'narrative' | 'editor' | 'itemcreator' | null }>(`${this.apiUrl}/chat/progress`, { params: { sessionId } });
+  }
+
   // Characters API (JWT auth provides user context)
   listCharacters(): Observable<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }> {
     return this.http.get<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }>(`${this.apiUrl}/characters`);

@@ -48,6 +48,8 @@ public class GameService {
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
     private final Map<String, String> synopsisCache = new ConcurrentHashMap<>();
     private final Map<String, Boolean> sessionZeroCompleted = new ConcurrentHashMap<>();
+    // Per-session agent progress stage for frontend polling (NARRATIVE | EDITOR | ITEMCREATOR)
+    private final Map<String, String> progressStageBySession = new ConcurrentHashMap<>();
     
     @Transactional
     public String processGameChat(ChatRequest request) {
@@ -139,6 +141,7 @@ public class GameService {
             
             boolean isSessionZero = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
             // DM agent (schema-enforced) or Session 0 agent
+            setProgressStage(sessionId, "NARRATIVE");
             String narrativeJson = isSessionZero
                     ? aiService.callSessionZeroAI(sessionId, messages, cachedPreferences, cachedSynopsis, request.getCurrentPlayerCard())
                     : aiService.callNarrativeAI(sessionId, messages, cachedPreferences, cachedSynopsis);
@@ -170,6 +173,7 @@ public class GameService {
                 var result = objectMapper.createObjectNode();
                 result.put("message", messageOut);
                 result.putNull("playerCard");
+                setProgressStage(sessionId, null);
                 return sanitizeValidateAndDump(sessionId, isSessionZero, objectMapper.writeValueAsString(result), "chat");
             }
 
@@ -202,6 +206,7 @@ public class GameService {
             }
 
             String shortContext = contextBuilder.toString();
+            setProgressStage(sessionId, "EDITOR");
             String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, editRequestWithHints, shortContext);
             
 
@@ -266,6 +271,7 @@ public class GameService {
 
                 boolean hasFurther = further != null && !further.trim().isEmpty() && !"none".equalsIgnoreCase(further.trim());
                 if (!hasFurther) {
+                    setProgressStage(sessionId, null);
                     return dumpAndReturn(sessionId, isSessionZero, baseSanitized, "chat");
                 }
 
@@ -273,6 +279,7 @@ public class GameService {
                 String updatedPlayerCardJson = applyDeltaToPlayerCardJson(currentPlayerCard, playerCardNode, playerCardDeltaNode);
 
                 dumpCreatorRequest(sessionId, updatedPlayerCardJson, further);
+                setProgressStage(sessionId, "ITEMCREATOR");
                 String creatorJson = aiService.callItemCreatorAI(sessionId, updatedPlayerCardJson, further, shortContext);
                 dumpEditorResponse(sessionId, creatorJson); // reuse dumper
                 String creatorFixed = attemptJsonFix(creatorJson);
@@ -285,6 +292,7 @@ public class GameService {
                     String finalCombined = objectMapper.writeValueAsString(merged);
                     String finalSanitized = responseSanitizer.sanitize(finalCombined, sessionId);
                     objectMapper.readTree(finalSanitized);
+                    setProgressStage(sessionId, null);
                     return dumpAndReturn(sessionId, isSessionZero, finalSanitized, "chat");
                 } catch (JsonProcessingException e) {
                     // Deterministic repair pass for creator
@@ -293,9 +301,11 @@ public class GameService {
                         var repairedNode = objectMapper.readTree(repaired);
                         var merged = mergeDeltaOnly(baseResult, repairedNode);
                         String finalCombined = objectMapper.writeValueAsString(merged);
+                        setProgressStage(sessionId, null);
                         return sanitizeValidateAndDump(sessionId, isSessionZero, finalCombined, "chat");
                     } catch (JsonProcessingException ignore) {
                         String salvaged = trySalvageDeltaAndWarn(messageOut, baseResult, repaired, sessionId);
+                        setProgressStage(sessionId, null);
                         return dumpAndReturn(sessionId, isSessionZero, salvaged, "chat");
                     }
                 }
@@ -321,6 +331,7 @@ public class GameService {
                     // Return message + warning if editor failed entirely
                     String minimal = String.format("{\n\"message\": %s,\n\"playerCard\": null\n}", objectMapper.writeValueAsString(appendWarning(messageOut)));
                     String sanitized = responseSanitizer.sanitize(minimal, sessionId);
+                    setProgressStage(sessionId, null);
                     return dumpAndReturn(sessionId, isSessionZero, sanitized, "chat");
                 }
             }
@@ -328,9 +339,11 @@ public class GameService {
         } catch (JsonProcessingException e) {
             log.error("Invalid JSON response from AI", e);
             // Return a fallback error response in the expected format
+            try { setProgressStage(request.getSessionId(), null); } catch (Exception ignore) {}
             return createErrorResponse("Unfortunately, an error occurred. Please try again.");
         } catch (Exception e) {
             log.error("Error processing game chat", e);
+            try { setProgressStage(request.getSessionId(), null); } catch (Exception ignore) {}
             return createErrorResponse("An unexpected error occurred. Please try again.");
         }
     }
@@ -775,7 +788,7 @@ public class GameService {
         if (edit == null) return null;
         String out = edit;
         // Replace smart quotes with plain quotes
-        out = out.replace('“', '"').replace('”', '"').replace('‘', '\'').replace('’', '\'');
+        out = out.replace('"','"').replace('"','"').replace('"','"').replace('"','"');
         // If the string appears to contain a JSON or object literal, strip braces/brackets to plain text cues
         if (out.contains("{") || out.contains("[") || out.contains("}") || out.contains("]")) {
             // Replace braces/brackets with parentheses to avoid breaking JSON contexts downstream
@@ -1847,4 +1860,15 @@ public class GameService {
     // TODO: Implement proper chat message persistence that separates:
     //   1. Display messages (user's actual chat text)
     //   2. AI context messages (includes player card JSON, history, etc.)
+
+    public String getProgressStage(String sessionId) {
+        if (sessionId == null) return null;
+        return progressStageBySession.get(sessionId);
+    }
+
+    private void setProgressStage(String sessionId, String stage) {
+        if (sessionId == null || sessionId.isBlank()) return;
+        if (stage == null || stage.isBlank()) progressStageBySession.remove(sessionId);
+        else progressStageBySession.put(sessionId, stage);
+    }
 }

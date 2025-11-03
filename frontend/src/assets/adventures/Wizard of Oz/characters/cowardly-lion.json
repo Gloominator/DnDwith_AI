@@ -1,4 +1,5 @@
 {
+  
     "hp": {
       "current": 11,
       "maximum": 11
@@ -9,6 +10,9 @@
     "background": "Savage Beast",
     "level": 1,
     "exp": 0,
+    "chargeslog": [
+      "Adventure Start: added wild shape and wild shape lion - INTENDED, DON'T DELETE"
+  ],
     "loot": [
       {
         "item_id_suggestion": "scimitar_001",
@@ -705,11 +709,11 @@
         "doubleprof": false
       },
       "int": {
-        "proficient": false,
+        "proficient": true,
         "doubleprof": false
       },
       "wis": {
-        "proficient": false,
+        "proficient": true,
         "doubleprof": false
       },
       "cha": {

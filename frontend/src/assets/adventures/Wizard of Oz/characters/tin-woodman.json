@@ -342,7 +342,7 @@
     "tempHP": 0,
     "savingThrows": {
       "str": {
-        "proficient": false,
+        "proficient": true,
         "doubleprof": false
       },
       "dex": {
@@ -350,7 +350,7 @@
         "doubleprof": false
       },
       "con": {
-        "proficient": false,
+        "proficient": true,
         "doubleprof": false
       },
       "int": {

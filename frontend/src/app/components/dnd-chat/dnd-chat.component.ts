@@ -9,7 +9,9 @@ import {
   signal,
   ViewChild,
   WritableSignal,
-  ChangeDetectorRef
+  ChangeDetectorRef,
+  computed,
+  effect
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -21,7 +23,7 @@ import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerCardComponent } from '../player-card/player-card.component';
 import { ButtonDirective, ButtonIcon, ButtonLabel } from 'primeng/button';
 // Frontend prompt constants removed: backend is authoritative for system prompts
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, throwError, interval, Subscription } from 'rxjs';
 import { PlayerCard } from '../../shared/interfaces/player-card.interface';
 import { Tooltip } from 'primeng/tooltip';
 import { LoadingIndicatorComponent } from '../../shared/components/loading-indicator.component';
@@ -40,6 +42,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { RouteNames } from '../../shared/const/route-names';
 import { SavedGamesService } from '../../services/saved-games.service';
 import { BugReportService } from '../../api/bug-report.service';
+import { EffectDefinitionsService } from '../../services/effect-definitions.service';
 
 @Component({
   selector: 'app-dnd-chat',
@@ -83,6 +86,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private synopsisService = inject(AdventureSynopsisService);
   private confirmationService = inject(ConfirmationService);
   private rollBus = inject(RollRequestBusService);
+  // Item/Spell rendering support
+  private effectDefinitions = inject(EffectDefinitionsService);
   private saves = inject(SavedGamesService);
   private catalogService = inject(CatalogService);
   // Debug switch to control console logging during investigation
@@ -111,10 +116,38 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private pendingInlineRoll: { kind: 'skill'|'ability'|'savingThrow'; key: string } | null = null;
 
+  // Loading progress stage and label
+  loadingStage: WritableSignal<'narrative' | 'editor' | 'itemcreator' | null> = signal<'narrative' | 'editor' | 'itemcreator' | null>(null);
+  loadingLabel = computed(() => {
+    const stage = this.loadingStage();
+    switch (stage) {
+      case 'narrative':
+        return 'Writing the story...';
+      case 'editor':
+        return 'Editing Character Sheet...';
+      case 'itemcreator':
+        return 'Forging items in your Character Sheet...';
+      default:
+        return 'Writing the story...';
+    }
+  });
+  private progressPollSub: Subscription | null = null;
+
+  private loadingEffect = effect(() => {
+    if (this.isLoading()) {
+      this.loadingStage.set('narrative');
+      this.startProgressPolling();
+    } else {
+      this.stopProgressPolling();
+      this.loadingStage.set(null);
+    }
+  });
+
   ngOnInit(): void {
    
       console.log('[Init] DndChatComponent ngOnInit STARTED');
-      // Determine Session 0 mode based on URL path
+      // Start/stop agent progress polling based on loading state (effect initialized at class scope)
+    // Determine Session 0 mode based on URL path
     try {
       const pathname = (window && window.location && typeof window.location.pathname === 'string') ? window.location.pathname : '';
       if (pathname.includes('/session-zero/chat')) {
@@ -456,7 +489,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         return;
       }
       const cl = el.classList;
-      const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : (cl.contains('kind-savingthrow') ? 'savingThrow' : (cl.contains('kind-initiative') ? 'initiative' : (cl.contains('kind-dice') ? 'dice' : ''))));
+      const kind = cl.contains('kind-skill') ? 'skill' : (cl.contains('kind-ability') ? 'ability' : (cl.contains('kind-savingthrow') ? 'savingThrow' : (cl.contains('kind-initiative') ? 'initiative' : (cl.contains('kind-dice') ? 'dice' : (cl.contains('kind-item') ? 'item' : (cl.contains('kind-spell') ? 'spell' : ''))))));
       const key = Array.from(cl).find(c => c.startsWith('key-'))?.replace('key-', '') || '';
       const modeCls = Array.from(cl).find(c => c.startsWith('mode-'))?.replace('mode-', '') || 'normal';
       const mode = (modeCls.toUpperCase() as RollMode) || 'NORMAL';
@@ -474,6 +507,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         if (notation) {
           (this.rollBus as any).requestDice(notation);
         }
+      } else if (kind === 'item' || kind === 'spell') {
+        // Dispatch to PlayerCard via roll bus so real roll logic runs and emits results
+        if (kind === 'item') this.rollBus.requestItem(key, mode);
+        else this.rollBus.requestSpell(key, mode);
       }
     });
 
@@ -840,6 +877,86 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return `<span class="roll-token ${kindCls} ${keyCls} ${modeCls}">${safe}</span>`;
   }
 
+  private normalizeEntityKey(input: string): string {
+    return String(input || '')
+      .toLowerCase()
+      .replace(/[\s-]+/g, '');
+  }
+
+  private resolveEntityByKey(rawKey: string): { kind: 'spell'|'item'; spell?: any; item?: any } | null {
+    const card = this.playerCard();
+    if (!card) return null;
+    const target = this.normalizeEntityKey(rawKey);
+    const spells = Array.isArray(card.spells) ? card.spells : [];
+    const items = Array.isArray(card.loot) ? card.loot : [];
+
+    // Prefer spells over items when both share an ID
+    const foundSpell = spells.find((sp: any) => this.normalizeEntityKey(sp?.id_suggestion || '') === target) || null;
+    if (foundSpell) return { kind: 'spell', spell: foundSpell };
+
+    const foundItem = items.find((it: any) => this.normalizeEntityKey((it?.item_id_suggestion || it?.id_suggestion || '')) === target) || null;
+    if (foundItem) return { kind: 'item', item: foundItem };
+    return null;
+  }
+
+  private itemHasAction(item: any): boolean {
+    const type = String(item?.type || '').toUpperCase();
+    const effects = Array.isArray(item?.properties?.effects) ? item.properties.effects : [];
+    const hasAttack = (type === 'WEAPON') && effects.length > 0;
+    const hasConsumableUse = (type === 'CONSUMABLE') && Array.isArray(item?.properties?.effect_details) && item.properties.effect_details.length > 0;
+    const hasTools = effects.some((e: any) => String(e?.type || '') === 'TOOLS');
+    const genericUse = (type !== 'CONSUMABLE') && hasTools && !hasAttack;
+    return hasAttack || hasConsumableUse || genericUse;
+  }
+
+  private spellHasAction(spell: any): boolean {
+    return !(spell?.isPassive) && !!spell?.castType;
+  }
+
+  private renderItemTemplateText(item: any): string {
+    try {
+      const tpl = String(item?.template || '').trim();
+      const effects = Array.isArray(item?.properties?.effects) ? item.properties.effects : [];
+      if (!tpl) return String(item?.name || '');
+      // Replace {{name}}
+      let out = tpl.replace(/\{\{\s*name\s*\}\}/gi, String(item?.name || ''));
+      // Replace other placeholders using effect definitions
+      out = out.replace(/\{\{([^}]+)\}\}/g, (_m: string, id: string) => {
+        const key = String(id || '').trim();
+        const eff = effects.find((e: any) => String(e?.id || '') === key);
+        if (!eff) return `[${key}]`;
+        const def = this.effectDefinitions.getEffectDefinition(eff.type as any);
+        if (!def || def.isSystemEffect) return '';
+        const text = typeof def.outputTemplate === 'function' ? String(def.outputTemplate(eff.properties || {})) : '';
+        return text || '';
+      });
+      // Collapse extra spaces
+      return out.replace(/\s+/g, ' ').trim();
+    } catch { return String(item?.name || ''); }
+  }
+
+  private renderSpellTemplateText(spell: any): string {
+    try {
+      const tpl = String(spell?.template || '').trim();
+      const effects = Array.isArray(spell?.effects) ? spell.effects : [];
+      if (!tpl) return String(spell?.name || '');
+      let out = tpl.replace(/\{\{\s*name\s*\}\}/gi, String(spell?.name || ''));
+      out = out.replace(/\{\{([^}]+)\}\}/g, (_m: string, id: string) => {
+        const key = String(id || '').trim();
+        const eff = effects.find((e: any) => String(e?.id || '') === key);
+        if (!eff) return `[${key}]`;
+        const def = this.effectDefinitions.getEffectDefinition(eff.type as any);
+        if (!def || def.isSystemEffect) return '';
+        const text = typeof def.outputTemplate === 'function' ? String(def.outputTemplate(eff.properties || {})) : '';
+        return text || '';
+      });
+      return out.replace(/\s+/g, ' ').trim();
+    } catch { return String(spell?.name || ''); }
+  }
+
+  // Legacy helper kept in case of future fallback needs (unused with roll bus dispatch)
+  private handleEntityTokenClick(_kind: 'item'|'spell', _normalizedKey: string, _mode: RollMode): void { /* no-op */ }
+
   formatMessageContent(content: string, role?: string): string {
     if (!content) return '';
     const normalizedRole = (role || '').trim().toLowerCase();
@@ -959,8 +1076,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
             html = `<span class=\"roll-token kind-skill key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
           } else {
-            // Unknown form; leave as plain text
-            continue;
+            // Try item/spell by ID suggestion (case-insensitive, spaces/dashes ignored). Prefer spells over items.
+            const resolved = this.resolveEntityByKey(label);
+            if (resolved && (resolved.kind === 'spell' || resolved.kind === 'item')) {
+              const normalizedKey = this.normalizeEntityKey(label);
+              const kindClass = resolved.kind === 'spell' ? 'kind-spell' : 'kind-item';
+              const displayName = this.escapeHtml(String(resolved.kind === 'spell' ? (resolved.spell?.name || '') : (resolved.item?.name || '')) || '');
+              const text = displayName || this.escapeHtml(label);
+              html = `<span class=\"roll-token ${kindClass} key-${this.escapeHtml(normalizedKey)} mode-${mode.toLowerCase()}\">${text}</span>`;
+            } else {
+              // Unknown form; leave as plain text
+              continue;
+            }
           }
         }
 
@@ -2535,5 +2662,25 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     } catch {
       return incoming;
     }
+  }
+
+  private startProgressPolling(): void {
+    if (this.progressPollSub) return;
+    this.progressPollSub = interval(500)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        switchMap(() => this.chatService.getChatProgress()),
+        catchError(() => of({ stage: null as any }))
+      )
+      .subscribe(({ stage }) => {
+        if (stage === 'narrative' || stage === 'editor' || stage === 'itemcreator' || stage === null) {
+          this.loadingStage.set(stage as any);
+        }
+      });
+  }
+
+  private stopProgressPolling(): void {
+    try { this.progressPollSub?.unsubscribe(); } catch {}
+    this.progressPollSub = null;
   }
 }

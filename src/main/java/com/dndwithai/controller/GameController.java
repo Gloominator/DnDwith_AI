@@ -59,6 +59,16 @@ public class GameController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/chat/progress")
+    public ResponseEntity<?> getChatProgress(@RequestParam String sessionId, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        if (!validateCampaignAccess(sessionId, user)) {
+            return ResponseEntity.status(403).build();
+        }
+        String stage = gameService.getProgressStage(sessionId);
+        return ResponseEntity.ok(java.util.Map.of("stage", stage == null ? null : stage.toLowerCase()));
+    }
+
     @PostMapping("/session0/chat")
     public ResponseEntity<?> sessionZeroChat(@RequestBody ChatRequest request, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
