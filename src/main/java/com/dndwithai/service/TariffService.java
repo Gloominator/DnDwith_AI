@@ -49,6 +49,7 @@ public class TariffService {
         );
     }
 
+    @Transactional(readOnly = true)
     public void assertNotBlocked(String sessionId) {
         User user = resolveUserBySession(sessionId);
         if (user == null) return; // no user: allow (e.g., before campaign exists)
@@ -153,7 +154,14 @@ public class TariffService {
     private User resolveUserBySession(String sessionId) {
         try {
             return campaignService.getCampaignBySessionId(sessionId)
-                    .map(c -> c.getUser())
+                    .map(c -> {
+                        try {
+                            Long userId = c.getUser() == null ? null : c.getUser().getId();
+                            return userId == null ? null : userRepository.findById(userId).orElse(null);
+                        } catch (Exception e) {
+                            return null;
+                        }
+                    })
                     .orElse(null);
         } catch (Exception e) {
             return null;
