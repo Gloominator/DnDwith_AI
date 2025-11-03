@@ -29,15 +29,23 @@ public class GameController {
     private final TokenUsageService tokenUsageService;
     private final OnboardingService onboardingService;
     private final ChatMessageRepository chatMessageRepository;
+    private final com.dndwithai.service.TariffService tariffService;
     
     @PostMapping("/chat")
-    public ResponseEntity<ChatMessage> chat(@RequestBody ChatRequest request, Authentication authentication) {
+    public ResponseEntity<?> chat(@RequestBody ChatRequest request, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         log.info("Received chat request from user: {}", user.getUsername());
         
         // Validate campaign ownership
         if (!validateCampaignAccess(request.getSessionId(), user)) {
             return ResponseEntity.status(403).build();
+        }
+
+        // Tariff preflight
+        try {
+            tariffService.assertNotBlocked(request.getSessionId());
+        } catch (org.springframework.web.server.ResponseStatusException rse) {
+            return ResponseEntity.status(rse.getStatusCode()).body(java.util.Map.of("error", rse.getReason()));
         }
         
         String jsonResponse = gameService.processGameChat(request);
@@ -52,7 +60,7 @@ public class GameController {
     }
 
     @PostMapping("/session0/chat")
-    public ResponseEntity<ChatMessage> sessionZeroChat(@RequestBody ChatRequest request, Authentication authentication) {
+    public ResponseEntity<?> sessionZeroChat(@RequestBody ChatRequest request, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         log.info("Received Session 0 chat request from user: {}", user.getUsername());
         
@@ -66,6 +74,13 @@ public class GameController {
         // Validate campaign ownership
         if (!validateCampaignAccess(sessionId, user)) {
             return ResponseEntity.status(403).build();
+        }
+
+        // Tariff preflight
+        try {
+            tariffService.assertNotBlocked(sessionId);
+        } catch (org.springframework.web.server.ResponseStatusException rse) {
+            return ResponseEntity.status(rse.getStatusCode()).body(java.util.Map.of("error", rse.getReason()));
         }
         
         request.setSessionZero(Boolean.TRUE);
@@ -195,7 +210,7 @@ public class GameController {
     }
     
     @PostMapping("/summarize")
-    public ResponseEntity<ChatMessage> summarize(@RequestBody SummarizeRequest request, Authentication authentication) {
+    public ResponseEntity<?> summarize(@RequestBody SummarizeRequest request, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         log.info("Received summarize request from user: {}, messages: {}", user.getUsername(), request.getMessages().size());
         
@@ -204,6 +219,13 @@ public class GameController {
             return ResponseEntity.status(403).build();
         }
         
+        // Tariff preflight
+        try {
+            tariffService.assertNotBlocked(request.getSessionId());
+        } catch (org.springframework.web.server.ResponseStatusException rse) {
+            return ResponseEntity.status(rse.getStatusCode()).body(java.util.Map.of("error", rse.getReason()));
+        }
+
         String jsonResponse = gameService.generateSummary(request.getSessionId(), request.getMessages());
         log.info("Summary response length: {}", jsonResponse.length());
 
