@@ -430,13 +430,23 @@ public class GameService {
                 // Build slice messages
                 List<ChatMessage> slice = messages.subList(nextStart, nextEnd + 1);
 
-                // Build a thin context from most recent history aggregated text (last 1000 chars)
+                // Build context from most recent history aggregated text (last 1000 chars)
                 String context = current.getAdventureHistory() == null ? "" : current.getAdventureHistory();
                 if (context.length() > 1000) context = context.substring(context.length() - 1000);
+                // Build context for relationships (existing character summary, capped)
+                String relContext = current.getKeyRelationships() == null ? "" : current.getKeyRelationships();
+                if (relContext.length() > 3000) relContext = relContext.substring(relContext.length() - 3000);
 
                 // Create synthetic message list for AI: one system context + user slice lines
                 List<ChatMessage> aiInput = new java.util.ArrayList<>();
-                aiInput.add(new ChatMessage("system", "Context (recent history excerpt):\n" + context));
+                StringBuilder sys = new StringBuilder();
+                sys.append("CONTEXT FOR SUMMARIZER\n");
+                sys.append("Existing adventure summary excerpt (context only; do NOT repeat):\n").append(context).append("\n---\n");
+                sys.append("Existing character relationships summary (input for rewrite):\n").append(relContext).append("\n---\n");
+                sys.append("INSTRUCTIONS:\n");
+                sys.append("- STORY (adventureHistory): Describe ONLY new events from the last chat messages. One concise paragraph. This will be appended to the existing summary. Do NOT restate prior events.\n");
+                sys.append("- CHARACTERS (keyRelationships): Rewrite the full character relationships summary using the existing summary as baseline. Keep relationships unchanged in recent chat history as-is; add new NPCs/relationships if any and update only those affected by the chat messages you see.\n");
+                aiInput.add(new ChatMessage("system", sys.toString()));
                 for (ChatMessage m : slice) {
                     String role = m.getRole() == null ? "user" : m.getRole();
                     String content = m.getContent() == null ? "" : m.getContent();
@@ -474,7 +484,10 @@ public class GameService {
                     newRel.setId(java.util.UUID.randomUUID().toString());
                     newRel.setTs(System.currentTimeMillis());
                     newRel.setText(relUnitText);
-                    current.getRelationshipsUnits().add(newRel);
+                    // Replace existing character relationships with a single rewritten unit to avoid duplication
+                    java.util.List<AdventureUnit> relUnits = new java.util.ArrayList<>();
+                    relUnits.add(newRel);
+                    current.setRelationshipsUnits(relUnits);
                 }
 
                 current.setLastSummarizedMessageIndex(nextEnd);
