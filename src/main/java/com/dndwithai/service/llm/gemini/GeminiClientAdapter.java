@@ -74,6 +74,9 @@ public class GeminiClientAdapter implements LlmClient {
 				requestBody = buildRequestWithSystem(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens());
 			}
 		}
+        TokenUsageService.Agent agent = (req.getAgent() == null)
+                ? TokenUsageService.Agent.OTHER
+                : req.getAgent();
         String fullUrl = apiUrl(agent, req.getSessionId());
 		String responseBody;
         try {
@@ -100,9 +103,7 @@ public class GeminiClientAdapter implements LlmClient {
         TokenUsageService.CacheMode cacheMode = (req.getCachedContentName() != null && !req.getCachedContentName().isEmpty())
                 ? TokenUsageService.CacheMode.EXPLICIT
                 : TokenUsageService.CacheMode.IMPLICIT;
-        TokenUsageService.Agent agent = (req.getAgent() == null)
-                ? TokenUsageService.Agent.OTHER
-                : req.getAgent();
+        // agent already resolved above for routing and metrics
         String text = extractContentFromGeminiResponse(responseBody, req.getSessionId(), cacheMode, agent);
 		return LlmResponse.builder()
 				.text(text)

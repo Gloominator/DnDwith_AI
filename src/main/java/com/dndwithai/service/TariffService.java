@@ -57,7 +57,8 @@ public class TariffService {
                 new TariffPlan("none", TARIFF_LIMITS.get("none")),
                 new TariffPlan("test", TARIFF_LIMITS.get("test")),
                 new TariffPlan("basic", TARIFF_LIMITS.get("basic")),
-                new TariffPlan("luxury", TARIFF_LIMITS.get("luxury"))
+                new TariffPlan("luxury", TARIFF_LIMITS.get("luxury")),
+                new TariffPlan("pro-test", TARIFF_LIMITS.get("pro-test"))
         );
     }
 
