@@ -65,7 +65,7 @@
 
           @if (pending()?.exp) {
             <span class="pending-chip inline glow-loop">
-              {{ getExpDeltaText() }} OK?
+              {{ getExpChipText() }}
               <button type="button" class="chip-btn accept" (click)="acceptPending('exp')"><i class="pi pi-check"></i></button>
               <button type="button" class="chip-btn reject" (click)="rejectPending('exp')"><i class="pi pi-times"></i></button>
             </span>
@@ -154,7 +154,7 @@
 
         @if (pending()?.currency) {
           <div class="pending-chip glow-loop">
-            {{ getCurrencyDeltaText() }} OK?
+            {{ getCurrencyChipText() }}
             <button type="button" class="chip-btn accept" (click)="acceptPending('currency')"><i class="pi pi-check"></i></button>
             <button type="button" class="chip-btn reject" (click)="rejectPending('currency')"><i class="pi pi-times"></i></button>
           </div>

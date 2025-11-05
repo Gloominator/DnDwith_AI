@@ -353,6 +353,17 @@ export class PlayerCardComponent implements OnInit {
     return `${sign}${delta}g`;
   }
 
+  getCurrencyChipText(): string {
+    const p = this.pending();
+    const entry = (p as any)?.currency as { old: number; next: number; logLine?: string } | undefined;
+    if (!entry) return '';
+    const delta = entry.next - entry.old;
+    const sign = delta > 0 ? '+' : '';
+    const base = `${sign}${delta}g`;
+    const log = String((entry as any)?.logLine || '').trim();
+    return log ? `${base} (${log}) OK?` : `${base} OK?`;
+  }
+
   getExpDeltaText(): string {
     const p = this.pending();
     const entry = (p as any)?.exp as { old: number; next: number } | undefined;
@@ -362,6 +373,17 @@ export class PlayerCardComponent implements OnInit {
     return `${sign}${delta} XP`;
   }
 
+  getExpChipText(): string {
+    const p = this.pending();
+    const entry = (p as any)?.exp as { old: number; next: number; logLine?: string } | undefined;
+    if (!entry) return '';
+    const delta = entry.next - entry.old;
+    const sign = delta > 0 ? '+' : '';
+    const base = `${sign}${delta} XP`;
+    const log = String((entry as any)?.logLine || '').trim();
+    return log ? `${base} (${log}) OK?` : `${base} OK?`;
+  }
+
   getHpChipText(): string {
     const p = this.pending();
     const entry = (p as any)?.hp as { old: { current: number; maximum: number; tempHP?: number }; next: { current: number; maximum: number; tempHP?: number } } | undefined;
@@ -369,27 +391,27 @@ export class PlayerCardComponent implements OnInit {
     const currentChanged = entry.next.current !== entry.old.current;
     const maxChanged = entry.next.maximum !== entry.old.maximum;
     const tempChanged = (Number(entry.next.tempHP ?? 0) !== Number(entry.old.tempHP ?? 0));
+    const log = String(((p as any)?.hp as any)?.logLine || '').trim();
+    let base = '';
     if (tempChanged && !currentChanged && !maxChanged) {
       const oldT = Number(entry.old.tempHP ?? 0);
       const nextT = Number(entry.next.tempHP ?? 0);
       const delta = nextT - oldT;
       const sign = delta > 0 ? '+' : '';
-      return `Temp HP ${sign}${delta} OK?`;
-    }
-    if (currentChanged && maxChanged) {
-      return `${entry.old.current}/${entry.old.maximum} → ${entry.next.current}/${entry.next.maximum} OK?`;
-    }
-    if (currentChanged) {
+      base = `Temp HP ${sign}${delta}`;
+    } else if (currentChanged && maxChanged) {
+      base = `${entry.old.current}/${entry.old.maximum} → ${entry.next.current}/${entry.next.maximum}`;
+    } else if (currentChanged) {
       const delta = entry.next.current - entry.old.current;
       const sign = delta > 0 ? '+' : '';
-      return `${sign}${delta} HP OK?`;
-    }
-    if (maxChanged) {
+      base = `${sign}${delta} HP`;
+    } else if (maxChanged) {
       const delta = entry.next.maximum - entry.old.maximum;
       const sign = delta > 0 ? '+' : '';
-      return `Max ${sign}${delta} OK?`;
+      base = `Max ${sign}${delta}`;
     }
-    return '';
+    if (!base) return '';
+    return log ? `${base} (${log}) OK?` : `${base} OK?`;
   }
 
   constructor() {
