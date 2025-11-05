@@ -48,9 +48,13 @@ public class GeminiExplicitCacheService {
 			log.debug("Skipping explicit cache: estimatedTokens={} below minimum 1024", estimatedTokens);
 			return null;
 		}
+		boolean useProModel = false;
+		try { useProModel = tariffService.isProEverywhere(sessionId); } catch (Exception ignore) {}
+		String model = useProModel ? "models/gemini-2.5-pro" : "models/gemini-2.5-flash";
 		String fingerprint = sha256Hex(compositeText);
+		String cacheKey = model + ":" + fingerprint;
 		long now = System.currentTimeMillis();
-		CachedEntry entry = globalCacheByHash.get(fingerprint);
+		CachedEntry entry = globalCacheByHash.get(cacheKey);
 		if (entry != null && entry.expiresAtMillis > now) {
 			if (entry.cooldownUntilMillis == null || now >= entry.cooldownUntilMillis) {
 				if (entry.cachedName != null && !entry.cachedName.isEmpty() && verifyCachedContentExists(entry.cachedName)) {
@@ -64,10 +68,11 @@ public class GeminiExplicitCacheService {
 			}
 		}
 
-		CreateResult created = createCachedContentResourceWithBackoff("dm-cache-" + fingerprint.substring(0, 8), compositeText, ttlSeconds, fingerprint, entry);
+		String nameSuffix = useProModel ? "-pro" : "-flash";
+		CreateResult created = createCachedContentResourceWithBackoff("dm-cache-" + fingerprint.substring(0, 8) + nameSuffix, model, compositeText, ttlSeconds, fingerprint, entry);
             if (created != null && created.name != null && !created.name.isEmpty()) {
 			long expiresAt = now + (ttlSeconds * 1000L) - SAFETY_MARGIN_MILLIS;
-			globalCacheByHash.put(fingerprint, new CachedEntry(created.name, expiresAt, null));
+			globalCacheByHash.put(cacheKey, new CachedEntry(created.name, expiresAt, null));
 			log.info("Created/updated explicit cache {} for hash {} (expires ~{})", created.name, fingerprint.substring(0, 8), Instant.ofEpochMilli(expiresAt));
             if (created.createdNew) {
 				try {
@@ -86,14 +91,14 @@ public class GeminiExplicitCacheService {
 
 	private static final class CreateResult { final String name; final boolean createdNew; CreateResult(String name, boolean createdNew){ this.name = name; this.createdNew = createdNew; } }
 
-	private CreateResult createCachedContentResourceWithBackoff(String displayName, String text, int ttlSeconds, String hash, CachedEntry priorEntry) throws IOException {
+	private CreateResult createCachedContentResourceWithBackoff(String displayName, String model, String text, int ttlSeconds, String hash, CachedEntry priorEntry) throws IOException {
 		String createUrl = "https://generativelanguage.googleapis.com/v1beta/cachedContents?key=" + geminiConfig.getKey();
 		int maxAttempts = 5;
 		long baseMs = 1000;
 		long maxMs = 60000;
 		for (int attempt = 1; attempt <= maxAttempts; attempt++) {
 			var body = objectMapper.createObjectNode();
-			body.put("model", "models/gemini-2.5-flash");
+			body.put("model", model);
 			body.put("displayName", displayName);
 			body.put("ttl", ttlSeconds + "s");
 			var contents = objectMapper.createArrayNode();
@@ -144,7 +149,7 @@ public class GeminiExplicitCacheService {
 					String bodySnippet = respBody.length() > 500 ? respBody.substring(0, 500) + "..." : respBody;
 					log.warn("cachedContents create attempt {}/{} received HTTP {}. Retry-After: {}. Backoff: {} ms. Body: {}",
 							attempt, maxAttempts, code, retryAfterHeader, backoff, bodySnippet);
-					setCooldown(hash, backoff);
+				setCooldown(model + ":" + hash, backoff);
 					sleepSilently(backoff);
 					continue;
 				}
@@ -154,7 +159,7 @@ public class GeminiExplicitCacheService {
 				long backoff = computeBackoffDelay(baseMs, attempt, maxMs);
 				log.warn("cachedContents create attempt {}/{} failed with {}: {}. Backoff: {} ms",
 						attempt, maxAttempts, ioe.getClass().getSimpleName(), ioe.getMessage(), backoff);
-				setCooldown(hash, backoff);
+			setCooldown(model + ":" + hash, backoff);
 				sleepSilently(backoff);
 			}
 		}
@@ -179,9 +184,9 @@ public class GeminiExplicitCacheService {
 		}
 	}
 
-	private void setCooldown(String hash, long delayMs) {
+	private void setCooldown(String cacheKey, long delayMs) {
 		long until = System.currentTimeMillis() + delayMs;
-		globalCacheByHash.compute(hash, (h, existing) -> {
+		globalCacheByHash.compute(cacheKey, (h, existing) -> {
 			if (existing == null) return new CachedEntry(null, 0L, until);
 			return existing.withCooldown(until);
 		});
