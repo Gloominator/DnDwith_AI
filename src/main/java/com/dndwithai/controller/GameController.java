@@ -272,10 +272,10 @@ public class GameController {
     public ResponseEntity<UsageMeta> getUsageMeta() {
         UsageMeta meta = new UsageMeta(
                 3 * 60 * 60, // ttlSeconds
-                0.30,        // inputUsdPerMillion
-                2.50,        // outputUsdPerMillion
-                0.075,       // explicitCacheIngestUsdPerMillion
-                1.00         // explicitCacheStorageUsdPerMillionPerHour
+                0.30,        // inputUsdPerMillion (Flash reference)
+                2.50,        // outputUsdPerMillion (Flash reference)
+                0.075,       // explicitCacheIngestUsdPerMillion (Flash reference)
+                1.00         // explicitCacheStorageUsdPerMillionPerHour (Flash reference)
         );
         return ResponseEntity.ok(meta);
     }

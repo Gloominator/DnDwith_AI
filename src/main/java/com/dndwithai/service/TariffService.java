@@ -23,11 +23,22 @@ public class TariffService {
     private final CampaignService campaignService;
     private final UserRepository userRepository;
 
-    // Current pricing (USD per million)
-    private static final double INPUT_USD_PER_M = 0.30;
-    private static final double OUTPUT_USD_PER_M = 2.50;
-    private static final double EXPL_INGEST_USD_PER_M = 0.075;
-    private static final double EXPL_STORAGE_USD_PER_M_PER_HOUR = 1.00;
+    // Pricing (USD per million tokens)
+    // Flash (default for narrative/editor/itemcreator)
+    private static final double FLASH_INPUT_USD_PER_M = 0.30;
+    private static final double FLASH_OUTPUT_USD_PER_M = 2.50;
+    private static final double FLASH_EXPL_INGEST_USD_PER_M = 0.075;
+    private static final double FLASH_EXPL_STORAGE_USD_PER_M_PER_HOUR = 1.00;
+
+    // Pro (used for SUMMARY agent). Two tiers based on prompt size threshold (<= 200k vs > 200k)
+    private static final int PRO_PROMPT_TIER_THRESHOLD = 200_000;
+    private static final double PRO_INPUT_USD_PER_M_LE = 1.25;
+    private static final double PRO_INPUT_USD_PER_M_GT = 2.50;
+    private static final double PRO_OUTPUT_USD_PER_M_LE = 10.00;
+    private static final double PRO_OUTPUT_USD_PER_M_GT = 15.00;
+    private static final double PRO_EXPL_INGEST_USD_PER_M_LE = 0.125;
+    private static final double PRO_EXPL_INGEST_USD_PER_M_GT = 0.25;
+    private static final double PRO_EXPL_STORAGE_USD_PER_M_PER_HOUR = 4.50;
 
     // Fixed tariffs
     // none: 0, test: 0.05, basic: 5, luxury: 15
@@ -35,7 +46,8 @@ public class TariffService {
             "none", 0.0,
             "test", 0.05,
             "basic", 5.0,
-            "luxury", 15.0
+            "luxury", 15.0,
+            "pro-test", 15.0
     );
 
     public record TariffPlan(String name, double limitUsd) {}
@@ -97,10 +109,13 @@ public class TariffService {
         if (!hasActiveTariff(user)) return;
         maybeRotateCycle(user);
 
-        // Compute cost increment (implicit path):
+        // Compute cost increment (implicit path) using per-agent pricing
         int sentWithoutCache = Math.max(0, promptTokenCount - Math.max(0, cachedContentTokenCount));
-        double inputUsd = (sentWithoutCache / 1_000_000.0) * INPUT_USD_PER_M;
-        double outputUsd = (Math.max(0, candidatesTokenCount) / 1_000_000.0) * OUTPUT_USD_PER_M;
+        boolean proEverywhere = isProEverywhere(user);
+        double inputRate = inputRatePerM(agent, promptTokenCount, proEverywhere);
+        double outputRate = outputRatePerM(agent, promptTokenCount, proEverywhere);
+        double inputUsd = (sentWithoutCache / 1_000_000.0) * inputRate;
+        double outputUsd = (Math.max(0, candidatesTokenCount) / 1_000_000.0) * outputRate;
         double delta = inputUsd + outputUsd;
         if (delta <= 0) return;
 
@@ -116,9 +131,12 @@ public class TariffService {
         maybeRotateCycle(user);
 
         if (cachedTokens <= 0 || ttlSeconds <= 0) return;
-        double ingest = (cachedTokens / 1_000_000.0) * EXPL_INGEST_USD_PER_M;
+        boolean proEverywhere = isProEverywhere(user);
+        double ingestRate = proEverywhere ? PRO_EXPL_INGEST_USD_PER_M_LE : FLASH_EXPL_INGEST_USD_PER_M;
+        double storageRate = proEverywhere ? PRO_EXPL_STORAGE_USD_PER_M_PER_HOUR : FLASH_EXPL_STORAGE_USD_PER_M_PER_HOUR;
+        double ingest = (cachedTokens / 1_000_000.0) * ingestRate;
         long tokenHours = Math.max(0L, Math.round((cachedTokens * (ttlSeconds / 3600.0))));
-        double storage = (tokenHours / 1_000_000.0) * EXPL_STORAGE_USD_PER_M_PER_HOUR;
+        double storage = (tokenHours / 1_000_000.0) * storageRate;
         double delta = ingest + storage;
         if (delta <= 0) return;
 
@@ -150,6 +168,32 @@ public class TariffService {
 
     private double safe(Double v) { return v == null ? 0.0 : v; }
     private String safeLower(String s) { return (s == null || s.isBlank()) ? null : s.trim().toLowerCase(); }
+
+    public boolean isProEverywhere(String sessionId) {
+        User user = resolveUserBySession(sessionId);
+        return isProEverywhere(user);
+    }
+
+    private boolean isProEverywhere(User user) {
+        String t = safeLower(user == null ? null : user.getTariff());
+        return "pro-test".equals(t);
+    }
+
+    private double inputRatePerM(TokenUsageService.Agent agent, int promptTokenCount, boolean proEverywhere) {
+        if (proEverywhere || agent == TokenUsageService.Agent.SUMMARY) {
+            boolean gt = promptTokenCount > PRO_PROMPT_TIER_THRESHOLD;
+            return gt ? PRO_INPUT_USD_PER_M_GT : PRO_INPUT_USD_PER_M_LE;
+        }
+        return FLASH_INPUT_USD_PER_M;
+    }
+
+    private double outputRatePerM(TokenUsageService.Agent agent, int promptTokenCount, boolean proEverywhere) {
+        if (proEverywhere || agent == TokenUsageService.Agent.SUMMARY) {
+            boolean gt = promptTokenCount > PRO_PROMPT_TIER_THRESHOLD;
+            return gt ? PRO_OUTPUT_USD_PER_M_GT : PRO_OUTPUT_USD_PER_M_LE;
+        }
+        return FLASH_OUTPUT_USD_PER_M;
+    }
 
     private User resolveUserBySession(String sessionId) {
         try {

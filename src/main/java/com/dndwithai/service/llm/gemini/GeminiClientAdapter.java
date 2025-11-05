@@ -26,7 +26,20 @@ public class GeminiClientAdapter implements LlmClient {
 	private final GeminiExplicitCacheService explicitCacheService;
     private final com.dndwithai.service.TariffService tariffService;
 
-	private String apiUrl() { return geminiConfig.getUrl() + "?key=" + geminiConfig.getKey(); }
+    private String apiUrl(com.dndwithai.service.TokenUsageService.Agent agent, String sessionId) {
+        // Use Pro endpoint for SUMMARY agent when configured; default to flash otherwise
+        String base = geminiConfig.getUrl();
+        try {
+            boolean proEverywhere = tariffService.isProEverywhere(sessionId);
+            if (proEverywhere || agent == com.dndwithai.service.TokenUsageService.Agent.SUMMARY) {
+                String pro = geminiConfig.getUrlPro();
+                if (pro != null && !pro.isBlank()) {
+                    base = pro;
+                }
+            }
+        } catch (Exception ignore) {}
+        return base + "?key=" + geminiConfig.getKey();
+    }
 
 	@Override
 	public LlmResponse generate(LlmRequest req) throws Exception {
@@ -61,7 +74,7 @@ public class GeminiClientAdapter implements LlmClient {
 				requestBody = buildRequestWithSystem(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens());
 			}
 		}
-		String fullUrl = apiUrl();
+        String fullUrl = apiUrl(agent, req.getSessionId());
 		String responseBody;
         try {
             responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody, req.getSessionId());

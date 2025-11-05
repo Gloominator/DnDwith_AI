@@ -66,7 +66,7 @@ public class AdminLogController {
                     expl = ((Number) row[3]).longValue();
                     tokenHours = ((Number) row[4]).longValue();
                 }
-                // Rates aligned with GameController.getUsageMeta
+                // Rates aligned with GameController.getUsageMeta (Flash reference)
                 double cost = 0.0;
                 cost += (input / 1_000_000.0) * 0.30;
                 cost += (output / 1_000_000.0) * 2.50;

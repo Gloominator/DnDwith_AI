@@ -20,6 +20,7 @@ public class UsageController {
 
     // Use the same rates as GameController.getUsageMeta for consistency
     private static final int TTL_SECONDS = 3 * 60 * 60; // informational only
+    // Flash reference pricing for display
     private static final double INPUT_USD_PER_MILLION = 0.30;
     private static final double OUTPUT_USD_PER_MILLION = 2.50;
     private static final double EXPL_INGEST_USD_PER_MILLION = 0.075;

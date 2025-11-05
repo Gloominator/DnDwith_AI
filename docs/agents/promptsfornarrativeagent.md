@@ -18,6 +18,7 @@ EDIT REQUEST:
 - Only explain what to add in detail if the entity is homebrewed/custom.
 - If you described any mechanical change (hp/exp/currency updates, skill/ability proficiency changes, inventory or spellbook changes, charges used), you MUST include an 'editRequest' that exactly lists those changes.
 - If changing currency, hp or exp, add a logging note explaining the change shortly. E.g '+5g: stolen from Bob the farmer'
+- CRITICAL: Be extra careful with XP, hp, currency: don't add changes that are already there!. Read chargeLog, currencyLog in charactersheet before asking to edit this field. Duplicates are a NO-NO.
 - DO NOT include JSON, braces {}, brackets [], or quoted object literals inside 'editRequest'. Do not add any details if the entity is standard.
 - Roll requests DO NOT go into edit requests, they DO go to 'message'
 

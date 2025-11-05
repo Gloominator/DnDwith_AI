@@ -19,6 +19,8 @@ public class GeminiConfig {
     private String key;
 
     private String url;
+    // Optional override for Pro model endpoint (used by specific agents like SUMMARY)
+    private String urlPro;
     
     // Configurable maximum output tokens for Gemini responses
     // Global legacy cap (used as absolute upper bound)
@@ -34,7 +36,8 @@ public class GeminiConfig {
         log.info("Environment GEMINI_API_KEY: {}", System.getenv("GEMINI_API_KEY") != null ? "EXISTS (length: " + System.getenv("GEMINI_API_KEY").length() + ")" : "NOT_SET");
         log.info("Property gemini.api.key: {}", System.getProperty("gemini.api.key"));
         log.info("Config key field: {}", key != null && !key.isEmpty() && !key.equals("NOT_SET") ? "EXISTS (length: " + key.length() + ")" : "EMPTY (value: '" + key + "')");
-        log.info("Gemini API URL: {}", url);
+        log.info("Gemini API URL (flash/default): {}", url);
+        log.info("Gemini API URL (pro/override): {}", urlPro);
         log.info("Gemini maxOutputTokens (legacy cap): {}", maxOutputTokens);
         log.info("Gemini caps: chat={}, summary={}", maxOutputTokensChat, maxOutputTokensSummary);
         log.info("=== END DEBUG ===");
