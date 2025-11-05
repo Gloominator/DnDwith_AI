@@ -1669,7 +1669,39 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
       const pending: PendingChangesState = {};
 
-      const getTop = (log: string | undefined | null) => (log || '').split('\n').filter(Boolean)[0]?.trim();
+      const getTop = (log: string | undefined | null) => {
+        const src = String(log || '').trim();
+        if (!src) return '';
+        // Take only the first visual line if there are multiple lines
+        const firstLineEnd = src.indexOf('\n');
+        const line = (firstLineEnd >= 0 ? src.slice(0, firstLineEnd) : src).trim();
+
+        // Try to cut before the start of a second entry on the same line.
+        // Entries typically start with patterns like "7->15;", "x1->x0;" (charges), etc.
+        const entryStartRegex = /(?:^|\s)(x?\d+)->(x?\d+)/g;
+        let match: RegExpExecArray | null;
+        let count = 0;
+        let secondStartIdx = -1;
+        while ((match = entryStartRegex.exec(line)) !== null) {
+          count++;
+          if (count === 2) { // position of the second entry start
+            secondStartIdx = match.index;
+            break;
+          }
+        }
+        if (secondStartIdx > 0) {
+          return line.slice(0, secondStartIdx).trim();
+        }
+
+        // Fallback: cut at the end of the first sentence if present
+        const dotIdx = line.indexOf('.');
+        if (dotIdx >= 0) {
+          return line.slice(0, dotIdx + 1).trim();
+        }
+
+        // Otherwise return the whole first line
+        return line;
+      };
 
       // HP and tempHP pending proposal
       const oldHpObj = currentCard?.hp;
