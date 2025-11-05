@@ -1036,6 +1036,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         // Classify label
         const diceMatch = label.match(/^\s*(\d+)\s*[dD]\s*(\d+)(?:\s*([+-])\s*(\d+))?\s*$/);
         const saveMatch = label.match(/^\s*(STR|DEX|CON|INT|WIS|CHA|Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s+(?:saving\s*throw|save)\s*$/i);
+        const abilityOnlyMatch = label.match(/^\s*(STR|DEX|CON|INT|WIS|CHA|Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s*$/i);
 
         let html = '';
         // Build visible label with optional ADV/DISADV prefix and comment/DC
@@ -1066,6 +1067,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
           if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
           html = `<span class=\"roll-token kind-savingthrow key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
+        } else if (abilityOnlyMatch) {
+          const abilRaw = abilityOnlyMatch[1];
+          const map: Record<string,string> = { 'strength':'str','dexterity':'dex','constitution':'con','intelligence':'int','wisdom':'wis','charisma':'cha','str':'str','dex':'dex','con':'con','int':'int','wis':'wis','cha':'cha' };
+          const key = map[(abilRaw || '').toLowerCase()];
+          if (!key) continue;
+          const attrs: string[] = [];
+          if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
+          if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
+          html = `<span class=\"roll-token kind-ability key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
         } else {
           // Try skill by friendly name
           const norm = label.replace(/\s+/g, ' ').trim().toLowerCase();
