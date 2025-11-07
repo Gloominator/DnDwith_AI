@@ -468,36 +468,44 @@ public class GameService {
                     
                 }
 
-                // Append units
-                AdventureUnit newHist = new AdventureUnit();
-                newHist.setId(java.util.UUID.randomUUID().toString());
-                newHist.setTs(System.currentTimeMillis());
-                newHist.setText(histUnitText == null ? "" : histUnitText);
-                AdventureUnit.Range r = new AdventureUnit.Range();
-                r.setStartMessageIndex(nextStart);
-                r.setEndMessageIndex(nextEnd);
-                newHist.setRange(r);
-                current.getHistoryUnits().add(newHist);
+                // Detect error/fallback responses: do NOT mutate units or indices on error
+                boolean hasError = isSummaryErrorText(histUnitText) || isSummaryErrorText(relUnitText);
 
-                if (relUnitText != null && !relUnitText.trim().isEmpty()) {
-                    AdventureUnit newRel = new AdventureUnit();
-                    newRel.setId(java.util.UUID.randomUUID().toString());
-                    newRel.setTs(System.currentTimeMillis());
-                    newRel.setText(relUnitText);
-                    // Replace existing character relationships with a single rewritten unit to avoid duplication
-                    java.util.List<AdventureUnit> relUnits = new java.util.ArrayList<>();
-                    relUnits.add(newRel);
-                    current.setRelationshipsUnits(relUnits);
+                if (!hasError) {
+                    // Append units
+                    AdventureUnit newHist = new AdventureUnit();
+                    newHist.setId(java.util.UUID.randomUUID().toString());
+                    newHist.setTs(System.currentTimeMillis());
+                    newHist.setText(histUnitText == null ? "" : histUnitText);
+                    AdventureUnit.Range r = new AdventureUnit.Range();
+                    r.setStartMessageIndex(nextStart);
+                    r.setEndMessageIndex(nextEnd);
+                    newHist.setRange(r);
+                    current.getHistoryUnits().add(newHist);
+
+                    if (relUnitText != null && !relUnitText.trim().isEmpty()) {
+                        AdventureUnit newRel = new AdventureUnit();
+                        newRel.setId(java.util.UUID.randomUUID().toString());
+                        newRel.setTs(System.currentTimeMillis());
+                        newRel.setText(relUnitText);
+                        // Replace existing character relationships with a single rewritten unit to avoid duplication
+                        java.util.List<AdventureUnit> relUnits = new java.util.ArrayList<>();
+                        relUnits.add(newRel);
+                        current.setRelationshipsUnits(relUnits);
+                    }
+
+                    current.setLastSummarizedMessageIndex(nextEnd);
+
+                    // Compress history if we have at least 10 units: compress oldest 5 into one unit
+                    if (current.getHistoryUnits().size() >= 10) {
+                        current = compressOldestFiveIntoOne(sessionId, current);
+                    }
+
+                    updated = aggregateAndCap(current);
+                } else {
+                    // Leave untouched on error; return current aggregated state
+                    updated = aggregateAndCap(current);
                 }
-
-                current.setLastSummarizedMessageIndex(nextEnd);
-
-                // Compress history if we reached 10 units: compress oldest 5 into one unit
-                if (current.getHistoryUnits().size() == 10) {
-                    current = compressOldestFiveIntoOne(sessionId, current);
-                }
-
-                updated = aggregateAndCap(current);
             }
 
             // Persist back to the campaign
@@ -607,10 +615,14 @@ public class GameService {
             try { summarized = responseSanitizer.sanitize(fixed, sessionId); } catch (Exception ignored) {}
             String text = null;
             try { var node = objectMapper.readTree(summarized); var c = node.path("summary").isMissingNode()? node.path("summery") : node.path("summary"); text = c.path("adventureHistory").asText(""); } catch (Exception ignored) {}
+            // If condense failed or produced an error marker/empty text, leave units untouched
+            if (isSummaryErrorText(text)) {
+                return current;
+            }
             AdventureUnit merged = new AdventureUnit();
             merged.setId(java.util.UUID.randomUUID().toString());
             merged.setTs(System.currentTimeMillis());
-            merged.setText(text == null ? joinWithBlankLines(oldestFive) : text);
+            merged.setText(text);
             // Range: from first.start to fifth.end
             AdventureUnit.Range range = new AdventureUnit.Range();
             range.setStartMessageIndex(oldestFive.get(0).getRange() == null ? 0 : oldestFive.get(0).getRange().getStartMessageIndex());
@@ -1417,6 +1429,17 @@ public class GameService {
         return json;
     }
     
+    // Treat empty or known warning texts as error for summary/condense guards
+    private boolean isSummaryErrorText(String text) {
+        if (text == null) return true;
+        String t = text.trim();
+        if (t.isEmpty()) return true;
+        String lower = t.toLowerCase();
+        return lower.contains("summary unavailable")
+                || lower.contains("unable to generate summary")
+                || lower.contains("dm unavailable");
+    }
+
     // --- DB-assisted item flow helpers ---
     private String appendDbHints(String sessionId, String editRequestText) {
         if (editRequestText == null || editRequestText.isBlank()) return editRequestText;

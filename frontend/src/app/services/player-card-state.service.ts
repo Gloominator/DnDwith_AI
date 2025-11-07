@@ -497,6 +497,16 @@ export class PlayerCardStateService {
       const parsed = JSON.parse(newSummary);
       const summary = parsed?.summary ?? parsed?.summery;
       
+      // Ignore known error/fallback responses and empty summaries
+      const ah = String(summary?.adventureHistory || '').trim().toLowerCase();
+      const kr = String(summary?.keyRelationships || '').trim().toLowerCase();
+      const hasErrorMarker = ah.includes('summary unavailable') || ah.includes('unable to generate summary')
+        || kr.includes('summary unavailable') || kr.includes('unable to generate summary') || kr.includes('dm unavailable');
+      const bothEmpty = !ah && !kr;
+      if (hasErrorMarker || bothEmpty) {
+        console.warn('[Summary Debug] Ignoring error/empty summary response');
+        return;
+      }
 
       // Store whole object to preserve units and indices if present
       this.campaignSummaryState.set(summary as AdventureSummary);
