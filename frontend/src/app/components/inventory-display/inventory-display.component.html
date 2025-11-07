@@ -50,7 +50,7 @@
               Attack
             </button>
             <button
-              *ngIf="item.type === 'CONSUMABLE' && item.properties.effect_details"
+              *ngIf="item.type === 'CONSUMABLE'"
               (click)="useConsumable(item)"
               pButton
               (contextmenu)="callModeDialog(item, $event)"

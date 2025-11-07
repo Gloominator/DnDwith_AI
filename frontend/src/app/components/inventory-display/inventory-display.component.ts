@@ -1051,22 +1051,39 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
   }
 
   useConsumable(item: InventoryItem): void {
-    if (item.type !== 'CONSUMABLE' || !item.properties.effects || !item.properties.effects.length) return;
+    if (item.type !== 'CONSUMABLE') return;
 
-    const effect = item.properties.effects[0];
+    const itemId = (item as any).item_id_suggestion || (item as any).id_suggestion;
+    const effects: any[] = Array.isArray(item?.properties?.effects) ? (item as any).properties.effects : [];
 
-    if (effect.type === 'HEAL' && effect.heal_amount) {
-      const result = this.parseAndRollDice(effect.heal_amount);
-      if (!result.error) {
-        this.actionResults[item.item_id_suggestion] = `Healed: ${result.total}`;
+    // Prefer a healing-type effect if present, supporting both HEAL and HEALING and both heal_amount/healAmount
+    const healing = effects.find((e: any) => {
+      const t = String(e?.type || '').toUpperCase();
+      return t === 'HEAL' || t === 'HEALING';
+    });
+    const healNotation = healing
+      ? ((healing as any).heal_amount
+          || (healing as any)?.properties?.heal_amount
+          || (healing as any)?.properties?.healAmount)
+      : undefined;
+
+    if (typeof healNotation === 'string' && healNotation.trim()) {
+      const result = this.parseAndRollDice(healNotation);
+      if (!('error' in result) || !result.error) {
+        this.actionResults[itemId] = `Healed: ${result.total}`;
         this.emitRollResults.emit({
-          type: `CONSUMABLE_USE_${item.item_id_suggestion}`,
-          description: `Used ${item.name}. Healed for: ${result.total} (from ${effect.heal_amount})`
+          type: `CONSUMABLE_USE_${itemId}`,
+          description: `Used ${item.name}. Healed for: ${result.total} (from ${healNotation})`
         });
-      } else {
-        this.actionResults[item.item_id_suggestion] = 'Effect issue';
+        return;
       }
     }
+
+    // Fallback: emit a generic use message using the item's description if available
+    const extra = String((item as any)?.description || '').trim();
+    const description = extra ? `Used ${item.name}. ${extra}` : `Used ${item.name}.`;
+    this.emitRollResults.emit({ type: `CONSUMABLE_USE_${itemId}`, description });
+    this.actionResults[itemId] = description;
   }
 
   private parseAndRollDice(diceNotation: string): { total: number; error: null } | { total: null; error: string } {
