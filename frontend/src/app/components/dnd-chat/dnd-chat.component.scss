@@ -120,6 +120,45 @@
   }
 }
 
+/* Chat attachments under messages (confirmations + logs) */
+.chat-attachments {
+  margin: 6px 0 0 40px; /* indent a bit under the bubble */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Reuse the same chip visuals as the character sheet */
+.pending-chip {
+  background: #ffffff;
+  border: 2px solid #111827;
+  box-shadow: 0 2px 8px rgba(0,0,0,.12);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pending-chip.inline { position: static; }
+
+@keyframes chip-glow {
+  0% { box-shadow: 0 0 0 0 rgba(22,163,74,0.5); }
+  40% { box-shadow: 0 0 0 6px rgba(22,163,74,0); }
+  100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); }
+}
+.glow-loop {
+  animation: chip-glow 0.9s ease-out 0s infinite;
+}
+
+.chip-btn {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.chip-btn.accept { color: #16a34a; }
+.chip-btn.reject { color: #ef4444; }
+
 .edit-btn {
   flex-shrink: 0;
   margin-top: 0.5rem;

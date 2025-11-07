@@ -72,6 +72,80 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private pendingStats = inject(PendingStatsService);
   private cdRef: ChangeDetectorRef = inject(ChangeDetectorRef);
   private router = inject(Router);
+
+  // Expose pending state to template for the latest assistant message controls
+  pending = this.pendingStats.pending$;
+
+  acceptPending = (key: 'hp' | 'exp' | 'currency') => {
+    this.pendingStats.accept(key);
+    // Keep attachment chip as info-only; buttons auto-hide because pending state is cleared
+  };
+  rejectPending = (key: 'hp' | 'exp' | 'currency') => {
+    this.pendingStats.reject(key);
+    // Also remove the chip from the latest assistant message attachments
+    try {
+      const last = this.messages[this.messages.length - 1];
+      if (last && last.role === 'assistant' && last.attachments && last.attachments.pending) {
+        delete (last.attachments.pending as any)[key];
+        const p = last.attachments.pending as any;
+        const empty = !p?.hp && !p?.exp && !p?.currency;
+        if (empty) {
+          delete (last.attachments as any).pending;
+          // If no logs either, drop attachments entirely
+          if (!last.attachments.logs || last.attachments.logs.length === 0) {
+            delete (last as any).attachments;
+          }
+        }
+        // reflect in UI
+        try { this.cdRef.detectChanges(); } catch {}
+      }
+    } catch {}
+  };
+
+  // Chip text helpers for persisted attachments
+  getExpAttachmentText(entry: { old: number; next: number; logLine?: string } | undefined): string {
+    if (!entry) return '';
+    const delta = entry.next - entry.old;
+    const sign = delta > 0 ? '+' : '';
+    const base = `${sign}${delta} XP`;
+    const log = String(entry.logLine || '').trim();
+    return log ? `${base} (${log})` : base;
+  }
+  getCurrencyAttachmentText(entry: { old: number; next: number; logLine?: string } | undefined): string {
+    if (!entry) return '';
+    const delta = entry.next - entry.old;
+    const sign = delta > 0 ? '+' : '';
+    const base = `${sign}${delta}g`;
+    const log = String(entry.logLine || '').trim();
+    return log ? `${base} (${log})` : base;
+  }
+  getHpAttachmentText(entry: { old: { current: number; maximum: number; tempHP?: number }; next: { current: number; maximum: number; tempHP?: number }; logLine?: string } | undefined): string {
+    if (!entry) return '';
+    const currentChanged = entry.next.current !== entry.old.current;
+    const maxChanged = entry.next.maximum !== entry.old.maximum;
+    const tempChanged = (Number(entry.next.tempHP ?? 0) !== Number(entry.old.tempHP ?? 0));
+    let base = '';
+    if (tempChanged && !currentChanged && !maxChanged) {
+      const oldT = Number(entry.old.tempHP ?? 0);
+      const nextT = Number(entry.next.tempHP ?? 0);
+      const delta = nextT - oldT;
+      const sign = delta > 0 ? '+' : '';
+      base = `Temp HP ${sign}${delta}`;
+    } else if (currentChanged && maxChanged) {
+      base = `${entry.old.current}/${entry.old.maximum} → ${entry.next.current}/${entry.next.maximum}`;
+    } else if (currentChanged) {
+      const delta = entry.next.current - entry.old.current;
+      const sign = delta > 0 ? '+' : '';
+      base = `${sign}${delta} HP`;
+    } else if (maxChanged) {
+      const delta = entry.next.maximum - entry.old.maximum;
+      const sign = delta > 0 ? '+' : '';
+      base = `Max ${sign}${delta}`;
+    }
+    if (!base) return '';
+    const log = String((entry as any)?.logLine || '').trim();
+    return log ? `${base} (${log})` : base;
+  }
   private route = inject(ActivatedRoute);
   private bugReportService = inject(BugReportService);
   messages: ChatMessage[] = [];
@@ -1761,6 +1835,37 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       if (pending.hp || pending.exp || pending.currency) {
         this.pendingStats.propose(pending);
       }
+
+      // Attach UI snapshot to the last assistant message: pending chips and informational logs
+      try {
+        const last = this.messages[this.messages.length - 1];
+        if (last && last.role === 'assistant') {
+          const attachments: any = last.attachments || {};
+          // Pending snapshot for this message (persisted without controls for history)
+          const pend: any = {};
+          if (pending.exp) pend.exp = { ...pending.exp };
+          if (pending.currency) pend.currency = { ...pending.currency };
+          if (pending.hp) pend.hp = { ...pending.hp };
+          if (pend.exp || pend.currency || pend.hp) {
+            attachments.pending = pend;
+          }
+
+          // Info logs: latest charges/consumables lines if changed in this reply
+          const getTop = (s: any) => {
+            try { return String(s || '').split('\n').filter(Boolean)[0] || ''; } catch { return ''; }
+          };
+          const prevChargesTop = getTop((currentCard as any)?.chargesLog);
+          const incomingChargesTop = getTop((newCardFromAI as any)?.chargesLog);
+          const prevConsumTop = getTop((currentCard as any)?.consumablesLog);
+          const incomingConsumTop = getTop((newCardFromAI as any)?.consumablesLog);
+          const logs: string[] = [];
+          if (incomingChargesTop && incomingChargesTop !== prevChargesTop) logs.push(incomingChargesTop);
+          if (incomingConsumTop && incomingConsumTop !== prevConsumTop) logs.push(incomingConsumTop);
+          if (logs.length) attachments.logs = logs;
+
+          last.attachments = attachments;
+        }
+      } catch {}
 
       this.saveMessageToHistory(JSON.stringify(this.messages));
     } catch (error) {

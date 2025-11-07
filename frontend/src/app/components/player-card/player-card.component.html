@@ -63,7 +63,7 @@
           <span class="level">Level {{ playerCardForm.get('level')?.getRawValue() }}</span>
           <span class="exp"> /  {{ playerCardForm.get('exp')?.getRawValue() }} XP</span>
 
-          @if (pending()?.exp) {
+          @if (!hidePendingChips() && pending()?.exp) {
             <span class="pending-chip inline glow-loop">
               {{ getExpChipText() }}
               <button type="button" class="chip-btn accept" (click)="acceptPending('exp')"><i class="pi pi-check"></i></button>
@@ -121,7 +121,7 @@
             </div>
           </ng-template>
 
-          @if (pending()?.hp) {
+          @if (!hidePendingChips() && pending()?.hp) {
             <div class="pending-chip glow-loop">
               {{ getHpChipText() }}
               <button type="button" class="chip-btn accept" (click)="acceptPending('hp')"><i class="pi pi-check"></i></button>
@@ -152,7 +152,7 @@
         <span class="hp-label">GOLD</span>
         <span class="hp-value gold-value">{{ (playerCard()?.currency || 0) }}🥮</span>
 
-        @if (pending()?.currency) {
+        @if (!hidePendingChips() && pending()?.currency) {
           <div class="pending-chip glow-loop">
             {{ getCurrencyChipText() }}
             <button type="button" class="chip-btn accept" (click)="acceptPending('currency')"><i class="pi pi-check"></i></button>

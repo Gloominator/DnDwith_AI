@@ -110,6 +110,7 @@ export class PlayerCardComponent implements OnInit {
   private confirmationService: ConfirmationService = inject(ConfirmationService);
   private messageService: MessageService = inject(MessageService);
   playerCard = input(null);
+  hidePendingChips = input(false);
   readonly proficiencyBonus = computed(() => {
     const server = this.playerCardStateService.serverMechanics$();
     if (server && typeof server.proficiencyBonus === 'number') return server.proficiencyBonus;

@@ -13,6 +13,15 @@ export interface ChatMessage {
   hero?: any;
   id?: string;
   isEditing?: boolean;
+  // Optional UI attachments rendered under this message in chat
+  attachments?: {
+    pending?: {
+      hp?: { old: { current: number; maximum: number; tempHP?: number }; next: { current: number; maximum: number; tempHP?: number }; logLine?: string };
+      exp?: { old: number; next: number; logLine?: string };
+      currency?: { old: number; next: number; logLine?: string };
+    };
+    logs?: string[]; // informational lines like latest charges/consumables entries
+  };
 }
 
 @Injectable({

@@ -7,6 +7,7 @@
         (emitRollResults)="setDiceRollResult($event)"
         [bugThanks]="bugThanksTick"
         (openBugReport)="openBugReportDialog()"
+        [hidePendingChips]="true"
       />
       <div class="card-actions">
         <button
@@ -114,6 +115,43 @@
                   pTooltip="Regenerate"
                   tooltipPosition="left"
                 ><i class="pi pi-refresh"></i></button>
+              }
+
+              @if (message.attachments?.pending || (message.attachments?.logs && message.attachments?.logs.length)) {
+                <div class="chat-attachments">
+                  @if (message.attachments?.pending?.exp) {
+                    <span class="pending-chip inline glow-loop">
+                      {{ getExpAttachmentText(message.attachments?.pending?.exp) }}
+                      @if ($index === messages.length - 1 && message.role === 'assistant' && pending()?.exp) {
+                        <button type="button" class="chip-btn accept" (click)="acceptPending('exp')"><i class="pi pi-check"></i></button>
+                        <button type="button" class="chip-btn reject" (click)="rejectPending('exp')"><i class="pi pi-times"></i></button>
+                      }
+                    </span>
+                  }
+                  @if (message.attachments?.pending?.currency) {
+                    <span class="pending-chip inline glow-loop">
+                      {{ getCurrencyAttachmentText(message.attachments?.pending?.currency) }}
+                      @if ($index === messages.length - 1 && message.role === 'assistant' && pending()?.currency) {
+                        <button type="button" class="chip-btn accept" (click)="acceptPending('currency')"><i class="pi pi-check"></i></button>
+                        <button type="button" class="chip-btn reject" (click)="rejectPending('currency')"><i class="pi pi-times"></i></button>
+                      }
+                    </span>
+                  }
+                  @if (message.attachments?.pending?.hp) {
+                    <span class="pending-chip inline glow-loop">
+                      {{ getHpAttachmentText(message.attachments?.pending?.hp) }}
+                      @if ($index === messages.length - 1 && message.role === 'assistant' && pending()?.hp) {
+                        <button type="button" class="chip-btn accept" (click)="acceptPending('hp')"><i class="pi pi-check"></i></button>
+                        <button type="button" class="chip-btn reject" (click)="rejectPending('hp')"><i class="pi pi-times"></i></button>
+                      }
+                    </span>
+                  }
+                  @if (message.attachments?.logs && message.attachments?.logs.length) {
+                    @for (log of message.attachments?.logs; track $index) {
+                      <span class="pending-chip inline">{{ log }}</span>
+                    }
+                  }
+                </div>
               }
             }
 
