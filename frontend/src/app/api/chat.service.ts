@@ -21,6 +21,8 @@ export interface ChatMessage {
       currency?: { old: number; next: number; logLine?: string };
     };
     logs?: string[]; // informational lines like latest charges/consumables entries
+    // Summarized entity changes from editor/itemcreator agents
+    changes?: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>;
   };
 }
 

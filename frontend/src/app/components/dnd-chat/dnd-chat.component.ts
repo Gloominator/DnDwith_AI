@@ -1151,6 +1151,21 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
           html = `<span class=\"roll-token kind-ability key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
         } else {
+          // Ability(Skill) form inside brackets, e.g., "Strength (Athletics)" or "STR(Athletics)"
+          const abilSkillMatch = label.match(/^\s*(STR|DEX|CON|INT|WIS|CHA|Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s*\(\s*([^\)]+?)\s*\)\s*$/i);
+          if (abilSkillMatch) {
+            const skillNameRaw = (abilSkillMatch[2] || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            const skillKey = skillsDictionary[skillNameRaw];
+            if (skillKey) {
+              const attrs: string[] = [];
+              if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
+              if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
+              html = `<span class=\"roll-token kind-skill key-${skillKey} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
+              addMatch(start, end, html);
+              continue;
+            }
+          }
+
           // Try skill by friendly name
           const norm = label.replace(/\s+/g, ' ').trim().toLowerCase();
           const key = skillsDictionary[norm];
@@ -1525,6 +1540,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       this.ensurePlayerCardInitialized();
 
       const currentCard = this.playerCard();
+      // Snapshots BEFORE mutation for change summaries (names on deletes)
+      const prevLoot: any[] = Array.isArray((currentCard as any)?.loot) ? [ ...((currentCard as any).loot) ] : [];
+      const prevSpells: any[] = Array.isArray((currentCard as any)?.spells) ? [ ...((currentCard as any).spells) ] : [];
       const finalUpdatedCard = { ...currentCard } as PlayerCard;
 
       // Only update player card if newCardFromAI is not null
@@ -1610,6 +1628,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       }
 
       // Apply delta-based updates for loot and spells if provided
+      // Prepare change summary accumulators BEFORE applying delta
+      const changesRaw: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string }> = [];
       if (hasDelta) {
         const ensureArray = <T>(arr: T[] | undefined | null): T[] => Array.isArray(arr) ? arr : [];
         finalUpdatedCard.loot = ensureArray((finalUpdatedCard as any).loot) as any;
@@ -1618,10 +1638,29 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         // Case-insensitive compare helper
         const fold = (s: any) => (typeof s === 'string' ? s.trim().toLowerCase() : '');
 
+        // Build maps from previous state for quick lookup of names by id
+        const prevLootById = new Map<string, any>();
+        for (const it of prevLoot) {
+          const id = ((it?.item_id_suggestion || it?.id_suggestion || '').toString()).trim();
+          if (id) prevLootById.set(fold(id), it);
+        }
+        const prevSpellsById = new Map<string, any>();
+        for (const sp of prevSpells) {
+          const id = ((sp?.id_suggestion || '').toString()).trim();
+          if (id) prevSpellsById.set(fold(id), sp);
+        }
+
         // 1) Deletions first
         const lootDeleteIds: string[] = Array.isArray(playerCardDelta.lootDeleteIds) ? playerCardDelta.lootDeleteIds : [];
         if (lootDeleteIds.length) {
           const delSet = new Set(lootDeleteIds.map(fold));
+          // Summarize BEFORE deletion (name resolution from prev)
+          for (const rawId of lootDeleteIds) {
+            const k = fold(rawId);
+            const ref = prevLootById.get(k);
+            const name = String(ref?.name || rawId).trim();
+            changesRaw.push({ kind: 'item', op: 'delete', name });
+          }
           finalUpdatedCard.loot = (finalUpdatedCard.loot || []).filter((item: any) => {
             const id = (item?.item_id_suggestion || item?.id_suggestion || '').toString();
             return !delSet.has(fold(id));
@@ -1631,6 +1670,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         const spellsDeleteIds: string[] = Array.isArray(playerCardDelta.spellsDeleteIds) ? playerCardDelta.spellsDeleteIds : [];
         if (spellsDeleteIds.length) {
           const delSet = new Set(spellsDeleteIds.map(fold));
+          // Summarize BEFORE deletion (name resolution from prev)
+          for (const rawId of spellsDeleteIds) {
+            const k = fold(rawId);
+            const ref = prevSpellsById.get(k);
+            const name = String(ref?.name || rawId).trim();
+            changesRaw.push({ kind: 'spell', op: 'delete', name });
+          }
           finalUpdatedCard.spells = (finalUpdatedCard.spells || []).filter((s: any) => !delSet.has(fold((s?.id_suggestion || '').toString())));
         }
 
@@ -1654,6 +1700,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             }
           } else {
             nextLoot = [...nextLoot, incoming as any];
+            // Added item: use provided name, fallback to id
+            const name = String((incoming as any)?.name || (incoming as any)?.item_id_suggestion || '').trim();
+            if (name) changesRaw.push({ kind: 'item', op: 'add', name });
           }
           finalUpdatedCard.loot = nextLoot as any;
         }
@@ -1677,6 +1726,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             }
           } else {
             nextSpells = [...nextSpells, incoming as any];
+            // Added spell
+            const name = String((incoming as any)?.name || (incoming as any)?.id_suggestion || '').trim();
+            if (name) changesRaw.push({ kind: 'spell', op: 'add', name });
           }
           finalUpdatedCard.spells = nextSpells as any;
         }
@@ -1836,7 +1888,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         this.pendingStats.propose(pending);
       }
 
-      // Attach UI snapshot to the last assistant message: pending chips and informational logs
+      // Attach UI snapshot to the last assistant message: pending chips, change summary, and informational logs
       try {
         const last = this.messages[this.messages.length - 1];
         if (last && last.role === 'assistant') {
@@ -1848,6 +1900,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           if (pending.hp) pend.hp = { ...pending.hp };
           if (pend.exp || pend.currency || pend.hp) {
             attachments.pending = pend;
+          }
+
+          // Summarize changes: collapse duplicates by (kind, op, name)
+          if (changesRaw.length) {
+            const key = (c: any) => `${c.kind}__${c.op}__${c.name}`;
+            const map = new Map<string, { kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count: number }>();
+            for (const c of changesRaw) {
+              const k = key(c);
+              const prev = map.get(k);
+              if (prev) prev.count += 1; else map.set(k, { ...c, count: 1 });
+            }
+            attachments.changes = Array.from(map.values());
           }
 
           // Info logs: latest charges/consumables lines if changed in this reply

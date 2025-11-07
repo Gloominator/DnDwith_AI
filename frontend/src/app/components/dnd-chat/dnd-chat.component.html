@@ -119,6 +119,16 @@
 
               @if (message.attachments?.pending || (message.attachments?.logs && message.attachments?.logs.length)) {
                 <div class="chat-attachments">
+                  @if (message.attachments?.changes && message.attachments?.changes.length) {
+                    @for (chg of message.attachments?.changes; track $index) {
+                      <span class="pending-chip inline" [ngClass]="{ 'chip-add': chg.op === 'add', 'chip-del': chg.op === 'delete' }">
+                        {{ chg.op === 'add' ? 'Added' : 'Deleted' }} {{ chg.name }}
+                        @if (chg.count && chg.count > 1) {
+                          (x{{ chg.count }})
+                        }
+                      </span>
+                    }
+                  }
                   @if (message.attachments?.pending?.exp) {
                     <span class="pending-chip inline glow-loop">
                       {{ getExpAttachmentText(message.attachments?.pending?.exp) }}

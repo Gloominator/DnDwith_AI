@@ -159,6 +159,18 @@
 .chip-btn.accept { color: #16a34a; }
 .chip-btn.reject { color: #ef4444; }
 
+/* Color accents for entity change chips */
+.chip-add {
+  border-color: #16a34a;
+  color: #166534;
+  background: #ecfdf5;
+}
+.chip-del {
+  border-color: #ef4444;
+  color: #7f1d1d;
+  background: #fef2f2;
+}
+
 .edit-btn {
   flex-shrink: 0;
   margin-top: 0.5rem;
