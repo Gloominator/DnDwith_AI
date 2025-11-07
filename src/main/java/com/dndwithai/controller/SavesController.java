@@ -329,7 +329,24 @@ public class SavesController {
                 Campaign campaign = new Campaign();
                 campaign.setSessionId(UUID.randomUUID().toString());
                 updateCampaignFromSaveData(campaign, saveData);
-                campaignService.createCampaign(user, campaign);
+                campaign = campaignService.createCampaign(user, campaign);
+
+                // If the import includes a player card snapshot, attach it as the active card
+                try {
+                    String pcJson = saveData.getPlayerCardJson();
+                    if (pcJson != null && !pcJson.isBlank()) {
+                        var ensured = onboardingService.ensureActivePlayerCardFromJson(user, campaign.getSessionId(), pcJson);
+                        if (ensured.isPresent()) {
+                            log.info("[Import] Attached player card id={} to imported campaign {}", ensured.get().getId(), campaign.getId());
+                        } else {
+                            log.warn("[Import] Failed to attach player card to imported campaign {}", campaign.getId());
+                        }
+                    } else {
+                        log.info("[Import] No playerCardJson provided for imported campaign '{}'", campaign.getName());
+                    }
+                } catch (Exception e) {
+                    log.warn("[Import] Exception while attaching player card for campaign {}", campaign.getId(), e);
+                }
             }
             
             List<Campaign> allCampaigns = campaignService.getUserCampaigns(user);

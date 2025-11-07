@@ -158,19 +158,19 @@ public class OnboardingService {
             
             // Log loot count for debugging (removed verbose structure logging)
 
-            // Scalars
-            if (root.has("name")) active.setName(nullSafeText(root.get("name")));
-            if (root.has("race")) active.setRace(nullSafeText(root.get("race")));
-            if (root.has("class")) active.setPlayerClass(nullSafeText(root.get("class")));
-            if (root.has("background")) active.setBackground(nullSafeText(root.get("background")));
+            // Scalars (do not overwrite with null/blank)
+            if (root.has("name")) { String v = nullSafeText(root.get("name")); if (v != null) active.setName(v); }
+            if (root.has("race")) { String v = nullSafeText(root.get("race")); if (v != null) active.setRace(v); }
+            if (root.has("class")) { String v = nullSafeText(root.get("class")); if (v != null) active.setPlayerClass(v); }
+            if (root.has("background")) { String v = nullSafeText(root.get("background")); if (v != null) active.setBackground(v); }
             if (root.has("level") && root.get("level").canConvertToInt()) active.setLevel(root.get("level").asInt());
             if (root.has("exp") && root.get("exp").canConvertToInt()) active.setExp(root.get("exp").asInt());
-            if (root.has("expLog")) active.setExpLog(nullSafeText(root.get("expLog")));
+            if (root.has("expLog")) { String v = nullSafeText(root.get("expLog")); if (v != null) active.setExpLog(v); }
             if (root.has("currency") && root.get("currency").canConvertToInt()) active.setCurrency(root.get("currency").asInt());
-            if (root.has("currencyLog")) active.setCurrencyLog(nullSafeText(root.get("currencyLog")));
-            if (root.has("chargesLog")) active.setChargesLog(nullSafeText(root.get("chargesLog")));
-            if (root.has("consumablesLog")) active.setConsumablesLog(nullSafeText(root.get("consumablesLog")));
-            if (root.has("hpLog")) active.setHpLog(nullSafeText(root.get("hpLog")));
+            if (root.has("currencyLog")) { String v = nullSafeText(root.get("currencyLog")); if (v != null) active.setCurrencyLog(v); }
+            if (root.has("chargesLog")) { String v = nullSafeText(root.get("chargesLog")); if (v != null) active.setChargesLog(v); }
+            if (root.has("consumablesLog")) { String v = nullSafeText(root.get("consumablesLog")); if (v != null) active.setConsumablesLog(v); }
+            if (root.has("hpLog")) { String v = nullSafeText(root.get("hpLog")); if (v != null) active.setHpLog(v); }
             if (root.has("isUpdated")) active.setIsUpdated(root.get("isUpdated").asBoolean(false));
             // tempHP as scalar; default to 0 when missing/null
             if (root.has("tempHP") && root.get("tempHP").canConvertToInt()) {
@@ -201,10 +201,15 @@ public class OnboardingService {
                 active.setDefensesManual(def);
             }
             if (root.has("spells") && root.get("spells").isArray()) {
-                com.fasterxml.jackson.databind.JavaType lt = objectMapper.getTypeFactory()
-                        .constructCollectionType(java.util.List.class, com.dndwithai.model.game.Spell.class);
-                java.util.List<com.dndwithai.model.game.Spell> spells = objectMapper.convertValue(root.get("spells"), lt);
-                active.setSpells(spells);
+                // Avoid wiping spells when incoming list is empty (e.g., early autosave/partial state)
+                if (root.get("spells").size() > 0) {
+                    com.fasterxml.jackson.databind.JavaType lt = objectMapper.getTypeFactory()
+                            .constructCollectionType(java.util.List.class, com.dndwithai.model.game.Spell.class);
+                    java.util.List<com.dndwithai.model.game.Spell> spells = objectMapper.convertValue(root.get("spells"), lt);
+                    active.setSpells(spells);
+                } else {
+                    log.info("[Onboarding] Skipping spells update for player {} (incoming list empty)", active.getId());
+                }
             }
 
             // ===== Loot (Inventory) - MERGE with incoming snapshot =====
@@ -435,6 +440,8 @@ public class OnboardingService {
 
             // Create PlayerCard from JSON, preserving JSONB fields (spells). Loot is materialized below
             PlayerCard parsed = objectMapper.readValue(playerCardJson, PlayerCard.class);
+            // Ensure INSERT even if incoming JSON contains an id from another database
+            parsed.setId(null);
 
             int parsedLootSize = parsed.getLoot() != null ? parsed.getLoot().size() : 0;
             int parsedSpellsSize = parsed.getSpells() != null ? parsed.getSpells().size() : 0;
