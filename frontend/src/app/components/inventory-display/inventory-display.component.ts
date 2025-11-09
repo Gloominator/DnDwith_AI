@@ -1056,32 +1056,104 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
     const itemId = (item as any).item_id_suggestion || (item as any).id_suggestion;
     const effects: any[] = Array.isArray(item?.properties?.effects) ? (item as any).properties.effects : [];
 
-    // Prefer a healing-type effect if present, supporting both HEAL and HEALING and both heal_amount/healAmount
-    const healing = effects.find((e: any) => {
-      const t = String(e?.type || '').toUpperCase();
-      return t === 'HEAL' || t === 'HEALING';
-    });
-    const healNotation = healing
-      ? ((healing as any).heal_amount
-          || (healing as any)?.properties?.heal_amount
-          || (healing as any)?.properties?.healAmount)
-      : undefined;
+    // If no template/effects, fall back to a generic use message
+    if (!item?.template || !Array.isArray(effects)) {
+      const extra = String((item as any)?.description || '').trim();
+      const description = extra ? `Used ${item.name}. ${extra}` : `Used ${item.name}.`;
+      this.emitRollResults.emit({ type: `CONSUMABLE_USE_${itemId}`, description });
+      this.actionResults[itemId] = description;
+      return;
+    }
 
-    if (typeof healNotation === 'string' && healNotation.trim()) {
-      const result = this.parseAndRollDice(healNotation);
-      if (!('error' in result) || !result.error) {
-        this.actionResults[itemId] = `Healed: ${result.total}`;
-        this.emitRollResults.emit({
-          type: `CONSUMABLE_USE_${itemId}`,
-          description: `Used ${item.name}. Healed for: ${result.total} (from ${healNotation})`
-        });
-        return;
+    // Build placeholder id list from the template
+    const template = item.template || '';
+    const placeholderIds: string[] = Array.from(template.matchAll(/\{\{([^}]+)\}\}/g)).map(m => String(m[1]).trim());
+    const rollResults: { [id: string]: string } = {};
+
+    for (const pid of placeholderIds) {
+      const eff = effects.find(e => e?.id === pid);
+      if (!eff) continue;
+      switch (String(eff.type)) {
+        case 'D20_ROLL': {
+          const notation = String((eff?.properties?.dice as string) || '1d20');
+          const res = this.parseAndRollDiceWithBreakdown(notation);
+          if (!(res as any).error) rollResults[pid] = `(${String((res as any).total)})`;
+          else rollResults[pid] = notation;
+          break;
+        }
+        case 'TOOLS': {
+          const selected = String(((eff as any)?.properties?.selectedAttr as string) || ((eff as any)?.properties?.defaultAttr as string) || 'int').toLowerCase();
+          const mod = (this.abilityModifiers() || {})[selected] || 0;
+          const label = selected.toUpperCase();
+          rollResults[pid] = `(${label}: ${String(mod)})`;
+          break;
+        }
+        case 'PROFICIENCY': {
+          const level = this.playerCardStateService.playerCard$()?.level ?? 1;
+          const pb = this.playerCardStateService.getProficiencyBonus(level);
+          rollResults[pid] = `(Prof: ${String(pb)})`;
+          break;
+        }
+        case 'ATTACK_STAT': {
+          const key = String(eff?.properties?.attackStat || '').toLowerCase();
+          const mod = (this.abilityModifiers() || {})[key] || 0;
+          rollResults[pid] = String(mod);
+          break;
+        }
+        case 'HEALING': {
+          const base = String((eff as any)?.properties?.healAmount || (eff as any)?.properties?.heal_amount || (eff as any)?.heal_amount || '').trim();
+          if (!base) { rollResults[pid] = ''; break; }
+          const finalDiceList = this.applyLevelScalingToDiceListForItem(
+            this.parseDiceListForItem(base),
+            (eff as any)?.properties?.levelScaling,
+            this.playerCardStateService.playerCard$()?.level ?? 1
+          );
+          if (!Array.isArray(finalDiceList) || finalDiceList.length === 0) { rollResults[pid] = ''; break; }
+          const totals = finalDiceList.map(notation => {
+            const r = this.parseAndRollDiceWithOptions(notation);
+            return (r as any).error ? 0 : Number((r as any).total || 0);
+          });
+          rollResults[pid] = `+${totals.join(', ')} HP`;
+          break;
+        }
+        case 'DAMAGE': {
+          const baseDiceInput = String((eff as any)?.properties?.dice || '').trim();
+          if (!baseDiceInput) { rollResults[pid] = ''; break; }
+          const finalDiceList = this.applyLevelScalingToDiceListForItem(
+            this.parseDiceListForItem(baseDiceInput),
+            (eff as any)?.properties?.levelScaling,
+            this.playerCardStateService.playerCard$()?.level ?? 1
+          );
+          if (!Array.isArray(finalDiceList) || finalDiceList.length === 0) { rollResults[pid] = ''; break; }
+          const totals = finalDiceList.map(notation => {
+            const r = this.parseAndRollDiceWithOptions(notation, { rerollOnOneOrTwo: false });
+            return (r as any).error ? 0 : Number((r as any).total || 0);
+          });
+          const joined = totals.join(', ');
+          const damageType = (eff as any)?.properties?.damageType ? ` ${String((eff as any).properties.damageType)}` : '';
+          const defaultTpl = '+{{DAMAGE}}{{TYPE_SUFFIX}}';
+          const rawTpl = (typeof (eff as any)?.properties?.customTemplate === 'string' && String((eff as any).properties.customTemplate).trim())
+            ? String((eff as any).properties.customTemplate).trim()
+            : defaultTpl;
+          const hasDamageToken = /\{\{\s*DAMAGE\s*\}\}/.test(rawTpl);
+          const ensuredTpl = hasDamageToken ? rawTpl : (rawTpl + ' {{DAMAGE}}');
+          const typeSuffix = damageType ? `${damageType} dmg` : ' dmg';
+          rollResults[pid] = ensuredTpl
+            .replace(/\{\{\s*DAMAGE\s*\}\}/g, joined)
+            .replace(/\{\{\s*TYPE_SUFFIX\s*\}\}/g, typeSuffix);
+          break;
+        }
+        default: {
+          // leave others to outputTemplate or empty
+          break;
+        }
       }
     }
 
-    // Fallback: emit a generic use message using the item's description if available
-    const extra = String((item as any)?.description || '').trim();
-    const description = extra ? `Used ${item.name}. ${extra}` : `Used ${item.name}.`;
+    // Render based on the item's template, like other item flows
+    let description = this.templateRenderer.renderTemplateForChat(item, rollResults);
+    description = this.normalizeSignSequences(description);
+
     this.emitRollResults.emit({ type: `CONSUMABLE_USE_${itemId}`, description });
     this.actionResults[itemId] = description;
   }

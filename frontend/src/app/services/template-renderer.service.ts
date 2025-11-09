@@ -5,7 +5,7 @@ import { InventoryItem } from '../shared/interfaces/inventory.interface';
 import { Spell } from '../shared/interfaces/spell.interface';
 import { Effect } from '../shared/interfaces/effects.interface';
 
-const allowedChipTypes = new Set<string>(['D20_ROLL','PROFICIENCY','ATTACK_STAT','DAMAGE','SAVE_THROW','DEFENSE','TOOLS','EXPLODING_D8']);
+const allowedChipTypes = new Set<string>(['D20_ROLL','PROFICIENCY','ATTACK_STAT','DAMAGE','SAVE_THROW','DEFENSE','TOOLS','EXPLODING_D8','HEALING']);
 
 @Injectable({
   providedIn: 'root'

@@ -1514,6 +1514,37 @@ export class PlayerCardStateService {
     // Clear suppressions for derived children of this parent upon re-equip
     const parent = currentLoot.find(it => this.isItemIdMatch(it, itemId)) as any;
     const cleared = this.clearSuppressionsForParent(currentCard as any, parent);
+    // Persist via backend: resolve slot and equip (best-effort)
+    try {
+      const playerCardIdStr = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
+      const playerCardId = playerCardIdStr ? Number(playerCardIdStr) : NaN;
+      const campaignId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
+      const suggestion = String(itemId);
+      if (this.auth.isAuthenticated() && Number.isFinite(playerCardId) && suggestion && campaignId) {
+        this.catalog.getBySuggestion(suggestion, campaignId, playerCardId).pipe(take(1)).subscribe({
+          next: (dto: any) => {
+            try {
+              const dbItemId = Number(dto?.id);
+              if (!Number.isFinite(dbItemId)) return;
+              this.http.get<any[]>(`${environment.apiUrl}/api/inventory/player/${playerCardId}`).pipe(take(1)).subscribe({
+                next: (slots: any[]) => {
+                  try {
+                    const match = Array.isArray(slots) ? slots.find((s: any) => Number(s?.item?.id) === dbItemId) : null;
+                    const slotId = Number(match?.id);
+                    if (Number.isFinite(slotId)) {
+                      this.http.put(`${environment.apiUrl}/api/inventory/slot/${slotId}/equip`, {}).pipe(take(1)).subscribe({ next: () => {}, error: () => {} });
+                    }
+                  } catch {}
+                },
+                error: () => {}
+              });
+            } catch {}
+          },
+          error: () => {}
+        });
+      }
+    } catch {}
+    this._immediateSaveHint = 'manual';
     this.updatePlayerCard({ ...(cleared as any), loot: updatedLoot });
   }
 
@@ -1522,6 +1553,37 @@ export class PlayerCardStateService {
     if (!currentCard) return;
     const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
     const updatedLoot = currentLoot.map(it => this.isItemIdMatch(it, itemId) ? { ...it, equipped: false, equippedAt: undefined } : it);
+    // Persist via backend: resolve slot and unequip (best-effort)
+    try {
+      const playerCardIdStr = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
+      const playerCardId = playerCardIdStr ? Number(playerCardIdStr) : NaN;
+      const campaignId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
+      const suggestion = String(itemId);
+      if (this.auth.isAuthenticated() && Number.isFinite(playerCardId) && suggestion && campaignId) {
+        this.catalog.getBySuggestion(suggestion, campaignId, playerCardId).pipe(take(1)).subscribe({
+          next: (dto: any) => {
+            try {
+              const dbItemId = Number(dto?.id);
+              if (!Number.isFinite(dbItemId)) return;
+              this.http.get<any[]>(`${environment.apiUrl}/api/inventory/player/${playerCardId}`).pipe(take(1)).subscribe({
+                next: (slots: any[]) => {
+                  try {
+                    const match = Array.isArray(slots) ? slots.find((s: any) => Number(s?.item?.id) === dbItemId) : null;
+                    const slotId = Number(match?.id);
+                    if (Number.isFinite(slotId)) {
+                      this.http.put(`${environment.apiUrl}/api/inventory/slot/${slotId}/unequip`, {}).pipe(take(1)).subscribe({ next: () => {}, error: () => {} });
+                    }
+                  } catch {}
+                },
+                error: () => {}
+              });
+            } catch {}
+          },
+          error: () => {}
+        });
+      }
+    } catch {}
+    this._immediateSaveHint = 'manual';
     this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
   }
 
@@ -1546,6 +1608,40 @@ export class PlayerCardStateService {
     const wasEquipped = (parent as any)?.equipped !== false;
     const willBeEquipped = !wasEquipped;
     const baseCard: any = willBeEquipped ? this.clearSuppressionsForParent(currentCard as any, parent) : currentCard;
+    // Persist via backend: equip or unequip (best-effort)
+    try {
+      const playerCardIdStr = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
+      const playerCardId = playerCardIdStr ? Number(playerCardIdStr) : NaN;
+      const campaignId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
+      const suggestion = String(itemId);
+      if (this.auth.isAuthenticated() && Number.isFinite(playerCardId) && suggestion && campaignId) {
+        this.catalog.getBySuggestion(suggestion, campaignId, playerCardId).pipe(take(1)).subscribe({
+          next: (dto: any) => {
+            try {
+              const dbItemId = Number(dto?.id);
+              if (!Number.isFinite(dbItemId)) return;
+              this.http.get<any[]>(`${environment.apiUrl}/api/inventory/player/${playerCardId}`).pipe(take(1)).subscribe({
+                next: (slots: any[]) => {
+                  try {
+                    const match = Array.isArray(slots) ? slots.find((s: any) => Number(s?.item?.id) === dbItemId) : null;
+                    const slotId = Number(match?.id);
+                    if (Number.isFinite(slotId)) {
+                      const url = willBeEquipped
+                        ? `${environment.apiUrl}/api/inventory/slot/${slotId}/equip`
+                        : `${environment.apiUrl}/api/inventory/slot/${slotId}/unequip`;
+                      this.http.put(url, {}).pipe(take(1)).subscribe({ next: () => {}, error: () => {} });
+                    }
+                  } catch {}
+                },
+                error: () => {}
+              });
+            } catch {}
+          },
+          error: () => {}
+        });
+      }
+    } catch {}
+    this._immediateSaveHint = 'manual';
     this.updatePlayerCard({ ...(baseCard as any), loot: updatedLoot });
   }
 
@@ -1619,8 +1715,47 @@ export class PlayerCardStateService {
     const currentCard = this.playerCardState();
     if (currentCard) {
       const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
+      // Dedup guard: ignore add if an item with the same suggestion id already exists
+      const newItemId = (newItem as any).item_id_suggestion || (newItem as any).id_suggestion;
+      if (newItemId) {
+        const alreadyExists = currentLoot.some(it => (((it as any).item_id_suggestion || (it as any).id_suggestion) === newItemId));
+        if (alreadyExists) {
+          return; // silently ignore duplicate add
+        }
+      }
+
+      // Persist via backend inventory endpoint (best-effort, non-blocking)
+      try {
+        const playerCardIdStr = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
+        const playerCardId = playerCardIdStr ? Number(playerCardIdStr) : NaN;
+        const campaignId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
+        const suggestion = newItemId;
+        if (this.auth.isAuthenticated() && Number.isFinite(playerCardId) && suggestion && campaignId) {
+          this.catalog.getBySuggestion(String(suggestion), campaignId, playerCardId).pipe(take(1)).subscribe({
+            next: (dto: any) => {
+              try {
+                const dbItemId = Number(dto?.id);
+                if (Number.isFinite(dbItemId)) {
+                  const equipped = (newItem as any)?.equipped !== false;
+                  const quantity = Number((newItem as any)?.quantity ?? 1) || 1;
+                  this.http.post(`${environment.apiUrl}/api/inventory/player/${playerCardId}/add`, {
+                    itemId: dbItemId, quantity, equipped, attuned: false
+                  }).pipe(take(1)).subscribe({
+                    next: () => {},
+                    error: () => {}
+                  });
+                }
+              } catch {}
+            },
+            error: () => {}
+          });
+        }
+      } catch {}
+
       const updatedLoot = [...currentLoot, newItem];
       
+      // Trigger immediate + debounced save for manual edits
+      this._immediateSaveHint = 'manual';
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
     }
   }
@@ -1648,6 +1783,40 @@ export class PlayerCardStateService {
           afterEffectsCount: afterEffs.length,
           afterSig: afterEffs.map((e: any) => ({ id: e?.id, type: e?.type })).slice(0, 10)
         });
+        // Persist quantity change via backend when quantity differs (best-effort)
+        const prevQty = Number((before as any)?.quantity ?? 1) || 1;
+        const nextQty = Number((patchedUpdated as any)?.quantity ?? prevQty) || prevQty;
+        if (nextQty !== prevQty) {
+          try {
+            const playerCardIdStr = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
+            const playerCardId = playerCardIdStr ? Number(playerCardIdStr) : NaN;
+            const campaignId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
+            const suggestion = String(updatedItemId);
+            if (this.auth.isAuthenticated() && Number.isFinite(playerCardId) && suggestion && campaignId) {
+              this.catalog.getBySuggestion(suggestion, campaignId, playerCardId).pipe(take(1)).subscribe({
+                next: (dto: any) => {
+                  try {
+                    const dbItemId = Number(dto?.id);
+                    if (!Number.isFinite(dbItemId)) return;
+                    this.http.get<any[]>(`${environment.apiUrl}/api/inventory/player/${playerCardId}`).pipe(take(1)).subscribe({
+                      next: (slots: any[]) => {
+                        try {
+                          const match = Array.isArray(slots) ? slots.find((s: any) => Number(s?.item?.id) === dbItemId) : null;
+                          const slotId = Number(match?.id);
+                          if (Number.isFinite(slotId)) {
+                            this.http.put(`${environment.apiUrl}/api/inventory/slot/${slotId}`, { quantity: nextQty }).pipe(take(1)).subscribe({ next: () => {}, error: () => {} });
+                          }
+                        } catch {}
+                      },
+                      error: () => {}
+                    });
+                  } catch {}
+                },
+                error: () => {}
+              });
+            }
+          } catch {}
+        }
       } catch {}
 
       const updatedLoot = currentLoot.map(item => {
@@ -1655,6 +1824,8 @@ export class PlayerCardStateService {
         return currentItemId === updatedItemId ? patchedUpdated : item;
       });
       
+      // Trigger immediate + debounced save for manual edits
+      this._immediateSaveHint = 'manual';
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
     }
   }
@@ -1664,6 +1835,45 @@ export class PlayerCardStateService {
     if (currentCard) {
       const currentLoot = Array.isArray(currentCard.loot) ? currentCard.loot : [];
       const toRemove = currentLoot.find(item => ((item as any).item_id_suggestion || (item as any).id_suggestion) === itemId) as any;
+
+      // Persist via backend inventory endpoint (best-effort, non-blocking):
+      // 1) Resolve suggestion -> itemId (DB)
+      // 2) GET inventory slots for player
+      // 3) Find slot where slot.item.id === itemId
+      // 4) DELETE the slot
+      try {
+        const playerCardIdStr = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
+        const playerCardId = playerCardIdStr ? Number(playerCardIdStr) : NaN;
+        const campaignId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
+        const suggestion = String(itemId);
+        if (this.auth.isAuthenticated() && Number.isFinite(playerCardId) && suggestion && campaignId) {
+          this.catalog.getBySuggestion(suggestion, campaignId, playerCardId).pipe(take(1)).subscribe({
+            next: (dto: any) => {
+              try {
+                const dbItemId = Number(dto?.id);
+                if (!Number.isFinite(dbItemId)) return;
+                this.http.get<any[]>(`${environment.apiUrl}/api/inventory/player/${playerCardId}`).pipe(take(1)).subscribe({
+                  next: (slots: any[]) => {
+                    try {
+                      const match = Array.isArray(slots) ? slots.find((s: any) => Number(s?.item?.id) === dbItemId) : null;
+                      const slotId = Number(match?.id);
+                      if (Number.isFinite(slotId)) {
+                        this.http.delete(`${environment.apiUrl}/api/inventory/slot/${slotId}`).pipe(take(1)).subscribe({
+                          next: () => {},
+                          error: () => {}
+                        });
+                      }
+                    } catch {}
+                  },
+                  error: () => {}
+                });
+              } catch {}
+            },
+            error: () => {}
+          });
+        }
+      } catch {}
+
       const updatedLoot = currentLoot.filter(item => ((item as any).item_id_suggestion || (item as any).id_suggestion) !== itemId);
       // If removed item was a derived child, persist suppression key so it stays deleted
       let nextSuppressed: string[] | undefined = Array.isArray((currentCard as any).suppressedDerivedKeys) ? ([...(currentCard as any).suppressedDerivedKeys] as string[]) : undefined;
@@ -1674,6 +1884,8 @@ export class PlayerCardStateService {
       }
       const nextCard: any = { ...currentCard, loot: updatedLoot };
       if (nextSuppressed) nextCard.suppressedDerivedKeys = nextSuppressed;
+      // Trigger immediate + debounced save for manual edits
+      this._immediateSaveHint = 'manual';
       this.updatePlayerCard(nextCard);
     }
   }

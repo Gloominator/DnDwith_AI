@@ -680,7 +680,7 @@ export class EffectEditorComponent implements OnInit, OnChanges {
     const placeholders = Array.from(processedTemplate.matchAll(/\{\{([^}]+)\}\}/g)).map(m => m[1].trim());
     
     // Then, replace effect placeholders with chips
-    const allowedChipTypes = new Set<EffectType>(['D20_ROLL','PROFICIENCY','ATTACK_STAT','DAMAGE','SAVE_THROW','DEFENSE','TOOLS','EXPLODING_D8']);
+    const allowedChipTypes = new Set<EffectType>(['D20_ROLL','PROFICIENCY','ATTACK_STAT','DAMAGE','SAVE_THROW','DEFENSE','TOOLS','EXPLODING_D8','HEALING']);
     const newPreviewHtml = processedTemplate.replace(/\{\{([^}]+)\}\}/g, (match, effectId) => {
       const trimmedId = (effectId as string).trim();
       const effect = this.effects.find(e => e.id === trimmedId);
@@ -856,15 +856,13 @@ export class EffectEditorComponent implements OnInit, OnChanges {
         template += node.textContent;
       } else if (node.nodeType === Node.ELEMENT_NODE) {
         const el = node as HTMLElement;
-        if (el.classList.contains('effect-chip')) {
-          const effectId = el.getAttribute('data-effect-id');
-          if (effectId) {
-            template += `{{${effectId}}}`;
-          }
-        } else {
-          // Preserve inline text from other spans
-          template += el.textContent || '';
+        const effectId = el.getAttribute('data-effect-id');
+        if (effectId) {
+          template += `{{${effectId}}}`;
+          return;
         }
+        // Preserve inline text from other spans
+        template += el.textContent || '';
       }
     });
     return template;
