@@ -301,13 +301,15 @@ export class PlayerCardStateService {
             if (typeof normalized.armorAsMainEquipped !== 'boolean') {
               normalized.armorAsMainEquipped = true;
             }
-            // If spell has a TOGGLEABLE effect, default isActive from its properties.defaultOn (else true)
+            // If spell has a TOGGLEABLE effect, default isActive strictly from properties.defaultOn (else false)
             try {
               const hasToggle = Array.isArray(normalized.effects) && normalized.effects.some((e: any) => String(e?.type) === 'TOGGLEABLE');
               if (hasToggle) {
                 if (typeof normalized.isActive !== 'boolean') {
-                  const def = (normalized.effects.find((e: any) => String(e?.type) === 'TOGGLEABLE') as any)?.properties?.defaultOn;
-                  normalized.isActive = (def !== false);
+                  const defRaw = (normalized.effects.find((e: any) => String(e?.type) === 'TOGGLEABLE') as any)?.properties?.defaultOn;
+                  const defBool = (typeof defRaw === 'boolean') ? defRaw
+                    : (typeof defRaw === 'string' ? (defRaw.trim().toLowerCase() === 'true') : false);
+                  normalized.isActive = !!defBool;
                 }
               }
             } catch {}
@@ -382,6 +384,20 @@ export class PlayerCardStateService {
                 try { console.log('[Hydrate] saves/read returned playerCardJson len=', pcJson ? pcJson.length : 'null'); } catch {}
                 if (pcJson && typeof pcJson === 'string' && pcJson.trim()) {
                   const serverCard = JSON.parse(pcJson);
+                try {
+                  const toggles = Array.isArray((serverCard as any)?.spells)
+                    ? (serverCard as any).spells
+                        .filter((sp: any) => Array.isArray(sp?.effects) && sp.effects.some((e: any) => String(e?.type) === 'TOGGLEABLE'))
+                        .map((sp: any) => ({
+                          id: (sp as any)?.id_suggestion,
+                          isActive: (sp as any)?.isActive,
+                          defaultOn: (() => {
+                            try { return (sp.effects.find((e: any) => String(e?.type) === 'TOGGLEABLE') as any)?.properties?.defaultOn; } catch { return undefined; }
+                          })()
+                        }))
+                    : [];
+                  console.log('[TogglePersist] Hydrate from backend snapshot toggles', toggles);
+                } catch {}
                   if (typeof (serverCard as any)?.tempHP !== 'number') (serverCard as any).tempHP = 0;
                   const sessionRaw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
                   const sessionCard = sessionRaw ? (() => { try { return JSON.parse(sessionRaw); } catch { return null; } })() : null;
@@ -562,8 +578,10 @@ export class PlayerCardStateService {
       }
     })();
 
+    // Normalize toggle defaults for spells so missing isActive becomes false when TOGGLEABLE present
+    const withToggleDefaults = this.normalizeSpellToggleDefaults(clearForDeletedSpellParents);
     // Capture suppressions for removed derived child EFFECTS before recompute
-    const withCapturedSuppression = this.captureSuppressedChildEffects(this.playerCardState(), clearForDeletedSpellParents);
+    const withCapturedSuppression = this.captureSuppressedChildEffects(this.playerCardState(), withToggleDefaults);
     // First compute effective tags for items/spells, then apply derived entities and derived child effects.
     const withTags = this.withEffectiveTags(withCapturedSuppression);
     try {
@@ -585,6 +603,20 @@ export class PlayerCardStateService {
     } catch {}
     // Persist to sessionStorage and localStorage so state survives tab closes (sanitized)
     const sanitizedForStorage = this.sanitizePlayerCardForBackend(normalized);
+    try {
+      const toggles = Array.isArray((sanitizedForStorage as any)?.spells)
+        ? (sanitizedForStorage as any).spells
+            .filter((sp: any) => Array.isArray(sp?.effects) && sp.effects.some((e: any) => String(e?.type) === 'TOGGLEABLE'))
+            .map((sp: any) => ({
+              id: (sp as any)?.id_suggestion,
+              isActive: (sp as any)?.isActive,
+              defaultOn: (() => {
+                try { return (sp.effects.find((e: any) => String(e?.type) === 'TOGGLEABLE') as any)?.properties?.defaultOn; } catch { return undefined; }
+              })()
+            }))
+        : [];
+      console.log('[TogglePersist] Before store/save snapshot toggles', toggles);
+    } catch {}
     const heroJson = JSON.stringify(sanitizedForStorage);
     this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, heroJson);
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(String(sessionStorageKeys.HERO), heroJson); } catch {}
@@ -596,17 +628,16 @@ export class PlayerCardStateService {
     try {
       if (!this.isHydrating && this.auth.isAuthenticated() && this._immediateSaveHint !== 'none') {
         const activeSaveId = this.saves.activeSaveId();
-        const isNumeric = typeof activeSaveId === 'string' && /^\d+$/.test(activeSaveId);
         const prevTs = Number((prevState as any)?.lastLocalEditAt || 0) || 0;
         const newTs = Number((normalized as any)?.lastLocalEditAt || 0) || 0;
         const increased = newTs > prevTs;
 
-        if (!isNumeric) {
-        } else if (!increased) {
+        if (!increased) {
         } else {
           const sanitized = this.sanitizePlayerCardForBackend(normalized);
           const payload = {
-            id: activeSaveId,
+            // Allow create when active id is not numeric; backend will clean id and return a proper numeric id
+            id: activeSaveId || '',
             name: (sanitized as any)?.name || 'Unnamed Character',
             lastPlayed: Date.now(),
             playerCardJson: JSON.stringify(sanitized)
@@ -632,8 +663,7 @@ export class PlayerCardStateService {
             }
           });
         }
-        // Reset hint regardless
-        this._immediateSaveHint = 'none';
+        // Keep hint until after autosave scheduling below
       } else {
       }
     } catch { try { console.warn('[INVENTORY_DEBUG] Exception while attempting immediate save'); } catch {} }
@@ -645,6 +675,8 @@ export class PlayerCardStateService {
       console.log('[Autosave] skip: no manual/AI hint');
     }
   } catch { this.scheduleAutosave(normalized); }
+  // Now reset hint
+  this._immediateSaveHint = 'none';
   }
 
   /** Compute runtime effective tags for items and spells (union of explicit and inferred). */
@@ -772,7 +804,7 @@ export class PlayerCardStateService {
         const effs = getEffects(it);
         for (const e of effs) maybeAddIntent({ kind: 'ITEM', id: pid }, e);
       }
-      // Spells as parents: active only when either no TOGGLEABLE present, or TOGGLEABLE present and isActive !== false
+      // Spells as parents: active only when either no TOGGLEABLE present, or TOGGLEABLE present and isActive === true
       for (const sp of currentSpells) {
         const sid = String((sp?.id_suggestion || '')).trim();
         if (!sid) continue;
@@ -780,7 +812,8 @@ export class PlayerCardStateService {
         try {
           const effsAll = getEffects(sp);
           const hasToggle = Array.isArray(effsAll) && effsAll.some((e: any) => String(e?.type) === 'TOGGLEABLE');
-          if (hasToggle && (sp as any)?.isActive === false) {
+          const active = hasToggle ? ((sp as any)?.isActive === true) : true;
+          if (!active) {
             try { console.log('[Derived][PARENT] skip inactive toggled spell', { id: sid }); } catch {}
             continue; // inactive spell contributes nothing as a parent
           }
@@ -1012,7 +1045,8 @@ export class PlayerCardStateService {
         try {
           const effsAll = getEffects(sp);
           const hasToggle = Array.isArray(effsAll) && effsAll.some((e: any) => String(e?.type) === 'TOGGLEABLE');
-          if (hasToggle && (sp as any)?.isActive === false) {
+          const active = hasToggle ? ((sp as any)?.isActive === true) : true;
+          if (!active) {
             continue; // inactive spell contributes nothing as a parent
           }
         } catch {}
@@ -1499,6 +1533,36 @@ export class PlayerCardStateService {
     return this.sanitizePlayerCardForBackend(card);
   }
 
+  /** Mark the next update as a manual edit to trigger immediate save. */
+  public markManualEdit(): void {
+    this._immediateSaveHint = 'manual';
+  }
+
+  /** Ensure spells with TOGGLEABLE effect have explicit isActive; default strictly from defaultOn (else false). */
+  private normalizeSpellToggleDefaults(card: PlayerCard): PlayerCard {
+    try {
+      if (!card || !Array.isArray((card as any)?.spells)) return card;
+      const nextSpells = (card as any).spells.map((sp: any) => {
+        try {
+          const effs = Array.isArray(sp?.effects) ? sp.effects : (Array.isArray(sp?.properties?.effects) ? sp.properties.effects : []);
+          const hasToggle = Array.isArray(effs) && effs.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+          if (!hasToggle) return sp;
+          if (typeof sp?.isActive === 'boolean') return sp;
+          const toggle = Array.isArray(effs) ? effs.find((e: any) => String(e?.type) === 'TOGGLEABLE') : null;
+          const raw = (toggle as any)?.properties?.defaultOn;
+          const def = (typeof raw === 'boolean') ? raw : (typeof raw === 'string' ? raw.trim().toLowerCase() === 'true' : false);
+          try { console.log('[TogglePersist] normalizeSpellToggleDefaults applied', { id: (sp as any)?.id_suggestion, defaultOnRaw: raw, isActiveSetTo: !!def }); } catch {}
+          return { ...sp, isActive: !!def };
+        } catch {
+          return sp;
+        }
+      });
+      return { ...(card as any), spells: nextSpells } as PlayerCard;
+    } catch {
+      return card;
+    }
+  }
+
   // Equip/Unequip helpers
   private isItemIdMatch(item: any, targetId: string): boolean {
     const currentItemId = (item as any).item_id_suggestion || (item as any).id_suggestion;
@@ -1651,6 +1715,7 @@ export class PlayerCardStateService {
     if (!currentCard) return;
     const now = Date.now();
     const currentSpells = Array.isArray(currentCard.spells) ? currentCard.spells : [];
+    try { console.log('[TogglePersist] toggleSpellArmorEquipped called', { spellId }); } catch {}
     const updatedSpells = currentSpells.map(spell => {
       const currentId = (spell as any).id_suggestion;
       if (currentId !== spellId) return spell;
@@ -1670,6 +1735,8 @@ export class PlayerCardStateService {
         ? ({ ...spell, armorAsMainEquipped: next, armorAsMainEquippedAt: now } as any)
         : ({ ...spell, armorAsMainEquipped: next, armorAsMainEquippedAt: undefined } as any);
     });
+    // Persist immediately for toggles
+    this._immediateSaveHint = 'manual';
     this.updatePlayerCard({ ...currentCard, spells: updatedSpells as any });
   }
 
@@ -1708,6 +1775,9 @@ export class PlayerCardStateService {
     const wasActive = (parent as any)?.isActive !== false;
     const willBeActive = !wasActive;
     const baseCard: any = willBeActive ? this.clearSuppressionsForParent(currentCard as any, { properties: { effects: Array.isArray(parent?.effects) ? parent.effects : [] } }) : currentCard;
+    try { console.log('[TogglePersist] toggleSpellActive', { spellId, wasActive, willBeActive, activeAt: willBeActive ? now : undefined }); } catch {}
+    // Persist immediately for toggles
+    this._immediateSaveHint = 'manual';
     this.updatePlayerCard({ ...(baseCard as any), spells: updatedSpells as any });
   }
 

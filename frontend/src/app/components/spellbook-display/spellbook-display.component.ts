@@ -1108,6 +1108,7 @@ export class SpellbookDisplayComponent implements OnInit {
     const current = this.playerCardStateService.playerCard$();
     if (current && Array.isArray(current.spells)) {
       const updatedSpells = current.spells.map(s => s.id_suggestion === (updated as any).id_suggestion ? updated : s);
+      this.playerCardStateService.markManualEdit();
       this.playerCardStateService.updatePlayerCard({ ...current, spells: updatedSpells } as any);
       this.selectedItem.set(updated);
     }

@@ -1248,6 +1248,7 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       const curId = (it as any).item_id_suggestion || (it as any).id_suggestion;
       return curId === itemId ? updatedItem : it;
     });
+    this.playerCardStateService.markManualEdit();
     this.playerCardStateService.updatePlayerCard({ ...current, loot: nextLoot } as any);
     this.selectedItem.set(updatedItem);
   }
@@ -1297,6 +1298,7 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       const curId = (it as any).item_id_suggestion || (it as any).id_suggestion;
       return curId === itemId ? updatedItem : it;
     });
+    this.playerCardStateService.markManualEdit();
     this.playerCardStateService.updatePlayerCard({ ...current, loot: nextLoot } as any);
   }
 

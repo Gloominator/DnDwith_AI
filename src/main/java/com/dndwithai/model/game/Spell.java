@@ -30,6 +30,18 @@ public class Spell {
     private Long armorAsMainEquippedAt;
 
     /**
+     * If present (via TOGGLEABLE effect), whether this spell is currently active (pill).
+     * Persisted as part of the spells JSON on the player card.
+     */
+    private Boolean isActive;
+
+    /**
+     * Optional UI timestamp recording when the spell was last activated.
+     * Persisted to round-trip the client state faithfully.
+     */
+    private Long activeAt;
+
+    /**
      * Runtime-only metadata for system-spawned children (derived spells/items).
      * We persist it in JSONB so the frontend can reliably de-duplicate on reload.
      */
