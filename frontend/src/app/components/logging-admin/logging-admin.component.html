@@ -1,6 +1,10 @@
 <div *ngIf="loading">Loading…</div>
 <div *ngIf="error">{{ error }}</div>
 
+<div *ngIf="!loading && !error" style="margin: 8px 0;">
+  <button (click)="openCreate()">Add user</button>
+</div>
+
 <table *ngIf="!loading && !error">
   <thead>
     <tr>
@@ -75,6 +79,34 @@
   </ng-template>
 </p-dialog>
 
+
+<p-dialog [(visible)]="createOpen" [modal]="true" [style]="{width: '480px'}" [draggable]="false" [resizable]="false" header="Create user">
+  <div>
+    <div *ngIf="createError" style="color:#b00020; margin-bottom:8px;">{{ createError }}</div>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <label>
+        <div>Username</div>
+        <input [(ngModel)]="newUsername" placeholder="username" />
+      </label>
+      <label>
+        <div>Password</div>
+        <input [(ngModel)]="newPassword" type="password" placeholder="password" />
+      </label>
+      <label>
+        <div>Confirm password</div>
+        <input [(ngModel)]="newConfirm" type="password" placeholder="confirm password" />
+      </label>
+      <label style="display:flex; align-items:center; gap:8px;">
+        <input type="checkbox" [(ngModel)]="newAdmin" />
+        <span>Grant admin privileges</span>
+      </label>
+    </div>
+    <div style="margin-top:16px; display:flex; gap:8px; justify-content:flex-end;">
+      <button (click)="createOpen=false" [disabled]="createLoading">Cancel</button>
+      <button (click)="submitCreate()" [disabled]="createLoading">Create</button>
+    </div>
+  </div>
+</p-dialog>
 
 <p-dialog [(visible)]="tariffOpen" [modal]="true" [style]="{width: '520px'}" [draggable]="false" [resizable]="false" header="Set tariff — {{ selectedUsername }}">
   <ng-container *ngIf="tariffs?.length; else loadingTariffs">

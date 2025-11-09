@@ -1663,13 +1663,18 @@ export class PlayerCardComponent implements OnInit {
     // Items
     items.forEach(item => addBuffStatAndFlatFromContainer(getEffects(item), item.type, item));
 
-    // Spells (treat containerType as null; MAGIC_BONUS not applicable); gate by TOGGLEABLE
-    const passiveSpells = Array.isArray(allSpells) ? allSpells.filter(s => !!s?.isPassive) : [];
-    passiveSpells.forEach(spell => {
+    // Spells (treat containerType as null; MAGIC_BONUS not applicable); gate by TOGGLEABLE and passive/active rules
+    const spellList = Array.isArray(allSpells) ? allSpells : [];
+    spellList.forEach(spell => {
       try {
         const hasToggle = Array.isArray((spell as any)?.effects) && (spell as any).effects.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+        // Inactive toggled spells contribute nothing
         if (hasToggle && (spell as any)?.isActive === false) {
-          return; // inactive spell contributes nothing
+          return;
+        }
+        // Non-passive spells without a toggle do not contribute
+        if (!hasToggle && !(spell as any)?.isPassive) {
+          return;
         }
       } catch {}
       const effects = Array.isArray((spell as any)?.effects) ? (spell as any).effects : [];

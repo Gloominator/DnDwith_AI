@@ -391,6 +391,46 @@ export class SpellbookDisplayComponent implements OnInit {
             }
             break;
           }
+          case 'EXPLODING_D8': {
+            // Sorcerer cantrip-like: d8 with explosions on 8, capped by CHA mod + PB; cantrip scaling 1/2/3/4 dice at levels 1/5/11/17
+            const lvl = playerLevel;
+            const baseCount = (lvl >= 17) ? 4 : (lvl >= 11) ? 3 : (lvl >= 5) ? 2 : 1;
+            const chaMod = Number((this.abilityModifiers?.() || {})['cha'] ?? 0) || 0;
+            const pb = this.playerCardStateService.getProficiencyBonus(playerLevel);
+            const extraCap = Math.max(0, chaMod + pb);
+
+            // Double only base dice on critical hits for attack_roll spells
+            const doubleBase = (spell.castType === 'attack_roll' && isCritical) ? baseCount : 0;
+            const totalBase = baseCount + doubleBase;
+
+            const rolls: number[] = [];
+            let extrasUsed = 0;
+
+            const rollD8 = (): number => Math.floor(Math.random() * 8) + 1;
+
+            // Roll base dice sequentially; process explosion chains per die before moving on
+            for (let i = 0; i < totalBase; i++) {
+              let r = rollD8();
+              rolls.push(r);
+              if (r === 8 && extrasUsed < extraCap) {
+                let queue = 1;
+                while (queue > 0 && extrasUsed < extraCap) {
+                  const ex = rollD8();
+                  rolls.push(ex);
+                  extrasUsed += 1;
+                  if (ex === 8 && extrasUsed < extraCap) {
+                    queue += 1;
+                  } else {
+                    queue -= 1;
+                  }
+                }
+              }
+            }
+
+            // Emit only the explicit dice chain, no labels/suffix
+            chatValues[eff.id] = rolls.join('+');
+            break;
+          }
           case 'PROFICIENCY': {
             const pb = this.playerCardStateService.getProficiencyBonus(playerLevel);
             chatValues[eff.id] = `(Prof: ${String(pb)})`;

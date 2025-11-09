@@ -68,6 +68,10 @@ export class LoggingAdminService {
   setUserTariff(username: string, tariff: string): Observable<{ username: string; tariff: string; tariffStartAt: string; tariffCycleCostUsd: number; }> {
     return this.http.post<{ username: string; tariff: string; tariffStartAt: string; tariffCycleCostUsd: number; }>(`${this.base}/users/${encodeURIComponent(username)}/tariff`, { tariff });
   }
+
+  createUser(payload: { username: string; password: string; confirmPassword: string; admin: boolean; }): Observable<{ username: string; }> {
+    return this.http.post<{ username: string; }>(`${this.base}/users`, payload);
+  }
 }
 
 

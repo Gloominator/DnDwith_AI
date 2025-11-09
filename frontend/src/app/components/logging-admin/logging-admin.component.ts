@@ -28,11 +28,17 @@ export class LoggingAdminComponent {
   tariffs: TariffPlan[] = [];
   selectedTariff: string | null = null;
 
+  // Create user dialog
+  createOpen = false;
+  newUsername = '';
+  newPassword = '';
+  newConfirm = '';
+  newAdmin = false;
+  createError: string | null = null;
+  createLoading = false;
+
   ngOnInit() {
-    this.api.listUsers().subscribe({
-      next: (rows) => { this.users = rows; this.loading = false; },
-      error: (err) => { this.error = 'Failed to load users'; this.loading = false; }
-    });
+    this.fetchUsers();
   }
 
   openUser(u: AdminLogUserSummary) {
@@ -69,6 +75,50 @@ export class LoggingAdminComponent {
         this.tariffOpen = false;
       },
       error: () => { this.tariffOpen = false; }
+    });
+  }
+
+  openCreate() {
+    this.createOpen = true;
+    this.createError = null;
+    this.newUsername = '';
+    this.newPassword = '';
+    this.newConfirm = '';
+    this.newAdmin = false;
+  }
+
+  submitCreate() {
+    this.createError = null;
+    const u = (this.newUsername || '').trim();
+    const p = this.newPassword || '';
+    const c = this.newConfirm || '';
+    if (u.length < 3 || u.length > 20) { this.createError = 'Username must be 3–20 chars'; return; }
+    if (p.length < 6) { this.createError = 'Password must be at least 6 chars'; return; }
+    if (p !== c) { this.createError = 'Passwords do not match'; return; }
+    this.createLoading = true;
+    this.api.createUser({ username: u, password: p, confirmPassword: c, admin: !!this.newAdmin }).subscribe({
+      next: () => {
+        this.createLoading = false;
+        this.createOpen = false;
+        this.fetchUsers();
+      },
+      error: (err) => {
+        this.createLoading = false;
+        try {
+          const msg = err?.error?.error || 'Failed to create user';
+          this.createError = String(msg);
+        } catch {
+          this.createError = 'Failed to create user';
+        }
+      }
+    });
+  }
+
+  private fetchUsers() {
+    this.loading = true;
+    this.api.listUsers().subscribe({
+      next: (rows) => { this.users = rows; this.loading = false; },
+      error: () => { this.error = 'Failed to load users'; this.loading = false; }
     });
   }
 }

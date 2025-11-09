@@ -45,6 +45,7 @@ export type EffectType =
   // Combat Effects
   | 'DAMAGE'
   | 'HEALING' 
+  | 'EXPLODING_D8'
   | 'GREAT_WEAPON_FIGHTING'
   | 'ELEMENTAL_ADEPT'
   | 'BUFF_STAT'

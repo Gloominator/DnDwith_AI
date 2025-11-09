@@ -80,6 +80,15 @@ export class EffectDefinitionsService {
       }
     },
 
+    // Exploding d8 cantrip-style effect (preview only; cast logic handled at runtime)
+    EXPLODING_D8: {
+      name: 'Exploding d8',
+      description: 'Cantrip-scaling d8 that rolls extra d8s on 8s (capped by CHA mod + PB).',
+      fields: [],
+      // Simple static preview; actual scaling occurs on cast
+      outputTemplate: () => '1d8'
+    },
+
     HEALING: {
       name: 'Healing',
       description: 'Restores hit points. Supports optional slot/level scaling.',

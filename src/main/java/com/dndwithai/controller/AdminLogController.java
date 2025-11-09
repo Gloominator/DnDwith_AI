@@ -14,9 +14,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +37,7 @@ public class AdminLogController {
     private final com.dndwithai.repository.UserUsageRepository userUsageRepository;
     private final com.dndwithai.repository.UserRepository userRepository;
     private final com.dndwithai.service.TariffService tariffService;
+    private final PasswordEncoder passwordEncoder;
 
     @GetMapping("/users")
     public ResponseEntity<List<Map<String, Object>>> listUsers() {
@@ -95,6 +100,79 @@ public class AdminLogController {
                 })
                 .toList();
         return ResponseEntity.ok(out);
+    }
+
+    @PostMapping("/users")
+    public ResponseEntity<?> createUser(@RequestBody Map<String, Object> body, Authentication authentication) {
+        String username = body == null ? null : String.valueOf(body.get("username"));
+        String password = body == null ? null : String.valueOf(body.get("password"));
+        String confirm = body == null ? null : String.valueOf(body.get("confirmPassword"));
+        boolean makeAdmin = body != null && Boolean.TRUE.equals(body.get("admin"));
+
+        if (username != null) username = username.trim();
+        if (password != null) password = password.trim();
+        if (confirm != null) confirm = confirm.trim();
+
+        if (username == null || username.length() < 3 || username.length() > 20) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Username must be between 3 and 20 characters"));
+        }
+        if (password == null || password.length() < 6) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Password must be at least 6 characters"));
+        }
+        if (!password.equals(confirm)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Passwords do not match"));
+        }
+        if (userRepository.existsByUsername(username)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Username is already taken"));
+        }
+
+        var u = new com.dndwithai.model.User();
+        u.setUsername(username);
+        u.setPassword(passwordEncoder.encode(password));
+        u.setAdmin(makeAdmin);
+        var saved = userRepository.save(u);
+
+        try {
+            tariffService.onTariffSelected(saved.getUsername(), "test");
+        } catch (Exception e) {
+            log.warn("[LogsAdmin] Failed to set initial tariff for {}: {}", saved.getUsername(), e.toString());
+        }
+
+        try {
+            String adminUsername = null;
+            try {
+                Object principal = authentication == null ? null : authentication.getPrincipal();
+                if (principal instanceof com.dndwithai.model.User p) {
+                    adminUsername = p.getUsername();
+                }
+            } catch (Exception ignore) {}
+
+            String dateFolder = java.time.LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+            String ts = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+            String fileName = "admin_user_created_" + ts + ".json";
+            String content = "{"
+                    + "\"event\":\"USER_CREATED\","
+                    + "\"createdBy\":\"" + (adminUsername == null ? "_unknown_admin" : adminUsername) + "\","
+                    + "\"admin\":" + (makeAdmin ? "true" : "false") + ","
+                    + "\"timestamp\":\"" + ts + "\""
+                    + "}";
+            String path = logStorage.write(saved.getUsername(), dateFolder, fileName, content);
+
+            LogFile lf = new LogFile();
+            lf.setUsername(saved.getUsername());
+            lf.setCategory(LogFile.LogCategory.SAVE);
+            lf.setPathOrKey(path);
+            lf.setSizeBytes((long) content.length());
+            Map<String, Object> extra = new HashMap<>();
+            extra.put("type", "USER_CREATED");
+            extra.put("admin", makeAdmin);
+            lf.setExtra(extra);
+            logFileRepository.save(lf);
+        } catch (Exception e) {
+            log.warn("[LogsAdmin] Failed to create initial log for new user {}: {}", saved.getUsername(), e.toString());
+        }
+
+        return ResponseEntity.ok(Map.of("username", saved.getUsername()));
     }
 
     @PostMapping("/users/{username}/tariff")

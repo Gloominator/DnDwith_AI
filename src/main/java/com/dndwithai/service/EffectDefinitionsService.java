@@ -45,6 +45,17 @@ public class EffectDefinitionsService {
             )
         );
 
+        // EXPLODING_D8
+        definitionsByType.put(
+            EffectType.EXPLODING_D8,
+            new EffectDefinition(
+                "Exploding d8",
+                "Cantrip-scaling d8 that rolls extra d8s on 8s (capped by CHA mod + PB).",
+                List.of(),
+                false
+            )
+        );
+
         // HEALING
         definitionsByType.put(
             EffectType.HEALING,
