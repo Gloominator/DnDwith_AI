@@ -22,13 +22,13 @@ export class PlayerPreferencesService {
 		'Create a header in the format: [Current location]',
 		'Leave one blank line after the stamp, then write the message.',
 		'Example:',
-		'Neverwinter Docks, Drunken Monkey Inn',
-		'',
+		'[Neverwinter Docks, Drunken Monkey Inn]',
+		'blank line',
 		'Message text goes here.',
 		'',			
 		'- Any challenges try to make into skill checks. When you ask the player for a skillcheck, end your message with it and pause the game until the player tells you what they rolled',
 		'- Speak A2 English, avoid complicated words',
-		'- If the player engages in combat, start a proper DND 5e combat, mentioning combatant CR. Monitor player level and make sure his opponents aren\'t pushovers, look at player\'s preferred adventure difficulty to determine combat difficulty. Separate combatant descriptions from the rest of your message with 2 empty lines for better readability.',
+		'- If the player engages in combat, start a proper DND 5e combat, mentioning combatant CR. Monitor player level and make sure his opponents aren\'t pushovers, look at player\'s preferred adventure difficulty to determine combat difficulty.',
 	].join('\n');
 
 	private readonly preferencesState: WritableSignal<string> = signal<string>('');
