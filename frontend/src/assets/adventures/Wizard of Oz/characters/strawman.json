@@ -1,121 +1,51 @@
 {
+  "id": 151,
+  "hp": {
+    "current": 6,
+    "maximum": 6
+  },
+  "hpLog": null,
+  "currency": 0,
+  "currencyLog": null,
+  "chargesLog": null,
+  "consumablesLog": null,
   "name": "Strawman",
   "race": "Construct",
-  "class": "Wizard",
   "background": "Sage",
   "level": 1,
   "exp": 0,
-  "hp": {
-    "current": 4,
-    "maximum": 4
-  },
-  "currency": 0,
-  
-  
-  "abilities": {
-    "str": 6,
-    "dex": 6,
-    "con": 6,
-    "int": 18,
-    "wis": 18,
-    "cha": 12
-  },
-  "skills": {
-    "acrobatics": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "animal_handling": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "arcana": {
-      "proficient": true,
-      "doubleprof": false
-    },
-    "athletics": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "deception": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "history": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "insight": {
-      "proficient": true,
-      "doubleprof": false
-    },
-    "intimidation": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "investigation": {
-      "proficient": true,
-      "doubleprof": false
-    },
-    "medicine": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "nature": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "perception": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "performance": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "persuasion": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "religion": {
-      "proficient": true,
-      "doubleprof": false
-    },
-    "sleight_of_hand": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "stealth": {
-      "proficient": false,
-      "doubleprof": false
-    },
-    "survival": {
-      "proficient": false,
-      "doubleprof": false
-    }
-  },
+  "expLog": null,
   "loot": [
     {
       "item_id_suggestion": "worn_out_shirt_001",
       "name": "Worn Out Shirt",
+      "quantity": 1,
       "type": "OTHER",
       "description": "A simple, tattered shirt made of coarse burlap. It seems to be part of you.",
-      "quantity": 1,
       "template": "{{name}}",
       "properties": {
         "effects": []
-      }
+      },
+      "equipped": true,
+      "_effectiveTags": []
     },
     {
       "item_id_suggestion": "quarterstaff",
       "name": "Quarterstaff",
-      "description": "A long staff. Properties: Versatile (1d8), Topple.",
-      "type": "WEAPON",
       "quantity": 1,
+      "type": "WEAPON",
+      "description": "A long staff. Properties: Versatile (1d8), Topple.",
+      "template": "Quarterstaff: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg",
       "properties": {
-        "attack_stat": "str",
-        "damage_dice": "1d6",
-        "damage_type": "bludgeoning",
+        "tags": [
+          "weapon",
+          "melee_wep",
+          "str",
+          "versatile",
+          "topple",
+          "vers_wep",
+          "one_handed_wep"
+        ],
         "effects": [
           {
             "id": "d20_roll",
@@ -151,34 +81,69 @@
               "dice": "1d6",
               "damageType": "bludgeoning",
               "customTemplate": "{{DAMAGE}}{{TYPE_SUFFIX}}",
-              "menuToggleEnabled": "",
               "menuToggleLabel": "",
-              "menuToggleChecked": ""
+              "menuToggleChecked": "",
+              "menuToggleEnabled": ""
             }
           }
         ],
-        "tags": [
-          "weapon",
-          "melee_wep",
-          "str",
-          "versatile",
-          "topple",
-          "vers_wep",
-          "one_handed_wep"
-        ]
+        "attack_stat": "str",
+        "damage_dice": "1d6",
+        "damage_type": "bludgeoning"
       },
-      "template": "Quarterstaff: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg"
+      "equipped": true,
+      "_effectiveTags": [
+        "weapon",
+        "melee_wep",
+        "str",
+        "versatile",
+        "topple",
+        "vers_wep",
+        "one_handed_wep"
+      ]
     },
     {
       "item_id_suggestion": "component_pouch",
       "name": "Component Pouch",
+      "quantity": 1,
       "type": "OTHER",
       "description": "A small, belt-worn pouch containing all the material components needed for spellcasting, except those with a specified cost.",
-      "quantity": 1,
       "template": "{{name}}",
       "properties": {
         "effects": []
-      }
+      },
+      "equipped": true,
+      "_effectiveTags": []
+    },
+    {
+      "item_id_suggestion": "scholar_s_pack",
+      "name": "Scholar's Pack",
+      "quantity": 1,
+      "type": "MISC_ITEM",
+      "description": "Includes a backpack, a book of lore, a bottle of ink, an ink pen, 10 sheets of parchment, a little bag of sand, and a small knife.",
+      "template": "{{name}}",
+      "properties": {
+        "effects": []
+      },
+      "equipped": true,
+      "_effectiveTags": []
+    },
+    {
+      "item_id_suggestion": "new-ksaa3ja",
+      "name": "Spellbook",
+      "description": "A leather-bound tome with 100 blank vellum pages suitable for recording spells.\n\nThis particular one is weather and has a very shabby look",
+      "type": "MISC_ITEM",
+      "quantity": 1,
+      "properties": {
+        "effects": [],
+        "tags": [
+          "spellbook"
+        ]
+      },
+      "template": "Spellbook",
+      "_effectiveTags": [
+        "spellbook"
+      ]
     }
   ],
   "spells": [
@@ -189,13 +154,16 @@
       "description": "You are made of flammable material and are extremely susceptible to fire\n\nYou take triple damage from all fire sources.",
       "level": -1,
       "isPassive": true,
+      "castType": "utility",
       "template": "",
       "effects": [],
-      "castType": "utility",
       "tags": [],
-      "properties": {
-        "tags": []
-      }
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "isActive": null,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": []
     },
     {
       "id_suggestion": "constructed_resilience_warforged",
@@ -204,13 +172,16 @@
       "description": "Advantage on saves vs. poison, immunity to disease, can't be magically put to sleep.\nYou don't need to sleep. You remain conscious during a long rest.",
       "level": -1,
       "isPassive": true,
+      "castType": "utility",
       "template": "",
       "effects": [],
-      "castType": "utility",
       "tags": [],
-      "properties": {
-        "tags": []
-      }
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "isActive": null,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": []
     },
     {
       "id_suggestion": "mage_hand_cantrip",
@@ -221,7 +192,16 @@
       "isPassive": false,
       "castType": "utility",
       "template": "{{name}}: Creates a spectral hand.",
-      "effects": []
+      "effects": [],
+      "tags": null,
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "isActive": null,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": [
+        "spell"
+      ]
     },
     {
       "id_suggestion": "ray_of_frost_cantrip",
@@ -235,33 +215,55 @@
       "effects": [
         {
           "id": "d20",
+          "name": null,
           "type": "D20_ROLL",
           "properties": {
             "dice": "1d20"
-          }
+          },
+          "isSystemEffect": null,
+          "order": null
         },
         {
           "id": "prof",
+          "name": null,
           "type": "PROFICIENCY",
-          "properties": {}
+          "properties": {},
+          "isSystemEffect": null,
+          "order": null
         },
         {
           "id": "attack",
+          "name": null,
           "type": "ATTACK_STAT",
           "properties": {
             "attackStat": "int"
-          }
+          },
+          "isSystemEffect": null,
+          "order": null
         },
         {
           "id": "damage",
+          "name": null,
           "type": "DAMAGE",
           "properties": {
             "dice": "1d8",
             "damageType": "cold"
-          }
+          },
+          "isSystemEffect": null,
+          "order": null
         }
+      ],
+      "tags": null,
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "isActive": null,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": [
+        "spell",
+        "spell_has_hit",
+        "cold"
       ]
-      
     },
     {
       "id_suggestion": "light_cantrip",
@@ -272,7 +274,16 @@
       "isPassive": false,
       "castType": "utility",
       "template": "{{name}}: Object shines with bright light.",
-      "effects": []
+      "effects": [],
+      "tags": null,
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "isActive": null,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": [
+        "spell"
+      ]
     },
     {
       "id_suggestion": "magic_missile_spell",
@@ -286,6 +297,7 @@
       "effects": [
         {
           "id": "missiles",
+          "name": null,
           "type": "DAMAGE",
           "properties": {
             "dice": "1d4+1, 1d4+1, 1d4+1",
@@ -294,30 +306,21 @@
               "perSlotDice": "1d4+1",
               "separateRoll": true
             }
-          }
+          },
+          "isSystemEffect": null,
+          "order": null
         }
-      ]
-      
-    },
-    {
-      "id_suggestion": "shield_spell",
-      "name": "Shield",
-      "type": "SPELL",
-      "description": "An invisible barrier of magical force appears and protects you and gives you +5AC and immunity to Magic Missiles",
-      "level": 1,
-      "isPassive": false,
-      "castType": "utility",
-      "template": "Shield: As a reaction, I gain +5 bonus to AC until the start of my next turn.",
-      "effects": [],
-      
-      "tags": [
-        "spell"
       ],
-      "properties": {
-        "tags": [
-          "spell"
-        ]
-      }
+      "tags": null,
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "isActive": null,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": [
+        "spell",
+        "force"
+      ]
     },
     {
       "id_suggestion": "brilliant_idea_ability",
@@ -326,6 +329,7 @@
       "description": "You can use the Help action as a bonus action once per encounter.",
       "level": -1,
       "isPassive": false,
+      "castType": "utility",
       "template": "Brilliant Idea: I Use Help as a bonus action",
       "effects": [
         {
@@ -333,40 +337,37 @@
           "name": "Uses",
           "type": "CHARGES",
           "properties": {
-            "label": "Uses per Encounter",
-            "resetCondition": "custom",
+            "max": 1,
             "mode": "fixed",
-            "max": 1
+            "label": "Uses per Encounter",
+            "resetCondition": "custom"
           },
+          "isSystemEffect": null,
           "order": 1
         }
       ],
-      
-      "castType": "utility",
       "tags": [],
-      "properties": {
-        "tags": []
-      }
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "isActive": null,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": []
     },
     {
-      "template": "{{name}}: Grants the target a base AC of 13 + DEX modifier.",
-      "name": "Mage Armor",
-      "description": "You touch a willing creature who isn't wearing armor, and a protective magical force surrounds it until the spell ends. The target's base AC becomes 13 + its Dexterity modifier.",
-      "itemIdSuggestion": "mage_armor",
-      "type": "SPELL",
-      "properties": {
-        "tags": []
-      },
       "id_suggestion": "mage_armor",
+      "name": "Mage Armor",
+      "type": "SPELL",
+      "description": "You touch a willing creature who isn't wearing armor, and a protective magical force surrounds it until the spell ends. The target's base AC becomes 13 + its Dexterity modifier.",
       "level": 1,
       "isPassive": false,
       "castType": "utility",
+      "template": "{{name}}: Grants the target a base AC of 13 + DEX modifier.",
       "effects": [
         {
           "id": "ac_bonus",
           "name": "Mage Armor",
           "type": "ARMOR_CLASS",
-          "order": 1,
           "properties": {
             "acValue": 13,
             "conBonusCap": "",
@@ -377,27 +378,34 @@
             "wisBonusCap": "",
             "shieldAllowed": true
           },
-          "isSystemEffect": true
+          "isSystemEffect": true,
+          "order": 1
         }
       ],
-      "tags": []
+      "tags": [],
+      "armorAsMainEquipped": true,
+      "armorAsMainEquippedAt": 1762769782449,
+      "isActive": null,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": [
+        "spell"
+      ]
     },
     {
-      "name": "Wizard spell slots",
-      "itemIdSuggestion": "wizard_spell_slots",
-      "type": "SPELL",
-      "properties": {
-        "tags": []
-      },
       "id_suggestion": "wizard_spell_slots",
+      "name": "Wizard spell slots",
+      "type": "SPELL",
+      "description": null,
       "level": -1,
       "isPassive": true,
+      "castType": null,
+      "template": "",
       "effects": [
         {
           "id": "effect_wiz_slots_lvl1",
           "name": "LVL1",
           "type": "CHARGES",
-          "order": 1,
           "properties": {
             "mode": "table",
             "label": "LVL 1 spell slots",
@@ -419,13 +427,13 @@
             "resetCondition": "long_rest",
             "sharedAcrossStack": true
           },
-          "isSystemEffect": true
+          "isSystemEffect": true,
+          "order": 1
         },
         {
           "id": "effect_wiz_slots_lvl2",
           "name": "LVL2",
           "type": "CHARGES",
-          "order": 2,
           "properties": {
             "mode": "table",
             "label": "LVL 2 spell slots",
@@ -443,13 +451,13 @@
             "resetCondition": "long_rest",
             "sharedAcrossStack": true
           },
-          "isSystemEffect": true
+          "isSystemEffect": true,
+          "order": 2
         },
         {
           "id": "effect_wiz_slots_lvl3",
           "name": "LVL3",
           "type": "CHARGES",
-          "order": 3,
           "properties": {
             "mode": "table",
             "label": "LVL 3 spell slots",
@@ -467,13 +475,13 @@
             "resetCondition": "long_rest",
             "sharedAcrossStack": true
           },
-          "isSystemEffect": true
+          "isSystemEffect": true,
+          "order": 3
         },
         {
           "id": "effect_wiz_slots_lvl4",
           "name": "LVL4",
           "type": "CHARGES",
-          "order": 4,
           "properties": {
             "mode": "table",
             "label": "LVL 4 spell slots",
@@ -495,13 +503,13 @@
             "resetCondition": "long_rest",
             "sharedAcrossStack": true
           },
-          "isSystemEffect": true
+          "isSystemEffect": true,
+          "order": 4
         },
         {
           "id": "effect_wiz_slots_lvl5",
           "name": "LVL5",
           "type": "CHARGES",
-          "order": 5,
           "properties": {
             "mode": "table",
             "label": "LVL 5 spell slots",
@@ -523,13 +531,13 @@
             "resetCondition": "long_rest",
             "sharedAcrossStack": true
           },
-          "isSystemEffect": true
+          "isSystemEffect": true,
+          "order": 5
         },
         {
           "id": "effect_wiz_slots_lvl6",
           "name": "LVL6",
           "type": "CHARGES",
-          "order": 6,
           "properties": {
             "mode": "table",
             "label": "LVL 6 spell slots",
@@ -547,13 +555,13 @@
             "resetCondition": "long_rest",
             "sharedAcrossStack": true
           },
-          "isSystemEffect": true
+          "isSystemEffect": true,
+          "order": 6
         },
         {
           "id": "effect_wiz_slots_lvl7",
           "name": "LVL7",
           "type": "CHARGES",
-          "order": 7,
           "properties": {
             "mode": "table",
             "label": "LVL 7 spell slots",
@@ -571,13 +579,13 @@
             "resetCondition": "long_rest",
             "sharedAcrossStack": true
           },
-          "isSystemEffect": true
+          "isSystemEffect": true,
+          "order": 7
         },
         {
           "id": "effect_wiz_slots_lvl8",
           "name": "LVL8",
           "type": "CHARGES",
-          "order": 8,
           "properties": {
             "mode": "table",
             "label": "LVL 8 spell slots",
@@ -591,13 +599,13 @@
             "resetCondition": "long_rest",
             "sharedAcrossStack": true
           },
-          "isSystemEffect": true
+          "isSystemEffect": true,
+          "order": 8
         },
         {
           "id": "effect_wiz_slots_lvl9",
           "name": "LVL9",
           "type": "CHARGES",
-          "order": 9,
           "properties": {
             "mode": "table",
             "label": "LVL 9 spell slots",
@@ -611,12 +619,281 @@
             "resetCondition": "long_rest",
             "sharedAcrossStack": true
           },
-          "isSystemEffect": true
+          "isSystemEffect": true,
+          "order": 9
         }
       ],
       "tags": [],
-      "template": ""
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "isActive": null,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": [
+        "spell"
+      ]
+    },
+    {
+      "id_suggestion": "shield_spell",
+      "name": "Shield",
+      "type": "SPELL",
+      "description": "An invisible barrier of magical force appears and protects you and gives you +5 AC and immunity to Magic Missiles",
+      "level": 1,
+      "isPassive": false,
+      "castType": "utility",
+      "template": "Shield: As a reaction, I gain +5 bonus to AC until the start of my next turn.",
+      "effects": [
+        {
+          "id": "onoff",
+          "name": "onoff",
+          "type": "TOGGLEABLE",
+          "properties": {
+            "label": "Shielded",
+            "defaultOn": false
+          },
+          "isSystemEffect": true,
+          "order": 1
+        },
+        {
+          "id": "ac",
+          "name": "AC",
+          "type": "ARMOR_CLASS",
+          "properties": {
+            "acValue": 5,
+            "shieldAllowed": true
+          },
+          "isSystemEffect": true,
+          "order": 2
+        }
+      ],
+      "tags": [
+        "spell"
+      ],
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "isActive": false,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": [
+        "spell"
+      ]
+    },
+    {
+      "id_suggestion": "detect_magic",
+      "name": "Detect Magic",
+      "type": "SPELL",
+      "description": "1st level divination (ritual)\n\nFor the duration, you sense the presence of magic within 30 feet of you. If you sense magic in this way, you can use your action to see a faint aura around any visible creature or object in the area that bears magic, and you learn its school of magic, if any.\n\nThe spell can penetrate most barriers, but it is blocked by 1 foot of stone, 1 inch of common metal, a thin sheet of lead, or 3 feet of wood or dirt.",
+      "level": 1,
+      "isPassive": false,
+      "castType": "utility",
+      "template": "I cast Detect Magic: I see a faint aura around any visible creature or object in the area that bears magic, and learn its school of magic, if any.",
+      "effects": [],
+      "tags": [
+        "spell"
+      ],
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "isActive": null,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": [
+        "spell"
+      ]
+    },
+    {
+      "id_suggestion": "sleep",
+      "name": "Sleep",
+      "type": "SPELL",
+      "description": "Casting Time: 1 action\nRange: 60 feet (5-foot-radius Sphere)\nComponents: V, S, M (a pinch of sand or rose petals)\nDuration: Concentration, up to 1 minute\nEach creature of your choice in a 5-foot-radius Sphere centered on a point within range must succeed on a Wisdom saving throw or have the Incapacitated condition until the end of its next turn, at which point it must repeat the save. If the target fails the second save, the target has the Unconscious condition for the duration. The spell ends on a target if it takes damage or someone takes an Action to shake it awake.",
+      "level": 1,
+      "isPassive": false,
+      "castType": "utility",
+      "template": "{{name}}: Creatures in 5-ft radius make WIS save. Incapacitated, then repeat save. Failed 2nd save: Unconscious for duration. Duration: Concentration, up to 1 minute.",
+      "effects": [],
+      "tags": [
+        "enchantment",
+        "control"
+      ],
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "isActive": null,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": [
+        "enchantment",
+        "control",
+        "spell"
+      ]
+    },
+    {
+      "id_suggestion": "find_familiar",
+      "name": "Find Familiar",
+      "type": "SPELL",
+      "description": "Casting Time: 1 hour or 1 hour (Ritual)\nRange: 10 feet\nComponents: V, S, M (burning incense worth 10+ GP, which the spell consumes)\nDuration: Instantaneous\nYou gain the service of a familiar, a spirit that takes an animal form you choose: Bat, Cat, Frog, Hawk, Lizard, Octopus, Owl, Rat, Raven, Spider, Weasel, or a creature that has a stat block in the Player's Handbook and a CR of 0 that lacks a Swim or Fly Speed.\nAppearing in an unoccupied space within range, the familiar has the statistics of the chosen form, though it is a Celestial, a Fey, or a Fiend (your choice) instead of a Beast. Your familiar acts independently of you, but it obeys your commands.\nWhen the familiar drops to 0 Hit Points, it disappears. It reappears after you cast this spell again. As a Magic action, you can dismiss the familiar, causing it to disappear.",
+      "level": 1,
+      "isPassive": false,
+      "castType": "utility",
+      "template": "I cast {{name}}. I summon a familiar. I spend 1 hour casting",
+      "effects": [
+        {
+          "id": "effect_1762770854547_7kcq7d34c",
+          "name": "raven familiar",
+          "type": "ADD_CHILD_ENTITY",
+          "properties": {
+            "id": "raven_familiar",
+            "target": "SPELL",
+            "minLevel": "",
+            "quantity": "",
+            "uniqueKey": "raven_familiar",
+            "whileEquipped": ""
+          },
+          "isSystemEffect": true,
+          "order": 1
+        }
+      ],
+      "tags": [
+        "conjuration",
+        "ritual",
+        "summoning",
+        "spell"
+      ],
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "isActive": null,
+      "activeAt": null,
+      "grantedBy": null,
+      "_effectiveTags": [
+        "conjuration",
+        "ritual",
+        "summoning",
+        "spell"
+      ]
+    },
+    {
+     
+      "itemType": "SYSTEM",
+      "editable": false,
+      "name": "Raven (familiar)",
+      "description": "Tiny beast, Unaligned\nAC 12\nHP 1\nSpeed 10 ft., fly 50 ft.\nSTR 2 (-4)\nDEX 14 (+2)\nCON 8 (-1) \nINT 2 (-4)\nWIS 12 (+1)\nCHA 6 (-2)\nPerception +3\n\nMimicry. The raven can mimic simple sounds it has heard, such as a person whispering, a baby crying, or an animal chittering. A creature that hears the sounds can tell they are imitations with a successful DC 10 Wisdom (Insight) check.\nActions\nBeak. Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: (1d1) piercing damage.",
+     
+      "itemIdSuggestion": "raven_familiar",
+      "type": "SPELL",
+      "properties": {
+        "tags": [
+          "spell"
+        ],
+        "effects": []
+      },
+      "id_suggestion": "raven_familiar",
+      "level": -1,
+      "template": "{{name}}",
+      "effects": [],
+      "grantedBy": {
+        "isDerived": true,
+        "key": "raven_familiar",
+        "parents": [
+          {
+            "kind": "SPELL",
+            "id": "find_familiar"
+          }
+        ],
+        "suggestionId": "raven_familiar",
+        "userEdited": false
+      },
+      "isPassive": true,
+      "armorAsMainEquipped": null,
+      "armorAsMainEquippedAt": null,
+      "_effectiveTags": [
+        "spell"
+      ]
     }
-  ]
-  
+  ],
+  "abilities": {
+    "str": 6,
+    "dex": 6,
+    "con": 6,
+    "wis": 18,
+    "cha": 12,
+    "int": 18
+  },
+  "skills": {
+    "arcana": {
+      "proficient": true,
+      "doubleprof": false
+    },
+    "nature": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "history": {
+      "proficient": true,
+      "doubleprof": false
+    },
+    "insight": {
+      "proficient": true,
+      "doubleprof": false
+    },
+    "stealth": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "medicine": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "religion": {
+      "proficient": true,
+      "doubleprof": false
+    },
+    "survival": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "athletics": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "deception": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "acrobatics": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "perception": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "persuasion": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "performance": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "intimidation": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "investigation": {
+      "proficient": true,
+      "doubleprof": false
+    },
+    "animal_handling": {
+      "proficient": false,
+      "doubleprof": false
+    },
+    "sleight_of_hand": {
+      "proficient": false,
+      "doubleprof": false
+    }
+  },
+ 
+  "campaignOnly": true,
+ 
+  "class": "Wizard",
+  "tempHP": 0,
+  "suppressedDerivedKeys": []
 }
