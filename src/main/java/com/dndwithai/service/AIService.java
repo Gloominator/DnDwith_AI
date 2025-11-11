@@ -239,7 +239,7 @@ public class AIService {
         } catch (Exception e) {
             log.error("Error calling character editor AI", e);
             // Return minimal valid delta indicating no change
-            return "{\n  \"playerCard\": null\n}";
+            return "{\n  \"editorError\": true,\n  \"playerCard\": null\n}";
         }
     }
 

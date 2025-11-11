@@ -239,6 +239,13 @@ public class GameService {
             boolean degraded = isDegradedEditorJson(editorJson, editorFixed);
             try {
                 var editorNode = objectMapper.readTree(editorFixed);
+                // If the editor explicitly reported an internal error, surface a warning to the player
+                try {
+                    var err = editorNode.get("editorError");
+                    if (err != null && err.isBoolean() && err.asBoolean()) {
+                        messageOut = appendWarning(messageOut);
+                    }
+                } catch (Exception ignore) {}
                 // Materialize DB item references in lootUpsert with override support
                 try {
                     materializeDbItemReferences(sessionId, editorNode);
