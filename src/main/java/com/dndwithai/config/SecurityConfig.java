@@ -47,7 +47,12 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(Arrays.asList("*"));
+        // Production: Allow only your domain
+        configuration.setAllowedOriginPatterns(Arrays.asList(
+            "https://kkdk.org",
+            "https://www.kkdk.org",
+            "http://localhost:4200"  // For local development
+        ));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList("*"));
         configuration.setAllowCredentials(true);

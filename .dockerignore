@@ -1,0 +1,42 @@
+# Git
+.git
+.gitignore
+
+# IDE
+.idea
+.vscode
+*.iml
+
+# Build artifacts
+target
+*.jar
+*.war
+
+# Logs
+logs
+*.log
+
+# Environment files
+.env
+.env.*
+
+# Frontend
+frontend/node_modules
+frontend/dist
+frontend/.angular
+
+# Documentation (but keep docs/agents for AI prompts)
+README.md
+CLAUDE.md
+movetobackend_plan.txt
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+.DS_Store
+
+# JSON spell data (temporary)
+*.json
+convert-spells.js
+spell-converter.html

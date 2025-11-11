@@ -42,6 +42,9 @@ pnpm-debug.log*
 out/
 .sts4-cache/
 
+# Claude Code
+.claude/
+
 # VS Code Local History
 .history/
 

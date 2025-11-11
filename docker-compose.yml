@@ -1,22 +1,72 @@
 version: '3.8'
 
 services:
+  # PostgreSQL Database
   postgres:
     image: postgres:15
     container_name: dndwithai-postgres
+    env_file:
+      - /root/.env.dndwithai
     environment:
       POSTGRES_DB: dnd_with_ai
-      POSTGRES_USER: dnd_user
-      POSTGRES_PASSWORD: dnd_password
+      POSTGRES_USER: ${DATABASE_USERNAME:-dndwithai_app}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"  # Only localhost access
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - dnd-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USERNAME:-dndwithai_app}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Spring Boot Backend
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dndwithai-backend
+    env_file:
+      - /root/.env.dndwithai
+    environment:
+      - DATABASE_URL=jdbc:postgresql://postgres:5432/dnd_with_ai
+      - DATABASE_USERNAME=${DATABASE_USERNAME}
+      - DATABASE_PASSWORD=${DATABASE_PASSWORD}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+      - LOG_DIR=/app/logs
+    ports:
+      - "127.0.0.1:8080:8080"  # Only localhost access
+    volumes:
+      - backend_logs:/app/logs
+    networks:
+      - dnd-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Angular Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: dndwithai-frontend
+    ports:
+      - "127.0.0.1:4200:80"  # Only localhost access
+    networks:
+      - dnd-network
+    depends_on:
+      - backend
+    restart: unless-stopped
 
 volumes:
   postgres_data:
+  backend_logs:
 
 networks:
   dnd-network:

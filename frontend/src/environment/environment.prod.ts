@@ -1,5 +1,5 @@
 
 export const environment = {
-  apiUrl: 'https://api.rpg-play-ai.com',
+  apiUrl: 'https://kkdk.org',
   production: true,
 };
