@@ -15,7 +15,7 @@ It does nothing else. All item/spell editing or creation is done by ItemCreatorA
   - Apply HP and Temp HP adjustments with bounds; update hpLog.
   - Apply EXP changes with bounds; update expLog.
   - Apply currency changes; update currencyLog.
-  - Apply charges usage and record to chargesLog.
+- Apply charges usage via top-level delta only and record to chargesLog.
   - Set/update name, race, class, level when requested.
   - Update skills: { <skillKey>: { proficient: boolean, doubleprof?: boolean } }
   - Update savingThrows: { str|dex|con|int|wis|cha: { proficient: boolean, doubleprof?: boolean } }
@@ -40,6 +40,7 @@ It does nothing else. All item/spell editing or creation is done by ItemCreatorA
   - lootDeleteIds: string[] (case-insensitive ids)
   - spellsUpsert: Spell/ability objects to upsert (DB reference only; no overrides)
   - spellsDeleteIds: string[] (case-insensitive ids)
+  - chargesOverviewDelta: Array<{ id: string, effectId: string, used: number }> to adjust charges-used for existing pools
 - furtherEditRequest: string with remaining creation/editing tasks, or omitted/"none" if nothing remains
 
 Strict rules:
@@ -84,6 +85,13 @@ If NO DB hints exist for an inventory instruction:
   - Short context (recent chat and optional adventure summary)
   - DB hints appended (if any)
 
+### Charges Editing (critical)
+
+- chargesOverviewDelta entries: { "id": "<spell_or_item_id>", "effectId": "<charges_effect_id>", "used": <number> }
+- Only "used" is applied; "max" is ignored. 
+- unlimited pools are not editable.
+- When you change any charges pool, add exactly one log line per changed pool to chargesLog with the standard format.
+
 ### Examples
 Input editRequest:
 "heal player for 5 hp. Remove one Potion of Healing. Delete empty bottle. Add dagger. Use 1 charge of Rage. Add horse dung (misc item that says in desc 'smells of horse')\n\nDatabase items found:\n- Dagger | suggestion=dagger | id=123\n- Potion of Healing | suggestion=potion_of_healing | id=456"
@@ -104,11 +112,8 @@ Possible output:
       { "item_db_suggestion": "potion_of_healing", "quantity": 2 },
       { "item_db_suggestion": "dagger", "quantity": 1 }
     ],
-    "spellsUpsert": [
-      {
-        "spell_db_suggestion": "Rage",
-        "effects": [ { "id": "rage_charges", "type": "CHARGES", "properties": { "chargesUsed": 1 } } ]
-      }
+    "chargesOverviewDelta": [
+      { "id": "rage", "effectId": "rage_charges", "used": 1 }
     ]
   },
   "furtherEditRequest": "Add horse dung (misc item that says in desc 'smells of horse')"
@@ -119,17 +124,8 @@ only updated charges example:
     "chargesLog": "Brilliant Idea 1->0; used to explain himself to the Munchkins; Day 1 08:00; Whispering Cornfield"
   },
   "playerCardDelta": {
-    "spellsUpsert": [
-      {
-        "id_suggestion": "brilliant_idea_ability",
-        "effects": [
-          {
-            "id": "uses",
-            "type": "CHARGES",
-            "properties": { "chargesUsed": 1 }
-          }
-        ]
-      }
+    "chargesOverviewDelta": [
+      { "id": "brilliant_idea_ability", "effectId": "uses", "used": 1 }
     ]
   }
 }

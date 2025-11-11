@@ -43,6 +43,7 @@ import { RouteNames } from '../../shared/const/route-names';
 import { SavedGamesService } from '../../services/saved-games.service';
 import { BugReportService } from '../../api/bug-report.service';
 import { EffectDefinitionsService } from '../../services/effect-definitions.service';
+import { ChargesService } from '../../services/charges.service';
 
 @Component({
   selector: 'app-dnd-chat',
@@ -156,6 +157,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   playerCardStateService: PlayerCardStateService = inject(PlayerCardStateService);
   playerCard: Signal<PlayerCard | null> = this.playerCardStateService.playerCard$;
   campaignSummary: Signal<AdventureSummary | null> = this.playerCardStateService.campaignSummary$;
+  private chargesService = inject(ChargesService);
   private preferencesService = inject(PlayerPreferencesService);
   private synopsisService = inject(AdventureSynopsisService);
   private confirmationService = inject(ConfirmationService);
@@ -1529,7 +1531,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         const userText = this.messages.length >= 2 ? this.messages[this.messages.length - 2]?.content : '';
         const assistantText = parsedAnswer.message || '';
         const snapshot = this.playerCard();
-        this.chatService.logTurn(userText, assistantText, snapshot).subscribe({ next: () => {}, error: () => {} });
+        const sanitized = snapshot ? this.playerCardStateService.getSanitizedPlayerCardForBackend(snapshot as any) : null;
+        this.chatService.logTurn(userText, assistantText, sanitized || snapshot).subscribe({ next: () => {}, error: () => {} });
       } catch {}
 
       const newCardFromAI = parsedAnswer.playerCard;
@@ -1637,6 +1640,82 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
         // Case-insensitive compare helper
         const fold = (s: any) => (typeof s === 'string' ? s.trim().toLowerCase() : '');
+
+        // Apply chargesOverviewDelta (top-level charges delta) before other upserts
+        try {
+          const deltas: Array<{ id: string; effectId: string; used: number }> = Array.isArray((playerCardDelta as any)?.chargesOverviewDelta)
+            ? (playerCardDelta as any).chargesOverviewDelta
+            : [];
+          if (deltas.length) {
+            const cardNow = (finalUpdatedCard as any) as PlayerCard;
+            const level = Number((cardNow as any)?.level ?? 1);
+            const abilityMods = this.playerCardStateService.serverMechanics$()?.abilityModifiers
+              || this.playerCardStateService.abilityModifiers$();
+            const pb = this.playerCardStateService.getProficiencyBonus(level);
+
+            const applyToSpell = (sp: any, effId: string, nextUsed: number) => {
+              const nextEff = (Array.isArray(sp?.effects) ? sp.effects : []).map((e: any) => {
+                if (e?.id !== effId) return e;
+                const max = this.chargesService.computeMax((e?.properties || {}), { level, abilityModifiers: abilityMods || {}, proficiencyBonus: pb });
+                if (max === 'unlimited') return e;
+                const m = Number(max || 0);
+                if (!Number.isFinite(m) || m <= 0) return e;
+                const clamped = Math.max(0, Math.min(Number(nextUsed || 0), m));
+                return { ...e, properties: { ...(e.properties || {}), chargesUsed: clamped } };
+              });
+              return { ...sp, effects: nextEff };
+            };
+            const applyToItem = (it: any, effId: string, nextUsed: number) => {
+              const props = (it?.properties || {});
+              const effs = Array.isArray(props?.effects) ? props.effects : [];
+              const nextEffs = effs.map((e: any) => {
+                if (e?.id !== effId) return e;
+                const max = this.chargesService.computeMax((e?.properties || {}), { level, abilityModifiers: abilityMods || {}, proficiencyBonus: pb });
+                if (max === 'unlimited') return e;
+                const m = Number(max || 0);
+                if (!Number.isFinite(m) || m <= 0) return e;
+                const clamped = Math.max(0, Math.min(Number(nextUsed || 0), m));
+                return { ...e, properties: { ...(e.properties || {}), chargesUsed: clamped } };
+              });
+              return { ...it, properties: { ...props, effects: nextEffs } };
+            };
+
+            let nextSpells: any[] = Array.isArray((finalUpdatedCard as any).spells) ? ([...(finalUpdatedCard as any).spells] as any[]) : [];
+            let nextLoot: any[] = Array.isArray((finalUpdatedCard as any).loot) ? ([...(finalUpdatedCard as any).loot] as any[]) : [];
+
+            for (const d of deltas) {
+              const targetId = fold((d as any)?.id);
+              const effId = String((d as any)?.effectId || '').trim();
+              const nextUsed = Number((d as any)?.used);
+              if (!targetId || !effId || !Number.isFinite(nextUsed)) continue;
+
+              let applied = false;
+              // Try spells by id_suggestion
+              const sIdx = nextSpells.findIndex((s: any) => fold((s?.id_suggestion || '').toString()) === targetId);
+              if (sIdx >= 0) {
+                nextSpells[sIdx] = applyToSpell(nextSpells[sIdx], effId, nextUsed);
+                applied = true;
+              }
+              if (!applied) {
+                // Try loot by item_id_suggestion or id_suggestion
+                const lIdx = nextLoot.findIndex((it: any) => {
+                  const idA = fold((it?.item_id_suggestion || '').toString());
+                  const idB = fold((it?.id_suggestion || '').toString());
+                  return idA === targetId || idB === targetId;
+                });
+                if (lIdx >= 0) {
+                  nextLoot[lIdx] = applyToItem(nextLoot[lIdx], effId, nextUsed);
+                  applied = true;
+                }
+              }
+
+              // Unknown entries are ignored silently
+            }
+
+            (finalUpdatedCard as any).spells = nextSpells as any;
+            (finalUpdatedCard as any).loot = nextLoot as any;
+          }
+        } catch {}
 
         // Build maps from previous state for quick lookup of names by id
         const prevLootById = new Map<string, any>();

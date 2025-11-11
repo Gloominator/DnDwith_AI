@@ -12,6 +12,7 @@ import { AuthService } from './auth.service';
 import { take } from 'rxjs/operators';
 import { SavedGamesService } from './saved-games.service';
 import { effectiveItemTags, effectiveSpellTags } from '../shared/utils/tags.util';
+import { ChargesService } from './charges.service';
 
 @Injectable({
   providedIn: 'root'
@@ -177,6 +178,7 @@ export class PlayerCardStateService {
   private saves = inject(SavedGamesService);
   private http = inject(HttpClient);
   private auth = inject(AuthService);
+  private chargesService = inject(ChargesService);
   
   private isHydrating = true; // Suppress autosave during initial load
   // Hint to decide whether to run an immediate backend save: 'manual' for user edits, 'ai' for agent-driven edits
@@ -1525,12 +1527,78 @@ export class PlayerCardStateService {
     };
     const nextLoot = Array.isArray((card as any)?.loot) ? (card as any).loot.map(sanitizeItem) : [];
     const nextSpells = Array.isArray((card as any)?.spells) ? (card as any).spells.map(sanitizeSpell) : [];
-    return { ...(card as any), loot: nextLoot, spells: nextSpells } as PlayerCard;
+
+    // Attach derived chargesOverview for serialization only (exclude unlimited and max=0; sort by id)
+    const overview = this.computeChargesOverview({ ...(card as any), loot: nextLoot, spells: nextSpells } as PlayerCard);
+
+    return { ...(card as any), loot: nextLoot, spells: nextSpells, chargesOverview: overview } as PlayerCard;
   }
 
   /** Public wrapper for sanitizing a player card before persistence. */
   public getSanitizedPlayerCardForBackend(card: PlayerCard): PlayerCard {
     return this.sanitizePlayerCardForBackend(card);
+  }
+
+  /** Compute simplified charges overview from current card state (derived; excludes unlimited and max=0). */
+  private computeChargesOverview(card: PlayerCard): Array<{ id: string; effectId: string; used: number; max: number }> {
+    try {
+      if (!card) return [];
+      const level = Number((card as any)?.level ?? 1);
+      const abilityModifiers = (() => {
+        const src = (card as any)?.abilities || {};
+        const out: { [k: string]: number } = {};
+        const keys = ['str','dex','con','int','wis','cha'];
+        for (const k of keys) {
+          const v = Number((src as any)?.[k] ?? 10);
+          out[k] = Math.floor((v - 10) / 2);
+        }
+        return out;
+      })();
+      const pb = this.getProficiencyBonus(level);
+
+      const entries: Array<{ id: string; effectId: string; used: number; max: number }> = [];
+
+      const pushFromEffects = (parentId: string, effs: any[]) => {
+        if (!parentId || !Array.isArray(effs)) return;
+        for (const e of effs) {
+          if (!e || String(e?.type) !== 'CHARGES') continue;
+          const max = this.chargesService.computeMax((e?.properties || {}), { level, abilityModifiers, proficiencyBonus: pb });
+          if (max === 'unlimited') continue;
+          const m = Number(max || 0);
+          if (!Number.isFinite(m) || m <= 0) continue;
+          const used = Number(e?.properties?.chargesUsed ?? 0);
+          const effectId = String(e?.id || '').trim();
+          if (!effectId) continue;
+          entries.push({
+            id: String(parentId).trim(),
+            effectId,
+            used: Number.isFinite(used) ? Math.max(0, Math.floor(used)) : 0,
+            max: m
+          });
+        }
+      };
+
+      const spells = Array.isArray((card as any)?.spells) ? (card as any).spells : [];
+      for (const sp of spells) {
+        const parentId = String((sp as any)?.id_suggestion || '').trim();
+        if (!parentId) continue;
+        const effs = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
+        pushFromEffects(parentId, effs);
+      }
+
+      const loot = Array.isArray((card as any)?.loot) ? (card as any).loot : [];
+      for (const it of loot) {
+        const parentId = String(((it as any)?.item_id_suggestion || (it as any)?.id_suggestion) || '').trim();
+        if (!parentId) continue;
+        const effs = Array.isArray((it as any)?.properties?.effects) ? (it as any).properties.effects : [];
+        pushFromEffects(parentId, effs);
+      }
+
+      entries.sort((a, b) => a.id.localeCompare(b.id));
+      return entries;
+    } catch {
+      return [];
+    }
   }
 
   /** Mark the next update as a manual edit to trigger immediate save. */

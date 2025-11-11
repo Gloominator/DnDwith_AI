@@ -63,6 +63,8 @@ export interface PlayerCard {
   currencyLog?: string;
   chargesLog?: string;
   consumablesLog?: string;
+  /** Derived, serialized-only overview of charges pools for simplified editing */
+  chargesOverview?: Array<{ id: string; effectId: string; used: number; max: number }>;
   name: string;
   race: string;
   class: string;

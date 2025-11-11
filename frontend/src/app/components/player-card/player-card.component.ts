@@ -53,6 +53,7 @@ import { PlayerNotesService } from '../../services/player-notes.service';
 import { RollRequestBusService, RollMode } from '../../services/roll-request-bus.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DefenseKind } from '../../shared/interfaces/player-card.interface';
+import { ChargesService } from '../../services/charges.service';
 
 interface AbilityMap { [k: string]: FormControl<number | null> }
 interface Item { name: string; qty: number }
@@ -293,6 +294,7 @@ export class PlayerCardComponent implements OnInit {
   private readonly notesService = inject(PlayerNotesService);
   private rollBus = inject(RollRequestBusService);
   private destroyRef = inject(DestroyRef);
+  private chargesService = inject(ChargesService);
 
   // Preferences bindings
   readonly playerPreferences = this.preferencesService.preferences$();
@@ -344,6 +346,119 @@ export class PlayerCardComponent implements OnInit {
 
   acceptPending(key: 'hp' | 'exp' | 'currency'): void { this.pendingStats.accept(key); }
   rejectPending(key: 'hp' | 'exp' | 'currency'): void { this.pendingStats.reject(key); }
+
+  // ---- Charges Overview (derived) ----
+  readonly chargesOverview = computed<Array<{ id: string; effectId: string; used: number; max: number }>>(() => {
+    const card = this.playerCardStateService.playerCard$();
+    if (!card) return [];
+    const level = Number(card.level || 1);
+    const abilityMods = (this.equipmentBonuses()?.statsBonuses) || {};
+    const pb = this.playerCardStateService.getProficiencyBonus(level);
+
+    const entries: Array<{ id: string; effectId: string; used: number; max: number }> = [];
+
+    // Spells
+    const spells = Array.isArray(card.spells) ? card.spells : [];
+    for (const sp of spells as any[]) {
+      const id = String((sp?.id_suggestion || '')).trim();
+      if (!id) continue;
+      const effs = Array.isArray(sp?.effects) ? sp.effects : [];
+      for (const e of effs) {
+        if (!e || String(e?.type) !== 'CHARGES') continue;
+        const max = this.chargesService.computeMax((e?.properties || {}), { level, abilityModifiers: abilityMods, proficiencyBonus: pb });
+        if (max === 'unlimited') continue;
+        const m = Number(max || 0);
+        if (!Number.isFinite(m) || m <= 0) continue; // exclude max=0
+        const used = Number(e?.properties?.chargesUsed ?? 0);
+        entries.push({ id, effectId: String(e?.id || '').trim(), used: Number.isFinite(used) ? Math.max(0, Math.floor(used)) : 0, max: m });
+      }
+    }
+
+    // Items
+    const items = Array.isArray(card.loot) ? card.loot : [];
+    for (const it of items as any[]) {
+      const id = String(((it?.item_id_suggestion || it?.id_suggestion) || '')).trim();
+      if (!id) continue;
+      const effs = Array.isArray(it?.properties?.effects) ? it.properties.effects : [];
+      for (const e of effs) {
+        if (!e || String(e?.type) !== 'CHARGES') continue;
+        const max = this.chargesService.computeMax((e?.properties || {}), { level, abilityModifiers: abilityMods, proficiencyBonus: pb });
+        if (max === 'unlimited') continue;
+        const m = Number(max || 0);
+        if (!Number.isFinite(m) || m <= 0) continue; // exclude max=0
+        const used = Number(e?.properties?.chargesUsed ?? 0);
+        entries.push({ id, effectId: String(e?.id || '').trim(), used: Number.isFinite(used) ? Math.max(0, Math.floor(used)) : 0, max: m });
+      }
+    }
+
+    // Sort by id asc
+    entries.sort((a, b) => a.id.localeCompare(b.id));
+    return entries;
+  });
+
+  setTopLevelChargesUsed(id: string, effectId: string, nextUsed: number): void {
+    const card = this.playerCardStateService.playerCard$();
+    if (!card) return;
+    const level = Number(card.level || 1);
+    const abilityMods = (this.equipmentBonuses()?.statsBonuses) || {};
+    const pb = this.playerCardStateService.getProficiencyBonus(level);
+
+    const fold = (s: any) => (typeof s === 'string' ? s.trim().toLowerCase() : '');
+    const targetId = fold(id);
+    const effKey = String(effectId || '').trim();
+    if (!targetId || !effKey) return;
+
+    // Try spell first
+    const spells = Array.isArray(card.spells) ? ([...card.spells] as any[]) : [];
+    const sIdx = spells.findIndex((s: any) => fold((s?.id_suggestion || '').toString()) === targetId);
+    if (sIdx >= 0) {
+      const sp = spells[sIdx];
+      const nextEffs = (Array.isArray(sp?.effects) ? sp.effects : []).map((e: any) => {
+        if (e?.id !== effKey) return e;
+        const max = this.chargesService.computeMax((e?.properties || {}), { level, abilityModifiers: abilityMods, proficiencyBonus: pb });
+        if (max === 'unlimited') return e;
+        const m = Number(max || 0);
+        if (!Number.isFinite(m) || m <= 0) return e;
+        const clamped = Math.max(0, Math.min(Number(nextUsed || 0), m));
+        return { ...e, properties: { ...(e.properties || {}), chargesUsed: clamped } };
+      });
+      spells[sIdx] = { ...sp, effects: nextEffs };
+      this.playerCardStateService.updatePlayerCard({ ...card, spells } as any);
+      return;
+    }
+
+    // Try item by item_id_suggestion or id_suggestion
+    const loot = Array.isArray(card.loot) ? ([...card.loot] as any[]) : [];
+    const lIdx = loot.findIndex((it: any) => {
+      const idA = fold((it?.item_id_suggestion || '').toString());
+      const idB = fold((it?.id_suggestion || '').toString());
+      return idA === targetId || idB === targetId;
+    });
+    if (lIdx >= 0) {
+      const it = loot[lIdx];
+      const props = (it?.properties || {});
+      const effs = Array.isArray(props?.effects) ? props.effects : [];
+      const nextEffs = effs.map((e: any) => {
+        if (e?.id !== effKey) return e;
+        const max = this.chargesService.computeMax((e?.properties || {}), { level, abilityModifiers: abilityMods, proficiencyBonus: pb });
+        if (max === 'unlimited') return e;
+        const m = Number(max || 0);
+        if (!Number.isFinite(m) || m <= 0) return e;
+        const clamped = Math.max(0, Math.min(Number(nextUsed || 0), m));
+        return { ...e, properties: { ...(e.properties || {}), chargesUsed: clamped } };
+      });
+      loot[lIdx] = { ...it, properties: { ...props, effects: nextEffs } };
+      this.playerCardStateService.updatePlayerCard({ ...card, loot } as any);
+      return;
+    }
+    // Unknown entry: ignore
+  }
+
+  adjustTopLevelCharges(entry: { id: string; effectId: string; used: number; max: number }, delta: number): void {
+    if (!entry) return;
+    const next = Math.max(0, Math.min(entry.used + delta, entry.max));
+    this.setTopLevelChargesUsed(entry.id, entry.effectId, next);
+  }
 
   getCurrencyDeltaText(): string {
     const p = this.pending();
