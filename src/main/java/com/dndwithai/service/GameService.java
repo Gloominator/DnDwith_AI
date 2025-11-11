@@ -39,6 +39,7 @@ public class GameService {
     private final AIService aiService;
     private final ObjectMapper objectMapper;
     private final ResponseSanitizer responseSanitizer;
+    private final LightPlayerCardService lightPlayerCardService;
     private final CampaignService campaignService;
     private final ChatMessageRepository chatMessageRepository;
     private final ItemService itemService;
@@ -142,9 +143,27 @@ public class GameService {
             boolean isSessionZero = Boolean.TRUE.equals(request.getSessionZero()) && !Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
             // DM agent (schema-enforced) or Session 0 agent
             setProgressStage(sessionId, "NARRATIVE");
+
+            // Build light player card JSON once per turn (reuse for narrative and editor)
+            String fullPlayerCardFromClient = request.getCurrentPlayerCard();
+            String lightMin = null;
+            if (fullPlayerCardFromClient != null && !fullPlayerCardFromClient.isBlank()) {
+                var lightNode = lightPlayerCardService.buildLightNode(fullPlayerCardFromClient);
+                lightMin = lightPlayerCardService.toMinified(lightNode);
+                // Dev logs: pretty version to aid debugging (model will still get minified)
+                try {
+                    // Also log the exact minified string we intend to send
+                    appLogService.logSanitizedResponse(sessionId, "light_playercard_minified", lightMin);
+                    String pretty = lightPlayerCardService.toPretty(lightNode);
+                    appLogService.logSanitizedResponse(sessionId, "light_playercard_pretty", pretty);
+                } catch (Exception ignore) {}
+            } else {
+                lightMin = "{}";
+            }
+
             String narrativeJson = isSessionZero
-                    ? aiService.callSessionZeroAI(sessionId, messages, cachedPreferences, cachedSynopsis, request.getCurrentPlayerCard())
-                    : aiService.callNarrativeAI(sessionId, messages, cachedPreferences, cachedSynopsis);
+                    ? aiService.callSessionZeroAI(sessionId, messages, cachedPreferences, cachedSynopsis, lightMin)
+                    : aiService.callNarrativeAI(sessionId, messages, cachedPreferences, cachedSynopsis, lightMin);
             
 
             // Fix/sanitize narrative JSON, then parse
@@ -180,6 +199,8 @@ public class GameService {
             // Editor call with client-provided currentPlayerCard (source of truth for now)
             String currentPlayerCard = request.getCurrentPlayerCard();
             if (currentPlayerCard == null || currentPlayerCard.isBlank()) currentPlayerCard = "{}";
+            // Reuse the light version we already computed; do not recompress
+            String editorContextPlayerCard = lightMin == null || lightMin.isBlank() ? "{}" : lightMin;
 
             // Augment edit request with DB item hints
             String editRequestWithHints = appendDbHints(sessionId, editRequestText);
@@ -207,7 +228,7 @@ public class GameService {
 
             String shortContext = contextBuilder.toString();
             setProgressStage(sessionId, "EDITOR");
-            String editorJson = aiService.callCharacterEditorAI(sessionId, currentPlayerCard, editRequestWithHints, shortContext);
+            String editorJson = aiService.callCharacterEditorAI(sessionId, editorContextPlayerCard, editRequestWithHints, shortContext);
             
 
             // Dump raw editor JSON response to logs

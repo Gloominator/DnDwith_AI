@@ -81,7 +81,7 @@ public class AIService {
     
     private final OnboardingService onboardingService;
 
-    public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis) {
+    public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis, String lightPlayerCardJson) {
         try {
             // Cache base DM guide + synopsis only (exclude preferences from system to stabilize cache)
             String systemPrompt = buildNarrativeSystemPrompt(synopsis);
@@ -90,7 +90,7 @@ public class AIService {
                 systemPrompt = systemPrompt + "\n\n" + buildNewCampaignCreationBlock();
             }
             // Move preferences to user prompt so edits won't invalidate cached fingerprint
-            String userPrompt = buildNarrativeUserPrompt(messages, cachedPreferences);
+            String userPrompt = buildNarrativeUserPrompt(messages, cachedPreferences, lightPlayerCardJson);
 
             // Try EXPLICIT cache first (composite: DM guide + preferences)
             try {
@@ -138,12 +138,12 @@ public class AIService {
         }
     }
 
-    public String callSessionZeroAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis, String currentPlayerCardJson) {
+    public String callSessionZeroAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis, String lightPlayerCardJson) {
         try {
             // Cache base Session 0 guide + synopsis only
             String systemPrompt = buildSessionZeroSystemPrompt(synopsis);
             // Move preferences to user prompt for Session 0 flow as well
-            String userPrompt = buildSessionZeroUserPrompt(messages, currentPlayerCardJson, cachedPreferences);
+            String userPrompt = buildSessionZeroUserPrompt(messages, lightPlayerCardJson, cachedPreferences);
 
             // Try EXPLICIT cache first (composite: Session 0 guide + preferences)
             try {
@@ -609,14 +609,14 @@ public class AIService {
         return prompt.toString();
     }
 
-    private String buildSessionZeroUserPrompt(List<ChatMessage> messages, String currentPlayerCardJson, String cachedPreferences) {
+    private String buildSessionZeroUserPrompt(List<ChatMessage> messages, String lightPlayerCardJson, String cachedPreferences) {
         StringBuilder sb = new StringBuilder();
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
             sb.append("PLAYER PREFERENCES:\n");
             sb.append(cachedPreferences).append("\n---\n");
         }
-        sb.append("CURRENT PLAYER CARD (JSON):\n");
-        sb.append(currentPlayerCardJson == null || currentPlayerCardJson.isBlank() ? "{}" : currentPlayerCardJson).append("\n---\n");
+        sb.append("CURRENT PLAYER CARD (JSON, LIGHT):\n");
+        sb.append(lightPlayerCardJson == null || lightPlayerCardJson.isBlank() ? "{}" : lightPlayerCardJson).append("\n---\n");
         sb.append("Recent messages:\n");
         int maxMessages = 8;
         List<ChatMessage> recent = messages.size() > maxMessages ? messages.subList(messages.size() - maxMessages, messages.size()) : messages;
@@ -641,11 +641,15 @@ NEW CAMPAIGN / CHARACTER CREATION:
         return promptLoader.loadNarrativeNewCampaignBlockOrDefault(fallback);
     }
 
-    private String buildNarrativeUserPrompt(List<ChatMessage> messages, String cachedPreferences) {
+    private String buildNarrativeUserPrompt(List<ChatMessage> messages, String cachedPreferences, String lightPlayerCardJson) {
         StringBuilder sb = new StringBuilder();
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
             sb.append("PLAYER PREFERENCES:\n");
             sb.append(cachedPreferences).append("\n---\n");
+        }
+        if (lightPlayerCardJson != null && !lightPlayerCardJson.isBlank()) {
+            sb.append("CURRENT PLAYER CARD (JSON, LIGHT):\n");
+            sb.append(lightPlayerCardJson).append("\n---\n");
         }
         sb.append("Recent messages:\n");
         int maxMessages = 8;
@@ -665,7 +669,7 @@ NEW CAMPAIGN / CHARACTER CREATION:
         if (summary != null && !summary.isEmpty()) {
             sb.append("Session summary:\n").append(summary).append("\n---\n");
         }
-        sb.append("CURRENT PLAYER CARD (JSON):\n");
+        sb.append("CURRENT PLAYER CARD (JSON, LIGHT):\n");
         sb.append(currentPlayerCardJson == null ? "{}" : currentPlayerCardJson).append("\n---\n");
         sb.append("EDIT REQUEST (natural language):\n");
         sb.append(editRequestText == null ? "none" : editRequestText).append("\n");
