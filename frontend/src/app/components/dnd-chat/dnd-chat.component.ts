@@ -1367,8 +1367,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // System JSON rules and player preferences are injected by backend now
 
     const userPrompt = `
-      Player current playerCard state -> ${JSON.stringify(this.playerCard())}
-      ---
       **Game Context (History):**
       ${JSON.stringify(this.buildOutgoingHistory())}
       ---
@@ -1411,8 +1409,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.isLoading.set(true);
 
     const userPrompt = `
-      Player current playerCard state -> ${JSON.stringify(this.playerCard())}
-      ---
       **Game Context (History):**
       ${JSON.stringify(this.buildOutgoingHistory())}
       ---
@@ -1455,8 +1451,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.isLoading.set(true);
 
     const userPrompt = `
-      Player current playerCard state -> ${JSON.stringify(this.playerCard())}
-      ---
       **Game Context (History):**
       ${JSON.stringify(this.buildOutgoingHistory())}
       ---
@@ -2213,8 +2207,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.pendingStats.acceptAll();
 
     const userPrompt = `
-      Player current playerCard state -> ${JSON.stringify(this.playerCard())}
-      ---
       **Game Context (History):**
       ${JSON.stringify(this.buildOutgoingHistory())}
       ---

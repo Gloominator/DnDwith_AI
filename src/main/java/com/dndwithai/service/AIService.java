@@ -669,11 +669,10 @@ NEW CAMPAIGN / CHARACTER CREATION:
         if (summary != null && !summary.isEmpty()) {
             sb.append("Session summary:\n").append(summary).append("\n---\n");
         }
-        sb.append("CURRENT PLAYER CARD (JSON, LIGHT):\n");
+        sb.append("CURRENT PLAYER CARD:\n");
         sb.append(currentPlayerCardJson == null ? "{}" : currentPlayerCardJson).append("\n---\n");
-        sb.append("EDIT REQUEST (natural language):\n");
+        sb.append("EDIT REQUEST:\n");
         sb.append(editRequestText == null ? "none" : editRequestText).append("\n");
-        sb.append("Include concise descriptions, types, templates, and effects when relevant.\n");
         sb.append("IMPORTANT: Avoid empty JSON objects. If there are no changes, return {\"playerCard\": null, \"playerCardDelta\": null}.\n");
         sb.append("Only include \"playerCard\" or \"playerCardDelta\" if they contain at least one concrete field/entry; otherwise omit or set to null.\n");
         return sb.toString();

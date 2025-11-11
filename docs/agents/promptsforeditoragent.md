@@ -45,9 +45,9 @@ It does nothing else. All item/spell editing or creation is done by ItemCreatorA
 
 Strict rules:
 - Use deltas for inventory/spellbook changes; do not return full arrays.
-- Upsert rule: if database id exists (case-insensitive), add it
+- Identity in playerCard arrays: loot items use `item_id_suggestion` (required); spells/abilities use `id_suggestion` (required). Case-insensitive match. Do not change these keys in-place.
+- Upsert via DB reference only (in deltas): for `lootUpsert` use exactly one of `{ item_db_id: <number> }` or `{ item_db_suggestion: "<string>" }`. For `spellsUpsert` use exactly one of `{ spell_db_id: <number> }` or `{ spell_db_suggestion: "<string>" }`. Prefer `*_db_id` when available. No names/templates/properties/effects overrides here.
 - Delete rule: only remove entries whose ids are listed in delete arrays.
-- Loot id: item_id_suggestion (required). Spell id: id_suggestion (required). Case-insensitive match.
 - Do not emit empty objects. If nothing to change, return playerCard: null and playerCardDelta: null. Omit empty arrays entirely.
 
 Top-of-card fields to consider (when in scope):
@@ -58,7 +58,7 @@ Top-of-card fields to consider (when in scope):
 - exp, expLog
 - chargesLog
 - name, race, class, level
- - skills: { acrobatics|animal_handling|...: { proficient: boolean, doubleprof?: boolean } }
+ - skills: { acrobatics|animal_handling|...: { proficient: boolean, doubleprof?: boolean } } (booleans also accepted per-skill; arrays like `skills.prof` are not supported)
  - savingThrows: { str|dex|con|int|wis|cha: { proficient: boolean, doubleprof?: boolean } }
  - abilities: { str|dex|con|int|wis|cha: number }
  - defensesManual: { [damageType]: vulnerable|resistant|immune }
@@ -90,7 +90,7 @@ If NO DB hints exist for an inventory instruction:
 - chargesOverviewDelta entries: { "id": "<spell_or_item_id>", "effectId": "<charges_effect_id>", "used": <number> }
 - Only "used" is applied; "max" is ignored. 
 - unlimited pools are not editable.
-- When you change any charges pool, add exactly one log line per changed pool to chargesLog with the standard format.
+- When you change any charges pool, add exactly one log line per changed pool to chargesLog using the same format as hp/exp logs: "oldValue->newValue; actionDescription; Month Day HH:mm; location". Keep newest-first; keep only the 10 most recent lines.
 
 ### Examples
 Input editRequest:
