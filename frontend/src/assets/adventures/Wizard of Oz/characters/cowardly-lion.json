@@ -1,7 +1,7 @@
 {
   "hp": {
-    "current": 11,
-    "maximum": 11
+    "current": 13,
+    "maximum": 13
   },
   "currency": 10,
   "name": "Cowardly Lion",
@@ -91,6 +91,23 @@
         "effects": []
       },
       "_effectiveTags": []
+    },
+    {
+      "item_id_suggestion": "heroic_inspiration",
+      "name": "Heroic Inspiration",
+      "description": "May be used to reroll any die to get a better result.",
+      "type": "CONSUMABLE",
+      "quantity": 1,
+      "properties": {
+        "tags": [
+          "inspiration"
+        ]
+      },
+      "template": "I use my Heroic Inspiration to reroll a die!",
+      "_effectiveTags": [
+        "inspiration"
+      ],
+      "equipped": false
     }
   ],
   "spells": [
@@ -695,48 +712,46 @@
       "armorAsMainEquipped": true
     },
     {
-      "template": "{{name}}: Target Beast makes WIS save or Charmed for 24 hours. {{charm_effect}}.",
-     
-      "itemType": "SYSTEM",
-      "editable": false,
-      "name": "Animal Friendship",
-      "description": "Casting Time: 1 action\nRange: 30 feet\nComponents: V, S, M (a morsel of food)\nDuration: 24 hours\nTarget a Beast that you can see within range. The target must succeed on a Wisdom saving throw or have the Charmed condition for the duration. If you or one of your allies deals damage to the target, the spell ends.",
-    
       "itemIdSuggestion": "animal_friendship",
+      "itemType": "SYSTEM",
+      "name": "Animal Friendship",
+         "level": 1,
+        "isPassive": false,
       "type": "SPELL",
+      "description": "Casting Time: 1 action\nRange: 30 feet\nComponents: V, S, M (a morsel of food)\nDuration: 24 hours\nTarget a Beast that you can see within range. The target must succeed on a Wisdom saving throw or have the Charmed condition for the duration. If you or one of your allies deals damage to the target, the spell ends.",
+      "template": "{{name}}: Target Beast makes WIS save or Charmed for 24 hours.",
       "properties": {
+      
+        "castType": "save_throw",
+        "effects": [
+          
+        ],
         "tags": [
           "enchantment",
           "charm"
         ]
-      },
-      "id_suggestion": "animal_friendship",
-      "level": 0,
+      }
+    },
+    {
+      "id_suggestion": "tough",
+      "name": "Tough",
+      "description": "Your Hit Point maximum increases by an amount equal to twice your character level when you gain this feat. Whenever you gain a character level thereafter, your Hit Point maximum increases by an additional 2 Hit Points.",
+      "type": "SPELL",
+      "level": -1,
       "isPassive": true,
-      "effects": [
-        {
-          "id": "charm_effect",
-          "name": "Charmed Condition",
-          "type": "CONDITION",
-          "order": 1,
-          "properties": {
-            "text": "Ends if you or allies damage the target",
-            "duration": "24 hours",
-            "condition": "charmed"
-          },
-          "isSystemEffect": false
-        }
-      ],
+      "template": "Tough .",
       "tags": [
-        "enchantment",
-        "charm"
-      ],
-      "_effectiveTags": [
-        "enchantment",
-        "charm",
         "spell"
       ],
-      "armorAsMainEquipped": true
+      "properties": {
+        "tags": [
+          "spell"
+        ]
+      },
+      "castType": "utility",
+      "_effectiveTags": [
+        "spell"
+      ]
     },
     {
       "template": "I cast Detect Magic: I see a faint aura around any visible creature or object in the area that bears magic, and learn its school of magic, if any.",
@@ -910,6 +925,26 @@
         "spell"
       ],
       "armorAsMainEquipped": true
+    },
+    {
+      "id_suggestion": "resourceful",
+      "name": "Resourceful",
+      "description": "You gain Heroic Inspiration whenever you finish a Long Rest.",
+      "type": "SPELL",
+      "level": -1,
+      "isPassive": true,
+      "tags": [
+        "spell"
+      ],
+      "properties": {
+        "tags": [
+          "spell"
+        ]
+      },
+      "castType": "utility",
+      "_effectiveTags": [
+        "spell"
+      ]
     }
   ],
   "abilities": {

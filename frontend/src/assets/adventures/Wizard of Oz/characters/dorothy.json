@@ -29,7 +29,7 @@
       "quantity": 1,
       "type": "WEAPON",
       "description": "A simple, yet effective ranged weapon.",
-      "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg {{hm_dmg}}",
+      "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg {{hm_dmg}}. Slow my target 10ft",
       "properties": {
         "effects": [
           {
@@ -99,7 +99,8 @@
       "equipped": true,
       "_effectiveTags": [
         "weapon",
-        "dex"
+        "dex",
+        "slow"
       ]
     },
     {
@@ -108,7 +109,7 @@
       "quantity": 1,
       "type": "WEAPON",
       "description": "A light, piercing sword. Properties: Finesse, Light, Vex.",
-      "template": "Shortsword: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}{{hm_dmg}}",
+      "template": "Shortsword: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}{{hm_dmg}}. Vex (adv on my next attack)",
       "properties": {
         "tags": [
           "weapon",
@@ -207,7 +208,7 @@
       "quantity": 1,
       "type": "WEAPON",
       "description": "A light, piercing sword. Properties: Finesse, Light, Vex.",
-      "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg {{hm_dmg}}",
+      "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg {{hm_dmg}}. Vex (adv on my next attack)",
       "properties": {
         "tags": [
           "weapon",
@@ -353,6 +354,23 @@
         "effects": []
       },
       "_effectiveTags": []
+    },
+    {
+      "item_id_suggestion": "heroic_inspiration",
+      "name": "Heroic Inspiration",
+      "description": "May be used to reroll any die to get a better result.",
+      "type": "CONSUMABLE",
+      "quantity": 1,
+      "properties": {
+        "tags": [
+          "inspiration"
+        ]
+      },
+      "template": "I use my Heroic Inspiration to reroll a die!",
+      "_effectiveTags": [
+        "inspiration"
+      ],
+      "equipped": false
     }
   ],
   "spells": [
@@ -791,6 +809,62 @@
         }
       ],
       "tags": ["spell"]
+    },
+    {
+      "id_suggestion": "alert",
+      "name": "Alert",
+      "description": "You are always ready for battle. You have +5 initiative",
+      "type": "SPELL",
+      "level": -1,
+      "isPassive": true,
+      "effects": [
+        {
+          "id": "init",
+          "name": "Init",
+          "type": "CHECK_BONUS",
+          "properties": {
+            "appliesTo": [
+              "initiative"
+            ],
+            "dice": "0",
+            "flat": 5
+          },
+          "isSystemEffect": true,
+          "order": 1
+        }
+      ],
+      "tags": [
+        "spell"
+      ],
+      "properties": {
+        "tags": [
+          "spell"
+        ]
+      },
+      "castType": "utility",
+      "_effectiveTags": [
+        "spell"
+      ]
+    },
+    {
+      "id_suggestion": "resourceful",
+      "name": "Resourceful",
+      "description": "You gain Heroic Inspiration whenever you finish a Long Rest.",
+      "type": "SPELL",
+      "level": -1,
+      "isPassive": true,
+      "tags": [
+        "spell"
+      ],
+      "properties": {
+        "tags": [
+          "spell"
+        ]
+      },
+      "castType": "utility",
+      "_effectiveTags": [
+        "spell"
+      ]
     }
   ],
   "abilities": {
