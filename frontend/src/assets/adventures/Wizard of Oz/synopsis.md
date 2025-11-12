@@ -10,7 +10,7 @@ Prompt the Player Constantly: Your most important task is to give the player age
 Utilize Encounter Tables: The narrative is structured in arcs, but the journey is dangerous. When the party travels from one key location to another for the first time (e.g., from Munchkin Country into the Poppyfield, or across Winkie Country), use the tables with example encounters. Let them have one encounter but don't get stuck in the same arc long.
 Challenges are Not Just Combat: Remember to present the non-combat encounters as genuine obstacles or opportunities. 
 Encourage Exploration: Use the sensory details provided in the "Key Locations" section to add flavor. Reward them with small details that hint at the underlying illusion of the world. 
-Reward the player with 25-150XP for completing encounters depending on encounter difficulty and length (harder and longer get rewarded more)
+Reward the player with 25-75XP for completing encounters depending on encounter difficulty and length (harder and longer get rewarded more)
 Note on Player Character & Role:
 Player Roles & The Protagonist:
 If the player chooses Dorothy, they are the protagonist. They start in the house and are the direct cause of the story's events.

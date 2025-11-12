@@ -117,7 +117,7 @@
                 ><i class="pi pi-refresh"></i></button>
               }
 
-              @if (message.attachments?.pending || (message.attachments?.logs && message.attachments?.logs.length)) {
+              @if (message.attachments?.pending || (message.attachments?.logs && message.attachments?.logs.length) || (message.attachments?.changes && message.attachments?.changes.length)) {
                 <div class="chat-attachments">
                   @if (message.attachments?.changes && message.attachments?.changes.length) {
                     @for (chg of message.attachments?.changes; track $index) {

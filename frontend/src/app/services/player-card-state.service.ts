@@ -1,5 +1,6 @@
 import { Injectable, signal, WritableSignal, computed, inject } from '@angular/core';
 import { PlayerCard } from '../shared/interfaces/player-card.interface';
+import { ChatService } from '../api/chat.service';
 import { SessionStorageService } from './session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 import { InventoryItem } from '../shared/interfaces/inventory.interface';
@@ -179,6 +180,7 @@ export class PlayerCardStateService {
   private http = inject(HttpClient);
   private auth = inject(AuthService);
   private chargesService = inject(ChargesService);
+  private chat = inject(ChatService);
   
   private isHydrating = true; // Suppress autosave during initial load
   // Hint to decide whether to run an immediate backend save: 'manual' for user edits, 'ai' for agent-driven edits
@@ -1895,6 +1897,14 @@ export class PlayerCardStateService {
       // Trigger immediate + debounced save for manual edits
       this._immediateSaveHint = 'manual';
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
+
+      // Emit a local chat info message with attachments.changes to reflect the add
+      try {
+        const name = String((newItem as any)?.name || (newItem as any)?.item_id_suggestion || (newItem as any)?.id_suggestion || '').trim();
+        if (name) {
+          this.chat.emitLocalInventoryChanges([{ kind: 'item', op: 'add', name }], 'Inventory updated');
+        }
+      } catch {}
     }
   }
 

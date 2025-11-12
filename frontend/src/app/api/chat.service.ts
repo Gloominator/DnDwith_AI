@@ -1,6 +1,6 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
+import { Observable, Subject, throwError } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { environment } from '../../environment/environment';
 import { SessionStorageService } from '../services/session-storage.service';
@@ -33,7 +33,25 @@ export class ChatService {
   private http = inject(HttpClient);
   private apiUrl = environment.apiUrl;
   private sessionService = inject(SessionStorageService);
-  private playerState = inject(PlayerCardStateService);
+  private injector = inject(Injector);
+
+  // Local UI message bus for out-of-band notifications (e.g., editor/inventory changes)
+  private localUiMessageSubject = new Subject<ChatMessage>();
+  public readonly localUiMessage$ = this.localUiMessageSubject.asObservable();
+
+  // Emit a local assistant message with attachments.changes (no pending/accept)
+  emitLocalInventoryChanges(changes: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>, label?: string): void {
+    try {
+      const safeChanges = Array.isArray(changes) ? changes.filter(c => !!c && !!c.name && !!c.kind && !!c.op) : [];
+      if (!safeChanges.length) return;
+      const msg: ChatMessage = {
+        role: 'assistant',
+        content: (label || 'Inventory updated').trim(),
+        attachments: { changes: safeChanges }
+      };
+      this.localUiMessageSubject.next(msg);
+    } catch {}
+  }
 
   sendMessage(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string }): Observable<ChatMessage> {
     const body: any = {
@@ -41,7 +59,8 @@ export class ChatService {
       sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
     };
     // Include client source-of-truth playerCard snapshot for editor agent
-    const currentCard = this.playerState.playerCard$();
+    const playerState = this.injector.get(PlayerCardStateService, null);
+    const currentCard = playerState?.playerCard$();
     if (currentCard) {
       try {
         body.currentPlayerCard = JSON.stringify(currentCard);
@@ -72,7 +91,8 @@ export class ChatService {
       messages,
       sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
     };
-    const currentCard = this.playerState.playerCard$();
+    const playerState = this.injector.get(PlayerCardStateService, null);
+    const currentCard = playerState?.playerCard$();
     if (currentCard) {
       try { body.currentPlayerCard = JSON.stringify(currentCard); } catch {}
     }
@@ -178,7 +198,8 @@ export class ChatService {
   // Commit onboarding: persist character by name and flip onboarding flag
   commitOnboarding(characterName: string, overwrite: boolean = false): Observable<{ success?: boolean; missing?: string[]; reason?: string; error?: string; } > {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    const card = this.playerState.playerCard$();
+    const playerState = this.injector.get(PlayerCardStateService, null);
+    const card = playerState?.playerCard$();
     const body: any = { sessionId, characterName, overwrite, playerCard: card };
     try {
       const isPremade = !!(card as any)?._premade;
