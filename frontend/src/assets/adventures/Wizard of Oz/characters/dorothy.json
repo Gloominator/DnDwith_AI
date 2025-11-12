@@ -634,6 +634,60 @@
         "spell_has_save",
         "spell_has_hit"
       ]
+    },
+    {
+      "id_suggestion": "cure_wounds",
+      "level": 1,
+      "isPassive": false,
+      "itemType": "SYSTEM",
+      "name": "Cure Wounds",
+      "type": "SPELL",
+      "description": "Casting Time: 1 action\nRange: Touch\nComponents: V, S\nDuration: Instantaneous\nA creature you touch regains a number of Hit Points equal to 2d8 plus your spellcasting ability modifier.\nAt Higher Levels. When you cast this spell using a spell slot of 2nd level or higher, the healing increases by 2d8 for each slot level above 1st.",
+      "template": "{{name}}: {{healing}}.",
+      "properties": {
+        "castType": "utility",
+        "effects": [
+          {
+            "id": "healing",
+            "name": "Healing",
+            "type": "HEALING",
+            "properties": {
+              "healAmount": "2d8",
+              "slotScaling": {
+                "perSlotDice": "2d8",
+                "separateRoll": false
+              }
+            },
+            "isSystemEffect": false,
+            "order": 1
+          }
+        ],
+        "tags": [
+          "abjuration",
+          "healing"
+        ]
+      }
+    },
+    {
+      "id_suggestion": "goodberry_spell",
+      "name": "Goodberry",
+      "description": "1st lvl Transmutation\nCasting Time: 1 action\nComponents: V S M (A sprig of mistletoe)\n\nUp to ten berries appear in your hand and are infused with magic for the duration. A creature can use its action to eat one berry. Eating a berry restores 1 hit point, and the berry provides enough nourishment to sustain a creature for one day.\nThe berries lose their potency if they have not been consumed within 24 hours of the casting of this spell.",
+      "type": "SPELL",
+      "level": 1,
+      "isPassive": false,
+      "template": "Goodberry: I create up to 10 magical berries. They last for 24h",
+      "tags": [
+        "spell"
+      ],
+      "properties": {
+        "tags": [
+          "spell"
+        ]
+      },
+      "castType": "utility",
+      "_effectiveTags": [
+        "spell"
+      ]
     }
   ],
   "abilities": {
