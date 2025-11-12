@@ -688,6 +688,109 @@
       "_effectiveTags": [
         "spell"
       ]
+    },
+    {
+      "id_suggestion": "ranger_spell_slots_2024",
+      "name": "Ranger spell slots (2024)",
+      "type": "SPELL",
+      "level": -1,
+      "isPassive": true,
+      "castType": "utility",
+      "effects": [
+        {
+          "id": "effect_ranger_slots_lvl1_2024",
+          "name": "LVL1",
+          "type": "CHARGES",
+          "properties": {
+            "mode": "table",
+            "label": "LVL 1 spell slots",
+            "steps": [
+              { "level": 1, "max": 2 },
+              { "level": 3, "max": 3 },
+              { "level": 5, "max": 4 }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true,
+          "order": 1
+        },
+        {
+          "id": "effect_ranger_slots_lvl2_2024",
+          "name": "LVL2",
+          "type": "CHARGES",
+          "properties": {
+            "mode": "table",
+            "label": "LVL 2 spell slots",
+            "steps": [
+              { "level": 5, "max": 2 },
+              { "level": 7, "max": 3 }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true,
+          "order": 2
+        },
+        {
+          "id": "effect_ranger_slots_lvl3_2024",
+          "name": "LVL3",
+          "type": "CHARGES",
+          "properties": {
+            "mode": "table",
+            "label": "LVL 3 spell slots",
+            "steps": [
+              { "level": 9, "max": 2 },
+              { "level": 11, "max": 3 }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true,
+          "order": 3
+        },
+        {
+          "id": "effect_ranger_slots_lvl4_2024",
+          "name": "LVL4",
+          "type": "CHARGES",
+          "properties": {
+            "mode": "table",
+            "label": "LVL 4 spell slots",
+            "steps": [
+              { "level": 13, "max": 1 },
+              { "level": 15, "max": 2 },
+              { "level": 17, "max": 3 }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true,
+          "order": 4
+        },
+        {
+          "id": "effect_ranger_slots_lvl5_2024",
+          "name": "LVL5",
+          "type": "CHARGES",
+          "properties": {
+            "mode": "table",
+            "label": "LVL 5 spell slots",
+            "steps": [
+              { "level": 17, "max": 1 },
+              { "level": 19, "max": 2 }
+            ],
+            "uiMode": "auto",
+            "resetCondition": "long_rest",
+            "sharedAcrossStack": true
+          },
+          "isSystemEffect": true,
+          "order": 5
+        }
+      ],
+      "tags": ["spell"]
     }
   ],
   "abilities": {
