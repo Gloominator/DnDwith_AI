@@ -66,7 +66,11 @@ public class GameController {
             return ResponseEntity.status(403).build();
         }
         String stage = gameService.getProgressStage(sessionId);
-        return ResponseEntity.ok(java.util.Map.of("stage", stage == null ? null : stage.toLowerCase()));
+        String stageValue = stage == null ? null : stage.toLowerCase();
+
+        java.util.Map<String, String> response = new java.util.HashMap<>();
+        response.put("stage", stageValue);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/session0/chat")
