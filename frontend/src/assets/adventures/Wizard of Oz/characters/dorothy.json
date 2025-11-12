@@ -826,7 +826,7 @@
             "appliesTo": [
               "initiative"
             ],
-            "dice": "0",
+            "dice": "",
             "flat": 5
           },
           "isSystemEffect": true,
