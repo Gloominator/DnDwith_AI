@@ -98,7 +98,7 @@
       {
         "item_id_suggestion": "wood_axe",
         "name": "Wood Axe",
-        "description": "A sturdy greataxe, well-suited for a woodman.",
+        "description": "A sturdy greataxe, well-suited for a woodman. Cleaves enemies within 5ft of the target (make another attack against a different target within 5ft of the target, no bonus dmg from str).",
         "type": "WEAPON",
         "quantity": 1,
         "properties": {
@@ -166,10 +166,11 @@
           ],
           "tags": [
             "melee_wep",
-            "two_handed_wep"
+            "two_handed_wep",
+            "cleave"
           ]
         },
-        "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg"
+        "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg. Cleaves 1 additional target within 5ft of the target."
         
       }
     ],
