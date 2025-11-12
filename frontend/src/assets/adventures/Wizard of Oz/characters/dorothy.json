@@ -690,15 +690,15 @@
       ]
     },
     {
-      "id_suggestion": "ranger_spell_slots_2024",
-      "name": "Ranger spell slots (2024)",
+      "id_suggestion": "ranger_spell_slots",
+      "name": "Ranger spell slots",
       "type": "SPELL",
       "level": -1,
       "isPassive": true,
       "castType": "utility",
       "effects": [
         {
-          "id": "effect_ranger_slots_lvl1_2024",
+          "id": "effect_ranger_slots_lvl1",
           "name": "LVL1",
           "type": "CHARGES",
           "properties": {
@@ -717,7 +717,7 @@
           "order": 1
         },
         {
-          "id": "effect_ranger_slots_lvl2_2024",
+          "id": "effect_ranger_slots_lvl2",
           "name": "LVL2",
           "type": "CHARGES",
           "properties": {
@@ -735,7 +735,7 @@
           "order": 2
         },
         {
-          "id": "effect_ranger_slots_lvl3_2024",
+          "id": "effect_ranger_slots_lvl3",
           "name": "LVL3",
           "type": "CHARGES",
           "properties": {
@@ -753,7 +753,7 @@
           "order": 3
         },
         {
-          "id": "effect_ranger_slots_lvl4_2024",
+          "id": "effect_ranger_slots_lvl4",
           "name": "LVL4",
           "type": "CHARGES",
           "properties": {
@@ -772,7 +772,7 @@
           "order": 4
         },
         {
-          "id": "effect_ranger_slots_lvl5_2024",
+          "id": "effect_ranger_slots_lvl5",
           "name": "LVL5",
           "type": "CHARGES",
           "properties": {
