@@ -47,7 +47,7 @@ public class TariffService {
             "test", 0.05,
             "basic", 5.0,
             "luxury", 15.0,
-            "pro-test", 15.0
+            "pro-test", 6.0
     );
 
     public record TariffPlan(String name, double limitUsd) {}
