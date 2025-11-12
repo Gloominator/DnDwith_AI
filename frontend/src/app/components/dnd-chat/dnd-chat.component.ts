@@ -278,6 +278,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         this.kickoffNewCampaignIfFlagged();
       });
     }
+
+    // Subscribe to local UI messages (e.g., inventory/editor updates outside chat)
+    try {
+      this.chatService.localUiMessage$
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(msg => {
+          this.pushMessage(msg);
+          this.saveMessageToHistory(JSON.stringify(this.messages));
+          this.autoSaveSnapshot();
+        });
+    } catch {}
   }
 
   ngAfterViewInit(): void {
