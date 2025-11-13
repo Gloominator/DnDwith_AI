@@ -1492,6 +1492,15 @@ public class GameService {
                 dump.append("Note: active player card is null; proceeding with System+Campaign search only.\n");
             }
 
+            // Common instruction/property words that are NOT D&D entities
+            java.util.Set<String> stopwords = java.util.Set.of(
+                "add", "set", "to", "the", "and", "with", "in", "on", "of", "a", "an", "inventory",
+                "race", "class", "level", "background", "proficiency", "proficiencies", "granting",
+                "feature", "features", "ability", "stat", "stats", "saving", "throws", "saving throws",
+                "strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma",
+                "str", "dex", "con", "int", "wis", "cha", "armor", "shields", "weapons"
+            );
+            
             java.util.Set<String> candidates = new java.util.LinkedHashSet<>();
             java.util.List<String> quoted = new java.util.ArrayList<>();
             java.util.List<String> caps = new java.util.ArrayList<>();
@@ -1500,13 +1509,18 @@ public class GameService {
             java.util.regex.Matcher qm = java.util.regex.Pattern.compile("\"([^\"]{2,60})\"").matcher(editRequestText);
             while (qm.find() && candidates.size() < 20) {
                 String phrase = qm.group(1).trim();
-                if (phrase.length() >= 3) { candidates.add(phrase); quoted.add(phrase); }
+                if (phrase.length() >= 3 && !stopwords.contains(phrase.toLowerCase())) {
+                    candidates.add(phrase); quoted.add(phrase);
+                }
             }
-            // 2) Simple capitalized sequences (up to 4 words)
+            // 2) Simple capitalized sequences (up to 4 words) - NOW WITH STOPWORDS FILTER
             java.util.regex.Matcher cm = java.util.regex.Pattern.compile("\\b([A-Z][a-zA-Z]+(?:\\s+[A-Z][a-zA-Z]+){0,3})\\b").matcher(editRequestText);
             while (cm.find() && candidates.size() < 20) {
                 String phrase = cm.group(1).trim();
-                if (phrase.length() >= 3) { candidates.add(phrase); caps.add(phrase); }
+                // Filter out instruction words and common property names
+                if (phrase.length() >= 3 && !stopwords.contains(phrase.toLowerCase())) {
+                    candidates.add(phrase); caps.add(phrase);
+                }
             }
             // 3) Fallback: lowercase tokens (length>=3) to catch items like "longsword"
             for (String w : editRequestText.split("[^A-Za-z0-9_]+")) {
@@ -1514,7 +1528,7 @@ public class GameService {
                 if (t.length() >= 3 && t.matches("[A-Za-z][A-Za-z0-9_-]*")) {
                     // basic stopwords filter
                     String tl = t.toLowerCase();
-                    if (!java.util.Set.of("add","to","the","and","with","in","on","of","a","an","set","inventory").contains(tl)) {
+                    if (!stopwords.contains(tl)) {
                         if (candidates.size() < 20) { candidates.add(t); tokens.add(t); }
                     }
                 }

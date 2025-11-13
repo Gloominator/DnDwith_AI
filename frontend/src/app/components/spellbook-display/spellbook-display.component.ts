@@ -1005,18 +1005,28 @@ export class SpellbookDisplayComponent implements OnInit {
     return text.replace(/\+\s*-\s*/g, '-');
   }
 
-  openEditModal(spell: Spell): void {
+  openEditModal(spell: Spell, isNew: boolean = false): void {
     const ref = this.dialogService.open(SpellEditorComponent, {
       header: `Edit Spell: ${spell.name}`,
       width: '60vw',
       data: {
-        spell: spell
+        spell: spell,
+        isNew: isNew
       }
     });
 
-    ref.onClose.subscribe((wasSaved: boolean) => {
-      if (wasSaved) {
-        // State updated via service inside editor
+    ref.onClose.subscribe((result: { wasSaved: boolean, isNew: boolean, spell?: Spell } | undefined) => {
+      if (result?.wasSaved) {
+        if (result.isNew && result.spell) {
+          // Emit the event to add the new spell (only when user saves)
+          console.log('[SpellbookDisplay] User saved new spell -> emit spellAdded', { id: result.spell.id_suggestion });
+          this.spellAdded.emit(result.spell);
+        } else {
+          // State updated via service inside editor for existing spells
+        }
+      } else {
+        // User cancelled - if isNew, the spell was never added so no cleanup needed
+        console.log('[SpellbookDisplay] User cancelled', { isNew });
       }
     });
   }
@@ -1034,8 +1044,9 @@ export class SpellbookDisplayComponent implements OnInit {
       tags: [],
       properties: { tags: [], effects: [] }
     };
-    this.spellAdded.emit(newSpell);
-    this.openEditModal(newSpell);
+    console.log('[SpellbookDisplay] addNewSpell -> opening editor (spell will be added on save)', { id: newSpell.id_suggestion });
+    // Don't emit spellAdded here - wait for user to save in the editor
+    this.openEditModal(newSpell, true);
   }
 
   // Open roll options on right-click for attack-roll spells

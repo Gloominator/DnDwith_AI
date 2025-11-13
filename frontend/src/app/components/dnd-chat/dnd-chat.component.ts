@@ -1503,7 +1503,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       try { sessionStorage.removeItem('NEW_CAMPAIGN_KICKOFF'); } catch {}
       if (this.sessionZeroMode()) return;
       if (Array.isArray(this.messages) && this.messages.length > 0) return;
-      const kickoff = "Let's start the game. Please begin the opening scene.";
+      const kickoff = "I'd like to create a new character for this adventure.";
       this.sendNewCampaignKickoff(kickoff);
     } catch {}
   }

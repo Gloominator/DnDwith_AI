@@ -1405,8 +1405,8 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       };
     }
 
-    console.log('[InventoryDisplay] addNewItem -> emit itemAdded', { id: (newItem as any).item_id_suggestion, type: itemType });
-    this.itemAdded.emit(newItem);
+    console.log('[InventoryDisplay] addNewItem -> opening editor (item will be added on save)', { id: (newItem as any).item_id_suggestion, type: itemType });
+    // Don't emit itemAdded here - wait for user to save in the editor
     this.openEditModal(newItem, true);
   }
 
@@ -1442,7 +1442,9 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
       } catch { console.log('[InventoryDisplay] editor closed (logging failed)'); }
       if (result) {
         if(result.isNew) {
-          this.playerCardStateService.addItemToInventory(result.item);
+          // Emit the event to add the new item (only when user saves)
+          console.log('[InventoryDisplay] User saved new item -> emit itemAdded', { id: (result.item as any).item_id_suggestion });
+          this.itemAdded.emit(result.item);
         } else {
           try {
             (this.playerCardStateService as any)._immediateSaveHint = 'manual';
@@ -1450,11 +1452,8 @@ export class InventoryDisplayComponent implements OnInit, OnChanges {
           this.playerCardStateService.updateItemInInventory(result.item);
         }
       } else {
-        if(isNew) {
-          // Handle both property names for compatibility
-          const itemId = (item as any).item_id_suggestion || (item as any).id_suggestion;
-          this.playerCardStateService.removeItemFromInventory(itemId);
-        }
+        // User cancelled - if isNew, the item was never added so no cleanup needed
+        console.log('[InventoryDisplay] User cancelled', { isNew });
       }
     });
   }

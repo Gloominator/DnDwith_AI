@@ -31,6 +31,7 @@ import { effectiveSpellTags } from '../../../shared/utils/tags.util';
 })
 export class SpellEditorComponent implements OnInit {
   spell: Spell;
+  isNew: boolean = false;
 
   private playerCardStateService = inject(PlayerCardStateService);
   public dialogRef = inject(DynamicDialogRef);
@@ -38,6 +39,7 @@ export class SpellEditorComponent implements OnInit {
 
   ngOnInit(): void {
     this.spell = this.config.data.spell;
+    this.isNew = this.config.data.isNew || false;
   }
 
   onSpellChanged(newSpell: ItemWithEffects | Spell): void {
@@ -47,30 +49,37 @@ export class SpellEditorComponent implements OnInit {
   save(): void {
     if (!this.spell) return;
     
-    const currentCard = this.playerCardStateService.playerCard$();
-    if (!currentCard) return;
+    // Merge explicit + inferred tags for persistence
+    const explicit: string[] = Array.isArray((this.spell as any)?.tags) ? ((this.spell as any).tags as string[]) : [];
+    const inferred: string[] = effectiveSpellTags(this.spell as any);
+    const mergedTags = Array.from(new Set([...(explicit || []), ...(inferred || [])]));
+    const withTags = { ...this.spell, tags: mergedTags, properties: { ...(this.spell as any)?.properties, tags: mergedTags } } as any;
+    // If derived, mark as userEdited to prevent DB upgrade overriding local edits
+    const gb = (withTags as any)?.grantedBy;
+    const patched = (gb && gb.isDerived) ? ({ ...withTags, grantedBy: { ...gb, userEdited: true } } as any) : withTags;
 
-    if (Array.isArray(currentCard.spells)) {
-      // Merge explicit + inferred tags for persistence
-      const explicit: string[] = Array.isArray((this.spell as any)?.tags) ? ((this.spell as any).tags as string[]) : [];
-      const inferred: string[] = effectiveSpellTags(this.spell as any);
-      const mergedTags = Array.from(new Set([...(explicit || []), ...(inferred || [])]));
-      const withTags = { ...this.spell, tags: mergedTags, properties: { ...(this.spell as any)?.properties, tags: mergedTags } } as any;
-      // If derived, mark as userEdited to prevent DB upgrade overriding local edits
-      const gb = (withTags as any)?.grantedBy;
-      const patched = (gb && gb.isDerived) ? ({ ...withTags, grantedBy: { ...gb, userEdited: true } } as any) : withTags;
-      try {
-      } catch {}
-      const updatedSpells = currentCard.spells.map(spell =>
-        spell.id_suggestion === withTags.id_suggestion ? patched : spell
-      );
-      const updatedPlayerCard = { ...currentCard, spells: updatedSpells };
-      // Hint immediate backend save like item editor does
-      try { (this.playerCardStateService as any)._immediateSaveHint = 'manual'; } catch {}
-      this.playerCardStateService.updatePlayerCard(updatedPlayerCard);
+    if (this.isNew) {
+      // For new spells, don't add to state here - let the parent component handle it
+      console.log('[SpellEditor] Saving new spell -> return to parent', { id: patched.id_suggestion });
+      this.dialogRef.close({ wasSaved: true, isNew: true, spell: patched });
+    } else {
+      // For existing spells, update the state as before
+      const currentCard = this.playerCardStateService.playerCard$();
+      if (!currentCard) return;
+
+      if (Array.isArray(currentCard.spells)) {
+        const updatedSpells = currentCard.spells.map(spell =>
+          spell.id_suggestion === patched.id_suggestion ? patched : spell
+        );
+        const updatedPlayerCard = { ...currentCard, spells: updatedSpells };
+        // Hint immediate backend save like item editor does
+        try { (this.playerCardStateService as any)._immediateSaveHint = 'manual'; } catch {}
+        this.playerCardStateService.updatePlayerCard(updatedPlayerCard);
+      }
+
+      console.log('[SpellEditor] Saved existing spell', { id: patched.id_suggestion });
+      this.dialogRef.close({ wasSaved: true, isNew: false, spell: patched });
     }
-
-    this.dialogRef.close(true);
   }
 
   close(): void {

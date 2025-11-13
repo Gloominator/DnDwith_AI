@@ -1897,14 +1897,6 @@ export class PlayerCardStateService {
       // Trigger immediate + debounced save for manual edits
       this._immediateSaveHint = 'manual';
       this.updatePlayerCard({ ...currentCard, loot: updatedLoot });
-
-      // Emit a local chat info message with attachments.changes to reflect the add
-      try {
-        const name = String((newItem as any)?.name || (newItem as any)?.item_id_suggestion || (newItem as any)?.id_suggestion || '').trim();
-        if (name) {
-          this.chat.emitLocalInventoryChanges([{ kind: 'item', op: 'add', name }], 'Inventory updated');
-        }
-      } catch {}
     }
   }
 
