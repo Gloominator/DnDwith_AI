@@ -1529,7 +1529,18 @@ public class GameService {
                     // basic stopwords filter
                     String tl = t.toLowerCase();
                     if (!stopwords.contains(tl)) {
-                        if (candidates.size() < 20) { candidates.add(t); tokens.add(t); }
+                        if (candidates.size() < 20) { 
+                            candidates.add(t); 
+                            tokens.add(t);
+                            // Also add singular form if word ends with 's' (to match "darts" with "dart")
+                            if (t.length() > 4 && t.toLowerCase().endsWith("s")) {
+                                String singular = t.substring(0, t.length() - 1);
+                                if (!stopwords.contains(singular.toLowerCase()) && candidates.size() < 20) {
+                                    candidates.add(singular);
+                                    tokens.add(singular);
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1543,7 +1554,41 @@ public class GameService {
                 return editRequestText;
             }
 
-            java.util.Map<String, Item> foundBySuggestion = new java.util.LinkedHashMap<>();
+            // Helper class to track match quality for sorting
+            class ItemMatch {
+                Item item;
+                String query;
+                int matchScore;
+                
+                ItemMatch(Item item, String query) {
+                    this.item = item;
+                    this.query = query;
+                    this.matchScore = calculateMatchScore(item, query);
+                }
+                
+                int calculateMatchScore(Item item, String query) {
+                    String itemName = safe(item.getName()).toLowerCase();
+                    String queryLower = query.toLowerCase();
+                    
+                    // Exact match (case-insensitive) = highest priority
+                    if (itemName.equals(queryLower)) return 1000;
+                    
+                    // Item name starts with query = very high priority
+                    if (itemName.startsWith(queryLower)) return 500;
+                    
+                    // Query is a full word in item name = high priority
+                    if (itemName.matches(".*\\b" + java.util.regex.Pattern.quote(queryLower) + "\\b.*")) return 300;
+                    
+                    // Item name contains query = medium priority
+                    if (itemName.contains(queryLower)) return 100;
+                    
+                    // Partial match (from PostgreSQL search) = low priority
+                    return 10;
+                }
+            }
+            
+            // Collect ALL results first (no early break)
+            java.util.Map<String, ItemMatch> allMatches = new java.util.LinkedHashMap<>();
             for (String q : candidates) {
                 int resultCount = 0;
                 java.util.List<String> tops = new java.util.ArrayList<>();
@@ -1557,14 +1602,11 @@ public class GameService {
                         results.addAll(itemService.searchCampaignItemsByName(q, campaign));
                     }
                     resultCount = results == null ? 0 : results.size();
-                    int limit = 0;
                     for (Item it : results) {
                         String sugg = safe(it.getItemIdSuggestion());
-                        if (!sugg.isEmpty() && !foundBySuggestion.containsKey(sugg)) {
-                            foundBySuggestion.put(sugg, it);
+                        if (!sugg.isEmpty() && !allMatches.containsKey(sugg)) {
+                            allMatches.put(sugg, new ItemMatch(it, q));
                             tops.add(safe(it.getName()) + "|" + sugg + "|" + it.getId());
-                            limit++;
-                            if (foundBySuggestion.size() >= 15 || limit >= 5) break;
                         }
                     }
                 } catch (Exception ex) {
@@ -1574,10 +1616,26 @@ public class GameService {
                 }
                 dump.append("Candidate '").append(q).append("' -> results=").append(resultCount)
                     .append(", kept=").append(tops.size()).append(" top=[").append(String.join(", ", tops)).append("]\n");
-                if (foundBySuggestion.size() >= 15) break;
             }
-            dump.append("\nResolved unique suggestions count=").append(foundBySuggestion.size()).append("\n");
-            dump.append("Found items details:\n");
+            
+            // Sort all matches by relevance score (descending) and take top 15
+            java.util.List<ItemMatch> sortedMatches = new java.util.ArrayList<>(allMatches.values());
+            sortedMatches.sort((a, b) -> Integer.compare(b.matchScore, a.matchScore));
+            
+            java.util.Map<String, Item> foundBySuggestion = new java.util.LinkedHashMap<>();
+            int taken = 0;
+            for (ItemMatch match : sortedMatches) {
+                if (taken >= 15) break;
+                String sugg = safe(match.item.getItemIdSuggestion());
+                if (!sugg.isEmpty()) {
+                    foundBySuggestion.put(sugg, match.item);
+                    taken++;
+                }
+            }
+            
+            dump.append("\nTotal matches found: ").append(allMatches.size())
+                .append(", after sorting and limiting to top 15: ").append(foundBySuggestion.size()).append("\n");
+            dump.append("Found items details (sorted by relevance):\n");
             for (Item it : foundBySuggestion.values()) {
                 dump.append("- name='").append(safe(it.getName())).append("', suggestion='").append(safe(it.getItemIdSuggestion())).append("', id=").append(it.getId()).append(", type=").append(safe(String.valueOf(it.getType()))).append("\n");
             }
