@@ -15,8 +15,8 @@ ItemCreatorAgent receives unresolved inventory/spellbook instructions from Edito
 
 
 ### Input
-- current playerCard (JSON) — already updated by EditorAgent
-- furtherEditRequest (natural language) 
+- current playerCard (JSON) 
+- furtherEditRequest 
 
 
 ### Output (JSON only; no prose, no code fences)
@@ -134,7 +134,7 @@ Weapon (Longsword +1):
   "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg",
   "properties": {
     "effects": [
-      { "id": "d20_roll", "type": "D20_ROLL", "properties": { "dice": "1d20" }, "order": 1 },
+      { "id": "d20_roll", "type": "D20_ROLL", "properties": { "dice": "1d20+1" }, "order": 1 },
       { "id": "proficiency", "type": "PROFICIENCY", "properties": {}, "order": 2 },
       { "id": "attack_stat", "type": "ATTACK_STAT", "properties": { "attackStat": "str" }, "order": 3 },
       { "id": "weapon_damage", "type": "DAMAGE", "properties": { "dice": "1d8+1", "damageType": "slashing" }, "order": 4 }
@@ -239,9 +239,7 @@ Consumable (Potion of Healing):
   - Equipped items and passive spells with defensesEquipped !== false populate character defenses; they do not change damage math.
   - Precedence: immune overrides all; resistant and vulnerable cancel to neutral.
 
-Passive features and class resources:
-- Represent passive features as spells entries (type: "ABILITY", isPassive: true, level: -1, no castType).
-- Add passive resources for spell slots, Rage, Ki, Lay on Hands, etc., via CHARGES effects.
+
 
 ### Constraints (strict)
 - Name ≤ 40 chars; single line; no meta/policy/prose.
@@ -297,11 +295,11 @@ Example:
 ### User prompt composition
 - System: ItemCreator responsibilities and output rules from this spec.
 - User:
-  - Current playerCard JSON (already updated by EditorAgent)
-  - furtherEditRequest (natural language)
+  - Current playerCard JSON 
+  - furtherEditRequest 
   - Optional short context
 
-### Example end-to-end (handoff from EditorAgent)
+### Example end-to-end 
 Given furtherEditRequest:
 "Add horseshit (misc item that says in desc 'smells of horse')"
 
