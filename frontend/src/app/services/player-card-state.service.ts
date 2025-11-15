@@ -15,6 +15,14 @@ import { SavedGamesService } from './saved-games.service';
 import { effectiveItemTags, effectiveSpellTags } from '../shared/utils/tags.util';
 import { ChargesService } from './charges.service';
 
+const ALL_SKILL_KEYS = [
+  'acrobatics','animal_handling','arcana','athletics','deception','history','insight',
+  'intimidation','investigation','medicine','nature','perception','performance',
+  'persuasion','religion','sleight_of_hand','stealth','survival'
+] as const;
+
+const ALL_SAVE_KEYS = ['str','dex','con','int','wis','cha'] as const;
+
 @Injectable({
   providedIn: 'root'
 })
@@ -342,7 +350,8 @@ export class PlayerCardStateService {
         // Normalize derived children on load as well
     // Ensure tempHP numeric default
     if (typeof (parsedCard as any)?.tempHP !== 'number') (parsedCard as any).tempHP = 0;
-    const normalizedOnLoad = this.applyDerivedEntities(parsedCard);
+    const normalizedSkillsSaves = this.ensureSkillsAndSaves(parsedCard as PlayerCard);
+    const normalizedOnLoad = this.applyDerivedEntities(normalizedSkillsSaves);
         try {
           const lootSig = Array.isArray(normalizedOnLoad?.loot) ? normalizedOnLoad.loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
           console.log('[Hydrate] Session snapshot summary', { lastLocalEditAt: (parsedCard as any)?.lastLocalEditAt, lootSig });
@@ -587,7 +596,8 @@ export class PlayerCardStateService {
     // Capture suppressions for removed derived child EFFECTS before recompute
     const withCapturedSuppression = this.captureSuppressedChildEffects(this.playerCardState(), withToggleDefaults);
     // First compute effective tags for items/spells, then apply derived entities and derived child effects.
-    const withTags = this.withEffectiveTags(withCapturedSuppression);
+    const withNormalizedSkills = this.ensureSkillsAndSaves(withCapturedSuppression);
+    const withTags = this.withEffectiveTags(withNormalizedSkills);
     try {
       const dbg = Array.isArray((withTags as any)?.loot)
         ? (withTags as any).loot.map((it: any, idx: number) => ({ idx, id: (it?.item_id_suggestion || it?.id_suggestion), explicitTags: it?.properties?.tags, effectiveTags: (it as any)?._effectiveTags }))
@@ -681,6 +691,79 @@ export class PlayerCardStateService {
   } catch { this.scheduleAutosave(normalized); }
   // Now reset hint
   this._immediateSaveHint = 'none';
+  }
+
+  private ensureSkillsAndSaves(card: PlayerCard): PlayerCard {
+    try {
+      if (!card) return card;
+      const normalizedSkills = this.normalizeSkillMap(card.skills);
+      const normalizedSaves = this.normalizeSaveMap(card.savingThrows);
+      const skillsChanged = normalizedSkills !== card.skills;
+      const savesChanged = normalizedSaves !== card.savingThrows;
+      if (!skillsChanged && !savesChanged) return card;
+      return { ...(card as any), skills: normalizedSkills, savingThrows: normalizedSaves } as PlayerCard;
+    } catch {
+      return card;
+    }
+  }
+
+  private normalizeSkillMap(skills: any): any {
+    try {
+      const src = (skills && typeof skills === 'object') ? skills : {};
+      let changed = false;
+      const out: any = {};
+      for (const key of ALL_SKILL_KEYS) {
+        const existing = (src as any)?.[key];
+        if (existing && typeof existing === 'object') {
+          const prof = typeof existing.proficient === 'boolean' ? existing.proficient : !!existing.proficient;
+          const dbl = typeof existing.doubleprof === 'boolean' ? existing.doubleprof : !!existing.doubleprof;
+          if (prof === existing.proficient && dbl === existing.doubleprof) {
+            out[key] = existing;
+          } else {
+            out[key] = { ...(existing as any), proficient: prof, doubleprof: dbl };
+            changed = true;
+          }
+        } else {
+          out[key] = { proficient: false, doubleprof: false };
+          changed = true;
+        }
+      }
+      // Preserve any extra skill entries outside the canonical list
+      for (const extra of Object.keys(src)) {
+        if (ALL_SKILL_KEYS.includes(extra as any)) continue;
+        out[extra] = src[extra];
+      }
+      return changed ? out : skills;
+    } catch {
+      return skills;
+    }
+  }
+
+  private normalizeSaveMap(saves: any): any {
+    try {
+      const src = (saves && typeof saves === 'object') ? saves : {};
+      let changed = false;
+      const out: any = {};
+      for (const key of ALL_SAVE_KEYS) {
+        const existing = (src as any)?.[key];
+        if (existing && typeof existing === 'object') {
+          const prof = typeof existing.proficient === 'boolean' ? existing.proficient : !!existing.proficient;
+          const dbl = typeof existing.doubleprof === 'boolean' ? existing.doubleprof : !!existing.doubleprof;
+          if (prof === existing.proficient && dbl === existing.doubleprof) {
+            out[key] = existing;
+          } else {
+            out[key] = { ...(existing as any), proficient: prof, doubleprof: dbl };
+            changed = true;
+          }
+        } else {
+          out[key] = { proficient: false, doubleprof: false };
+          changed = true;
+        }
+      }
+      return changed ? out : saves;
+    } catch {
+      return saves;
+    }
   }
 
   /** Compute runtime effective tags for items and spells (union of explicit and inferred). */
