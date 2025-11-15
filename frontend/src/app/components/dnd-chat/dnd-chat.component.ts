@@ -696,7 +696,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private scrollToBottom(): void {
     this.zone.runOutsideAngular(() => {
-      queueMicrotask(() => {
+      const schedule = typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame
+        : (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 0);
+      schedule(() => {
         const el = this.messagesArea?.nativeElement;
         if (el) el.scrollTop = el.scrollHeight;
       });
