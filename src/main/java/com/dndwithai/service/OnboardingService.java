@@ -104,7 +104,10 @@ public class OnboardingService {
     @Transactional
     public PlayerCard saveCharacter(User user, String sessionId, String name, String playerCardJson) throws Exception {
         PlayerCard playerCard = objectMapper.readValue(playerCardJson, PlayerCard.class);
+        // Always insert a brand-new PlayerCard row to avoid merging with previous corrupted data
+        playerCard.setId(null);
         playerCard.setUser(user);
+        sanitizeRelationalCollections(playerCard);
         
         Optional<Campaign> campaignOpt = campaignRepository.findBySessionId(sessionId);
         if (campaignOpt.isPresent() && campaignOpt.get().getUser().getId().equals(user.getId())) {
@@ -119,7 +122,9 @@ public class OnboardingService {
     @Transactional
     public PlayerCard saveCampaignOnlyCharacter(User user, String sessionId, String playerCardJson) throws Exception {
         PlayerCard playerCard = objectMapper.readValue(playerCardJson, PlayerCard.class);
+        playerCard.setId(null);
         playerCard.setUser(user);
+        sanitizeRelationalCollections(playerCard);
         Optional<Campaign> campaignOpt = campaignRepository.findBySessionId(sessionId);
         if (campaignOpt.isPresent() && campaignOpt.get().getUser().getId().equals(user.getId())) {
             playerCard.setCampaign(campaignOpt.get());
@@ -128,6 +133,16 @@ public class OnboardingService {
         PlayerCard saved = playerCardRepository.save(playerCard);
         log.info("Saved campaign-only character for session {} and user {}", sessionId, user.getUsername());
         return saved;
+    }
+
+    private void sanitizeRelationalCollections(PlayerCard playerCard) {
+        if (playerCard == null) return;
+        if (playerCard.getLoot() != null && !playerCard.getLoot().isEmpty()) {
+            log.info("[Onboarding] Dropping {} loot entries before saveCharacter to avoid null item refs", playerCard.getLoot().size());
+        }
+        playerCard.setLoot(null);
+        playerCard.setCustomItems(null);
+        playerCard.setSpellSlots(null);
     }
 
     @Transactional

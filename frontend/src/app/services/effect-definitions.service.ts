@@ -63,9 +63,10 @@ export class EffectDefinitionsService {
         { key: 'menuToggleLabel', label: 'Menu label', type: 'text', placeholder: 'e.g., Sneak Attack', tooltip: 'Label shown in the right-click toggles panel' },
         { key: 'menuToggleChecked', label: 'Default checked', type: 'checkbox', tooltip: 'If on, this toggle starts enabled by default' }
       ],
-      outputTemplate: (props: EffectProperties) => {
-        const dice = String(props.dice || '').trim();
-        const typeSuffix = props.damageType ? ` ${props.damageType} dmg` : ' dmg';
+      outputTemplate: (props: EffectProperties = {} as EffectProperties) => {
+        const dice = typeof props?.dice === 'string' ? props.dice.trim() : '';
+        const dmgType = typeof props?.damageType === 'string' ? props.damageType.trim() : '';
+        const typeSuffix = dmgType ? ` ${dmgType} dmg` : ' dmg';
         const defaultTpl = '{{DAMAGE}}{{TYPE_SUFFIX}}';
         const rawTpl = (typeof (props as any)?.customTemplate === 'string' && String((props as any).customTemplate).trim())
           ? String((props as any).customTemplate).trim()
@@ -181,7 +182,10 @@ export class EffectDefinitionsService {
         { key: 'attackStat', label: 'Attack Stat', type: 'select', required: true,
           options: ['str', 'dex', 'con', 'int', 'wis', 'cha'], tooltip: 'Ability modifier added to attack and sometimes damage' }
       ],
-      outputTemplate: (props: EffectProperties) => `using ${props.attackStat?.toUpperCase()}`
+      outputTemplate: (props: EffectProperties = {} as EffectProperties) => {
+        const stat = typeof props?.attackStat === 'string' ? props.attackStat : '';
+        return stat ? `using ${stat.toUpperCase()}` : '';
+      }
     },
 
     MAGIC_BONUS: {
@@ -233,7 +237,10 @@ export class EffectDefinitionsService {
       fields: [
         { key: 'dice', label: 'Dice', type: 'text', required: true, placeholder: '1d20', tooltip: 'Dice notation; leave 1d20 for standard checks' }
       ],
-      outputTemplate: (props: EffectProperties) => props.dice || '1d20'
+      outputTemplate: (props: EffectProperties = {} as EffectProperties) => {
+        const dice = typeof props?.dice === 'string' ? props.dice.trim() : '';
+        return dice || '1d20';
+      }
     },
 
     // System-only: Great Weapon Fighting (reroll 1s and 2s on damage dice once)

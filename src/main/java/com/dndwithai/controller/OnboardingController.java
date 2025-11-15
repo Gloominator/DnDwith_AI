@@ -48,8 +48,10 @@ public class OnboardingController {
         Boolean overwrite = (Boolean) body.getOrDefault("overwrite", Boolean.FALSE);
         Boolean skipSave = (Boolean) body.getOrDefault("skipSave", Boolean.FALSE);
         Object playerCard = body.get("playerCard");
+        log.info("[Onboarding/Commit] Received request sessionId={} name='{}' overwrite={} skipSave={}", sessionId, characterName, overwrite, skipSave);
         
         if (sessionId == null || characterName == null || playerCard == null) {
+            log.warn("[Onboarding/Commit] Missing required fields sessionId? {} name? {} playerCard? {}", sessionId == null, characterName == null, playerCard == null);
             return ResponseEntity.badRequest().body(Map.of("error", "Missing required fields"));
         }
         
@@ -60,6 +62,7 @@ public class OnboardingController {
         
         try {
             String json = objectMapper.writeValueAsString(playerCard);
+            log.debug("[Onboarding/Commit] Serialized playerCard JSON length={}", json != null ? json.length() : "null");
             // Minimal gate: required fields
             var node = objectMapper.readTree(json);
             var missing = new java.util.ArrayList<String>();
@@ -86,6 +89,7 @@ public class OnboardingController {
             if (!bonusOk && node.has("hp") && node.get("hp").has("current") && node.get("hp").has("maximum")) bonusOk = true;
             if (!bonusOk) missing.add("gameplay hooks (skills/loot/spells/hp)");
             if (!missing.isEmpty()) {
+                log.warn("[Onboarding/Commit] Missing required payload pieces: {}", missing);
                 return ResponseEntity.badRequest().body(Map.of("missing", missing));
             }
 
@@ -106,7 +110,9 @@ public class OnboardingController {
                 }
             } else {
                 // Library flow: save character to user's library and set as active for campaign
-                if (!overwrite && onboardingService.characterExists(user, characterName)) {
+                boolean exists = onboardingService.characterExists(user, characterName);
+                log.info("[Onboarding/Commit] characterExists(name='{}') -> {} (overwrite={})", characterName, exists, overwrite);
+                if (!overwrite && exists) {
                     return ResponseEntity.status(409).body(Map.of("reason", "name_exists"));
                 }
                 com.dndwithai.model.game.PlayerCard savedCard = onboardingService.saveCharacter(user, sessionId, characterName, json);
@@ -130,7 +136,7 @@ public class OnboardingController {
             if (resolvedPlayerCardId != null) out.put("playerCardId", resolvedPlayerCardId);
             return ResponseEntity.ok(out);
         } catch (Exception e) {
-            log.error("Commit failed", e);
+            log.error("[Onboarding/Commit] Commit failed (sessionId={}, name='{}', overwrite={}, skipSave={})", sessionId, characterName, overwrite, skipSave, e);
             return ResponseEntity.internalServerError().body(Map.of("error", "commit_failed"));
         }
     }

@@ -199,12 +199,19 @@ export class ChatService {
   commitOnboarding(characterName: string, overwrite: boolean = false): Observable<{ success?: boolean; missing?: string[]; reason?: string; error?: string; } > {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
     const playerState = this.injector.get(PlayerCardStateService, null);
-    const card = playerState?.playerCard$();
-    const body: any = { sessionId, characterName, overwrite, playerCard: card };
+    const rawCard = playerState?.playerCard$();
+    const sanitizedCard = rawCard ? playerState?.getSanitizedPlayerCardForBackend(rawCard) : null;
+    const body: any = { sessionId, characterName, overwrite, playerCard: rawCard ?? sanitizedCard };
     try {
-      const isPremade = !!(card as any)?._premade;
+      const isPremade = !!(rawCard as any)?._premade;
       if (isPremade) {
         body.skipSave = true;
+        body.playerCard = sanitizedCard;
+      } else {
+        body.playerCard = rawCard;
+        if (!body.playerCard && sanitizedCard) {
+          body.playerCard = sanitizedCard;
+        }
       }
     } catch {}
     return this.http.post<{ success?: boolean; missing?: string[]; reason?: string; error?: string; }>(`${this.apiUrl}/onboarding/commit`, body);

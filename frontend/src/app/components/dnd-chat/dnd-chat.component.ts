@@ -18,6 +18,7 @@ import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { delay, finalize, map, switchMap, take, tap, catchError } from 'rxjs/operators';
 import { ChatMessage, ChatService } from '../../api/chat.service';
+import { HttpErrorResponse } from '@angular/common/http';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerCardComponent } from '../player-card/player-card.component';
@@ -2409,22 +2410,56 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const sure = confirm('Are you sure you want to keep this character and start the campaign? This will clear setup chat.');
     if (!sure) return;
     const name = String(this.playerCard()?.name || '').trim() || 'Unnamed';
-    this.chatService.commitOnboarding(name, false)
+    this.commitCharacterWithName(name, false);
+  }
+
+  private commitCharacterWithName(rawName: string, overwrite: boolean): void {
+    const name = String(rawName || '').trim() || 'Unnamed';
+    this.chatService.commitOnboarding(name, overwrite)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(res => {
-        if ((res as any)?.reason === 'name_exists') {
-          // Ask overwrite vs rename; default: prompt browser (simple)
-          const overwrite = confirm(`Character '${name}' exists. Overwrite? Click Cancel to choose a new name.`);
-          if (overwrite) {
-            this.chatService.commitOnboarding(name, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(r2 => this.afterCommitSuccess(r2));
-          } else {
-            const newName = prompt('Enter a new character name:', `${name}-1`) || name;
-            this.chatService.commitOnboarding(newName, false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(r3 => this.afterCommitSuccess(r3));
-          }
-          return;
-        }
-        this.afterCommitSuccess(res);
+      .subscribe({
+        next: res => this.handleCommitResponse(res, name),
+        error: err => this.handleCommitError(err, name)
       });
+  }
+
+  private handleCommitResponse(res: any, attemptedName: string): void {
+    if ((res as any)?.reason === 'name_exists') {
+      this.promptNameConflictResolution(attemptedName);
+      return;
+    }
+    this.afterCommitSuccess(res);
+  }
+
+  private handleCommitError(error: HttpErrorResponse, attemptedName: string): void {
+    const reason = error?.error?.reason || error?.error;
+    if (error?.status === 409 && reason === 'name_exists') {
+      this.promptNameConflictResolution(attemptedName);
+      return;
+    }
+    console.error('[Commit] Failed to keep character', error);
+    alert('Unable to keep the character right now. Please try again in a moment.');
+  }
+
+  private promptNameConflictResolution(conflictName: string): void {
+    const overwrite = confirm(`Character '${conflictName}' already exists in your library. Overwrite it? Click Cancel to choose a new name.`);
+    if (overwrite) {
+      this.commitCharacterWithName(conflictName, true);
+      return;
+    }
+    const suggested = conflictName ? `${conflictName}-1` : 'Unnamed Hero';
+    const newName = (prompt('Enter a new character name:', suggested) || '').trim();
+    if (!newName) {
+      return;
+    }
+    this.applyPlayerNameChange(newName);
+    this.commitCharacterWithName(newName, false);
+  }
+
+  private applyPlayerNameChange(newName: string): void {
+    const current = this.playerCard();
+    if (!current) return;
+    this.playerCardStateService.updatePlayerCard({ ...current, name: newName } as PlayerCard);
   }
 
   private afterCommitSuccess(res: any): void {
