@@ -595,7 +595,7 @@ export class SpellbookDisplayComponent implements OnInit {
 
             const joined = rolls.join(', ');
             // Respect custom template tokens when provided, like items do
-            const defaultTpl = '+{{DAMAGE}}{{TYPE_SUFFIX}}';
+            const defaultTpl = '{{DAMAGE}}{{TYPE_SUFFIX}}';
             const rawTpl = (typeof (eff as any)?.properties?.customTemplate === 'string' && String((eff as any).properties.customTemplate).trim())
               ? String((eff as any).properties.customTemplate).trim()
               : defaultTpl;

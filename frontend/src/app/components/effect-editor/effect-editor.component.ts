@@ -312,7 +312,7 @@ export class EffectEditorComponent implements OnInit, OnChanges {
 
     // Prefill DAMAGE custom template default so the editor shows the standard template immediately
     if (type === 'DAMAGE') {
-      (base.properties as any).customTemplate = '+{{DAMAGE}}{{TYPE_SUFFIX}}';
+      (base.properties as any).customTemplate = '{{DAMAGE}}{{TYPE_SUFFIX}}';
     }
 
     return base;
