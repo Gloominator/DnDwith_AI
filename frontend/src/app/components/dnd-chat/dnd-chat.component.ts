@@ -249,7 +249,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         // onboarding=true means creation completed on backend
         const incoming = !!onboarding;
         // If we already restored from a save, ignore false backend status (e.g., after server restart)
-        if (this.restoredFromSave && !incoming) {
+        const currentPhase = this.phaseTracker.getPhase();
+        if (this.restoredFromSave && !incoming && currentPhase === 'play') {
           return;
         }
         const wasCompleted = this.onboardingCompleteState();
@@ -2910,9 +2911,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           try { (this as any).synopsisService.setSynopsis(save.synopsis); } catch {}
         }
 
-        // Frontend safeguard: a valid save implies onboarding is complete and we're not in Session 0
-        this.onboardingCompleteState.set(true);
-        this.sessionZeroMode.set(false);
+        const phase = this.phaseTracker.getPhase();
+        if (phase === 'session0') {
+          this.sessionZeroMode.set(true);
+          this.onboardingCompleteState.set(true);
+        } else if (phase === 'quiz' || phase === 'create') {
+          this.sessionZeroMode.set(false);
+          this.onboardingCompleteState.set(false);
+        } else {
+          this.sessionZeroMode.set(false);
+          this.onboardingCompleteState.set(true);
+        }
         this.restoredFromSave = true;
         // If URL was /session-zero/chat, normalize to /campaign
         try { void this.router.navigate([RouteNames.campaign], { replaceUrl: true }); } catch {}
@@ -2990,13 +2999,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
               adventureSummary: this.campaignSummary(),
               messages: this.messages.map(m => ({ role: m.role, content: m.content }))
             }).subscribe({
-              next: () => {
-                // Also commit the player card as a character to ensure it's properly linked
-                const characterName = sessionCard.name || 'Restored Character';
-                this.chatService.commitOnboarding(characterName, true).subscribe({
-                  error: (err) => console.warn('[Restore] Failed to commit player card as character (non-fatal):', err)
-                });
-              },
+              next: () => {},
               error: (err) => console.error('[INVENTORY_DEBUG] Failed to update save:', err)
             });
           }
