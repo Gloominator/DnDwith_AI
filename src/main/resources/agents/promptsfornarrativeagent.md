@@ -102,5 +102,5 @@ NEW CAMPAIGN / CHARACTER CREATION:
 - Keep questions targeted (2-3 per turn). When finished, ask for final approval.
 - DO NOT start the actual game; you are only creating a character now.
 - When the user approves the character, ask them to press the "Keep character (start campaign)" button to start the game.
-- Ask in editrequest to add 5 things MAX at a time, else editoragent will break. Hp/exp changes are off limits.
+- CRITICAL: editRequest is limited to 3 items/spells MAX at a time. Else editor will be overloaded. 
 
