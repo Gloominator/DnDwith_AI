@@ -7,6 +7,7 @@ import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerCardStateService } from '../../services/player-card-state.service';
 import { RouteNames } from '../../shared/const/route-names';
+import { PhaseTrackerService } from '../../services/phase-tracker.service';
 
 type CharacterMeta = { id: string; name: string; cls: string; lvl: number; updatedAt: string };
 
@@ -23,6 +24,7 @@ export class SelectCharacterComponent implements OnInit {
   private chat = inject(ChatService);
   private session = inject(SessionStorageService);
   private playerState = inject(PlayerCardStateService);
+  private phaseTracker = inject(PhaseTrackerService);
 
   loading: WritableSignal<boolean> = signal(false);
   items: WritableSignal<CharacterMeta[]> = signal([]);
@@ -136,9 +138,11 @@ export class SelectCharacterComponent implements OnInit {
         sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
         sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
       } catch {}
+      this.phaseTracker.setPhase('quiz');
       void this.router.navigate([RouteNames.sessionZeroQuiz]);
       return;
     }
+    this.phaseTracker.setPhase('quiz');
     this.loading.set(true);
     this.chat.readCharacter(id).subscribe({
       next: res => {
@@ -194,6 +198,7 @@ export class SelectCharacterComponent implements OnInit {
       // Flag the chat screen to auto-kickoff the conversation
       sessionStorage.setItem('NEW_CAMPAIGN_KICKOFF', '1');
     } catch {}
+    this.phaseTracker.setPhase('create');
     void this.router.navigate([RouteNames.campaign]);
   }
 }

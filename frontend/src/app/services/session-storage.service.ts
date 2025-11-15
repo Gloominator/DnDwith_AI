@@ -15,4 +15,8 @@ export class SessionStorageService {
     try { if (key === 'PLAYER_CARD_ID') { console.log('[SessionStorage] GET', { key, value: String(v), length: v ? v.length : 0 }); } } catch {}
     return v;
   }
+
+  removeItem(key: string): void {
+    sessionStorage.removeItem(key);
+  }
 }

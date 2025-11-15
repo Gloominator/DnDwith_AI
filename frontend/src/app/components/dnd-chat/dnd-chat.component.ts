@@ -44,6 +44,7 @@ import { SavedGamesService } from '../../services/saved-games.service';
 import { BugReportService } from '../../api/bug-report.service';
 import { EffectDefinitionsService } from '../../services/effect-definitions.service';
 import { ChargesService } from '../../services/charges.service';
+import { PhaseTrackerService, CampaignPhase } from '../../services/phase-tracker.service';
 
 @Component({
   selector: 'app-dnd-chat',
@@ -73,6 +74,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private pendingStats = inject(PendingStatsService);
   private cdRef: ChangeDetectorRef = inject(ChangeDetectorRef);
   private router = inject(Router);
+  private phaseTracker = inject(PhaseTrackerService);
 
   // Expose pending state to template for the latest assistant message controls
   pending = this.pendingStats.pending$;
@@ -230,6 +232,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         this.sessionZeroMode.set(true);
       }
     } catch {}
+    this.initializePhaseFromRoute();
     this.checkCampaignHistory();
     // Load active save id if present
     try { const activeId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID); if (activeId) this.saves.setActiveSaveId(activeId); } catch {}
@@ -251,6 +254,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         }
         const wasCompleted = this.onboardingCompleteState();
         this.onboardingCompleteState.set(incoming);
+        if (!incoming && !this.sessionZeroMode()) {
+          this.phaseTracker.setPhase('create');
+        } else if (incoming && wasCompleted !== incoming) {
+          const currentPhase = this.phaseTracker.getPhase();
+          if (currentPhase === 'create') {
+            this.phaseTracker.setPhase('play');
+          }
+        }
         
       });
     } catch {}
@@ -1503,9 +1514,62 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       try { sessionStorage.removeItem('NEW_CAMPAIGN_KICKOFF'); } catch {}
       if (this.sessionZeroMode()) return;
       if (Array.isArray(this.messages) && this.messages.length > 0) return;
+      this.phaseTracker.setPhase('create');
       const kickoff = "I'd like to create a new character for this adventure.";
       this.sendNewCampaignKickoff(kickoff);
     } catch {}
+  }
+
+  private initializePhaseFromRoute(): void {
+    const pathPhase = this.sessionZeroMode() ? 'session0' : null;
+    const stored = this.phaseTracker.getPhase();
+    if (pathPhase === 'session0') {
+      if (stored !== 'session0') {
+        this.phaseTracker.setPhase('session0');
+      }
+      return;
+    }
+    if (!stored) {
+      this.phaseTracker.setPhase('play');
+      return;
+    }
+    if (stored === 'quiz') {
+      void this.router.navigate([RouteNames.sessionZeroQuiz]);
+      return;
+    }
+    if (stored === 'session0') {
+      void this.router.navigate([RouteNames.sessionZeroChat]);
+    }
+  }
+
+  private getCurrentPath(): string {
+    try {
+      return window?.location?.pathname ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  private embedPhaseMetadata(text: string, phase: CampaignPhase | null): string {
+    const withoutMarker = (text || '').replace(/<!--phase:(create|quiz|session0|play)-->\s*/i, '').trimStart();
+    if (!phase) {
+      return withoutMarker;
+    }
+    const marker = `<!--phase:${phase}-->`;
+    return withoutMarker ? `${marker}\n${withoutMarker}` : marker;
+  }
+
+  private stripPhaseMetadata(text: string | null | undefined): { value: string; phase: CampaignPhase | null } {
+    if (!text) {
+      return { value: '', phase: null };
+    }
+    const match = text.match(/<!--phase:(create|quiz|session0|play)-->/i);
+    if (!match) {
+      return { value: text, phase: null };
+    }
+    const value = text.replace(/<!--phase:(create|quiz|session0|play)-->\s*/i, '').trimStart();
+    const phase = match[1] ? (match[1].toLowerCase() as CampaignPhase) : null;
+    return { value, phase };
   }
 
   private resolveGenerateSummeryObservble(count: number, result: ChatMessage): Observable<ChatMessage> {
@@ -2364,6 +2428,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private afterCommitSuccess(res: any): void {
     if (!(res && (res.success === true))) return;
+    this.phaseTracker.setPhase('quiz');
     // Persist playerCardId if backend returned it
     try {
       const returnedId = (res as any)?.playerCardId;
@@ -2439,6 +2504,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         this.onboardingCompleteState.set(true);
         // Switch to normal campaign mode (Narrative + Editor agents)
         this.sessionZeroMode.set(false);
+        this.phaseTracker.setPhase('play');
         
 
         // Persist current transcript into campaign history without erasing Session 0 history
@@ -2470,6 +2536,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const prefs = (this.preferencesService.getPreferences() || '');
     const synopsis = (this.synopsisService.getSynopsis() || '');
     const currentCard = this.playerCard();
+    const phase = this.phaseTracker.getPhase();
 
     // Validate player card before saving
     let playerCardJson = '{}';
@@ -2484,6 +2551,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           const merged = Array.from(new Set([...(tagsTop || []), ...(tagsProps || [])]));
           return { ...s, tags: merged, properties: { ...(s?.properties || {}), tags: merged } };
         });
+        if (phase) {
+          out._phase = phase;
+        }
         return out;
       };
       playerCardJson = JSON.stringify(normalizeCard(currentCard));
@@ -2492,7 +2562,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
 
     const summary = this.campaignSummary();
-    return { preferences: prefs, synopsis, playerCardJson, adventureSummary: summary, messages: this.messages.map(m => ({ role: m.role, content: m.content })) };
+    const preferencesWithPhase = this.embedPhaseMetadata(prefs, phase);
+    return { preferences: preferencesWithPhase, synopsis, playerCardJson, adventureSummary: summary, messages: this.messages.map(m => ({ role: m.role, content: m.content })) };
   }
 
   private createInitialSave(): void {
@@ -2829,8 +2900,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           try { this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: save.adventureSummary })); } catch {}
         }
         if (typeof save?.preferences === 'string') {
-          // Preferences service exposes only setPreferences; avoid triggering dirty flag semantics (fine for now)
-          try { (this as any).preferencesService.setPreferences(save.preferences); } catch {}
+          const parsed = this.stripPhaseMetadata(save.preferences);
+          if (parsed.phase) {
+            this.phaseTracker.setPhase(parsed.phase);
+          }
+          try { (this as any).preferencesService.setPreferences(parsed.value); } catch {}
         }
         if (typeof save?.synopsis === 'string') {
           try { (this as any).synopsisService.setSynopsis(save.synopsis); } catch {}
@@ -2898,15 +2972,20 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             const now = Date.now();
             const name = this.buildSaveName();
             const slug = this.currentAdventureSlug();
-
-            const sanitizedJson = JSON.stringify(this.playerCardStateService.getSanitizedPlayerCardForBackend(sessionCard));
+            const phase = this.phaseTracker.getPhase();
+            const sanitizedCard = this.playerCardStateService.getSanitizedPlayerCardForBackend(sessionCard);
+            if (phase) {
+              (sanitizedCard as any)._phase = phase;
+            }
+            const sanitizedJson = JSON.stringify(sanitizedCard);
+            const preferencesWithPhase = this.embedPhaseMetadata(this.preferencesService.getPreferences() || '', phase);
             this.saves.createOrUpdate({
               id: currentSaveId,
               name,
               adventureSlug: slug,
               lastPlayed: now,
               playerCardJson: sanitizedJson,
-              preferences: this.preferencesService.getPreferences() || '',
+              preferences: preferencesWithPhase,
               synopsis: this.synopsisService.getSynopsis() || '',
               adventureSummary: this.campaignSummary(),
               messages: this.messages.map(m => ({ role: m.role, content: m.content }))

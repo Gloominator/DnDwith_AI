@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { RouteNames } from '../../shared/const/route-names';
 import { PlayerPreferencesService } from '../../services/player-preferences.service';
+import { PhaseTrackerService } from '../../services/phase-tracker.service';
 
 type TriState = 'prefer' | 'okay' | 'avoid';
 type Alignment = 'Lawful Good'|'Neutral Good'|'Chaotic Good'|'Lawful Neutral'|'True Neutral'|'Chaotic Neutral'|'Lawful Evil'|'Neutral Evil'|'Chaotic Evil';
@@ -18,6 +19,7 @@ type Alignment = 'Lawful Good'|'Neutral Good'|'Chaotic Good'|'Lawful Neutral'|'T
 export class SessionZeroQuizComponent {
   private router = inject(Router);
   private prefs = inject(PlayerPreferencesService);
+  private phaseTracker = inject(PhaseTrackerService);
 
   // Budget sliders (must sum to 10)
   combat: WritableSignal<number> = signal(3);
@@ -51,6 +53,7 @@ export class SessionZeroQuizComponent {
     const init: Record<string, TriState> = {};
     for (const t of this.themes) init[t] = 'okay';
     this.content.set(init);
+    this.phaseTracker.setPhase('quiz');
   }
 
   pointsRemaining(): number {
@@ -206,6 +209,7 @@ export class SessionZeroQuizComponent {
     const updated = this.replaceOrAppendBlock(current, block);
     this.prefs.setPreferences(updated);
     try { sessionStorage.setItem('SESSION0_QUIZ_BLOCK', block); } catch {}
+    this.phaseTracker.setPhase('session0');
     // Navigate to Session 0 chat
     void this.router.navigate([RouteNames.sessionZeroChat]);
   }
@@ -217,6 +221,7 @@ export class SessionZeroQuizComponent {
     const updated = this.replaceOrAppendBlock(current, block);
     this.prefs.setPreferences(updated);
     try { sessionStorage.setItem('SESSION0_QUIZ_BLOCK', block); } catch {}
+    this.phaseTracker.setPhase('session0');
     void this.router.navigate([RouteNames.sessionZeroChat]);
   }
 
