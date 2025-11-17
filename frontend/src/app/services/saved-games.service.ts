@@ -77,7 +77,13 @@ export class SavedGamesService {
 
   setActiveSaveId(id: string | null): void {
     this.activeSaveIdState.set(id);
-    try { if (id) this.session.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, id); } catch {}
+    try {
+      if (id) {
+        this.session.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, id);
+      } else {
+        this.session.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID);
+      }
+    } catch {}
   }
 
   // Backend models for saves (JWT auth handles user automatically)

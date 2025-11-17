@@ -270,8 +270,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // If Session 0 mode, do not restore any save; inject first turn if empty
     if (this.sessionZeroMode()) {
       // Explicitly disable active save in Session 0 to avoid accidental restore
-      try { this.saves.setActiveSaveId(null as any); } catch {}
-      try { sessionStorage.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID as any); } catch {}
+      try { this.saves.setActiveSaveId(null); } catch {}
     }
     if (this.sessionZeroMode() && this.messages.length === 0) {
       this.injectSessionZeroFirstTurn();

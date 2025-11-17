@@ -1,4 +1,4 @@
-import { Injectable, signal, WritableSignal, computed, inject } from '@angular/core';
+import { Injectable, signal, WritableSignal, computed, inject, effect } from '@angular/core';
 import { PlayerCard } from '../shared/interfaces/player-card.interface';
 import { ChatService } from '../api/chat.service';
 import { SessionStorageService } from './session-storage.service';
@@ -22,6 +22,8 @@ const ALL_SKILL_KEYS = [
 ] as const;
 
 const ALL_SAVE_KEYS = ['str','dex','con','int','wis','cha'] as const;
+
+const PENDING_SUMMARY_KEY = '__pending__';
 
 @Injectable({
   providedIn: 'root'
@@ -195,6 +197,14 @@ export class PlayerCardStateService {
   private _immediateSaveHint: 'none' | 'manual' | 'ai' = 'none';
   constructor(private sessionStorageService: SessionStorageService) {
     this.loadFromSession();
+    try {
+      const activeSaveSignal = this.saves.activeSaveId$();
+      effect(() => {
+        const activeId = activeSaveSignal();
+        this.hydrateSummaryForActiveSave(activeId);
+        this.rewriteHeroScopeForCurrentContext();
+      });
+    } catch {}
   }
   /**
    * Reconcile an incoming server snapshot against session HERO using lastLocalEditAt, then apply the newer one.
@@ -204,11 +214,9 @@ export class PlayerCardStateService {
     try {
 
       const serverCard = (serverJson && typeof serverJson === 'string' && serverJson.trim()) ? JSON.parse(serverJson) : null;
-      const sessionRaw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+      const sessionRaw = this.getHeroRawFromSessionStorage();
       const sessionCard = sessionRaw ? (() => { try { return JSON.parse(sessionRaw); } catch { return null; } })() : null;
-      // Also consider localStorage HERO to persist across tab closes
-      let localRawLS: string | null = null;
-      try { if (typeof localStorage !== 'undefined') localRawLS = localStorage.getItem(String(sessionStorageKeys.HERO)); } catch {}
+      const localRawLS = this.getHeroRawFromLocalStorage();
       const localCardLS = localRawLS ? (() => { try { return JSON.parse(localRawLS!); } catch { return null; } })() : null;
       const serverTs = Number((serverCard as any)?.lastLocalEditAt || 0) || 0;
       const sessionTs = Number((sessionCard as any)?.lastLocalEditAt || 0) || 0;
@@ -279,7 +287,7 @@ export class PlayerCardStateService {
 
   private loadFromSession(): void {
     try { console.log('[Hydrate] loadFromSession START'); } catch {}
-    const storedCard = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+    const storedCard = this.getHeroRawFromAnyStorage();
     try { console.log('[Hydrate] loadFromSession HERO length=', storedCard ? storedCard.length : 'null'); } catch {}
     // Helper: summarize effects of an entity array for debug logs
     const summarizeEffects = (host: any): Array<{ id?: string; type?: string }> => {
@@ -366,7 +374,7 @@ export class PlayerCardStateService {
         const normalizedDefault = this.applyDerivedEntities(def);
         this.playerCardState.set(normalizedDefault);
         try { console.log('[Hydrate] Default load loot=', Array.isArray(normalizedDefault?.loot) ? normalizedDefault.loot.length : 'n/a', 'spells=', Array.isArray(normalizedDefault?.spells) ? normalizedDefault.spells.length : 'n/a'); } catch {}
-        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalizedDefault));
+        this.persistHeroJson(JSON.stringify(normalizedDefault));
         this.refreshServerMechanics(normalizedDefault.level, normalizedDefault.abilities);
         queueMicrotask(() => this.upgradeDerivedFromDb());
         // Don't autosave on initial load - only save on session 0 complete or user edits
@@ -376,7 +384,7 @@ export class PlayerCardStateService {
       const normalizedDefault = this.applyDerivedEntities(def);
       this.playerCardState.set(normalizedDefault);
       try { console.log('[Hydrate] No HERO; default card loot=', Array.isArray(normalizedDefault?.loot) ? normalizedDefault.loot.length : 'n/a', 'spells=', Array.isArray(normalizedDefault?.spells) ? normalizedDefault.spells.length : 'n/a'); } catch {}
-      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(normalizedDefault));
+      this.persistHeroJson(JSON.stringify(normalizedDefault));
       this.refreshServerMechanics(normalizedDefault.level, normalizedDefault.abilities);
       queueMicrotask(() => this.upgradeDerivedFromDb());
       // Don't autosave on initial load - only save on session 0 complete or user edits
@@ -412,17 +420,19 @@ export class PlayerCardStateService {
                   console.log('[TogglePersist] Hydrate from backend snapshot toggles', toggles);
                 } catch {}
                   if (typeof (serverCard as any)?.tempHP !== 'number') (serverCard as any).tempHP = 0;
-                  const sessionRaw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+                  const sessionRaw = this.getHeroRawFromAnyStorage();
                   const sessionCard = sessionRaw ? (() => { try { return JSON.parse(sessionRaw); } catch { return null; } })() : null;
                   const serverTs = Number((serverCard as any)?.lastLocalEditAt || 0) || 0;
                   const localTs = Number((sessionCard as any)?.lastLocalEditAt || 0) || 0;
-                  const preferLocal = localTs > serverTs;
+      const serverId = Number((serverCard as any)?.id);
+      const sessionId = Number((sessionCard as any)?.id);
+      const preferLocal = (sessionId === serverId && localTs > serverTs);
                   try {
                     const serverLootSig = Array.isArray((serverCard as any)?.loot) ? (serverCard as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
                     const sessionLootSig = Array.isArray((sessionCard as any)?.loot) ? (sessionCard as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
                     console.log('[Hydrate] Compare timestamps', { serverTs, localTs, preferLocal, serverLootSig, sessionLootSig });
                   } catch {}
-                  const chosen = preferLocal && sessionCard ? sessionCard : serverCard;
+      const chosen = preferLocal && sessionCard && sessionId === serverId ? sessionCard : serverCard;
                   // Persist id from chosen snapshot if present
                   try {
                     const parsedId = (chosen as any)?.id;
@@ -491,34 +501,13 @@ export class PlayerCardStateService {
     }
 
     // Read from new key, fallback to legacy key for migration
-    const storedSummary = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SUMMARY)
-      || this.sessionStorageService.getItemFromSessionStorage('SUMMERY');
-    if (storedSummary) {
-      try {
-        const parsed = JSON.parse(storedSummary);
-        this.campaignSummaryState.set(parsed);
-      } catch (error) {
-        console.error('[Summary Debug] Failed to load summary from storage:', error);
-      }
-    } else {
-      
-    }
+    const initialActiveSaveId = this.getActiveSaveIdSnapshot();
+    this.hydrateSummaryForActiveSave(initialActiveSaveId);
   }
 
   updateCampaignSummary(updatedSummery: AdventureSummary): void {
-    
     this.campaignSummaryState.set(updatedSummery);
-    // Persist entire summary object (v2-friendly), fallback to strings if needed
-    try {
-      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMARY, JSON.stringify(updatedSummery));
-      // Clean up legacy key if present
-      try { sessionStorage.removeItem('SUMMERY'); } catch {}
-    } catch {
-      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMARY, JSON.stringify({
-        adventureHistory: updatedSummery?.adventureHistory || '',
-        keyRelationships: updatedSummery?.keyRelationships || ''
-      }));
-    }
+    this.persistSummaryForActiveContext(updatedSummery);
   }
 
   parseAndSaveSummary(newSummary: string): void {
@@ -539,12 +528,212 @@ export class PlayerCardStateService {
 
       // Store whole object to preserve units and indices if present
       this.campaignSummaryState.set(summary as AdventureSummary);
-      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMARY, JSON.stringify(summary));
-      try { sessionStorage.removeItem('SUMMERY'); } catch {}
+      this.persistSummaryForActiveContext(summary as AdventureSummary);
       
     } catch (error) {
       console.error('[Summary Debug] Failed to parse and save summary:', error, 'Raw response:', newSummary);
     }
+  }
+
+  clearSummaryForNewSession(): void {
+    this.hydrateSummaryForActiveSave(null);
+  }
+
+  private hydrateSummaryForActiveSave(saveId?: string | null): void {
+    const normalizedId = (typeof saveId === 'string' && saveId.trim().length > 0) ? saveId : null;
+    const buckets = { ...this.readSummaryBuckets() };
+    if (normalizedId && buckets[PENDING_SUMMARY_KEY] && !buckets[normalizedId]) {
+      buckets[normalizedId] = buckets[PENDING_SUMMARY_KEY];
+      delete buckets[PENDING_SUMMARY_KEY];
+      this.writeSummaryBuckets(buckets);
+    }
+    const nextSummary = normalizedId ? buckets[normalizedId] ?? null : buckets[PENDING_SUMMARY_KEY] ?? null;
+    this.campaignSummaryState.set(nextSummary ?? null);
+  }
+
+  private persistSummaryForActiveContext(summary: AdventureSummary | null): void {
+    try { sessionStorage.removeItem('SUMMERY'); } catch {}
+    const activeId = this.getActiveSaveIdSnapshot();
+    const targetKey = (activeId && activeId.trim().length > 0) ? activeId : PENDING_SUMMARY_KEY;
+    const buckets = { ...this.readSummaryBuckets() };
+    if (summary) {
+      buckets[targetKey] = summary;
+    } else {
+      delete buckets[targetKey];
+    }
+    this.writeSummaryBuckets(buckets);
+  }
+
+  private getActiveSaveIdSnapshot(): string | null {
+    try {
+      const fromService = this.saves?.activeSaveId?.();
+      if (fromService && fromService.trim().length > 0) {
+        return fromService;
+      }
+    } catch {}
+    try {
+      const fromSession = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
+      return fromSession && fromSession.trim().length > 0 ? fromSession : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private getSessionScopeKey(): string | null {
+    try {
+      const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+      return sessionId && sessionId.trim().length > 0 ? `session:${sessionId.trim()}` : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private getHeroScopeKeyForCurrentContext(): string | null {
+    const activeId = this.getActiveSaveIdSnapshot();
+    if (activeId && activeId.trim().length > 0) {
+      return `save:${activeId.trim()}`;
+    }
+    return this.getSessionScopeKey();
+  }
+
+  private readStoredHeroScope(): string | null {
+    const sessionScope = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO_SCOPE);
+    if (sessionScope && sessionScope.trim().length > 0) {
+      return sessionScope;
+    }
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const localScope = localStorage.getItem(String(sessionStorageKeys.HERO_SCOPE));
+        return localScope && localScope.trim().length > 0 ? localScope : null;
+      }
+    } catch {}
+    return null;
+  }
+
+  private isScopeValid(scope: string | null): boolean {
+    if (!scope || scope.trim().length === 0) return false;
+    const currentScope = this.getHeroScopeKeyForCurrentContext();
+    const sessionScope = this.getSessionScopeKey();
+    if (currentScope && scope === currentScope) return true;
+    if (sessionScope && scope === sessionScope) return true;
+    return false;
+  }
+
+  private getHeroRawFromSessionStorage(): string | null {
+    const scope = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO_SCOPE);
+    if (!this.isScopeValid(scope)) return null;
+    const raw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+    return raw && raw.trim().length > 0 ? raw : null;
+  }
+
+  private getHeroRawFromLocalStorage(): string | null {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      const scope = localStorage.getItem(String(sessionStorageKeys.HERO_SCOPE));
+      if (!this.isScopeValid(scope)) return null;
+      const raw = localStorage.getItem(String(sessionStorageKeys.HERO));
+      return raw && raw.trim().length > 0 ? raw : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private getHeroRawFromAnyStorage(): string | null {
+    return this.getHeroRawFromSessionStorage() ?? this.getHeroRawFromLocalStorage();
+  }
+
+  private heroScopeMatchesCurrentContext(): boolean {
+    return this.isScopeValid(this.readStoredHeroScope());
+  }
+
+  private persistHeroJson(json: string): void {
+    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, json);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(String(sessionStorageKeys.HERO), json);
+      }
+    } catch {}
+    const scope = this.getHeroScopeKeyForCurrentContext() || this.getSessionScopeKey();
+    if (scope) {
+      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO_SCOPE, scope);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(String(sessionStorageKeys.HERO_SCOPE), scope);
+        }
+      } catch {}
+    } else {
+      this.sessionStorageService.removeItem(sessionStorageKeys.HERO_SCOPE);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem(String(sessionStorageKeys.HERO_SCOPE));
+        }
+      } catch {}
+    }
+  }
+
+  private rewriteHeroScopeForCurrentContext(): void {
+    const heroJson = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+    if (!heroJson) return;
+    const targetScope = this.getHeroScopeKeyForCurrentContext() || this.getSessionScopeKey();
+    const storedScope = this.readStoredHeroScope();
+    if (!targetScope || storedScope === targetScope) return;
+    this.persistHeroJson(heroJson);
+  }
+
+  private readSummaryBuckets(): Record<string, AdventureSummary | null> {
+    const raw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SUMMARY);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          if (this.looksLikeSummaryObject(parsed)) {
+            const key = this.getActiveSaveIdSnapshot() || PENDING_SUMMARY_KEY;
+            const singleton = { [key]: parsed as AdventureSummary };
+            this.writeSummaryBuckets(singleton);
+            return singleton;
+          }
+          return { ...parsed };
+        }
+      } catch (error) {
+        console.error('[Summary Debug] Failed to parse summary buckets:', error);
+      }
+    }
+    try {
+      const legacyRaw = sessionStorage.getItem('SUMMERY');
+      if (legacyRaw) {
+        sessionStorage.removeItem('SUMMERY');
+        const legacyParsed = JSON.parse(legacyRaw);
+        if (this.looksLikeSummaryObject(legacyParsed)) {
+          const key = this.getActiveSaveIdSnapshot() || PENDING_SUMMARY_KEY;
+          const singleton = { [key]: legacyParsed as AdventureSummary };
+          this.writeSummaryBuckets(singleton);
+          return singleton;
+        }
+      }
+    } catch {}
+    return {};
+  }
+
+  private writeSummaryBuckets(buckets: Record<string, AdventureSummary | null>): void {
+    const entries = Object.entries(buckets).filter(([, value]) => !!value);
+    if (!entries.length) {
+      this.sessionStorageService.removeItem(sessionStorageKeys.SUMMARY);
+      return;
+    }
+    const serializable = entries.reduce<Record<string, AdventureSummary>>((acc, [key, value]) => {
+      if (value) {
+        acc[key] = value;
+      }
+      return acc;
+    }, {});
+    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SUMMARY, JSON.stringify(serializable));
+  }
+
+  private looksLikeSummaryObject(candidate: any): candidate is AdventureSummary {
+    if (!candidate || typeof candidate !== 'object') return false;
+    return Object.prototype.hasOwnProperty.call(candidate, 'adventureHistory')
+      || Object.prototype.hasOwnProperty.call(candidate, 'historyUnits')
+      || Object.prototype.hasOwnProperty.call(candidate, 'relationshipsUnits');
   }
 
   updatePlayerCard(updatedCard: PlayerCard): void {
@@ -632,8 +821,7 @@ export class PlayerCardStateService {
       console.log('[TogglePersist] Before store/save snapshot toggles', toggles);
     } catch {}
     const heroJson = JSON.stringify(sanitizedForStorage);
-    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, heroJson);
-    try { if (typeof localStorage !== 'undefined') localStorage.setItem(String(sessionStorageKeys.HERO), heroJson); } catch {}
+    this.persistHeroJson(heroJson);
     try { console.log('[Autosave] updatePlayerCard -> stored HERO len=', heroJson.length); } catch {}
     try { this.refreshServerMechanics(normalized.level, (normalized as any).abilities || {}); } catch {}
     // Fire and forget: upgrade derived placeholders from DB when possible
@@ -663,7 +851,7 @@ export class PlayerCardStateService {
             next: () => {
               try {
                 // Ensure session snapshot matches what we just persisted
-                this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify(this.sanitizePlayerCardForBackend(normalized)));
+                this.persistHeroJson(JSON.stringify(this.sanitizePlayerCardForBackend(normalized)));
               } catch {}
             },
             error: (e: any) => {
@@ -1522,7 +1710,7 @@ export class PlayerCardStateService {
 
         // Save upgraded state only if anything changed
         this.playerCardState.set({ ...cur, spells, loot: items });
-        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.HERO, JSON.stringify({ ...cur, spells, loot: items }));
+        this.persistHeroJson(JSON.stringify({ ...cur, spells, loot: items }));
         console.log('[Derived/DB] upgrade complete', { spells: spells.length, items: items.length });
       }).catch(() => {});
     } catch {}
@@ -1689,6 +1877,22 @@ export class PlayerCardStateService {
   /** Mark the next update as a manual edit to trigger immediate save. */
   public markManualEdit(): void {
     this._immediateSaveHint = 'manual';
+  }
+
+  public resetLocalSnapshots(): void {
+    try {
+      this.playerCardState.set(null);
+      this.sessionStorageService.removeItem(sessionStorageKeys.HERO);
+      this.sessionStorageService.removeItem(sessionStorageKeys.HERO_SCOPE);
+      this.sessionStorageService.removeItem(sessionStorageKeys.PLAYER_CARD_ID);
+    } catch {}
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(sessionStorageKeys.HERO as any);
+        localStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
+        localStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
+      }
+    } catch {}
   }
 
   /** Ensure spells with TOGGLEABLE effect have explicit isActive; default strictly from defaultOn (else false). */

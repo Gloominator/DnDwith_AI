@@ -9,6 +9,7 @@ import { HttpClient } from '@angular/common/http';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerPreferencesService } from '../../services/player-preferences.service';
+import { PlayerCardStateService } from '../../services/player-card-state.service';
 
 @Component({
   selector: 'start-journey',
@@ -26,6 +27,7 @@ export class StartJourneyComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly session = inject(SessionStorageService);
   private readonly prefs = inject(PlayerPreferencesService);
+  private readonly playerState = inject(PlayerCardStateService);
 
   // UI state: 'saves' (Saved games) | 'new' (Choose premade)
   private readonly viewState: WritableSignal<'saves' | 'new'> = signal<'saves' | 'new'>('saves');
@@ -79,9 +81,7 @@ export class StartJourneyComponent implements OnInit {
 
   continueGame(game: SavedGame): void {
     try { this.savedGames.touch(game.id); } catch {}
-    try { 
-      this.session.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, game.id);
-    } catch {}
+    try { this.savedGames.setActiveSaveId(game.id); } catch {}
     void this.router.navigate([RouteNames.campaign]);
   }
 
@@ -90,13 +90,11 @@ export class StartJourneyComponent implements OnInit {
     if (!sure) return;
     this.savedGames.delete(game.id).subscribe({
       next: () => {
-        // If we deleted the currently active save, ensure all session pointers are cleared
-        try {
-          const active = sessionStorage.getItem(sessionStorageKeys.ACTIVE_SAVE_ID as any);
-          if (active === game.id) {
-            sessionStorage.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID as any);
-          }
-        } catch {}
+        const active = this.savedGames.activeSaveId();
+        if (active === game.id) {
+          this.savedGames.setActiveSaveId(null);
+          this.playerState.clearSummaryForNewSession();
+        }
         this.savedGames.refresh();
       },
       error: () => this.savedGames.refresh()
@@ -109,20 +107,23 @@ export class StartJourneyComponent implements OnInit {
     // Begin New Game hygiene: clear any active save and prior run state, and create a new session id
     try {
       // Clear active save so no restore happens on chat screen
-      sessionStorage.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID as any);
+      this.savedGames.setActiveSaveId(null);
+      this.playerState.clearSummaryForNewSession();
       // Clear histories and session 0 quiz block
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_QUIZ_BLOCK as any);
       // Clear hero and summary snapshots
       sessionStorage.removeItem(sessionStorageKeys.HERO as any);
-      sessionStorage.removeItem(sessionStorageKeys.SUMMARY as any);
+      sessionStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
+      sessionStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
       // Also clear localStorage mirrors if present
       if (typeof localStorage !== 'undefined') {
         localStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
         localStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
         localStorage.removeItem(sessionStorageKeys.HERO as any);
-        localStorage.removeItem(sessionStorageKeys.SUMMARY as any);
+        localStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
+        localStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
       }
       // Clear synopsis persisted copy
       if (typeof localStorage !== 'undefined') {

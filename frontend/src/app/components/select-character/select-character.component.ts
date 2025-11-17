@@ -8,6 +8,7 @@ import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerCardStateService } from '../../services/player-card-state.service';
 import { RouteNames } from '../../shared/const/route-names';
 import { PhaseTrackerService } from '../../services/phase-tracker.service';
+import { SavedGamesService } from '../../services/saved-games.service';
 
 type CharacterMeta = { id: string; name: string; cls: string; lvl: number; updatedAt: string };
 
@@ -25,6 +26,7 @@ export class SelectCharacterComponent implements OnInit {
   private session = inject(SessionStorageService);
   private playerState = inject(PlayerCardStateService);
   private phaseTracker = inject(PhaseTrackerService);
+  private savedGames = inject(SavedGamesService);
 
   loading: WritableSignal<boolean> = signal(false);
   items: WritableSignal<CharacterMeta[]> = signal([]);
@@ -134,9 +136,11 @@ export class SelectCharacterComponent implements OnInit {
       }
       // Ensure we are in clean New Game state: guarantee no active save and empty histories
       try {
-        sessionStorage.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID as any);
+        this.savedGames.setActiveSaveId(null);
+        this.playerState.clearSummaryForNewSession();
         sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
         sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
+        sessionStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
       } catch {}
       this.phaseTracker.setPhase('quiz');
       void this.router.navigate([RouteNames.sessionZeroQuiz]);
@@ -177,20 +181,24 @@ export class SelectCharacterComponent implements OnInit {
     // Begin New Game hygiene and request kickoff on chat screen
     try {
       // Clear any active save to avoid restore
-      sessionStorage.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID as any);
+      this.savedGames.setActiveSaveId(null);
+      this.playerState.clearSummaryForNewSession();
       // Clear histories and Session 0 artifacts
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_QUIZ_BLOCK as any);
       // Clear hero and summary snapshots
       sessionStorage.removeItem(sessionStorageKeys.HERO as any);
-      sessionStorage.removeItem(sessionStorageKeys.SUMMARY as any);
+      sessionStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
+      sessionStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
       // Mirror cleanup in localStorage if present
       if (typeof localStorage !== 'undefined') {
         localStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
         localStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
         localStorage.removeItem(sessionStorageKeys.HERO as any);
-        localStorage.removeItem(sessionStorageKeys.SUMMARY as any);
+        localStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
+        localStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
+     
       }
       // Generate a fresh session id
       const newSessionId = Date.now().toString(36);

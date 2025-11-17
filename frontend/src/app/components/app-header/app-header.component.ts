@@ -10,6 +10,10 @@ import { ChatService } from '../../api/chat.service';
 import { AuthService } from '../../services/auth.service';
 import { Router } from '@angular/router';
 import { RouteNames } from '../../shared/const/route-names';
+import { SessionStorageService } from '../../services/session-storage.service';
+import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
+import { PlayerCardStateService } from '../../services/player-card-state.service';
+import { SavedGamesService } from '../../services/saved-games.service';
 
 @Component({
   selector: 'app-header',
@@ -22,6 +26,9 @@ export class AppHeaderComponent {
   private chatService = inject(ChatService);
   private authService = inject(AuthService);
   private router = inject(Router);
+  private sessionStorageService = inject(SessionStorageService);
+  private playerState = inject(PlayerCardStateService);
+  private savedGames = inject(SavedGamesService);
 
   isSidebarVisible: boolean = false;
   activeSection: WritableSignal<string> = signal('HOME');
@@ -135,8 +142,27 @@ export class AppHeaderComponent {
   }
 
   goBackToMainMenu(): void {
+    this.clearClientGameState();
     try {
       void this.router.navigate([RouteNames.startJourney]);
+    } catch {}
+  }
+
+  private clearClientGameState(): void {
+    try { this.playerState.resetLocalSnapshots(); } catch {}
+    const sessionKeys = [
+      sessionStorageKeys.MESSAGES_HISTORY,
+      sessionStorageKeys.SESSION0_HISTORY,
+      sessionStorageKeys.SESSION0_QUIZ_BLOCK
+    ];
+    sessionKeys.forEach(key => {
+      try { this.sessionStorageService.removeItem(key); } catch {}
+    });
+    try { this.savedGames.setActiveSaveId(null); } catch {}
+    try {
+      if (typeof localStorage !== 'undefined') {
+        sessionKeys.forEach(key => localStorage.removeItem(key as any));
+      }
     } catch {}
   }
 }
