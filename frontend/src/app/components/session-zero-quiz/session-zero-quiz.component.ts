@@ -5,6 +5,9 @@ import { Router } from '@angular/router';
 import { RouteNames } from '../../shared/const/route-names';
 import { PlayerPreferencesService } from '../../services/player-preferences.service';
 import { PhaseTrackerService } from '../../services/phase-tracker.service';
+import { SavedGamesService } from '../../services/saved-games.service';
+import { SessionStorageService } from '../../services/session-storage.service';
+import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 
 type TriState = 'prefer' | 'okay' | 'avoid';
 type Alignment = 'Lawful Good'|'Neutral Good'|'Chaotic Good'|'Lawful Neutral'|'True Neutral'|'Chaotic Neutral'|'Lawful Evil'|'Neutral Evil'|'Chaotic Evil';
@@ -20,6 +23,8 @@ export class SessionZeroQuizComponent {
   private router = inject(Router);
   private prefs = inject(PlayerPreferencesService);
   private phaseTracker = inject(PhaseTrackerService);
+  private savedGames = inject(SavedGamesService);
+  private sessionStorageService = inject(SessionStorageService);
 
   // Budget sliders (must sum to 10)
   combat: WritableSignal<number> = signal(3);
@@ -209,6 +214,7 @@ export class SessionZeroQuizComponent {
     const updated = this.replaceOrAppendBlock(current, block);
     this.prefs.setPreferences(updated);
     try { sessionStorage.setItem('SESSION0_QUIZ_BLOCK', block); } catch {}
+    this.persistQuizToBackend(block);
     this.phaseTracker.setPhase('session0');
     // Navigate to Session 0 chat
     void this.router.navigate([RouteNames.sessionZeroChat]);
@@ -221,8 +227,45 @@ export class SessionZeroQuizComponent {
     const updated = this.replaceOrAppendBlock(current, block);
     this.prefs.setPreferences(updated);
     try { sessionStorage.setItem('SESSION0_QUIZ_BLOCK', block); } catch {}
+    this.persistQuizToBackend(block);
     this.phaseTracker.setPhase('session0');
     void this.router.navigate([RouteNames.sessionZeroChat]);
+  }
+
+  private persistQuizToBackend(block: string): void {
+    try {
+      const slug = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ADVENTURE_SLUG) || '';
+      const embedded = this.embedPhaseMetadata(block, 'session0');
+      const now = Date.now();
+      const payload = {
+        id: this.savedGames.activeSaveId() || '',
+        name: this.buildPendingSaveName(slug),
+        adventureSlug: slug,
+        createdAt: now,
+        lastPlayed: now,
+        preferences: embedded,
+        playerCardJson: '{}',
+        messages: []
+      };
+      this.savedGames.createOrUpdate(payload).subscribe({
+        next: () => {},
+        error: (err) => console.warn('[SessionZeroQuiz] Failed to persist preferences', err)
+      });
+    } catch (err) {
+      console.warn('[SessionZeroQuiz] Unexpected error while persisting preferences', err);
+    }
+  }
+
+  private buildPendingSaveName(slug: string): string {
+    const dt = new Date();
+    const stamp = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    return `${slug || 'Adventure'} — Session 0 Setup — ${stamp}`;
+  }
+
+  private embedPhaseMetadata(text: string, phase: 'create'|'quiz'|'session0'|'play'): string {
+    const marker = `<!--phase:${phase}-->`;
+    const withoutMarker = (text || '').replace(/<!--phase:(create|quiz|session0|play)-->\s*/i, '').trimStart();
+    return withoutMarker ? `${marker}\n${withoutMarker}` : marker;
   }
 
   private buildPreferencesBlock(skip: boolean = false): string {
@@ -273,6 +316,7 @@ export class SessionZeroQuizComponent {
     const end = '=== End Session 0 Quiz ===';
     if (!current) return block;
     const startIdx = current.indexOf(start);
+    const headerExists = current.toLowerCase().includes(start.toLowerCase());
     // If legacy markers exist, replace that block; otherwise replace by the header line when present
     let endIdx = current.indexOf(end);
     if (startIdx < 0) {
@@ -292,6 +336,9 @@ export class SessionZeroQuizComponent {
       const after = endIdx > startIdx ? current.slice(endIdx + end.length).trimStart() : current.slice(startIdx + start.length).trimStart();
       const joined = [before, block, after].filter(Boolean).join('\n\n');
       return joined;
+    }
+    if (headerExists) {
+      return current;
     }
     return (current + (current.endsWith('\n') ? '' : '\n') + '\n' + block).slice(0, 60000);
   }

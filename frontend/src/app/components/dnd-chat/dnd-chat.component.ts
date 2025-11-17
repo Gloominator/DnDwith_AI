@@ -46,6 +46,7 @@ import { BugReportService } from '../../api/bug-report.service';
 import { EffectDefinitionsService } from '../../services/effect-definitions.service';
 import { ChargesService } from '../../services/charges.service';
 import { PhaseTrackerService, CampaignPhase } from '../../services/phase-tracker.service';
+import { ClientLogService } from '../../services/client-log.service';
 
 @Component({
   selector: 'app-dnd-chat',
@@ -76,6 +77,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private cdRef: ChangeDetectorRef = inject(ChangeDetectorRef);
   private router = inject(Router);
   private phaseTracker = inject(PhaseTrackerService);
+  private clientLog = inject(ClientLogService);
 
   // Expose pending state to template for the latest assistant message controls
   pending = this.pendingStats.pending$;
@@ -175,6 +177,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // Onboarding state cache
   private onboardingCompleteState: WritableSignal<boolean> = signal(true);
   private sessionZeroMode: WritableSignal<boolean> = signal(false);
+  sessionZeroStartPending = false;
+  private sessionZeroIntroBlock: string | null = null;
+  private sessionZeroIntroSent = false;
   // Track whether we restored state from a save in this session
   private restoredFromSave: boolean = false;
 
@@ -269,21 +274,20 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     } catch {}
     // If Session 0 mode, do not restore any save; inject first turn if empty
     if (this.sessionZeroMode()) {
-      // Explicitly disable active save in Session 0 to avoid accidental restore
-      try { this.saves.setActiveSaveId(null); } catch {}
+      queueMicrotask(() => this.tryBindSaveIdForSessionZero('[Init] session0 mount', true));
+    } else {
+      queueMicrotask(() => this.tryRestoreActiveSave());
     }
-    if (this.sessionZeroMode() && this.messages.length === 0) {
-      this.injectSessionZeroFirstTurn();
-    }
-    // Only attempt restore when not in Session 0
-    if (!this.sessionZeroMode()) {
+    if (this.sessionZeroMode()) {
+      this.prefillSessionZeroPrompt();
+      queueMicrotask(() => this.triggerInitialSaveIfMissing());
+    } else {
       try {
         const sid = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
         const active = this.saves.activeSaveId();
         console.log('[Init] Campaign mode init. sessionId=', sid, 'activeSaveId=', active);
       } catch {}
       queueMicrotask(() => {
-        this.tryRestoreActiveSave();
         // Guarantee a save exists as soon as we enter Campaign
         this.triggerInitialSaveIfMissing();
         // If arriving from + New Character, auto-kickoff the first turn
@@ -748,6 +752,87 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       this.messages = JSON.parse(messagesHistory) ?? [];
     }
     this.isLoading.set(false);
+  }
+
+  private logSaveDebug(tag: string, details: Record<string, any> = {}): void {
+    try {
+      const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || undefined;
+      const payload = { ...details, sessionZero: this.sessionZeroMode(), phase: this.phaseTracker.getPhase(), timestamp: new Date().toISOString() };
+      this.clientLog.log(tag, payload, sessionId);
+    } catch {}
+  }
+
+  private prefillSessionZeroPrompt(): void {
+    this.sessionZeroIntroBlock = null;
+    this.sessionZeroIntroSent = false;
+    this.sessionZeroStartPending = false;
+    if (!this.sessionZeroMode()) return;
+    if (Array.isArray(this.messages) && this.messages.length > 0) return;
+    let quizBlock = '';
+    try { quizBlock = sessionStorage.getItem(sessionStorageKeys.SESSION0_QUIZ_BLOCK) || ''; } catch {}
+    if (!quizBlock.trim()) return;
+    const intro = 'Player selected these preferences for the campaign:';
+    const content = `${intro}\n\n${quizBlock}`.trim();
+    if (!content) return;
+    this.sessionZeroIntroBlock = content;
+    this.logSaveDebug('session0_prefill_prompt', { length: content.length });
+  }
+
+  showSessionZeroStartCta(): boolean {
+    return this.sessionZeroMode() && !!this.sessionZeroIntroBlock && !this.sessionZeroIntroSent;
+  }
+
+  sessionZeroIntroPreview(): string {
+    if (!this.sessionZeroIntroBlock) return '';
+    const trimmed = this.sessionZeroIntroBlock.trim();
+    return trimmed.length > 280 ? `${trimmed.slice(0, 280)}…` : trimmed;
+  }
+
+  startSessionZeroFromCta(): void {
+    if (!this.sessionZeroIntroBlock || this.sessionZeroStartPending) return;
+    const content = this.sessionZeroIntroBlock;
+    this.sessionZeroStartPending = true;
+    this.sessionZeroIntroSent = true;
+    this.pushMessage({ role: 'user', content });
+    this.saveMessageToHistory(JSON.stringify(this.messages));
+    this.triggerInitialSaveIfMissing();
+    const messages: ChatMessage[] = [{ role: 'user', content }];
+    this.isLoading.set(true);
+    const payload = this.buildSessionZeroPayload();
+    this.chatService.sendSessionZero(messages, payload)
+      .pipe(
+        tap(result => this.parseMessage(result)),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.isLoading.set(false);
+          this.sessionZeroStartPending = false;
+        })
+      )
+      .subscribe({
+        next: () => {
+          this.logSaveDebug('session0_intro_sent', { length: content.length });
+        },
+        error: (err) => {
+          this.sessionZeroIntroSent = false;
+          console.error('[Session0] Intro send failed', err);
+          this.logSaveDebug('session0_intro_error', { message: err?.message });
+        }
+      });
+  }
+
+  private buildSessionZeroPayload(): any {
+    const payload: any = {};
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 60000).trim();
+    if (preferences) {
+      payload.preferencesUpdated = true;
+      payload.preferences = preferences;
+    }
+    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 60000).trim();
+    if (synopsis) {
+      payload.synopsisUpdated = true;
+      payload.synopsis = synopsis;
+    }
+    return Object.keys(payload).length ? payload : undefined;
   }
 
   stripMarkdownJson(raw: string): string {
@@ -1473,6 +1558,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private sendNewCampaignKickoff(kickoff: string): void {
     // Ensure pending stat changes are committed before serializing state
     this.pendingStats.acceptAll();
+    this.triggerInitialSaveIfMissing();
 
     this.isLoading.set(true);
 
@@ -2489,34 +2575,45 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // === Session 0 helpers ===
   sessionZeroActive(): boolean { return this.sessionZeroMode(); }
 
-  private injectSessionZeroFirstTurn(): void {
-    try {
-      const key = sessionStorageKeys.SESSION0_QUIZ_BLOCK as any;
-      let quizBlock = '';
-      try { quizBlock = sessionStorage.getItem('SESSION0_QUIZ_BLOCK') || ''; } catch {}
-      const intro = 'Player selected these preferences for the campaign:';
-      const content = `${intro}\n\n${quizBlock}`.trim();
-      this.pushMessage({ role: 'user', content });
-      this.saveMessageToHistory(JSON.stringify(this.messages));
-      const messages: ChatMessage[] = [{ role: 'user', content }];
-      this.isLoading.set(true);
-    // On first Session 0 turn, send preferences if changed AND always send synopsis (hard guarantee)
-    const prefsPayload = this.preferencesService.consumeDirtyPayload();
-    const merged: any = { };
-    if (prefsPayload) Object.assign(merged, prefsPayload);
-    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 60000).trim();
-    if (synopsis) {
-      merged.synopsisUpdated = true;
-      merged.synopsis = synopsis;
+  private tryBindSaveIdForSessionZero(reason: string = 'manual', ensureRefresh: boolean = false): void {
+    const active = this.saves.activeSaveId();
+    if (active) {
+      try { console.log('[Session0] Save id already present, skip bind', { reason, active }); } catch {}
+      this.logSaveDebug('session0_bind_skip', { reason, active });
+      return;
     }
-    this.chatService.sendSessionZero(messages, (Object.keys(merged).length ? merged : undefined))
-        .pipe(
-          tap(result => this.parseMessage(result)),
-          takeUntilDestroyed(this.destroyRef),
-          finalize(() => this.isLoading.set(false))
-        )
-        .subscribe();
-    } catch {}
+    if (ensureRefresh) {
+      try { console.log('[Session0] Refreshing saves list before binding'); } catch {}
+      this.saves.refresh();
+    }
+    const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    const playerCardId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
+    const list = this.saves.list();
+    const listCount = Array.isArray(list) ? list.length : 'n/a';
+    try { console.log('[Session0] Bind attempt', { reason, sessionId, playerCardId, listCount }); } catch {}
+    this.logSaveDebug('session0_bind_attempt', { reason, sessionId, playerCardId, listCount, ensureRefresh });
+    const matched = Array.isArray(list)
+      ? list.find((g: any) => {
+          const matchesSession = sessionId && g?.sessionId === sessionId;
+          const matchesSlug = this.currentAdventureSlug() && g?.adventureSlug === this.currentAdventureSlug();
+          const matchesCard = playerCardId && String(g?.playerCardId) === playerCardId;
+          return matchesSession || matchesSlug || matchesCard;
+        })
+      : null;
+    if (matched?.id) {
+      try { console.log('[Session0] Rebinding save id from list', matched.id); } catch {}
+      this.saves.setActiveSaveId(matched.id);
+      this.logSaveDebug('session0_bind_success', { reason, matchedId: matched.id });
+      return;
+    }
+    if (!ensureRefresh) {
+      try { console.log('[Session0] No match yet; requesting refresh for next attempt'); } catch {}
+      this.logSaveDebug('session0_bind_retry', { reason, sessionId, playerCardId });
+      this.saves.refresh();
+      setTimeout(() => this.tryBindSaveIdForSessionZero(`${reason}/retry`, true), 350);
+    } else {
+      this.logSaveDebug('session0_bind_no_match', { reason, sessionId, playerCardId, listCount });
+    }
   }
 
   startGameFromSessionZero(): void {
@@ -2605,44 +2702,60 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private createInitialSave(): void {
+    const existing = this.resolveExistingSaveIdForContext();
+    if (existing) {
+      console.log('[InitialSave] Found existing save id, rebinding instead of creating', existing);
+      try { console.log('[InitialSave] Existing save id reused', existing); } catch {}
+      this.logSaveDebug('initial_save_reuse', { existing });
+      this.saves.setActiveSaveId(existing);
+      this.autoSaveSnapshot();
+      return;
+    }
     const id = this.saves.activeSaveId() || '';
     const name = this.buildSaveName();
     const now = Date.now();
     const slug = this.currentAdventureSlug();
+    try { console.log('[InitialSave] Creating new save payload', { id, name, slug, sessionId: this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) }); } catch {}
+    this.logSaveDebug('initial_save_create', { id, name, slug });
     const snap = this.snapshotState();
-      this.saves.createOrUpdate({ id, name, adventureSlug: slug, createdAt: now, lastPlayed: now, ...snap }).subscribe(saved => {
-      try {
-        const newId = (saved && (saved as any).id) ? String((saved as any).id) : '';
-        if (newId) {
-          this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, newId);
-          this.saves.setActiveSaveId(newId);
-        } else {
-          console.warn('[InitialSave] Server returned no id for created campaign');
-        }
-      } catch {}
-      this.saves.refresh();
+    this.saves.createOrUpdate({ id, name, adventureSlug: slug, createdAt: now, lastPlayed: now, ...snap }).subscribe({
+      next: saved => {
+        try {
+          const newId = (saved && (saved as any).id) ? String((saved as any).id) : '';
+          if (newId) {
+            this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, newId);
+            this.saves.setActiveSaveId(newId);
+          } else {
+            console.warn('[InitialSave] Server returned no id for created campaign');
+            this.logSaveDebug('initial_save_missing_id', { name, slug });
+          }
+        } catch {}
+        this.saves.refresh();
+      },
+      error: (err) => {
+        try { console.error('[InitialSave] createOrUpdate failed', err); } catch {}
+        this.logSaveDebug('initial_save_error', { error: String(err) });
+        this._initialSaveAttempted = false;
+      }
     });
   }
 
   private autoSaveSnapshot(): void {
-    const id = this.saves.activeSaveId();
+    let id = this.saves.activeSaveId();
     if (!id) {
-      // Attempt to resolve campaign id by current session from the saves list
-      try {
-        this.saves.refresh();
-      } catch {}
-      try {
-        const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-        const list = this.saves.list();
-        const match = Array.isArray(list) ? list.find((g: any) => (g?.sessionId || '') === sessionId) : null;
-        if (match && match.id) {
-          console.log('[AutoSave] Found campaign by sessionId. Setting active id=', match.id);
-          this.saves.setActiveSaveId(match.id);
-        } else {
-          console.warn('[AutoSave] No active save id and no campaign matched sessionId. Skipping autosave.');
-        }
-      } catch {}
-      return; // retry on next turn or event
+      id = this.resolveExistingSaveIdForContext();
+      if (id) {
+        console.log('[AutoSave] Recovered save id for autosave', id);
+        this.logSaveDebug('autosave_recovered_id', { id });
+        this.saves.setActiveSaveId(id);
+      } else {
+        try {
+          this.saves.refresh();
+        } catch {}
+        console.warn('[AutoSave] No active save id and no matching save found. Skipping autosave.');
+        this.logSaveDebug('autosave_no_id', {});
+        return;
+      }
     }
     const now = Date.now();
     const name = this.buildSaveName();
@@ -2654,14 +2767,42 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       this.saves.refresh();
     }, error: (e) => {
       console.error('[AutoSave] Upsert failed:', e);
+      this._initialSaveAttempted = false;
     } });
+  }
+
+  private resolveExistingSaveIdForContext(): string | null {
+    const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    const playerCardId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
+    const slug = this.currentAdventureSlug();
+    const list = this.saves.list();
+    if (!Array.isArray(list)) {
+      try { console.warn('[SaveIdResolve] No saves list available'); } catch {}
+      this.logSaveDebug('saveid_list_missing', { sessionId, playerCardId, slug });
+      return null;
+    }
+    const match = list.find((g: any) => {
+      const sameSession = sessionId && g?.sessionId === sessionId;
+      const sameSlug = slug && g?.adventureSlug === slug;
+      const sameCard = playerCardId && String(g?.playerCardId) === playerCardId;
+      return sameSession || (sameSlug && sameCard);
+    });
+    try { console.log('[SaveIdResolve] Result', { sessionId, playerCardId, slug, matchId: match?.id }); } catch {}
+    this.logSaveDebug('saveid_resolve', { sessionId, playerCardId, slug, matchId: match?.id });
+    return match?.id ? String(match.id) : null;
   }
 
   private _initialSaveAttempted = false;
   private triggerInitialSaveIfMissing(): void {
     if (this._initialSaveAttempted) return;
     this._initialSaveAttempted = true;
-    if (this.sessionZeroMode()) return;
+    try {
+      console.log('[InitialSave] trigger called', {
+        sessionZero: this.sessionZeroMode(),
+        activeId: this.saves.activeSaveId(),
+        sessionId: this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
+      });
+    } catch {}
     const hasId = !!this.saves.activeSaveId();
     if (!hasId) {
       this.createInitialSave();

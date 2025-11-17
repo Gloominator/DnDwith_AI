@@ -53,6 +53,33 @@
   flex-direction: column;
 }
 
+.session0-start-banner {
+  border: 1px dashed #2563eb;
+  background: #e0f2fe;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+
+  .cta-copy {
+    flex: 1;
+  }
+
+  pre {
+    margin: 0.5rem 0 0;
+    padding: 0.5rem;
+    background: rgba(255,255,255,0.8);
+    border-radius: 4px;
+    max-height: 120px;
+    overflow: auto;
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+  }
+}
+
 .message {
   display: flex;
   align-items: flex-start;

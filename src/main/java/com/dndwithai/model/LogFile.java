@@ -21,7 +21,8 @@ public class LogFile {
         GEMINI_RESPONSE,
         SANITIZED_RESPONSE,
         SAVE,
-        BUG_REPORT
+        BUG_REPORT,
+        CLIENT_DEBUG
     }
 
     @Id

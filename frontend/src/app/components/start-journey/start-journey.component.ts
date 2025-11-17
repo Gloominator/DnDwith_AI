@@ -125,15 +125,9 @@ export class StartJourneyComponent implements OnInit {
         localStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
         localStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
       }
-      // Clear synopsis persisted copy
-      if (typeof localStorage !== 'undefined') {
-        localStorage.removeItem('ADVENTURE_SYNOPSIS');
-      }
       // Generate a fresh session id
       const newSessionId = Date.now().toString(36);
       this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, newSessionId);
-      // Reset namespaced preferences to default template under the new session
-      try { this.prefs.resetToDefault(); } catch {}
     } catch {}
     // Load markdown from assets and set as synopsis, then navigate
     const path = encodeURI(`assets/adventures/${slug}/synopsis.md`);

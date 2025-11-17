@@ -79,11 +79,27 @@
         class="p-button-success keep-character-btn"
         (click)="startGameFromSessionZero()"
       >
-        Start Game
+        Finish Session 0, start game
       </button>
     </div>
     <div class="chat-container">
       <div class="messages-area" #messagesArea>
+        <div class="session0-start-banner" *ngIf="sessionZeroActive() && showSessionZeroStartCta()">
+          <div class="cta-copy">
+            <h4>Ready to start Session 0?</h4>
+            <p>Your quiz preferences are saved. Click below to tell the DM you’re ready.</p>
+            <pre>{{ sessionZeroIntroPreview() }}</pre>
+          </div>
+          <button
+            pButton
+            type="button"
+            class="p-button-warning"
+            (click)="startSessionZeroFromCta()"
+            [disabled]="sessionZeroStartPending"
+          >
+            Start Session 0
+          </button>
+        </div>
         @for(message of messages; track message.id || $index) {
           <div class="message" [ngClass]="message.role">
 

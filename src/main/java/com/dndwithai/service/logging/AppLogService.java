@@ -151,6 +151,34 @@ public class AppLogService {
         }
     }
 
+    public void logClientDebug(String sessionId, String authUsername, String tag, Map<String, Object> payload, String message) {
+        try {
+            String username = (authUsername == null || authUsername.isBlank()) ? resolveUsername(sessionId) : authUsername;
+            Map<String, Object> content = new HashMap<>();
+            content.put("tag", tag);
+            content.put("sessionId", sessionId);
+            content.put("message", message);
+            content.put("payload", payload);
+            String serialized = objectMapper.writeValueAsString(content);
+            String safeTag = (tag == null || tag.isBlank()) ? "client_debug" : tag.replaceAll("[^a-zA-Z0-9_-]", "_");
+            String fileName = String.format("client_debug_%s_%s.json", safeTag, timestamp());
+            String path = logStorage.write(username, currentDateFolder(), fileName, serialized);
+
+            LogFile lf = new LogFile();
+            lf.setUsername(username == null ? "_unknown_user" : username);
+            lf.setSessionId(sessionId);
+            lf.setCategory(LogFile.LogCategory.CLIENT_DEBUG);
+            lf.setPathOrKey(path);
+            lf.setSizeBytes((long) serialized.length());
+            Map<String, Object> extra = new HashMap<>();
+            extra.put("tag", safeTag);
+            lf.setExtra(extra);
+            logFileRepository.save(lf);
+        } catch (Exception e) {
+            log.warn("[ClientDebugLog] Failed to log client debug data: {}", e.toString());
+        }
+    }
+
     @Transactional
     public void logBugReport(String sessionId, String authUsername, String jsonBody) {
         try {
