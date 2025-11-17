@@ -16,6 +16,9 @@
       align-items: center;
       gap: 15px;
       margin-bottom: 15px;
+      flex-wrap: wrap;
+      row-gap: 8px;
+      justify-content: flex-start;
     }
 
     /* Custom triangular BUG button */
@@ -197,10 +200,12 @@
     .hp-armor-wrapper {
       display: flex;
       gap: 8px;
-      flex-direction: row;
-      align-items: center;
-     
-      margin: -35px 0rem 0 1rem;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: center;
+    margin: 0;
+    grid-column: 2;
+    grid-row: 1 / span 2;
     }
 
     .bonus-oval {
@@ -222,27 +227,33 @@
   }
 
   .basic-info-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 1rem;
+    row-gap: 1.25rem;
+    align-items: start;
     padding: 0.75rem 1rem;
     border: 1px solid #374151;
     border-radius: 6px;
   }
 
-  .rest-buttons-wrapper {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 15px;
-    margin: -41px 1rem 0 1rem;
-  }
- 
-
   .info-main {
     display: flex;
     flex-direction: column;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .rest-buttons-wrapper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    row-gap: 10px;
+    margin: 0;
+    grid-column: 1;
+    grid-row: 2;
   }
 
   .char-name {
@@ -378,13 +389,31 @@
     color: #9ca3af;
   }
 
+  @media (max-width: 1024px) {
+    .basic-info-row {
+      grid-template-columns: 1fr;
+    }
+    .info-main,
+    .rest-buttons-wrapper,
+    .hp-armor-wrapper {
+      grid-column: 1;
+      grid-row: auto;
+    }
+    .hp-armor-wrapper {
+      justify-content: flex-start;
+      flex-wrap: wrap;
+    }
+  }
+
   @media (max-width: 480px) {
     .basic-info-row {
-      flex-direction: column;
-      align-items: flex-start;
+      padding: 0.75rem;
     }
     .hp-box { width: 100%; flex-direction: row; justify-content: space-between; }
     .hp-label { margin-bottom: 0; }
+    .rest-buttons-wrapper {
+      width: 100%;
+    }
   }
 
   form {

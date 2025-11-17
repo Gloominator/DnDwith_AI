@@ -73,6 +73,46 @@
         </p>
       </div>
 
+      <div class="rest-buttons-wrapper">
+        <button
+          pButton
+          type="button"
+          class="p-button-success p-button-sm manage-btn"
+          [disabled]="!playerCardForm.get('level')?.getRawValue()"
+          [label]="'Initiative (' + (initiativeModifier() >= 0 ? '+' : '') + initiativeModifier() + ')'"
+          (click)="rollInitiative()"
+          (contextmenu)="callInitiativeModeDialog($event)">
+        </button>
+        <div class="hp-box gold-box" [appValueChangeRipple]="playerCard()?.currency">
+          <span class="hp-label">GOLD</span>
+          <span class="hp-value gold-value">{{ (playerCard()?.currency || 0) }}🥮</span>
+
+          @if (!hidePendingChips() && pending()?.currency) {
+            <div class="pending-chip glow-loop">
+              {{ getCurrencyChipText() }}
+              <button type="button" class="chip-btn accept" (click)="acceptPending('currency')"><i class="pi pi-check"></i></button>
+              <button type="button" class="chip-btn reject" (click)="rejectPending('currency')"><i class="pi pi-times"></i></button>
+            </div>
+          }
+        </div>
+        <button
+          pButton
+          type="button"
+          class="p-button-outlined p-button-sm manage-btn"
+          [disabled]="!playerCardForm.get('level')?.getRawValue()"
+          label="Short Rest"
+          (click)="handleShortRest()">
+        </button>
+
+        <button
+          pButton
+          type="button"
+          class="p-button-outlined p-button-sm manage-btn"
+          [disabled]="!playerCardForm.get('level')?.getRawValue()"
+          label="Long Rest"
+          (click)="handleLongRest()">
+        </button>
+      </div>
 
       <div class="hp-armor-wrapper">
         <div class="hp-box" [appValueChangeRipple]="playerCardForm.get('hp.current')?.getRawValue()">
@@ -136,47 +176,6 @@
           </div>
         </div>
       </div>
-    </div>
-
-    <div class="rest-buttons-wrapper">
-      <button
-        pButton
-        type="button"
-        class="p-button-success p-button-sm manage-btn"
-        [disabled]="!playerCardForm.get('level')?.getRawValue()"
-        [label]="'Initiative (' + (initiativeModifier() >= 0 ? '+' : '') + initiativeModifier() + ')'"
-        (click)="rollInitiative()"
-        (contextmenu)="callInitiativeModeDialog($event)">
-      </button>
-      <div class="hp-box gold-box" [appValueChangeRipple]="playerCard()?.currency">
-        <span class="hp-label">GOLD</span>
-        <span class="hp-value gold-value">{{ (playerCard()?.currency || 0) }}🥮</span>
-
-        @if (!hidePendingChips() && pending()?.currency) {
-          <div class="pending-chip glow-loop">
-            {{ getCurrencyChipText() }}
-            <button type="button" class="chip-btn accept" (click)="acceptPending('currency')"><i class="pi pi-check"></i></button>
-            <button type="button" class="chip-btn reject" (click)="rejectPending('currency')"><i class="pi pi-times"></i></button>
-          </div>
-        }
-      </div>
-      <button
-        pButton
-        type="button"
-        class="p-button-outlined p-button-sm manage-btn"
-        [disabled]="!playerCardForm.get('level')?.getRawValue()"
-        label="Short Rest"
-        (click)="handleShortRest()">
-      </button>
-
-      <button
-        pButton
-        type="button"
-        class="p-button-outlined p-button-sm manage-btn"
-        [disabled]="!playerCardForm.get('level')?.getRawValue()"
-        label="Long Rest"
-        (click)="handleLongRest()">
-      </button>
     </div>
 
     <ng-container *ngIf="!editMode(); else editView">
