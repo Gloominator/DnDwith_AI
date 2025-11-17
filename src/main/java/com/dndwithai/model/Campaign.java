@@ -72,6 +72,7 @@ public class Campaign {
     private List<PlayerCard> playerCards;
 
     @OneToMany(mappedBy = "campaign", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OrderBy("messageIndex ASC, id ASC")
     private List<ChatMessageEntity> chatMessages;
 
     @OneToMany(mappedBy = "campaign", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
