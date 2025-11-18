@@ -172,7 +172,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private saves = inject(SavedGamesService);
   private catalogService = inject(CatalogService);
   // Debug switch to control console logging during investigation
-  public debug: boolean = false;
+  public debug: boolean = true;
+  public showTestSummaryButton: boolean = false;
 
   // Onboarding state cache
   private onboardingCompleteState: WritableSignal<boolean> = signal(true);
