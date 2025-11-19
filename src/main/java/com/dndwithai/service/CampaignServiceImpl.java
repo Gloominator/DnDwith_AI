@@ -9,6 +9,7 @@ import com.dndwithai.repository.InventorySlotRepository;
 import com.dndwithai.repository.SpellSlotRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.Hibernate;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -155,6 +156,26 @@ public class CampaignServiceImpl implements CampaignService {
     @Transactional(readOnly = true)
     public List<Campaign> getUserCampaigns(User user) {
         return campaignRepository.findByUserOrderByLastPlayedDesc(user);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Campaign> getUserCampaignsWithDetails(User user) {
+        log.info("[CampaignService] getUserCampaignsWithDetails for user: {}", user.getUsername());
+        List<Campaign> campaigns = campaignRepository.findByUserOrderByLastPlayedDesc(user);
+        // Eagerly fetch lazy collections needed for export
+        for (Campaign c : campaigns) {
+            Hibernate.initialize(c.getChatMessages());
+            int msgCount = c.getChatMessages() == null ? -1 : c.getChatMessages().size();
+            log.info("[CampaignService] Initialized campaign {} with {} messages", c.getId(), msgCount);
+
+            Hibernate.initialize(c.getActivePlayerCard());
+            if (c.getActivePlayerCard() != null) {
+                Hibernate.initialize(c.getActivePlayerCard().getLoot());
+                Hibernate.initialize(c.getActivePlayerCard().getSpells());
+            }
+        }
+        return campaigns;
     }
 
     @Override

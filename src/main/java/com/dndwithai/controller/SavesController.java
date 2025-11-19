@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import com.dndwithai.service.CampaignService;
 import com.dndwithai.repository.PlayerCardRepository;
+import com.dndwithai.repository.ChatMessageRepository;
 import com.dndwithai.service.OnboardingService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,6 +36,7 @@ public class SavesController {
     private final CampaignService campaignService;
     private final ObjectMapper objectMapper;
     private final PlayerCardRepository playerCardRepository;
+    private final ChatMessageRepository chatMessageRepository;
     private final OnboardingService onboardingService;
 
     @GetMapping("/saves")
@@ -331,6 +333,18 @@ public class SavesController {
                 updateCampaignFromSaveData(campaign, saveData);
                 campaign = campaignService.createCampaign(user, campaign);
 
+                // Import chat messages
+                if (saveData.getMessages() != null && !saveData.getMessages().isEmpty()) {
+                    log.info("[Import] Importing {} chat messages for campaign {}", saveData.getMessages().size(), campaign.getId());
+                    int index = 0;
+                    for (com.dndwithai.model.ChatMessage msgDto : saveData.getMessages()) {
+                        ChatMessageEntity entity = ChatMessageEntity.fromDto(msgDto, campaign, index++);
+                        chatMessageRepository.save(entity);
+                    }
+                } else {
+                    log.info("[Import] No chat messages to import for campaign {}", campaign.getId());
+                }
+
                 // If the import includes a player card snapshot, attach it as the active card
                 try {
                     String pcJson = saveData.getPlayerCardJson();
@@ -349,7 +363,10 @@ public class SavesController {
                 }
             }
             
-            List<Campaign> allCampaigns = campaignService.getUserCampaigns(user);
+            // Use a transactional read-only service method to fetch and initialize all necessary data (chat history, player cards)
+            // This avoids LazyInitializationException without requiring this controller method to be transactional,
+            // preventing rollback of the import if the subsequent read fails or triggers a rollback-only state.
+            List<Campaign> allCampaigns = campaignService.getUserCampaignsWithDetails(user);
             List<SaveData> result = allCampaigns.stream()
                     .map(this::convertCampaignToSaveData)
                     .collect(Collectors.toList());

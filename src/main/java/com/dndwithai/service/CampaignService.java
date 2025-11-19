@@ -19,6 +19,7 @@ public interface CampaignService {
 
     // User-specific operations
     List<Campaign> getUserCampaigns(User user);
+    List<Campaign> getUserCampaignsWithDetails(User user);
     List<Campaign> getRecentUserCampaigns(User user, int limit);
     List<Campaign> getActiveCampaigns(User user, int daysBack);
 
