@@ -50,7 +50,7 @@ public class GeminiExplicitCacheService {
 		}
 		boolean useProModel = false;
 		try { useProModel = tariffService.isProEverywhere(sessionId); } catch (Exception ignore) {}
-		String model = useProModel ? "models/gemini-2.5-pro" : "models/gemini-2.5-flash";
+		String model = useProModel ? "models/gemini-3-pro-preview" : "models/gemini-2.5-flash";
 		String fingerprint = sha256Hex(compositeText);
 		String cacheKey = model + ":" + fingerprint;
 		long now = System.currentTimeMillis();

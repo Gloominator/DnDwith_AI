@@ -167,7 +167,7 @@ public class AIService {
                 .sessionId(sessionId)
                 .systemPrompt(systemPrompt)
                 .userPrompt(userPrompt)
-                .temperature(0.3)
+                .temperature(1.0)
                 .maxOutputTokens(safeMaxOutputTokensForChat())
                 .responseSchema(buildNarrativeResponseSchema())
                 .mimeJson(true)
@@ -273,7 +273,7 @@ public class AIService {
                 .sessionId(sessionId)
                 .systemPrompt(systemPrompt)
                 .userPrompt(repairUser.toString())
-                .temperature(0.0)
+                .temperature(0.3)
                 .maxOutputTokens(8000)
                 .mimeJson(true)
                 .agent(TokenUsageService.Agent.EDITOR)
@@ -370,7 +370,7 @@ public class AIService {
                 .sessionId(sessionId)
                 .systemPrompt(systemPrompt)
                 .userPrompt(repairUser.toString())
-                .temperature(0.0)
+                .temperature(0.3)
                 .maxOutputTokens(8000)
                 .mimeJson(true)
                 .agent(TokenUsageService.Agent.ITEMCREATOR)
@@ -701,7 +701,7 @@ NEW CAMPAIGN / CHARACTER CREATION:
         try {
             String systemPrompt = "You are a strict JSON fixer. Respond ONLY with a valid JSON object that adheres to prior schema rules. No prose, no code fences.";
             String userPrompt = "The following JSON failed to parse. Fix it without changing intended data.\nParse error: " + parseError + "\n---\n" + invalidJson;
-            return callGeminiAPIWithTemperature(systemPrompt, userPrompt, 0.0);
+            return callGeminiAPIWithTemperature(systemPrompt, userPrompt, 0.3);
         } catch (Exception e) {
             log.error("Error during JSON repair call", e);
             return invalidJson;
