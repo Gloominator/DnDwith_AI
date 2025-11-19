@@ -1031,10 +1031,15 @@ export class PlayerCardComponent implements OnInit {
     };
 
     for (const it of (items || [])) {
+      if ((it as any)?.equipped === false) continue;
       const effs = Array.isArray(it?.properties?.effects) ? it.properties.effects : [];
       for (const e of effs) { if (e?.type === 'CHECK_BONUS') addIfApplicable((it as any).item_id_suggestion || (it as any).id_suggestion, e); }
     }
     for (const sp of (spells || [])) {
+      const hasToggle = Array.isArray((sp as any)?.effects) && (sp as any).effects.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+      if (hasToggle && (sp as any)?.isActive === false) continue;
+      if (!hasToggle && !(sp as any)?.isPassive) continue;
+
       const effs = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
       for (const e of effs) { if (e?.type === 'CHECK_BONUS') addIfApplicable((sp as any).id_suggestion, e); }
     }
@@ -1044,6 +1049,7 @@ export class PlayerCardComponent implements OnInit {
 
   onAbilityToggleChanged(evt: { id: string; checked: boolean }): void {
     if (!evt || !evt.id) return;
+    console.log('[PlayerCard] Ability toggle changed', evt);
     this._abilityToggleState.set(evt.id, !!evt.checked);
   }
 
@@ -1054,7 +1060,8 @@ export class PlayerCardComponent implements OnInit {
   }
 
   onAbilityRollPanelEmit(payload: { rollState: RollState; enabledToggleIds: string[] }): void {
-    this._lastEnabledToggleIdsForAbilities = Array.isArray(payload?.enabledToggleIds) ? payload.enabledToggleIds : [];
+    console.log('[PlayerCard] onAbilityRollPanelEmit', payload);
+    this._lastEnabledToggleIdsForAbilities = Array.isArray(payload?.enabledToggleIds) ? payload.enabledToggleIds : null;
     this.rollAbilityCheck(this.selectedItem(), payload?.rollState || RollStateEnum.NORMAL);
   }
 
@@ -1119,7 +1126,7 @@ export class PlayerCardComponent implements OnInit {
     this.confirmationService.close();
   }
 
-  private _lastEnabledToggleIdsForAbilities: string[] = [];
+  private _lastEnabledToggleIdsForAbilities: string[] | null = null;
   private computeGlobalCheckBonus(kind: 'skill' | 'ability' | 'savingThrow' | 'initiative', ctx?: { skillKey?: string }): { totalBonus: number; parts: string[] } {
     const card = this.playerCardStateService.playerCard$();
     const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
@@ -1145,7 +1152,17 @@ export class PlayerCardComponent implements OnInit {
       }
       const compoundId = `${sourceId}:${effect.id}`;
       const enabledIds = (kind === 'savingThrow') ? this._lastEnabledToggleIdsForSavingThrows : (kind === 'initiative' ? this._lastEnabledToggleIdsForInitiative : this._lastEnabledToggleIdsForAbilities);
-      const isEnabled = enabledIds.length === 0 || enabledIds.includes(compoundId) || enabledIds.includes(effect.id);
+      const isEnabled = enabledIds === null || enabledIds.includes(compoundId) || enabledIds.includes(effect.id);
+      
+      console.log('[PlayerCard] consider effect', {
+        kind,
+        sourceId,
+        effectId: effect.id,
+        compoundId,
+        isEnabled,
+        lastEnabled: enabledIds
+      });
+
       if (!isEnabled) return;
       const val = this.computeCheckBonusAmount(effect, abilityMods);
       if (val > 0) {
@@ -1155,10 +1172,15 @@ export class PlayerCardComponent implements OnInit {
     };
 
     for (const it of (items || [])) {
+      if ((it as any)?.equipped === false) continue;
       const effs = Array.isArray(it?.properties?.effects) ? it.properties.effects : [];
       for (const e of effs) { if (e?.type === 'CHECK_BONUS') consider((it as any).item_id_suggestion || (it as any).id_suggestion, e); }
     }
     for (const sp of (spells || [])) {
+      const hasToggle = Array.isArray((sp as any)?.effects) && (sp as any).effects.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+      if (hasToggle && (sp as any)?.isActive === false) continue;
+      if (!hasToggle && !(sp as any)?.isPassive) continue;
+
       const effs = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
       for (const e of effs) { if (e?.type === 'CHECK_BONUS') consider((sp as any).id_suggestion, e); }
     }
@@ -1275,9 +1297,9 @@ export class PlayerCardComponent implements OnInit {
     this._savingThrowToggleState.forEach((v, k) => { obj[k] = v; });
     return obj;
   }
-  private _lastEnabledToggleIdsForSavingThrows: string[] = [];
+  private _lastEnabledToggleIdsForSavingThrows: string[] | null = null;
   onSavingThrowRollPanelEmit(payload: { rollState: RollState; enabledToggleIds: string[] }): void {
-    this._lastEnabledToggleIdsForSavingThrows = Array.isArray(payload?.enabledToggleIds) ? payload.enabledToggleIds : [];
+    this._lastEnabledToggleIdsForSavingThrows = Array.isArray(payload?.enabledToggleIds) ? payload.enabledToggleIds : null;
   }
 
   callSavingThrowModeDialog(abilityKey: 'str'|'dex'|'con'|'int'|'wis'|'cha', $event: MouseEvent): void {
@@ -1369,9 +1391,9 @@ export class PlayerCardComponent implements OnInit {
     this._initiativeToggleState.forEach((v, k) => { obj[k] = v; });
     return obj;
   }
-  private _lastEnabledToggleIdsForInitiative: string[] = [];
+  private _lastEnabledToggleIdsForInitiative: string[] | null = null;
   onInitiativeRollPanelEmit(payload: { rollState: RollState; enabledToggleIds: string[] }): void {
-    this._lastEnabledToggleIdsForInitiative = Array.isArray(payload?.enabledToggleIds) ? payload.enabledToggleIds : [];
+    this._lastEnabledToggleIdsForInitiative = Array.isArray(payload?.enabledToggleIds) ? payload.enabledToggleIds : null;
     this.rollInitiative(payload?.rollState || RollStateEnum.NORMAL);
   }
   callInitiativeModeDialog($event: MouseEvent): void {

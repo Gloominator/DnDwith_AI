@@ -134,10 +134,15 @@ export class SkillsDisplayComponent {
     };
 
     for (const it of items) {
+      if ((it as any)?.equipped === false) continue;
       const effs = Array.isArray(it?.properties?.effects) ? it.properties.effects : [];
       for (const e of effs) { if (e?.type === 'CHECK_BONUS') addIfApplicable((it as any).item_id_suggestion || (it as any).id_suggestion, e); }
     }
     for (const sp of spells) {
+      const hasToggle = Array.isArray((sp as any)?.effects) && (sp as any).effects.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+      if (hasToggle && (sp as any)?.isActive === false) continue;
+      if (!hasToggle && !(sp as any)?.isPassive) continue;
+
       const effs = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
       for (const e of effs) { if (e?.type === 'CHECK_BONUS') addIfApplicable((sp as any).id_suggestion, e); }
     }
@@ -148,6 +153,7 @@ export class SkillsDisplayComponent {
 
   onSkillToggleChanged(evt: { id: string; checked: boolean }): void {
     if (!evt || !evt.id) return;
+    console.log('[SkillsDisplay] Toggle changed', evt);
     this._skillToggleState.set(evt.id, !!evt.checked);
   }
 
@@ -198,7 +204,8 @@ export class SkillsDisplayComponent {
   }
 
   onSkillRollPanelEmit(payload: { rollState: RollState; enabledToggleIds: string[] }): void {
-    this._lastEnabledToggleIdsForSkills = Array.isArray(payload?.enabledToggleIds) ? payload.enabledToggleIds : [];
+    console.log('[SkillsDisplay] onSkillRollPanelEmit', payload);
+    this._lastEnabledToggleIdsForSkills = Array.isArray(payload?.enabledToggleIds) ? payload.enabledToggleIds : null;
     this.rollSkillCheck(this.selectedItem(), payload?.rollState || 'NORMAL');
   }
 
@@ -340,7 +347,7 @@ export class SkillsDisplayComponent {
     return stacks;
   }
 
-  private _lastEnabledToggleIdsForSkills: string[] = [];
+  private _lastEnabledToggleIdsForSkills: string[] | null = null;
   private computeGlobalCheckBonus(kind: 'skill' | 'ability', ctx?: { skillKey?: string; skill?: Skill }): { totalBonus: number; parts: string[] } {
     try {
       console.log('[SkillsDisplay] computeGlobalCheckBonus start', {
@@ -389,7 +396,16 @@ export class SkillsDisplayComponent {
         }
       }
       const compoundId = `${sourceId}:${effect.id}`;
-      const isEnabled = this._lastEnabledToggleIdsForSkills.length === 0 || this._lastEnabledToggleIdsForSkills.includes(compoundId) || this._lastEnabledToggleIdsForSkills.includes(effect.id);
+      const isEnabled = this._lastEnabledToggleIdsForSkills === null || this._lastEnabledToggleIdsForSkills.includes(compoundId) || this._lastEnabledToggleIdsForSkills.includes(effect.id);
+      
+      console.log('[SkillsDisplay] consider effect', {
+        sourceId,
+        effectId: effect.id,
+        compoundId,
+        isEnabled,
+        lastEnabled: this._lastEnabledToggleIdsForSkills
+      });
+
       if (!isEnabled) return;
       const val = this.computeCheckBonusAmount(effect, abilityMods);
       if (val > 0) {
@@ -402,12 +418,17 @@ export class SkillsDisplayComponent {
     };
 
     for (const it of items) {
+      if ((it as any)?.equipped === false) continue;
       const effs = Array.isArray(it?.properties?.effects) ? it.properties.effects : [];
       for (const e of effs) {
         if (e?.type === 'CHECK_BONUS') consider((it as any).item_id_suggestion || (it as any).id_suggestion, e);
       }
     }
     for (const sp of spells) {
+      const hasToggle = Array.isArray((sp as any)?.effects) && (sp as any).effects.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+      if (hasToggle && (sp as any)?.isActive === false) continue;
+      if (!hasToggle && !(sp as any)?.isPassive) continue;
+
       const effs = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
       for (const e of effs) {
         if (e?.type === 'CHECK_BONUS') consider((sp as any).id_suggestion, e);
