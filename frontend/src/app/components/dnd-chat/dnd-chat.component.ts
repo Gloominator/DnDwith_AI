@@ -948,6 +948,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return this.sessionStorageService.getItemFromSessionStorage(key);
   }
 
+  private processMarkdown(text: string): string {
+    let s = text;
+    // Bold: **text**
+    s = s.replace(/\*\*([^\n]+?)\*\*/g, '<strong>$1</strong>');
+    // Italics: *text*
+    s = s.replace(/\*([^*\n]+?)\*/g, '<em>$1</em>');
+    // Simple bullet points: - item or * item
+    s = s.replace(/(^|\n)\s*[-*]\s+([^\n]+)/g, '$1&#8226; $2');
+    return s;
+  }
+
   private escapeHtml(text: string): string {
     return text
       .replace(/&/g, '&amp;')
@@ -1444,13 +1455,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     let out = '';
     for (const m of matches) {
       if (cursor < m.start) {
-        out += this.escapeHtml(src.slice(cursor, m.start));
+        out += this.processMarkdown(this.escapeHtml(src.slice(cursor, m.start)));
       }
       out += m.html;
       cursor = m.end;
     }
     if (cursor < src.length) {
-      out += this.escapeHtml(src.slice(cursor));
+      out += this.processMarkdown(this.escapeHtml(src.slice(cursor)));
     }
 
     out = out.replace(/\n|\\n/g, '<br>').replace(/\t/g, '    ');

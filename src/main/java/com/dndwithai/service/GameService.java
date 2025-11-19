@@ -401,6 +401,88 @@ public class GameService {
         if (sessionId == null || sessionId.isBlank()) return;
         sessionZeroCompleted.put(sessionId, true);
         
+        // Transition Logic: Extract Backstory from Session 0
+        try {
+            Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionId(sessionId);
+            if (campaignOpt.isPresent()) {
+                Campaign campaign = campaignOpt.get();
+                AdventureSummary current = campaign.getAdventureSummary();
+                
+                // Only run if summary is effectively empty (no history units yet)
+                boolean isEmpty = current == null || current.getHistoryUnits() == null || current.getHistoryUnits().isEmpty();
+                
+                if (isEmpty) {
+                    log.info("Session 0 completed for {}, running backstory extraction...", sessionId);
+                    // Fetch all messages for context
+                    List<ChatMessageEntity> entities = chatMessageRepository.findByCampaignOrderByMessageIndexAsc(campaign);
+                    if (entities != null && !entities.isEmpty()) {
+                        List<ChatMessage> allMessages = new java.util.ArrayList<>();
+                        for (ChatMessageEntity e : entities) {
+                            allMessages.add(new ChatMessage(e.getRole(), e.getContent()));
+                        }
+                        
+                        // Call Special AI
+                        String aiResp = aiService.callBackstoryExtractionAI(sessionId, allMessages);
+                        String fixed = attemptJsonFix(aiResp);
+                        String sanitized = responseSanitizer.sanitize(fixed, sessionId);
+                        
+                        String histUnitText = null;
+                        String relUnitText = null;
+                        try {
+                            var node = objectMapper.readTree(sanitized);
+                            var container = node.path("summary").isMissingNode() ? node.path("summery") : node.path("summary");
+                            histUnitText = container.path("adventureHistory").asText("");
+                            relUnitText = container.path("keyRelationships").asText("");
+                        } catch (Exception ignored) {}
+                        
+                        if (!isSummaryErrorText(histUnitText)) {
+                            if (current == null) current = AdventureSummary.createEmptyV2();
+                            if (current.getHistoryUnits() == null) current.setHistoryUnits(new java.util.ArrayList<>());
+                            if (current.getRelationshipsUnits() == null) current.setRelationshipsUnits(new java.util.ArrayList<>());
+
+                            // Create Unit 1
+                            AdventureUnit backstoryUnit = new AdventureUnit();
+                            backstoryUnit.setId(java.util.UUID.randomUUID().toString());
+                            backstoryUnit.setTs(System.currentTimeMillis());
+                            backstoryUnit.setText(histUnitText == null ? "" : histUnitText);
+                            
+                            // Range covers all messages up to now
+                            AdventureUnit.Range r = new AdventureUnit.Range();
+                            r.setStartMessageIndex(0);
+                            r.setEndMessageIndex(entities.size() - 1);
+                            backstoryUnit.setRange(r);
+                            
+                            current.getHistoryUnits().add(backstoryUnit);
+                            
+                            // Create Rel Unit if exists
+                            if (relUnitText != null && !relUnitText.trim().isEmpty()) {
+                                AdventureUnit relUnit = new AdventureUnit();
+                                relUnit.setId(java.util.UUID.randomUUID().toString());
+                                relUnit.setTs(System.currentTimeMillis());
+                                relUnit.setText(relUnitText);
+                                java.util.List<AdventureUnit> relList = new java.util.ArrayList<>();
+                                relList.add(relUnit);
+                                current.setRelationshipsUnits(relList);
+                            }
+                            
+                            // Important: Set last index so next summary starts AFTER these messages
+                            current.setLastSummarizedMessageIndex(entities.size() - 1);
+                            
+                            // Update text blob
+                            AdventureSummary updated = aggregateAndCap(current);
+                            campaign.setAdventureSummary(updated);
+                            campaignService.updateCampaign(campaign);
+                            log.info("Backstory extracted and saved for session {}", sessionId);
+                        }
+                    }
+                } else {
+                    // Summary already exists, just ensure index is synced if needed (though unlikely for session 0)
+                    log.info("Session 0 completed for {}, summary already exists, skipping extraction.", sessionId);
+                }
+            }
+        } catch (Exception e) {
+            log.error("Error running session 0 backstory extraction", e);
+        }
     }
 
     // Removed deprecated callSessionZeroAgent()
@@ -435,6 +517,35 @@ public class GameService {
                 String sanitized = responseSanitizer.sanitize(fixed, sessionId);
                 try { objectMapper.readTree(sanitized); } catch (Exception ignore) {}
                 return dumpAndReturn(sessionId, false, sanitized, "summary");
+            }
+            
+            // Skip summarization during session zero / onboarding
+            boolean s0Completed = Boolean.TRUE.equals(sessionZeroCompleted.get(sessionId));
+            if (!s0Completed && campaignToUpdate != null) {
+                s0Completed = Boolean.TRUE.equals(campaignToUpdate.getSessionZeroCompleted());
+                if (s0Completed) sessionZeroCompleted.put(sessionId, true);
+            }
+
+            if (!s0Completed) {
+                AdventureSummary current = campaignToUpdate.getAdventureSummary();
+                if (current == null) {
+                     current = AdventureSummary.createEmptyV2();
+                     current.setAdventureHistory("Session 0 in progress...");
+                }
+                
+                var root = objectMapper.createObjectNode();
+                var sNode = objectMapper.createObjectNode();
+                sNode.put("version", current.getVersion() == null ? 2 : current.getVersion());
+                sNode.put("adventureHistory", current.getAdventureHistory() == null ? "" : current.getAdventureHistory());
+                sNode.put("keyRelationships", current.getKeyRelationships() == null ? "" : current.getKeyRelationships());
+                // Include empty units arrays
+                sNode.set("historyUnits", objectMapper.createArrayNode());
+                sNode.set("relationshipsUnits", objectMapper.createArrayNode());
+                sNode.put("lastSummarizedMessageIndex", -1);
+                
+                root.set("summary", sNode);
+                root.set("summery", sNode.deepCopy());
+                return objectMapper.writeValueAsString(root);
             }
 
             // Ensure summary object
@@ -632,7 +743,7 @@ public class GameService {
             var oldestFive = new java.util.ArrayList<>(current.getHistoryUnits().subList(0, 5));
             // Build AI input: just the five unit texts
             java.util.List<ChatMessage> aiInput = new java.util.ArrayList<>();
-            aiInput.add(new ChatMessage("system", "Combine the following five narrative units into one concise unit capturing long-term story beats. Output in JSON {\"summary\":{\"adventureHistory\":\"...\",\"keyRelationships\":\"...\"}}. Keep relationships minimal."));
+            aiInput.add(new ChatMessage("system", "Combine the following five narrative units into one concise unit capturing long-term story beats. Output in JSON {\"summary\":{\"adventureHistory\":\"...\",\"keyRelationships\":\"...\"}}. shrink relationships to 2/3 of its former size, prioritize shrinking info about dead characters and fleeting interactions."));
             for (int i = 0; i < oldestFive.size(); i++) {
                 String content = (i+1) + ") " + (oldestFive.get(i).getText() == null ? "" : oldestFive.get(i).getText());
                 aiInput.add(new ChatMessage("user", content));

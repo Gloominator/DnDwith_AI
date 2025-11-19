@@ -67,6 +67,45 @@ public class AIService {
             return getFallbackSummaryResponse();
         }
     }
+
+    public String callBackstoryExtractionAI(String sessionId, List<ChatMessage> messages) {
+        if (!isApiKeyConfigured()) {
+            return getFallbackSummaryResponse();
+        }
+
+        try {
+            String systemPrompt = buildBackstorySystemPrompt();
+            // Reuse standard summary user prompt as it just formats messages
+            String userPrompt = buildSummaryUserPrompt(messages);
+
+            LlmClient client = llmRouter.resolve(null, null);
+            var req = LlmRequest.builder()
+                .sessionId(sessionId)
+                .systemPrompt(systemPrompt)
+                .userPrompt(userPrompt)
+                .temperature(0.3)
+                .maxOutputTokens(safeMaxOutputTokensForSummary())
+                .responseSchema(buildSummaryResponseSchema()) // Reuse same schema
+                .mimeJson(true)
+                .agent(TokenUsageService.Agent.SUMMARY)
+                .build();
+            
+            LlmResponse llmResp;
+            try {
+                llmResp = client.generate(req);
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            String extractedContent = llmResp.getText();
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini response was truncated or empty");
+            }
+            return extractedContent;
+        } catch (Exception e) {
+            log.error("Error calling backstory extraction AI", e);
+            return getFallbackSummaryResponse();
+        }
+    }
     
     private boolean isApiKeyConfigured() {
         String apiKey = geminiConfig.getKey();
@@ -716,7 +755,7 @@ NEW CAMPAIGN / CHARACTER CREATION:
         return """
 You are a Story Archivist for a text-based RPG. You act as long-term memory for the storyteller. Create a factual, concise summary of game events based on the provided history. Focus strictly on narrative significant events and character interactions.
 EXCLUDE: combat details, roll numbers, exact damage figures, precise gold/XP amounts, stats listing and turn-by-turn combat minutiae.
-In keyRelationships section, include the NPCs that the player character knows, key events that have happened between them and the player and their relationship.
+In keyRelationships section, include the NPCs that the player character knows, key events that have happened between them and their relationship.
 
 CRITICAL OUTPUT REQUIREMENT:
 Your entire response MUST be a single JSON object. Do NOT use markdown code fences or add any text outside the JSON.
@@ -728,6 +767,24 @@ Exact format:
 CONSTRAINTS (STRICT):
 - Keep text concise and factual. No meta/policy/prose.
 - Individual fields should be brief; avoid long lists.
+""";
+    }
+
+    // Cached system prompt for backstory extraction (Session 0)
+    private String buildBackstorySystemPrompt() {
+        return """
+You are a Story Archivist analyzing a "Session 0" (Character Creation) chat log for a D&D game.
+Your task is to extract the character's origin, backstory, and any established relationships or bonds.
+
+INSTRUCTIONS:
+- Review the full conversation provided.
+- adventureHistory: Write a concise summary of the character's backstory and origin as established in this session. Do not include mechanical details (like "rolled 15 for stats") unless they are part of the narrative. If no backstory was established, leave this empty.
+- keyRelationships: Extract any NPCs, family members, or organizations mentioned that the character has a relationship with. If none, leave empty.
+
+CRITICAL OUTPUT REQUIREMENT:
+Your entire response MUST be a single JSON object. Do NOT use markdown code fences or add any text outside the JSON.
+Exact format:
+{"summary": {"adventureHistory": "...", "keyRelationships": "..."}}
 """;
     }
     
