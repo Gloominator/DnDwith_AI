@@ -82,6 +82,10 @@ public class PlayerCard {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
+    private Map<String, Skill> savingThrows;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
     private Map<String, String> defensesManual;
 
     @Column(name = "is_updated")

@@ -1801,10 +1801,17 @@ export class PlayerCardStateService {
     const nextLoot = Array.isArray((card as any)?.loot) ? (card as any).loot.map(sanitizeItem) : [];
     const nextSpells = Array.isArray((card as any)?.spells) ? (card as any).spells.map(sanitizeSpell) : [];
 
+    // Sanitize skills: remove 'prof' key if present (LLM artifact that breaks backend)
+    let nextSkills = (card as any)?.skills;
+    if (nextSkills && typeof nextSkills === 'object') {
+      const { prof, ...rest } = nextSkills;
+      nextSkills = rest;
+    }
+
     // Attach derived chargesOverview for serialization only (exclude unlimited and max=0; sort by id)
     const overview = this.computeChargesOverview({ ...(card as any), loot: nextLoot, spells: nextSpells } as PlayerCard);
 
-    return { ...(card as any), loot: nextLoot, spells: nextSpells, chargesOverview: overview } as PlayerCard;
+    return { ...(card as any), loot: nextLoot, spells: nextSpells, skills: nextSkills, chargesOverview: overview } as PlayerCard;
   }
 
   /** Public wrapper for sanitizing a player card before persistence. */

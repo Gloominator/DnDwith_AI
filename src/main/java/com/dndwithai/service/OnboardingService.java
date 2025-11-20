@@ -209,6 +209,12 @@ public class OnboardingService {
                 java.util.Map<String, com.dndwithai.model.game.Skill> skills = objectMapper.convertValue(root.get("skills"), t);
                 active.setSkills(skills);
             }
+            if (root.has("savingThrows") && root.get("savingThrows").isObject()) {
+                com.fasterxml.jackson.databind.JavaType t = objectMapper.getTypeFactory()
+                        .constructMapType(java.util.Map.class, String.class, com.dndwithai.model.game.Skill.class);
+                java.util.Map<String, com.dndwithai.model.game.Skill> savingThrows = objectMapper.convertValue(root.get("savingThrows"), t);
+                active.setSavingThrows(savingThrows);
+            }
             if (root.has("defensesManual") && root.get("defensesManual").isObject()) {
                 com.fasterxml.jackson.databind.JavaType t2 = objectMapper.getTypeFactory()
                         .constructMapType(java.util.Map.class, String.class, String.class);

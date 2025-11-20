@@ -1090,10 +1090,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const items = Array.isArray(card.loot) ? card.loot : [];
 
     // Prefer spells over items when both share an ID
-    const foundSpell = spells.find((sp: any) => this.normalizeEntityKey(sp?.id_suggestion || '') === target) || null;
+    const foundSpell = spells.find((sp: any) => {
+      const idMatch = this.normalizeEntityKey(sp?.id_suggestion || '') === target;
+      const nameMatch = this.normalizeEntityKey(sp?.name || '') === target;
+      return idMatch || nameMatch;
+    }) || null;
     if (foundSpell) return { kind: 'spell', spell: foundSpell };
 
-    const foundItem = items.find((it: any) => this.normalizeEntityKey((it?.item_id_suggestion || it?.id_suggestion || '')) === target) || null;
+    const foundItem = items.find((it: any) => {
+      const idMatch = this.normalizeEntityKey((it?.item_id_suggestion || it?.id_suggestion || '')) === target;
+      const nameMatch = this.normalizeEntityKey(it?.name || '') === target;
+      return idMatch || nameMatch;
+    }) || null;
     if (foundItem) return { kind: 'item', item: foundItem };
     return null;
   }
@@ -1265,8 +1273,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           const attrs: string[] = [];
           if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
           if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
-          html = `<span class=\"roll-token kind-savingthrow key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
-        } else if (abilityOnlyMatch) {
+            html = `<span class=\"roll-token kind-savingthrow key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
+          } else if (label.match(/^\s*(roll\s+)?initiative\s*$/i)) {
+            const visibleText = this.escapeHtml('Roll Initiative');
+            html = `<span class=\"roll-token kind-initiative key-initiative mode-${mode.toLowerCase()}\">${visibleText}</span>`;
+          } else if (abilityOnlyMatch) {
           const abilRaw = abilityOnlyMatch[1];
           const map: Record<string,string> = { 'strength':'str','dexterity':'dex','constitution':'con','intelligence':'int','wisdom':'wis','charisma':'cha','str':'str','dex':'dex','con':'con','int':'int','wis':'wis','cha':'cha' };
           const key = map[(abilRaw || '').toLowerCase()];
@@ -1319,6 +1330,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       }
     } catch {}
 
+    /*
     // A) Ability(Skill) pairs — highest priority remains first
     // 1) Ability(Skill) pairs — highest priority
     {
@@ -1449,6 +1461,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       }
     }
 
+    */
     // Build final HTML: concatenate escaped gaps + raw tokens
     matches.sort((a, b) => a.start - b.start);
     let cursor = 0;
@@ -2291,6 +2304,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // Preserve equipped flags
     if (typeof (oldItem as any)?.equipped !== 'undefined') out.equipped = (oldItem as any).equipped;
     if (typeof (oldItem as any)?.equippedAt !== 'undefined') out.equippedAt = (oldItem as any).equippedAt;
+    // Preserve missing descriptive fields (LLM stripped)
+    if (!out.description && (oldItem as any)?.description) out.description = (oldItem as any).description;
+    if (!out.template && (oldItem as any)?.template) out.template = (oldItem as any).template;
+    if (!out.name && (oldItem as any)?.name) out.name = (oldItem as any).name;
+    if (!out.type && (oldItem as any)?.type) out.type = (oldItem as any).type;
+    // Preserve grantedBy metadata
+    if (!out.grantedBy && (oldItem as any)?.grantedBy) out.grantedBy = (oldItem as any).grantedBy;
+
     // Preserve CHARGES.chargesUsed by effect id
     const oldEff: any[] = (((oldItem as any)?.properties?.effects) || []) as any[];
     const newEff: any[] = (((out as any)?.properties?.effects) || []) as any[];
@@ -2299,6 +2320,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       oldEff.forEach(e => { if (e && typeof e === 'object' && typeof e.id === 'string') byId.set(e.id, e); });
       out.properties.effects = newEff.map(ne => {
         const old = byId.get(ne?.id);
+        // Merge missing description on effects too
+        if (old && !ne.description && old.description) {
+          ne.description = old.description;
+        }
         if (old && (ne?.type === 'CHARGES' || old?.type === 'CHARGES')) {
           const used = (old?.properties?.chargesUsed);
           if (typeof used === 'number') {
@@ -2316,6 +2341,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // Preserve armor-as-main toggles
     if (typeof (oldSpell as any)?.armorAsMainEquipped !== 'undefined') out.armorAsMainEquipped = (oldSpell as any).armorAsMainEquipped;
     if (typeof (oldSpell as any)?.armorAsMainEquippedAt !== 'undefined') out.armorAsMainEquippedAt = (oldSpell as any).armorAsMainEquippedAt;
+    // Preserve missing descriptive fields (LLM stripped)
+    if (!out.description && (oldSpell as any)?.description) out.description = (oldSpell as any).description;
+    if (!out.school && (oldSpell as any)?.school) out.school = (oldSpell as any).school;
+    if (!out.level && typeof (oldSpell as any)?.level === 'number') out.level = (oldSpell as any).level;
+    if (!out.name && (oldSpell as any)?.name) out.name = (oldSpell as any).name;
+    // Preserve grantedBy metadata
+    if (!out.grantedBy && (oldSpell as any)?.grantedBy) out.grantedBy = (oldSpell as any).grantedBy;
+
     // Preserve CHARGES.chargesUsed by effect id
     const oldEff: any[] = (((oldSpell as any)?.effects) || []) as any[];
     const newEff: any[] = (((out as any)?.effects) || []) as any[];
@@ -2324,6 +2357,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       oldEff.forEach(e => { if (e && typeof e === 'object' && typeof e.id === 'string') byId.set(e.id, e); });
       out.effects = newEff.map(ne => {
         const old = byId.get(ne?.id);
+        // Merge missing description on effects too
+        if (old && !ne.description && old.description) {
+          ne.description = old.description;
+        }
         if (old && (ne?.type === 'CHARGES' || old?.type === 'CHARGES')) {
           const used = (old?.properties?.chargesUsed);
           if (typeof used === 'number') {

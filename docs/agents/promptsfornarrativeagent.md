@@ -29,7 +29,7 @@ ROLL BADGES (IMPORTANT):
   [[Persuasion|dc=15]]
   [[DEX save|dc=15]]
   [[1d20+5]] (any XdY(+/-Z) is supported, e.g., [[1d6-1]], [[3d8+2]])
-  You can make chat badges for spells/abilities/items in character sheet using their item.item_id_suggestion and spell.id_suggestion to propose the player to use them
+  You can make chat badges for spells/abilities/items in character sheet using their item.item_id_suggestion and spell.id_suggestion to propose the player to use them. CRITICAL: id only, not item/spell name! be careful!
   e.g:
   [[carpenters_tools|adv=dis comment="Repair the Chair"]]
   [[fireball|adv=adv]] 

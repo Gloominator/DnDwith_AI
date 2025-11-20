@@ -52,6 +52,8 @@ public class GameService {
     // Per-session agent progress stage for frontend polling (NARRATIVE | EDITOR | ITEMCREATOR)
     private final Map<String, String> progressStageBySession = new ConcurrentHashMap<>();
     
+    private final EffectSchemaValidator effectSchemaValidator;
+
     @Transactional
     public String processGameChat(ChatRequest request) {
         try {
@@ -313,6 +315,18 @@ public class GameService {
                 String creatorFixed = attemptJsonFix(creatorJson);
                 try {
                     var creatorNode = objectMapper.readTree(creatorFixed);
+
+                    // NEW: Schema validation (content check)
+                    var creatorDelta = creatorNode.get("playerCardDelta");
+                    if (creatorDelta != null && !creatorDelta.isNull()) {
+                        List<String> schemaErrors = effectSchemaValidator.validateDelta(creatorDelta);
+                        if (!schemaErrors.isEmpty()) {
+                            // Format errors into a single string summary for the repair agent
+                            String errorSummary = "Validation failed:\n- " + String.join("\n- ", schemaErrors);
+                            throw new IllegalArgumentException(errorSummary);
+                        }
+                    }
+
                     var creatorPlayer = creatorNode.get("playerCard");
                     var creatorDelta = creatorNode.get("playerCardDelta");
                     // Merge only deltas from ItemCreator
@@ -335,6 +349,22 @@ public class GameService {
                         String salvaged = trySalvageDeltaAndWarn(messageOut, baseResult, repaired, sessionId);
                         setProgressStage(sessionId, null);
                         return dumpAndReturn(sessionId, isSessionZero, salvaged, "chat");
+                    }
+                } catch (IllegalArgumentException schemaEx) {
+                     // Schema validation failure
+                    log.warn("Creator JSON schema validation failed: {}", schemaEx.getMessage());
+                    String repaired = aiService.callItemCreatorRepair(sessionId, updatedPlayerCardJson, further, shortContext, baseCombined, creatorFixed, schemaEx.getMessage());
+                    try {
+                        var repairedNode = objectMapper.readTree(repaired);
+                        // Validate repaired node too? ideally yes, but let's avoid infinite loops for now
+                        var merged = mergeDeltaOnly(baseResult, repairedNode);
+                        String finalCombined = objectMapper.writeValueAsString(merged);
+                        setProgressStage(sessionId, null);
+                        return sanitizeValidateAndDump(sessionId, isSessionZero, finalCombined, "chat");
+                    } catch (Exception ignore) {
+                         // If even repair fails, fallback to base (skipping the creator's work entirely to avoid bricks)
+                        setProgressStage(sessionId, null);
+                        return dumpAndReturn(sessionId, isSessionZero, baseSanitized, "chat");
                     }
                 }
             } catch (JsonProcessingException jsonEx) {
