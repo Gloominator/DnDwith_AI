@@ -82,25 +82,13 @@ public class EffectSchemaValidator {
             JsonNode props = effect.has("properties") ? effect.get("properties") : objectMapper.createObjectNode();
 
             for (EffectField field : def.getFields()) {
-                if (field.isRequired()) {
+                if (Boolean.TRUE.equals(field.getRequired())) {
                     String key = field.getKey();
                     // If required field is missing or empty string/null
                     if (!props.has(key) || props.get(key).isNull() || 
                        (field.getType().name().equals("TEXT") && props.get(key).asText().trim().isEmpty())) {
                         
                         errors.add("Item '" + itemId + "' (Effect " + typeStr + "): Missing required field '" + key + "'.");
-                        
-                        // Heuristic check for common legacy/hallucination errors
-                        if (type == EffectType.DAMAGE && key.equals("dice")) {
-                            if (props.has("diceCount")) {
-                                errors.add("Item '" + itemId + "' (Effect DAMAGE): Found 'diceCount' instead of 'dice'. Please use 'dice' (string).");
-                            }
-                        }
-                        if (type == EffectType.ATTACK_STAT && key.equals("attackStat")) {
-                             if (props.has("stat")) {
-                                errors.add("Item '" + itemId + "' (Effect ATTACK_STAT): Found 'stat' instead of 'attackStat'. Please use 'attackStat'.");
-                            }
-                        }
                     }
                 }
             }

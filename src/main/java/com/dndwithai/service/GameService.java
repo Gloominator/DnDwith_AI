@@ -328,7 +328,7 @@ public class GameService {
                     }
 
                     var creatorPlayer = creatorNode.get("playerCard");
-                    var creatorDelta = creatorNode.get("playerCardDelta");
+                    // var creatorDelta = creatorNode.get("playerCardDelta"); // Already defined above
                     // Merge only deltas from ItemCreator
                     var merged = mergeDeltaOnly(baseResult, buildResultNode(null, creatorPlayer, creatorDelta));
                     String finalCombined = objectMapper.writeValueAsString(merged);
