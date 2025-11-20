@@ -131,7 +131,7 @@ Weapon (Longsword +1):
   "item_id_suggestion": "longsword_plus_1",
   "name": "Longsword +1",
   "type": "WEAPON",
-  "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg",
+  "template": "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}}",
   "properties": {
     "effects": [
       { "id": "d20_roll", "type": "D20_ROLL", "properties": { "dice": "1d20+1" }, "order": 1 },
@@ -151,7 +151,7 @@ Spell (Scorching Ray):
   "type": "SPELL",
   "level": 2,
   "castType": "attack_roll",
-  "template": "{{name}}: {{d20}} + {{prof}} + {{attack}}. Damage: {{ray1}}, {{ray2}}.",
+  "template": "{{name}}: {{d20}} + {{prof}} + {{attack}}. {{ray1}}, {{ray2}}.",
   "effects": [
     { "id": "d20", "name": "D20", "type": "D20_ROLL", "properties": { "dice": "1d20" }, "order": 1 },
     { "id": "prof", "name": "Proficiency", "type": "PROFICIENCY", "properties": {}, "order": 2 },
@@ -185,7 +185,7 @@ Ability (Ki Points via CHARGES):
   "type": "ABILITY",
   "level": -1,
   "isPassive": true,
-  "template": "{{name}}",
+  "template": "",
   "effects": [
     { "id": "ki_charges", "name": "Ki Charges", "type": "CHARGES", "properties": { "label": "Ki Points", "resetCondition": "short_rest", "mode": "linear", "baseAtLevel1": 1, "perLevel": 1 }, "order": 1 }
   ]
@@ -201,7 +201,7 @@ Spell (Burning Hands save):
   "description": "Thin sheets of flame shoot from your outstretched fingertips.",
   "level": 1,
   "castType": "save_throw",
-  "template": "{{name}}: {{save}}; Damage: {{fire}}.",
+  "template": "{{name}}: {{save}}; {{fire}}.",
   "effects": [
     { "id": "save", "name": "Save DC", "type": "SAVE_THROW", "properties": { "dc": 13, "saveAbility": "dex" }, "order": 1 },
     { "id": "fire", "name": "Fire Damage", "type": "DAMAGE", "properties": { "dice": "3d6", "damageType": "fire", "slotScaling": { "perSlotDice": "1d6", "separateRoll": false } }, "order": 2 }

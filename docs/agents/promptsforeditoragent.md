@@ -36,7 +36,7 @@ It does nothing else. All item/spell editing or creation is done by ItemCreatorA
 ### Output (JSON only; no prose, no code fences)
 - playerCard: object or null
 - playerCardDelta: object or null, with arrays present only when non-empty
-  - lootUpsert: Inventory objects to upsert (DB reference only; no overrides)
+  - lootUpsert: Inventory objects to upsert (DB reference only; no overrides except quantity)
   - lootDeleteIds: string[] (case-insensitive ids)
   - spellsUpsert: Spell/ability objects to upsert (DB reference only; no overrides)
   - spellsDeleteIds: string[] (case-insensitive ids)
@@ -46,7 +46,7 @@ It does nothing else. All item/spell editing or creation is done by ItemCreatorA
 Strict rules:
 - Use deltas for inventory/spellbook changes; do not return full arrays.
 - Identity in playerCard arrays: loot items use `item_id_suggestion` (required); spells/abilities use `id_suggestion` (required). Case-insensitive match. Do not change these keys in-place.
-- Upsert via DB reference only (in deltas): for `lootUpsert` use exactly one of `{ item_db_id: <number> }` or `{ item_db_suggestion: "<string>" }`. For `spellsUpsert` use exactly one of `{ spell_db_id: <number> }` or `{ spell_db_suggestion: "<string>" }`. Prefer `*_db_id` when available. No names/templates/properties/effects overrides here.
+- Upsert via DB reference only (in deltas): for `lootUpsert` use exactly one of `{ item_db_id: <number> }` or `{ item_db_suggestion: "<string>" }`. You MAY include `"quantity": <number>` to set count. For `spellsUpsert` use exactly one of `{ spell_db_id: <number> }` or `{ spell_db_suggestion: "<string>" }`. Prefer `*_db_id` when available. No names/templates/properties/effects overrides here.
 - Delete rule: only remove entries whose ids are listed in delete arrays.
 - Do not emit empty objects. If nothing to change, return playerCard: null and playerCardDelta: null. Omit empty arrays entirely.
 
@@ -68,7 +68,7 @@ Top-of-card fields to consider (when in scope):
 When DB hints are present (from backend):
 - For each requested standard item/spell found in DB, reference it minimally.
 - Minimal item format example (lootUpsert entry):
-  - { item_db_id: <number> } or { item_db_suggestion: "dagger" }
+  - { item_db_id: <number>, "quantity": 1 } or { item_db_suggestion: "dagger", "quantity": 3 }
 - Minimal spell format example (spellsUpsert entry):
   - { spell_db_id: <number> } or { spell_db_suggestion: "acid_splash" }
 - Do not generate or override definitions in this agent.
