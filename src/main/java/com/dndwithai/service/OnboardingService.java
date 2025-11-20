@@ -2,7 +2,11 @@ package com.dndwithai.service;
 
 import com.dndwithai.model.Campaign;
 import com.dndwithai.model.User;
+import com.dndwithai.model.game.Abilities;
+import com.dndwithai.model.game.HP;
 import com.dndwithai.model.game.PlayerCard;
+import com.dndwithai.model.game.Skill;
+import com.dndwithai.model.game.Spell;
 import com.dndwithai.model.game.InventorySlot;
 import com.dndwithai.model.game.Item;
 import com.dndwithai.model.game.CustomItem;
@@ -80,7 +84,18 @@ public class OnboardingService {
                 int lvl = pc.getLevel() != null ? pc.getLevel() : 0;
                 String updatedAt = c.getCreatedAt() != null ? c.getCreatedAt().toString() : java.time.Instant.now().toString();
                 // We also pass the campaign ID so we can delete the shadow campaign easily
-                out.add(new CharacterMeta(id, name, cls, lvl, updatedAt, c.getId().toString()));
+                CharacterMeta meta = new CharacterMeta(id, name, cls, lvl, updatedAt, c.getId().toString());
+                out.add(meta);
+
+                // Debug logging to correlate shadow campaigns and player cards
+                try {
+                    log.info("[Onboarding/listCharacters] user={} shadowCampaignId={} playerCardId={} name='{}' lvl={}",
+                            user.getUsername(),
+                            c.getId(),
+                            pc.getId(),
+                            name,
+                            lvl);
+                } catch (Exception ignore) {}
             }
         }
         
@@ -93,23 +108,94 @@ public class OnboardingService {
     @Transactional(readOnly = true)
     public Optional<String> readCharacter(User user, String id) {
         try {
+            log.info("[Onboarding/readCharacter] Request by user={} id={}", 
+                    user != null ? user.getUsername() : "null", id);
             Long playerCardId = Long.parseLong(id);
             Optional<PlayerCard> pcOpt = playerCardRepository.findById(playerCardId);
             
             if (pcOpt.isEmpty()) {
+                log.warn("[Onboarding/readCharacter] PlayerCard not found for id={}", id);
                 return Optional.empty();
             }
             
             PlayerCard pc = pcOpt.get();
             if (!pc.getUser().getId().equals(user.getId())) {
+                log.warn("[Onboarding/readCharacter] User mismatch for playerCard id={} cardUserId={} requestUserId={}",
+                        id,
+                        pc.getUser() != null ? pc.getUser().getId() : null,
+                        user.getId());
                 return Optional.empty();
             }
             
-            String json = objectMapper.writeValueAsString(pc);
+            // Serialize a lightweight, non-recursive snapshot of the player card to avoid
+            // deep graph / circular reference issues during JSON serialization.
+            LightweightPlayerCard snapshot = LightweightPlayerCard.from(pc);
+            String json = objectMapper.writeValueAsString(snapshot);
+            try {
+                log.info("[Onboarding/readCharacter] Successfully serialized playerCard id={} for user={}", 
+                        id, user.getUsername());
+            } catch (Exception ignore) {}
             return Optional.of(json);
         } catch (Exception e) {
-            log.error("Failed to read character", e);
+            log.error("[Onboarding/readCharacter] Failed to read character id={} for user={}", id,
+                    user != null ? user.getUsername() : "null", e);
             return Optional.empty();
+        }
+    }
+
+    /**
+     * Lightweight, serialization-safe view of {@link PlayerCard} used for library previews.
+     * This intentionally omits bidirectional associations (campaign, loot, spellSlots, customItems)
+     * to avoid extremely deep / cyclic object graphs when converting to JSON.
+     */
+    private static final class LightweightPlayerCard {
+        public String name;
+        public String race;
+        @com.fasterxml.jackson.annotation.JsonProperty("class")
+        public String playerClass;
+        public String background;
+        public Integer level;
+        public Integer exp;
+        public String expLog;
+        public Integer currency;
+        public String currencyLog;
+        public String chargesLog;
+        public String consumablesLog;
+        public String hpLog;
+        public Boolean isUpdated;
+        public Integer tempHP;
+
+        public HP hp;
+        public Abilities abilities;
+        public java.util.Map<String, Skill> skills;
+        public java.util.Map<String, Skill> savingThrows;
+        public java.util.Map<String, String> defensesManual;
+        public java.util.List<Spell> spells;
+
+        static LightweightPlayerCard from(PlayerCard pc) {
+            LightweightPlayerCard dto = new LightweightPlayerCard();
+            dto.name = pc.getName();
+            dto.race = pc.getRace();
+            dto.playerClass = pc.getPlayerClass();
+            dto.background = pc.getBackground();
+            dto.level = pc.getLevel();
+            dto.exp = pc.getExp();
+            dto.expLog = pc.getExpLog();
+            dto.currency = pc.getCurrency();
+            dto.currencyLog = pc.getCurrencyLog();
+            dto.chargesLog = pc.getChargesLog();
+            dto.consumablesLog = pc.getConsumablesLog();
+            dto.hpLog = pc.getHpLog();
+            dto.isUpdated = pc.getIsUpdated();
+            dto.tempHP = pc.getTempHP();
+
+            dto.hp = pc.getHp();
+            dto.abilities = pc.getAbilities();
+            dto.skills = pc.getSkills();
+            dto.savingThrows = pc.getSavingThrows();
+            dto.defensesManual = pc.getDefensesManual();
+            dto.spells = pc.getSpells();
+            return dto;
         }
     }
 

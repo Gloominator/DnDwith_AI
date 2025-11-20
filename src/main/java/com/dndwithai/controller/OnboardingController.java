@@ -144,7 +144,12 @@ public class OnboardingController {
     @GetMapping("/characters")
     public Map<String, Object> list(Authentication authentication) {
         User user = (User) authentication.getPrincipal();
+        log.info("[Characters/List] Listing characters for user={}", user.getUsername());
         List<OnboardingService.CharacterMeta> list = onboardingService.listCharacters(user);
+        try {
+            log.info("[Characters/List] Found {} shadow characters for user={}", 
+                    list != null ? list.size() : 0, user.getUsername());
+        } catch (Exception ignore) {}
         return Map.of("items", list);
     }
 
@@ -158,9 +163,16 @@ public class OnboardingController {
     @GetMapping("/characters/read")
     public ResponseEntity<?> read(@RequestParam String id, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
+        log.info("[Characters/Read] HTTP GET /characters/read id={} user={}", id, user.getUsername());
         return onboardingService.readCharacter(user, id)
-            .<ResponseEntity<?>>map(json -> ResponseEntity.ok(Map.of("id", id, "playerCard", json)))
-            .orElseGet(() -> ResponseEntity.notFound().build());
+            .<ResponseEntity<?>>map(json -> {
+                log.info("[Characters/Read] Returning playerCard id={} for user={}", id, user.getUsername());
+                return ResponseEntity.ok(Map.of("id", id, "playerCard", json));
+            })
+            .orElseGet(() -> {
+                log.warn("[Characters/Read] PlayerCard not found or not accessible. id={} user={}", id, user.getUsername());
+                return ResponseEntity.notFound().build();
+            });
     }
     
     private boolean validateCampaignAccess(String sessionId, User user) {
