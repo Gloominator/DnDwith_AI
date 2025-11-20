@@ -31,7 +31,12 @@ public class OnboardingService {
     private final ItemService itemService;
     private final InventorySlotRepository inventorySlotRepository;
 
-    public record CharacterMeta(String id, String name, String cls, int lvl, String updatedAt) {}
+    public record CharacterMeta(String id, String name, String cls, int lvl, String updatedAt, String campaignId) {
+        // Constructor for backward compatibility if needed, or just use record canonical constructor
+        public CharacterMeta(String id, String name, String cls, int lvl, String updatedAt) {
+            this(id, name, cls, lvl, updatedAt, null);
+        }
+    }
 
     // ==== Onboarding tracking - DATABASE ONLY ====
 
@@ -58,17 +63,29 @@ public class OnboardingService {
 
     @Transactional(readOnly = true)
     public List<CharacterMeta> listCharacters(User user) {
-        List<PlayerCard> playerCards = playerCardRepository.findByUserOrderByIdDesc(user);
+        // Only list characters from "Shadow Campaigns" (the library)
+        List<Campaign> shadowCampaigns = campaignRepository.findShadowCampaigns(user);
         List<CharacterMeta> out = new ArrayList<>();
         
-        for (PlayerCard pc : playerCards) {
-            String id = pc.getId().toString();
-            String name = pc.getName() != null ? pc.getName() : "Unknown";
-            String cls = pc.getPlayerClass() != null ? pc.getPlayerClass() : "";
-            int lvl = pc.getLevel() != null ? pc.getLevel() : 0;
-            String updatedAt = java.time.Instant.now().toString();
-            out.add(new CharacterMeta(id, name, cls, lvl, updatedAt));
+        for (Campaign c : shadowCampaigns) {
+            PlayerCard pc = c.getActivePlayerCard();
+            if (pc != null) {
+                // We use the shadow campaign ID as the reference for deletion, 
+                // but the PlayerCard ID for reading content if needed.
+                // The frontend expects 'id' to be something it can pass to 'readCharacter'.
+                // readCharacter takes a playerCardId (as string).
+                String id = pc.getId().toString();
+                String name = pc.getName() != null ? pc.getName() : "Unknown";
+                String cls = pc.getPlayerClass() != null ? pc.getPlayerClass() : "";
+                int lvl = pc.getLevel() != null ? pc.getLevel() : 0;
+                String updatedAt = c.getCreatedAt() != null ? c.getCreatedAt().toString() : java.time.Instant.now().toString();
+                // We also pass the campaign ID so we can delete the shadow campaign easily
+                out.add(new CharacterMeta(id, name, cls, lvl, updatedAt, c.getId().toString()));
+            }
         }
+        
+        // Sort by newest first
+        out.sort((a, b) -> b.updatedAt().compareTo(a.updatedAt()));
         
         return out;
     }
@@ -572,5 +589,3 @@ public class OnboardingService {
         }
     }
 }
-
-

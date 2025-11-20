@@ -17,14 +17,23 @@
 
       <div class="section">
         <div class="section-title">Your characters</div>
-        <button
-          pButton
-          class="char-btn p-button-outlined p-button-secondary"
-          *ngFor="let c of items()"
-          (click)="onSelect(c)"
-          [ngClass]="{ selected: selectedId() === c.id }">
-          <span pButtonLabel>{{ c.name || 'Unnamed' }} — Lvl {{ c.lvl }} {{ c.cls }}</span>
-        </button>
+        
+        <div class="char-item" *ngFor="let c of items()" [ngClass]="{ selected: selectedId() === c.id }">
+            <button
+              pButton
+              class="char-btn p-button-outlined p-button-secondary"
+              (click)="onSelect(c)">
+              <span pButtonLabel>{{ c.name || 'Unnamed' }} — Lvl {{ c.lvl }} {{ c.cls }}</span>
+            </button>
+            <button 
+                pButton 
+                icon="pi pi-trash" 
+                class="p-button-rounded p-button-danger p-button-text delete-btn"
+                (click)="deleteCharacter($event, c)"
+                pTooltip="Delete from library"
+                tooltipPosition="top">
+            </button>
+        </div>
 
         <button pButton class="char-btn new p-button-outlined p-button-secondary" (click)="createNew()">
           <span pButtonLabel>+ New Character — Start from scratch</span>
@@ -47,5 +56,3 @@
     </div>
   </div>
 </div>
-
-

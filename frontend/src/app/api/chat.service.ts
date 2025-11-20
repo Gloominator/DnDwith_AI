@@ -172,12 +172,12 @@ export class ChatService {
   }
 
   // Characters API (JWT auth provides user context)
-  listCharacters(): Observable<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }> {
-    return this.http.get<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }>(`${this.apiUrl}/characters`);
+  listCharacters(): Observable<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string; campaignId?: string }> }> {
+    return this.http.get<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string; campaignId?: string }> }>(`${this.apiUrl}/characters`);
   }
 
-  listAllCharacters(): Observable<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }> {
-    return this.http.get<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string }> }>(`${this.apiUrl}/characters/all`);
+  listAllCharacters(): Observable<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string; campaignId?: string }> }> {
+    return this.http.get<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string; campaignId?: string }> }>(`${this.apiUrl}/characters/all`);
   }
 
   readCharacter(id: string): Observable<{ id: string; playerCard: string }> {
@@ -233,6 +233,28 @@ export class ChatService {
       try { payload.playerCardJson = JSON.stringify(playerCardSnapshot); } catch {}
     }
     return this.http.post<{ success?: boolean; error?: string }>(`${this.apiUrl}/log-turn`, payload);
+  }
+
+  // Shadow Campaign methods
+  getShadowCount(): Observable<{ count: number }> {
+    return this.http.get<{ count: number }>(`${this.apiUrl}/campaigns/shadow-count`);
+  }
+
+  createShadowCopy(sessionId: string, replaceOldest: boolean): Observable<{ success: boolean; id?: number }> {
+    return this.http.post<{ success: boolean; id?: number }>(`${this.apiUrl}/campaigns/shadow-copy`, { sessionId, replaceOldest });
+  }
+
+  deleteShadow(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/campaigns/shadow/${id}`);
+  }
+
+  cloneShadowToSession(shadowId: number, targetSessionId: string): Observable<{ success: boolean }> {
+    return this.http.post<{ success: boolean }>(`${this.apiUrl}/campaigns/shadow-clone`, { shadowId, targetSessionId });
+  }
+
+  // Get campaign by session ID to retrieve active player card ID
+  getCampaignBySessionId(sessionId: string): Observable<{ id: number; activePlayerCardId?: number }> {
+    return this.http.get<{ id: number; activePlayerCardId?: number }>(`${this.apiUrl}/campaigns/by-session/${sessionId}`);
   }
 
   private handleError(error: HttpErrorResponse) {

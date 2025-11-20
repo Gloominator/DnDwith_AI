@@ -38,4 +38,10 @@ public interface CampaignService {
 
     // Migration helpers (for legacy sessionId data)
     Campaign migrateFromLegacySessionId(String sessionId, User user, String name);
+
+    // Shadow Campaign (Character Library) operations
+    Campaign createShadowCopy(String sourceSessionId, boolean replaceOldest);
+    void deleteShadow(Long campaignId);
+    long countShadows(User user);
+    void cloneCharacterToSession(Long shadowCampaignId, String targetSessionId);
 }

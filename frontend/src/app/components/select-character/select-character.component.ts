@@ -1,7 +1,8 @@
 import { Component, OnInit, inject, Signal, signal, WritableSignal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ButtonDirective, ButtonLabel } from 'primeng/button';
+import { ButtonDirective, ButtonLabel, ButtonIcon } from 'primeng/button';
+import { TooltipModule } from 'primeng/tooltip';
 import { ChatService } from '../../api/chat.service';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
@@ -10,12 +11,12 @@ import { RouteNames } from '../../shared/const/route-names';
 import { PhaseTrackerService } from '../../services/phase-tracker.service';
 import { SavedGamesService } from '../../services/saved-games.service';
 
-type CharacterMeta = { id: string; name: string; cls: string; lvl: number; updatedAt: string };
+type CharacterMeta = { id: string; name: string; cls: string; lvl: number; updatedAt: string; campaignId?: string };
 
 @Component({
   selector: 'app-select-character',
   standalone: true,
-  imports: [CommonModule, ButtonDirective, ButtonLabel],
+  imports: [CommonModule, ButtonDirective, ButtonLabel, TooltipModule],
   templateUrl: './select-character.component.html',
   styleUrls: ['./select-character.component.scss']
 })
@@ -32,6 +33,9 @@ export class SelectCharacterComponent implements OnInit {
   items: WritableSignal<CharacterMeta[]> = signal([]);
   premades: WritableSignal<any[]> = signal([]);
   selectedId: WritableSignal<string | null> = signal(null);
+  // Store full selected meta to access campaignId
+  selectedMeta: WritableSignal<CharacterMeta | null> = signal(null);
+  
   preview: WritableSignal<any | null> = signal(null);
   adventureSlug: string | null = null;
 
@@ -52,8 +56,8 @@ export class SelectCharacterComponent implements OnInit {
 
   private load(sessionId: string): void {
     this.loading.set(true);
-    // Load across all sessions so legacy characters are visible
-    this.chat.listAllCharacters().subscribe({
+    // Load shadow characters (Your Characters library)
+    this.chat.listCharacters().subscribe({
       next: res => {
         const sorted = (res?.items || []).slice().sort((a, b) => (new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
         this.items.set(sorted);
@@ -84,6 +88,7 @@ export class SelectCharacterComponent implements OnInit {
     if (!file) return;
     const path = encodeURI(`assets/adventures/${slug}/characters/${file}`);
     this.selectedId.set(`premade:${slug}:${p.id || file}`);
+    this.selectedMeta.set(null);
     fetch(path)
       .then(r => r.ok ? r.json() : Promise.reject())
       .then((card: any) => {
@@ -96,6 +101,7 @@ export class SelectCharacterComponent implements OnInit {
 
   onSelect(meta: CharacterMeta): void {
     this.selectedId.set(meta.id);
+    this.selectedMeta.set(meta);
     this.chat.readCharacter(meta.id).subscribe({
       next: res => {
         try {
@@ -106,6 +112,29 @@ export class SelectCharacterComponent implements OnInit {
         }
       },
       error: () => this.preview.set(null)
+    });
+  }
+
+  deleteCharacter(e: Event, meta: CharacterMeta): void {
+    e.stopPropagation();
+    if (!meta.campaignId) return;
+    if (!confirm(`Delete character "${meta.name}"? This cannot be undone.`)) return;
+    
+    const shadowId = parseInt(meta.campaignId, 10);
+    if (isNaN(shadowId)) return;
+
+    this.loading.set(true);
+    this.chat.deleteShadow(shadowId).subscribe({
+      next: () => {
+        this.items.update(list => list.filter(x => x.campaignId !== meta.campaignId));
+        if (this.selectedId() === meta.id) {
+          this.selectedId.set(null);
+          this.selectedMeta.set(null);
+          this.preview.set(null);
+        }
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false)
     });
   }
 
@@ -125,49 +154,65 @@ export class SelectCharacterComponent implements OnInit {
   keepCharacter(): void {
     const id = this.selectedId();
     if (!id) return;
+
+    // Clean up previous session data
+    try {
+      this.savedGames.setActiveSaveId(null);
+      this.playerState.clearSummaryForNewSession();
+      sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
+      sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
+      sessionStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
+    } catch {}
+
     if (id.startsWith('premade:')) {
       const card = (window as any).__premadeCard;
       if (card) {
         try {
-          // Mark as premade so downstream save logic can skip adding to "Your characters"
           (card as any)._premade = true;
           this.playerState.updatePlayerCard(card);
         } catch {}
       }
-      // Ensure we are in clean New Game state: guarantee no active save and empty histories
-      try {
-        this.savedGames.setActiveSaveId(null);
-        this.playerState.clearSummaryForNewSession();
-        sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
-        sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
-        sessionStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
-      } catch {}
       this.phaseTracker.setPhase('quiz');
       void this.router.navigate([RouteNames.sessionZeroQuiz]);
       return;
     }
-    this.phaseTracker.setPhase('quiz');
+    
+    // Shadow Character Selection
+    const meta = this.selectedMeta();
+    if (!meta || !meta.campaignId) {
+      // Fallback for legacy non-shadow or error case (shouldn't happen with new list)
+      console.warn('Selected character has no shadow campaign ID');
+      return; 
+    }
+
+    const shadowId = parseInt(meta.campaignId, 10);
+    if (isNaN(shadowId)) return;
+
     this.loading.set(true);
-    this.chat.readCharacter(id).subscribe({
-      next: res => {
-        try {
-          const parsed = JSON.parse(res.playerCard || '{}');
-          this.playerState.updatePlayerCard(parsed);
-          
-          // Set this character as active for the campaign
-          const playerCardId = parseInt(id, 10);
-          if (!isNaN(playerCardId)) {
-            this.chat.setActiveCharacter(playerCardId).subscribe({
-              error: (err) => console.warn('[SelectCharacter] Failed to set active character:', err)
-            });
-          }
-        } catch {}
-        this.loading.set(false);
-        void this.router.navigate([RouteNames.sessionZeroQuiz]);
+    const currentSessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || Date.now().toString(36);
+    
+    // Clone shadow into current session
+    this.chat.cloneShadowToSession(shadowId, currentSessionId).subscribe({
+      next: () => {
+        this.chat.getCampaignBySessionId(currentSessionId).subscribe(campaign => {
+            if (campaign && campaign.activePlayerCardId) {
+                this.chat.readCharacter(campaign.activePlayerCardId.toString()).subscribe(res => {
+                    try {
+                        const parsed = JSON.parse(res.playerCard || '{}');
+                        this.playerState.updatePlayerCard(parsed);
+                        this.loading.set(false);
+                        this.phaseTracker.setPhase('quiz');
+                        void this.router.navigate([RouteNames.sessionZeroQuiz]);
+                    } catch {
+                        this.loading.set(false);
+                    }
+                });
+            } else {
+                this.loading.set(false); // Should not happen
+            }
+        });
       },
-      error: () => {
-        this.loading.set(false);
-      }
+      error: () => this.loading.set(false)
     });
   }
 
@@ -210,5 +255,3 @@ export class SelectCharacterComponent implements OnInit {
     void this.router.navigate([RouteNames.campaign]);
   }
 }
-
-

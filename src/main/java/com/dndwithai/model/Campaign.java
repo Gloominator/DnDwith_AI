@@ -58,6 +58,8 @@ public class Campaign {
 
     private Boolean onboardingCompleted = false;
 
+    private Boolean isHiddenCampaign = false;
+
     // Adventure summary as JSON
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")

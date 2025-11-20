@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 @RestController
-@RequestMapping("/api/campaigns")
+@RequestMapping("/campaigns")
 @RequiredArgsConstructor
 @Slf4j
 public class CampaignController {
@@ -167,6 +167,118 @@ public class CampaignController {
         }
     }
 
+    // ==== Shadow Campaign (Your Characters Library) Endpoints ====
+
+    @GetMapping("/shadow-count")
+    public ResponseEntity<java.util.Map<String, Long>> getShadowCount(Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        log.info("[ShadowCount] Request received for user: {}", user.getUsername());
+        try {
+            long count = campaignService.countShadows(user);
+            log.info("[ShadowCount] Successfully counted shadows for user {}: {}", user.getUsername(), count);
+            return ResponseEntity.ok(java.util.Map.of("count", count));
+        } catch (Exception e) {
+            log.error("[ShadowCount] Failed to count shadows for user {}", user.getUsername(), e);
+            throw e;
+        }
+    }
+
+    @PostMapping("/shadow-copy")
+    public ResponseEntity<?> createShadowCopy(@RequestBody java.util.Map<String, Object> payload,
+                                              Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        String sourceSessionId = (String) payload.get("sessionId");
+        boolean replaceOldest = Boolean.TRUE.equals(payload.get("replaceOldest"));
+        
+        log.info("[ShadowCopy] Request received - user: {}, sessionId: {}, replaceOldest: {}", 
+                user.getUsername(), sourceSessionId, replaceOldest);
+        
+        if (sourceSessionId == null) {
+            log.warn("[ShadowCopy] Missing sessionId in request payload");
+            return ResponseEntity.badRequest().body(java.util.Map.of("error", "sessionId is required"));
+        }
+        
+        // Validate ownership
+        log.debug("[ShadowCopy] Checking if campaign exists for sessionId: {}", sourceSessionId);
+        if (!campaignService.existsBySessionId(sourceSessionId)) {
+            log.warn("[ShadowCopy] Campaign not found for sessionId: {}", sourceSessionId);
+            return ResponseEntity.notFound().build();
+        }
+        
+        log.debug("[ShadowCopy] Validating campaign ownership for user: {}", user.getUsername());
+        Optional<Campaign> c = campaignService.getCampaignBySessionIdAndUser(sourceSessionId, user);
+        if (c.isEmpty()) {
+            log.warn("[ShadowCopy] Campaign ownership validation failed - user: {}, sessionId: {}", 
+                    user.getUsername(), sourceSessionId);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        
+        Campaign sourceCampaign = c.get();
+        log.info("[ShadowCopy] Campaign found - id: {}, name: {}, activePlayerCardId: {}", 
+                sourceCampaign.getId(), sourceCampaign.getName(), 
+                sourceCampaign.getActivePlayerCard() != null ? sourceCampaign.getActivePlayerCard().getId() : "null");
+        
+        try {
+            log.info("[ShadowCopy] Calling service to create shadow copy...");
+            Campaign shadow = campaignService.createShadowCopy(sourceSessionId, replaceOldest);
+            log.info("[ShadowCopy] Shadow copy created successfully - shadowId: {}, shadowName: {}", 
+                    shadow.getId(), shadow.getName());
+            return ResponseEntity.ok(java.util.Map.of("success", true, "id", shadow.getId()));
+        } catch (IllegalStateException e) {
+            log.warn("[ShadowCopy] IllegalStateException: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(java.util.Map.of("error", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            log.warn("[ShadowCopy] IllegalArgumentException: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(java.util.Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("[ShadowCopy] Unexpected error creating shadow copy for user: {}, sessionId: {}", 
+                    user.getUsername(), sourceSessionId, e);
+            return ResponseEntity.internalServerError().body(java.util.Map.of("error", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/shadow/{id}")
+    public ResponseEntity<?> deleteShadow(@PathVariable Long id, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        
+        if (!campaignService.isCampaignOwnedByUser(id, user)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        
+        try {
+            campaignService.deleteShadow(id);
+            return ResponseEntity.noContent().build();
+        } catch (Exception e) {
+            log.warn("Failed to delete shadow campaign {}", id, e);
+            return ResponseEntity.badRequest().body(java.util.Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/shadow-clone")
+    public ResponseEntity<?> cloneShadowToSession(@RequestBody java.util.Map<String, Object> payload,
+                                                  Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        Long shadowId = payload.get("shadowId") instanceof Number ? ((Number) payload.get("shadowId")).longValue() : null;
+        String targetSessionId = (String) payload.get("targetSessionId");
+        
+        if (shadowId == null || targetSessionId == null) {
+            return ResponseEntity.badRequest().build();
+        }
+        
+        // Ownership checks
+        if (!campaignService.isCampaignOwnedByUser(shadowId, user)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        
+        try {
+            campaignService.cloneCharacterToSession(shadowId, targetSessionId);
+            return ResponseEntity.ok(java.util.Map.of("success", true));
+        } catch (Exception e) {
+             log.error("Failed to clone shadow", e);
+             return ResponseEntity.internalServerError().body(java.util.Map.of("error", e.getMessage()));
+        }
+    }
+
     // Conversion methods
     private Campaign convertToEntity(CampaignCreateRequest request) {
         Campaign campaign = new Campaign();
@@ -176,6 +288,8 @@ public class CampaignController {
         campaign.setDescription(request.getDescription());
         campaign.setPreferences(request.getPreferences());
         campaign.setSynopsis(request.getSynopsis());
+        // Explicitly set hidden flag for normal campaigns created via this controller
+        campaign.setIsHiddenCampaign(false);
         return campaign;
     }
 

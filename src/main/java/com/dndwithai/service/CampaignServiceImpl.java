@@ -2,10 +2,10 @@ package com.dndwithai.service;
 
 import com.dndwithai.model.Campaign;
 import com.dndwithai.model.User;
-import com.dndwithai.model.game.PlayerCard;
+import com.dndwithai.model.game.*;
 import com.dndwithai.repository.CampaignRepository;
-import com.dndwithai.repository.PlayerCardRepository;
 import com.dndwithai.repository.InventorySlotRepository;
+import com.dndwithai.repository.PlayerCardRepository;
 import com.dndwithai.repository.SpellSlotRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +29,7 @@ public class CampaignServiceImpl implements CampaignService {
     private final PlayerCardRepository playerCardRepository;
     private final InventorySlotRepository inventorySlotRepository;
     private final SpellSlotRepository spellSlotRepository;
+    private final ItemService itemService;
 
     @Override
     public Campaign createCampaign(User user, Campaign campaign) {
@@ -313,5 +314,284 @@ public class CampaignServiceImpl implements CampaignService {
         campaign.setUser(user);
 
         return createCampaign(user, campaign);
+    }
+
+    // ==== Shadow Campaign Methods ====
+
+    @Override
+    public Campaign createShadowCopy(String sourceSessionId, boolean replaceOldest) {
+        log.info("[ShadowCopy] Starting shadow copy creation - sessionId: {}, replaceOldest: {}", 
+                sourceSessionId, replaceOldest);
+        
+        log.debug("[ShadowCopy] Fetching source campaign for sessionId: {}", sourceSessionId);
+        Campaign sourceCampaign = getCampaignBySessionId(sourceSessionId)
+                .orElseThrow(() -> {
+                    log.error("[ShadowCopy] Source campaign not found for sessionId: {}", sourceSessionId);
+                    return new IllegalArgumentException("Source campaign not found");
+                });
+        
+        log.info("[ShadowCopy] Source campaign found - id: {}, name: {}, userId: {}", 
+                sourceCampaign.getId(), sourceCampaign.getName(), 
+                sourceCampaign.getUser() != null ? sourceCampaign.getUser().getId() : "null");
+        
+        User user = sourceCampaign.getUser();
+        if (user == null) {
+            log.error("[ShadowCopy] Source campaign has no user");
+            throw new IllegalStateException("Source campaign has no user");
+        }
+        
+        log.debug("[ShadowCopy] Fetching active player card from source campaign");
+        PlayerCard sourceCard = sourceCampaign.getActivePlayerCard();
+        if (sourceCard == null) {
+            log.error("[ShadowCopy] No active player card found in source campaign id: {}", sourceCampaign.getId());
+            throw new IllegalStateException("No active player card to shadow copy");
+        }
+        
+        log.info("[ShadowCopy] Source player card found - id: {}, name: {}, class: {}, level: {}", 
+                sourceCard.getId(), sourceCard.getName(), sourceCard.getPlayerClass(), sourceCard.getLevel());
+
+        // Check limit
+        log.debug("[ShadowCopy] Checking shadow campaign limit for user: {}", user.getUsername());
+        long count = countShadows(user);
+        log.info("[ShadowCopy] Current shadow count: {} (limit: 5)", count);
+        
+        if (count >= 5) {
+            if (replaceOldest) {
+                log.info("[ShadowCopy] Limit reached, deleting oldest shadow campaign");
+                deleteOldestShadow(user);
+                log.info("[ShadowCopy] Oldest shadow deleted, proceeding with creation");
+            } else {
+                log.warn("[ShadowCopy] Shadow campaign limit reached (5) and replaceOldest=false");
+                throw new IllegalStateException("Shadow campaign limit reached");
+            }
+        }
+
+        // Create Shadow Campaign
+        log.debug("[ShadowCopy] Creating new shadow campaign entity");
+        Campaign shadow = new Campaign();
+        shadow.setUser(user);
+        String shadowSessionId = "shadow_" + UUID.randomUUID().toString();
+        shadow.setSessionId(shadowSessionId);
+        String shadowName = (sourceCard.getName() != null ? sourceCard.getName() : "Unnamed") + " (Saved)";
+        shadow.setName(shadowName);
+        shadow.setIsHiddenCampaign(true);
+        shadow.setAdventureSlug(sourceCampaign.getAdventureSlug());
+        shadow.setDescription("Saved from " + sourceCampaign.getName());
+        shadow.setCreatedAt(LocalDateTime.now());
+        shadow.setLastPlayed(LocalDateTime.now());
+        
+        log.info("[ShadowCopy] Saving shadow campaign - sessionId: {}, name: {}", shadowSessionId, shadowName);
+        try {
+            shadow = campaignRepository.save(shadow);
+            log.info("[ShadowCopy] Shadow campaign saved - id: {}", shadow.getId());
+        } catch (Exception e) {
+            log.error("[ShadowCopy] Failed to save shadow campaign", e);
+            throw e;
+        }
+
+        // Clone Character
+        log.debug("[ShadowCopy] Starting player card clone");
+        PlayerCard shadowCard;
+        try {
+            shadowCard = clonePlayerCard(sourceCard, shadow);
+            log.info("[ShadowCopy] Player card cloned successfully - newCardId: {}", shadowCard.getId());
+        } catch (Exception e) {
+            log.error("[ShadowCopy] Failed to clone player card", e);
+            throw e;
+        }
+        
+        // Set Active
+        log.debug("[ShadowCopy] Setting cloned card as active for shadow campaign");
+        shadow.setActivePlayerCard(shadowCard);
+        try {
+            Campaign saved = campaignRepository.save(shadow);
+            log.info("[ShadowCopy] Shadow copy creation completed successfully - shadowId: {}, shadowCardId: {}", 
+                    saved.getId(), shadowCard.getId());
+            return saved;
+        } catch (Exception e) {
+            log.error("[ShadowCopy] Failed to save shadow campaign with active player card", e);
+            throw e;
+        }
+    }
+
+    private void deleteOldestShadow(User user) {
+        log.debug("[ShadowCopy] Finding oldest shadow campaign for user: {}", user.getUsername());
+        List<Campaign> oldest = campaignRepository.findOldestShadows(user, PageRequest.of(0, 1));
+        if (!oldest.isEmpty()) {
+            Campaign oldestShadow = oldest.get(0);
+            log.info("[ShadowCopy] Deleting oldest shadow campaign - id: {}, name: {}, createdAt: {}", 
+                    oldestShadow.getId(), oldestShadow.getName(), oldestShadow.getCreatedAt());
+            deleteShadow(oldestShadow.getId());
+            log.info("[ShadowCopy] Oldest shadow campaign deleted successfully");
+        } else {
+            log.warn("[ShadowCopy] No shadow campaigns found to delete (unexpected - count should be >= 5)");
+        }
+    }
+
+    @Override
+    public void deleteShadow(Long campaignId) {
+        log.info("Deleting shadow campaign: {}", campaignId);
+        Optional<Campaign> c = campaignRepository.findById(campaignId);
+        if (c.isPresent() && Boolean.TRUE.equals(c.get().getIsHiddenCampaign())) {
+            deleteCampaign(campaignId);
+        } else {
+            log.warn("Attempted to delete non-shadow campaign via deleteShadow: {}", campaignId);
+            throw new IllegalArgumentException("Target is not a shadow campaign");
+        }
+    }
+
+    @Override
+    public long countShadows(User user) {
+        log.debug("[ShadowCount] Counting shadow campaigns for user: {}", user.getUsername());
+        try {
+            long count = campaignRepository.countShadowCampaigns(user);
+            log.info("[ShadowCount] Found {} shadow campaigns for user: {}", count, user.getUsername());
+            return count;
+        } catch (Exception e) {
+            log.error("[ShadowCount] Error counting shadow campaigns for user: {}", user.getUsername(), e);
+            throw e;
+        }
+    }
+
+    @Override
+    public void cloneCharacterToSession(Long shadowCampaignId, String targetSessionId) {
+        log.info("Cloning shadow campaign {} to session {}", shadowCampaignId, targetSessionId);
+        
+        Campaign shadow = campaignRepository.findById(shadowCampaignId)
+                .orElseThrow(() -> new IllegalArgumentException("Shadow campaign not found"));
+        
+        Campaign target = getCampaignBySessionId(targetSessionId)
+                .orElseThrow(() -> new IllegalArgumentException("Target campaign not found"));
+        
+        if (!shadow.getUser().getId().equals(target.getUser().getId())) {
+             throw new SecurityException("User mismatch");
+        }
+
+        PlayerCard shadowCard = shadow.getActivePlayerCard();
+        if (shadowCard == null) {
+            throw new IllegalStateException("Shadow campaign has no active card");
+        }
+
+        PlayerCard newCard = clonePlayerCard(shadowCard, target);
+        
+        // Set as active in target
+        setActivePlayerCard(target.getId(), newCard.getId(), target.getUser());
+    }
+
+    private PlayerCard clonePlayerCard(PlayerCard source, Campaign targetCampaign) {
+        log.debug("[ShadowCopy] Cloning player card - sourceId: {}, targetCampaignId: {}", 
+                source.getId(), targetCampaign.getId());
+        
+        // 1. Clone PlayerCard entity (Scalars)
+        PlayerCard newCard = new PlayerCard();
+        newCard.setCampaign(targetCampaign);
+        newCard.setUser(targetCampaign.getUser());
+        newCard.setCampaignOnly(true);
+        
+        newCard.setName(source.getName());
+        newCard.setPlayerClass(source.getPlayerClass());
+        newCard.setRace(source.getRace());
+        newCard.setBackground(source.getBackground());
+        newCard.setLevel(source.getLevel());
+        newCard.setExp(source.getExp());
+        newCard.setHp(source.getHp()); // Embeddable
+        if (source.getHp() != null) {
+             newCard.setHp(new HP(source.getHp().getCurrent(), source.getHp().getMaximum()));
+        }
+        
+        if (source.getAbilities() != null) {
+            Abilities a = source.getAbilities();
+            newCard.setAbilities(new Abilities(a.getStr(), a.getDex(), a.getCon(), a.getIntelligence(), a.getWis(), a.getCha()));
+        }
+
+        newCard.setSkills(source.getSkills() != null ? new java.util.HashMap<>(source.getSkills()) : null);
+        newCard.setSavingThrows(source.getSavingThrows() != null ? new java.util.HashMap<>(source.getSavingThrows()) : null);
+        newCard.setDefensesManual(source.getDefensesManual() != null ? new java.util.HashMap<>(source.getDefensesManual()) : null);
+        
+        newCard.setCurrency(source.getCurrency());
+        newCard.setCurrencyLog(source.getCurrencyLog());
+        newCard.setExpLog(source.getExpLog());
+        newCard.setHpLog(source.getHpLog());
+        newCard.setChargesLog(source.getChargesLog());
+        newCard.setConsumablesLog(source.getConsumablesLog());
+        newCard.setIsUpdated(source.getIsUpdated());
+        newCard.setTempHP(source.getTempHP());
+
+        // Spells (JSONB list) - Deep copy list
+        if (source.getSpells() != null) {
+            newCard.setSpells(new java.util.ArrayList<>(source.getSpells()));
+        }
+
+        log.debug("[ShadowCopy] Saving base player card entity");
+        newCard = playerCardRepository.save(newCard);
+        log.info("[ShadowCopy] Base player card saved - newId: {}", newCard.getId());
+
+        // 2. Clone Custom Items (if any)
+        java.util.Map<Long, CustomItem> customItemMap = new java.util.HashMap<>();
+        
+        // 3. Clone Inventory Slots
+        log.debug("[ShadowCopy] Fetching inventory slots for source player card");
+        List<InventorySlot> slots = inventorySlotRepository.findByPlayerCardId(source.getId());
+        log.info("[ShadowCopy] Found {} inventory slots to clone", slots.size());
+        for (InventorySlot oldSlot : slots) {
+            InventorySlot newSlot = new InventorySlot();
+            newSlot.setPlayerCard(newCard);
+            newSlot.setQuantity(oldSlot.getQuantity());
+            newSlot.setIsEquipped(oldSlot.getIsEquipped());
+            newSlot.setIsAttuned(oldSlot.getIsAttuned());
+            
+            Item item = oldSlot.getItem();
+            if (item instanceof CustomItem) {
+                CustomItem ci = (CustomItem) item;
+                // Check if this custom item belongs to the source player card
+                if (ci.getPlayerCard() != null && ci.getPlayerCard().getId().equals(source.getId())) {
+                    // It's a personal custom item, we must clone it
+                    if (!customItemMap.containsKey(ci.getId())) {
+                        CustomItem newCi = new CustomItem();
+                        newCi.setPlayerCard(newCard);
+                        newCi.setName(ci.getName());
+                        newCi.setDescription(ci.getDescription());
+                        newCi.setType(ci.getType());
+                        newCi.setTemplate(ci.getTemplate());
+                        newCi.setItemIdSuggestion(ci.getItemIdSuggestion());
+                        newCi.setProperties(ci.getProperties() != null ? new java.util.HashMap<>(ci.getProperties()) : null);
+                        try {
+                            newCi = itemService.createCustomItem(newCi);
+                            customItemMap.put(ci.getId(), newCi);
+                        } catch (Exception e) {
+                            log.error("Failed to clone custom item {}", ci.getId(), e);
+                            continue;
+                        }
+                    }
+                    newSlot.setItem(customItemMap.get(ci.getId()));
+                } else {
+                    // Shared custom item or belongs to another, keep ref
+                    newSlot.setItem(item);
+                }
+            } else {
+                // System or Campaign item, keep ref
+                newSlot.setItem(item);
+            }
+            inventorySlotRepository.save(newSlot);
+        }
+
+        // 4. Clone Spell Slots
+        log.debug("[ShadowCopy] Fetching spell slots for source player card");
+        List<com.dndwithai.model.game.SpellSlot> spellSlots = spellSlotRepository.findByPlayerCardId(source.getId());
+        log.info("[ShadowCopy] Found {} spell slots to clone", spellSlots.size());
+        for (com.dndwithai.model.game.SpellSlot oldSs : spellSlots) {
+            com.dndwithai.model.game.SpellSlot newSs = new com.dndwithai.model.game.SpellSlot();
+            newSs.setPlayerCard(newCard);
+            newSs.setItem(oldSs.getItem());
+            newSs.setPrepared(oldSs.getPrepared());
+            newSs.setArmorAsMainEquipped(oldSs.getArmorAsMainEquipped());
+            newSs.setDefensesEquipped(oldSs.getDefensesEquipped());
+            newSs.setFavorite(oldSs.getFavorite());
+            spellSlotRepository.save(newSs);
+        }
+        
+        log.info("[ShadowCopy] Player card clone completed - newCardId: {}, inventorySlots: {}, spellSlots: {}", 
+                newCard.getId(), slots.size(), spellSlots.size());
+        return newCard;
     }
 }

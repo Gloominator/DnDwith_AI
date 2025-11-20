@@ -2671,6 +2671,81 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       return;
     }
 
+    const pc = this.playerCard();
+    const isPremade = !!(pc as any)?._premade;
+    const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+
+    console.log('[StartGame] Session 0 finish initiated', {
+      sessionId,
+      isPremade,
+      playerCardName: pc?.name,
+      playerCardId: (pc as any)?.id
+    });
+
+    if (!isPremade && sessionId) {
+      console.log('[StartGame] Custom character detected, checking shadow count...');
+      this.chatService.getShadowCount().subscribe({
+        next: (res) => {
+          console.log('[StartGame] Shadow count check successful', { count: res.count });
+          if (res.count >= 5) {
+            const proceed = confirm('You have reached the limit of 5 saved characters.\n\nClick OK to delete the oldest character and save this one.\nClick Cancel to return.');
+            if (proceed) {
+              console.log('[StartGame] User confirmed deletion of oldest, proceeding with shadow copy (replaceOldest=true)');
+              this.executeShadowCopy(sessionId, true);
+            } else {
+              console.log('[StartGame] User cancelled, skipping shadow copy');
+              this.finishSessionZero();
+            }
+          } else {
+            console.log('[StartGame] Shadow count below limit, proceeding with shadow copy (replaceOldest=false)');
+            this.executeShadowCopy(sessionId, false);
+          }
+        },
+        error: (err) => {
+          console.error('[StartGame] Failed to check shadow count', {
+            error: err,
+            status: err?.status,
+            message: err?.message,
+            url: err?.url
+          });
+          this.finishSessionZero();
+        }
+      });
+    } else {
+      if (isPremade) {
+        console.log('[StartGame] Premade character detected, skipping shadow copy');
+      } else {
+        console.warn('[StartGame] No sessionId available, skipping shadow copy', { sessionId });
+      }
+      this.finishSessionZero();
+    }
+  }
+
+  private executeShadowCopy(sessionId: string, replaceOldest: boolean): void {
+    console.log('[StartGame] Executing shadow copy', { sessionId, replaceOldest });
+    this.chatService.createShadowCopy(sessionId, replaceOldest).subscribe({
+      next: (res) => {
+        console.log('[StartGame] Shadow copy successful', { response: res });
+        this.finishSessionZero();
+      },
+      error: (err) => {
+        console.error('[StartGame] Shadow copy failed', {
+          error: err,
+          status: err?.status,
+          statusText: err?.statusText,
+          message: err?.message,
+          errorBody: err?.error,
+          url: err?.url
+        });
+        // Proceed anyway? Or warn user? 
+        // Plan implies "we store it...". Failure means data loss of the "template".
+        // But the game still starts.
+        this.finishSessionZero();
+      }
+    });
+  }
+
+  private finishSessionZero(): void {
     this.chatService.completeSessionZero()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((res: any) => {
