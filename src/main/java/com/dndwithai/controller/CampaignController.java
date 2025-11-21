@@ -189,9 +189,10 @@ public class CampaignController {
         User user = (User) authentication.getPrincipal();
         String sourceSessionId = (String) payload.get("sessionId");
         boolean replaceOldest = Boolean.TRUE.equals(payload.get("replaceOldest"));
+        boolean ignoreNameLimit = Boolean.TRUE.equals(payload.get("ignoreNameLimit"));
         
-        log.info("[ShadowCopy] Request received - user: {}, sessionId: {}, replaceOldest: {}", 
-                user.getUsername(), sourceSessionId, replaceOldest);
+        log.info("[ShadowCopy] Request received - user: {}, sessionId: {}, replaceOldest: {}, ignoreNameLimit={}", 
+                user.getUsername(), sourceSessionId, replaceOldest, ignoreNameLimit);
         
         if (sourceSessionId == null) {
             log.warn("[ShadowCopy] Missing sessionId in request payload");
@@ -220,7 +221,7 @@ public class CampaignController {
         
         try {
             log.info("[ShadowCopy] Calling service to create shadow copy...");
-            Optional<Campaign> shadowOpt = campaignService.createShadowCopy(sourceSessionId, replaceOldest);
+            Optional<Campaign> shadowOpt = campaignService.createShadowCopy(sourceSessionId, replaceOldest, ignoreNameLimit);
             if (shadowOpt.isEmpty()) {
                 log.info("[ShadowCopy] Duplicate character detected. Skipping new shadow campaign creation for user={}", 
                         user.getUsername());

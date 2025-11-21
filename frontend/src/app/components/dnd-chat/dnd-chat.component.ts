@@ -35,7 +35,7 @@ import { PlayerPreferencesService } from '../../services/player-preferences.serv
 import { CatalogService } from '../../services/catalog.service';
 import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
 import { ConfirmPopup, ConfirmPopupModule } from 'primeng/confirmpopup';
-import { ConfirmationService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { RollOptionsPanelComponent, RollState } from '../../shared/components/roll-options-panel/roll-options-panel.component';
 import { RollRequestBusService, RollMode } from '../../services/roll-request-bus.service';
 import { skillsDictionary } from '../../shared/const/skills';
@@ -47,6 +47,7 @@ import { EffectDefinitionsService } from '../../services/effect-definitions.serv
 import { ChargesService } from '../../services/charges.service';
 import { PhaseTrackerService, CampaignPhase } from '../../services/phase-tracker.service';
 import { ClientLogService } from '../../services/client-log.service';
+import { ToastModule } from 'primeng/toast';
 
 @Component({
   selector: 'app-dnd-chat',
@@ -61,12 +62,13 @@ import { ClientLogService } from '../../services/client-log.service';
     LoadingIndicatorComponent,
     ConfirmPopup,
     ConfirmPopupModule,
-    RollOptionsPanelComponent
+    RollOptionsPanelComponent,
+    ToastModule
   ],
   templateUrl: './dnd-chat.component.html',
   styleUrls: ['./dnd-chat.component.scss'],
   standalone: true,
-  providers: [ConfirmationService]
+  providers: [ConfirmationService, MessageService]
 })
 export class DndChatComponent implements OnInit, AfterViewInit {
   private chatService = inject(ChatService);
@@ -78,6 +80,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private router = inject(Router);
   private phaseTracker = inject(PhaseTrackerService);
   private clientLog = inject(ClientLogService);
+  private messageService = inject(MessageService);
 
   // Expose pending state to template for the latest assistant message controls
   pending = this.pendingStats.pending$;
@@ -183,6 +186,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private sessionZeroIntroSent = false;
   // Track whether we restored state from a save in this session
   private restoredFromSave: boolean = false;
+  manualShadowSaveInProgress = false;
 
   // Load JSON dialog state
   private showLoadJsonState: WritableSignal<boolean> = signal(false);
@@ -2723,7 +2727,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private executeShadowCopy(sessionId: string, replaceOldest: boolean): void {
     console.log('[StartGame] Executing shadow copy', { sessionId, replaceOldest });
-    this.chatService.createShadowCopy(sessionId, replaceOldest).subscribe({
+    this.chatService.createShadowCopy(sessionId, replaceOldest, false).subscribe({
       next: (res) => {
         console.log('[StartGame] Shadow copy successful', { response: res });
         this.finishSessionZero();
@@ -2741,6 +2745,66 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         // Plan implies "we store it...". Failure means data loss of the "template".
         // But the game still starts.
         this.finishSessionZero();
+      }
+    });
+  }
+
+  onManualShadowSaveClick(): void {
+    const confirmed = confirm('Save a snapshot of this character to Your Characters? This creates a copy you can reuse later.');
+    if (!confirmed) {
+      return;
+    }
+    this.saveSnapshotToShadowCampaign();
+  }
+
+  private saveSnapshotToShadowCampaign(): void {
+    const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sessionId) {
+      this.messageService.add({ severity: 'warn', summary: 'Unavailable', detail: 'Session expired. Please refresh and try again.' });
+      return;
+    }
+
+    this.manualShadowSaveInProgress = true;
+    this.chatService.getShadowCount().pipe(
+      take(1),
+      switchMap((res) => {
+        let replaceOldest = false;
+        if ((res?.count ?? 0) >= 5) {
+          const proceed = confirm('You already have 5 saved characters.\n\nClick OK to delete the oldest and save this one.\nClick Cancel to keep your current library.');
+          if (!proceed) {
+            this.messageService.add({ severity: 'info', summary: 'Cancelled', detail: 'Character was not saved.' });
+            return of(null);
+          }
+          replaceOldest = true;
+        }
+
+        return this.chatService.createShadowCopy(sessionId, replaceOldest, true).pipe(
+          take(1),
+          map((response) => ({ response, replaceOldest }))
+        );
+      }),
+      finalize(() => {
+        this.manualShadowSaveInProgress = false;
+      })
+    ).subscribe({
+      next: (result) => {
+        if (!result) {
+          return;
+        }
+        const { response, replaceOldest } = result;
+        if (response?.skipped) {
+          this.messageService.add({ severity: 'info', summary: 'No changes', detail: 'Character already existed in Your Characters.' });
+          return;
+        }
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Character saved',
+          detail: replaceOldest ? 'Oldest entry replaced in Your Characters.' : 'Snapshot saved to Your Characters.'
+        });
+      },
+      error: (err: HttpErrorResponse) => {
+        const detail = err?.error?.error || err?.message || 'Unexpected error.';
+        this.messageService.add({ severity: 'error', summary: 'Save failed', detail });
       }
     });
   }

@@ -40,7 +40,7 @@ public interface CampaignService {
     Campaign migrateFromLegacySessionId(String sessionId, User user, String name);
 
     // Shadow Campaign (Character Library) operations
-    Optional<Campaign> createShadowCopy(String sourceSessionId, boolean replaceOldest);
+    Optional<Campaign> createShadowCopy(String sourceSessionId, boolean replaceOldest, boolean ignoreNameLimit);
     void deleteShadow(Long campaignId);
     long countShadows(User user);
     void cloneCharacterToSession(Long shadowCampaignId, String targetSessionId);

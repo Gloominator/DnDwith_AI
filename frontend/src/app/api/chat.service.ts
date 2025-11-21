@@ -240,8 +240,8 @@ export class ChatService {
     return this.http.get<{ count: number }>(`${this.apiUrl}/campaigns/shadow-count`);
   }
 
-  createShadowCopy(sessionId: string, replaceOldest: boolean): Observable<{ success: boolean; id?: number }> {
-    return this.http.post<{ success: boolean; id?: number }>(`${this.apiUrl}/campaigns/shadow-copy`, { sessionId, replaceOldest });
+  createShadowCopy(sessionId: string, replaceOldest: boolean, ignoreNameLimit = false): Observable<{ success: boolean; id?: number; skipped?: boolean }> {
+    return this.http.post<{ success: boolean; id?: number; skipped?: boolean }>(`${this.apiUrl}/campaigns/shadow-copy`, { sessionId, replaceOldest, ignoreNameLimit });
   }
 
   deleteShadow(id: number): Observable<void> {

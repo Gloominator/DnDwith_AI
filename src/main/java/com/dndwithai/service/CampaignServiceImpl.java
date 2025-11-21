@@ -319,9 +319,9 @@ public class CampaignServiceImpl implements CampaignService {
     // ==== Shadow Campaign Methods ====
 
     @Override
-    public Optional<Campaign> createShadowCopy(String sourceSessionId, boolean replaceOldest) {
-        log.info("[ShadowCopy] Starting shadow copy creation - sessionId: {}, replaceOldest: {}", 
-                sourceSessionId, replaceOldest);
+    public Optional<Campaign> createShadowCopy(String sourceSessionId, boolean replaceOldest, boolean ignoreNameLimit) {
+        log.info("[ShadowCopy] Starting shadow copy creation - sessionId: {}, replaceOldest: {}, ignoreNameLimit={}", 
+                sourceSessionId, replaceOldest, ignoreNameLimit);
         
         log.debug("[ShadowCopy] Fetching source campaign for sessionId: {}", sourceSessionId);
         Campaign sourceCampaign = getCampaignBySessionId(sourceSessionId)
@@ -351,14 +351,16 @@ public class CampaignServiceImpl implements CampaignService {
                 sourceCard.getId(), sourceCard.getName(), sourceCard.getPlayerClass(), sourceCard.getLevel());
 
         // Duplicate guard – skip creation if a shadow character with the same name already exists
-        String normalizedName = sourceCard.getName() != null ? sourceCard.getName().trim() : null;
-        if (normalizedName != null && !normalizedName.isBlank()) {
-            boolean duplicateShadow = playerCardRepository
-                    .existsByUserAndNameIgnoreCaseAndCampaignOnlyTrue(user, normalizedName);
-            if (duplicateShadow) {
-                log.info("[ShadowCopy] Duplicate shadow character '{}' detected for user {}. Skipping save.",
-                        normalizedName, user.getUsername());
-                return Optional.empty();
+        if (!ignoreNameLimit) {
+            String normalizedName = sourceCard.getName() != null ? sourceCard.getName().trim() : null;
+            if (normalizedName != null && !normalizedName.isBlank()) {
+                boolean duplicateShadow = playerCardRepository
+                        .existsByUserAndNameIgnoreCaseAndCampaignOnlyTrue(user, normalizedName);
+                if (duplicateShadow) {
+                    log.info("[ShadowCopy] Duplicate shadow character '{}' detected for user {}. Skipping save.",
+                            normalizedName, user.getUsername());
+                    return Optional.empty();
+                }
             }
         }
 
