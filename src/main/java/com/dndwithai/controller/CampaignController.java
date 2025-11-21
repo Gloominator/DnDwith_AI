@@ -14,6 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -68,6 +69,39 @@ public class CampaignController {
         }
 
         return ResponseEntity.ok(convertToResponse(campaignOpt.get()));
+    }
+
+    @GetMapping("/{id}/validate")
+    public ResponseEntity<Map<String, Object>> validateCampaign(@PathVariable Long id,
+                                                                Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        log.info("Validating campaign {} for user {}", id, user.getUsername());
+
+        Optional<Campaign> campaignOpt = campaignService.getCampaignById(id);
+        if (campaignOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of(
+                            "valid", false,
+                            "reason", "not_found"
+                    ));
+        }
+
+        Campaign campaign = campaignOpt.get();
+        if (!campaign.getUser().getId().equals(user.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of(
+                            "valid", false,
+                            "reason", "forbidden"
+                    ));
+        }
+
+        return ResponseEntity.ok(Map.of(
+                "valid", true,
+                "id", campaign.getId(),
+                "sessionId", campaign.getSessionId(),
+                "sessionZeroCompleted", Boolean.TRUE.equals(campaign.getSessionZeroCompleted()),
+                "onboardingCompleted", Boolean.TRUE.equals(campaign.getOnboardingCompleted())
+        ));
     }
 
     @PostMapping

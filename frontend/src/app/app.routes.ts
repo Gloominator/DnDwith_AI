@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { RouteNames } from './shared/const/route-names';
 import { authGuard } from './guards/auth.guard';
+import { campaignResolver } from './resolvers/campaign.resolver';
 
 export const routes: Routes = [
   {
@@ -12,6 +13,20 @@ export const routes: Routes = [
     path: 'login',
     loadComponent: () => import('./components/login/login.component')
       .then(m => m.LoginComponent)
+  },
+  {
+    path: `${RouteNames.campaign}/:campaignId`,
+    loadComponent: () => import('./components/dnd-chat/dnd-chat.component')
+      .then(m => m.DndChatComponent),
+    canActivate: [authGuard],
+    resolve: { campaign: campaignResolver }
+  },
+  {
+    path: 'session-zero/:campaignId',
+    loadComponent: () => import('./components/dnd-chat/dnd-chat.component')
+      .then(m => m.DndChatComponent),
+    canActivate: [authGuard],
+    resolve: { campaign: campaignResolver }
   },
   {
     path: RouteNames.startJourney,

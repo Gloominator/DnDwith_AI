@@ -41,6 +41,7 @@ import { RollRequestBusService, RollMode } from '../../services/roll-request-bus
 import { skillsDictionary } from '../../shared/const/skills';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RouteNames } from '../../shared/const/route-names';
+import { CampaignResolverData } from '../../resolvers/campaign.resolver';
 import { SavedGamesService } from '../../services/saved-games.service';
 import { BugReportService } from '../../api/bug-report.service';
 import { EffectDefinitionsService } from '../../services/effect-definitions.service';
@@ -157,6 +158,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
   private route = inject(ActivatedRoute);
   private bugReportService = inject(BugReportService);
+  private resolverData: CampaignResolverData | null = null;
   messages: ChatMessage[] = [];
   userInput: string = '';
   isLoading: WritableSignal<boolean> = signal(false);
@@ -233,20 +235,36 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   });
 
   ngOnInit(): void {
-   
-      console.log('[Init] DndChatComponent ngOnInit STARTED');
-      // Start/stop agent progress polling based on loading state (effect initialized at class scope)
-    // Determine Session 0 mode based on URL path
-    try {
-      const pathname = (window && window.location && typeof window.location.pathname === 'string') ? window.location.pathname : '';
-      if (pathname.includes('/session-zero/chat')) {
-        this.sessionZeroMode.set(true);
-      }
-    } catch {}
+    console.log('[Init] DndChatComponent ngOnInit STARTED');
+    // Determine Session 0 mode based on the routed path first, then fall back to window location
+    const routePath = this.route.snapshot.routeConfig?.path || this.route.routeConfig?.path || '';
+    if (routePath?.startsWith('session-zero')) {
+      this.sessionZeroMode.set(true);
+    } else if (routePath?.startsWith(RouteNames.campaign)) {
+      this.sessionZeroMode.set(false);
+    } else {
+      try {
+        const pathname = (window && window.location && typeof window.location.pathname === 'string') ? window.location.pathname : '';
+        if (pathname.includes('/session-zero')) {
+          this.sessionZeroMode.set(true);
+        }
+      } catch {}
+    }
+
+    const resolved = this.route.snapshot.data?.['campaign'] as CampaignResolverData | undefined;
+    if (resolved) {
+      this.resolverData = resolved;
+    }
+
     this.initializePhaseFromRoute();
     this.checkCampaignHistory();
     // Load active save id if present
-    try { const activeId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID); if (activeId) this.saves.setActiveSaveId(activeId); } catch {}
+    try {
+      const activeId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
+      if (activeId) {
+        this.saves.setActiveSaveId(activeId);
+      }
+    } catch {}
     // Ensure a session id exists for backend calls when arriving directly from adventure selection
     try {
       const existing = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
@@ -256,36 +274,39 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     } catch {}
     // Fetch onboarding status
     try {
-      (this.chatService.getOnboardingStatus().pipe(takeUntilDestroyed(this.destroyRef))).subscribe(({ onboarding }) => {
-        // onboarding=true means creation completed on backend
-        const incoming = !!onboarding;
-        // If we already restored from a save, ignore false backend status (e.g., after server restart)
-        const currentPhase = this.phaseTracker.getPhase();
-        if (this.restoredFromSave && !incoming && currentPhase === 'play') {
-          return;
-        }
-        const wasCompleted = this.onboardingCompleteState();
-        this.onboardingCompleteState.set(incoming);
-        if (!incoming && !this.sessionZeroMode()) {
-          this.phaseTracker.setPhase('create');
-        } else if (incoming && wasCompleted !== incoming) {
+      this.chatService.getOnboardingStatus()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(({ onboarding }) => {
+          const incoming = !!onboarding;
           const currentPhase = this.phaseTracker.getPhase();
-          if (currentPhase === 'create') {
-            this.phaseTracker.setPhase('play');
+          if (this.restoredFromSave && !incoming && currentPhase === 'play') {
+            return;
           }
-        }
-        
-      });
+          const wasCompleted = this.onboardingCompleteState();
+          this.onboardingCompleteState.set(incoming);
+          if (!incoming && !this.sessionZeroMode()) {
+            this.phaseTracker.setPhase('create');
+          } else if (incoming && wasCompleted !== incoming) {
+            const phase = this.phaseTracker.getPhase();
+            if (phase === 'create') {
+              this.phaseTracker.setPhase('play');
+            }
+          }
+        });
     } catch {}
-    // If Session 0 mode, do not restore any save; inject first turn if empty
+
+    if (resolved?.mode === 'load' && !this.sessionZeroMode() && resolved.data) {
+      this.hydrateFromSave(resolved.data, '[Resolver]');
+    }
+
     if (this.sessionZeroMode()) {
       queueMicrotask(() => this.tryBindSaveIdForSessionZero('[Init] session0 mount', true));
-    } else {
+    } else if (!this.resolverData || this.resolverData.mode !== 'load') {
       queueMicrotask(() => this.tryRestoreActiveSave());
     }
+
     if (this.sessionZeroMode()) {
       this.prefillSessionZeroPrompt();
-      queueMicrotask(() => this.triggerInitialSaveIfMissing());
     } else {
       try {
         const sid = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
@@ -293,9 +314,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         console.log('[Init] Campaign mode init. sessionId=', sid, 'activeSaveId=', active);
       } catch {}
       queueMicrotask(() => {
-        // Guarantee a save exists as soon as we enter Campaign
-        this.triggerInitialSaveIfMissing();
-        // If arriving from + New Character, auto-kickoff the first turn
         this.kickoffNewCampaignIfFlagged();
       });
     }
@@ -1577,7 +1595,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         finalize(() => {
           this.isLoading.set(false);
           // After showing the first Narrative reply, normalize URL to /campaign
-          try { void this.router.navigate([RouteNames.campaign], { replaceUrl: true }); } catch {}
+          this.navigateToCampaignRoute(true);
           this.autoSaveSnapshot();
         })
       )
@@ -1657,7 +1675,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       return;
     }
     if (stored === 'session0') {
-      void this.router.navigate([RouteNames.sessionZeroChat]);
+      this.navigateToSessionZeroRoute();
     }
   }
 
@@ -2840,6 +2858,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         this.saveMessageToHistory(JSON.stringify(this.messages));
         this.autoSaveSnapshot();
         this.sendKickoffAfterSessionZero(kickoff);
+        this.navigateToCampaignRoute(true);
       });
   }
 
@@ -2991,6 +3010,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         sessionId: this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
       });
     } catch {}
+    if (!this.saves.activeSaveId() && this.resolverData?.mode === 'load' && this.resolverData.campaignId) {
+      this.saves.setActiveSaveId(this.resolverData.campaignId);
+    }
     const hasId = !!this.saves.activeSaveId();
     if (!hasId) {
       this.createInitialSave();
@@ -3192,107 +3214,131 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
   }
 
+  private hydrateFromSave(save: any, source: string = '[Restore]'): void {
+    if (!save) {
+      console.warn(`${source} Missing save payload for hydrate`);
+      return;
+    }
+    try {
+      if (save.sessionId) {
+        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, String(save.sessionId));
+        console.log(`${source} Applied sessionId from save:`, save.sessionId);
+      } else {
+         console.warn(`${source} Save has no sessionId!`);
+      }
+      if (typeof save.adventureSlug === 'string' && save.adventureSlug.trim()) {
+        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, save.adventureSlug.trim());
+        console.log(`${source} Applied adventureSlug from save:`, save.adventureSlug);
+      }
+
+      const msgs = Array.isArray(save.messages) ? save.messages : [];
+      const serverMessages = msgs.map((m: any) => ({ role: m.role, content: m.content }));
+      let localMessages: any[] = [];
+      try {
+        const localStr = this.getCampaignMessages();
+        localMessages = localStr ? JSON.parse(localStr) : [];
+      } catch {}
+      const localCount = Array.isArray(localMessages) ? localMessages.length : 0;
+      const serverCount = serverMessages.length;
+      if (localCount > serverCount) {
+        console.log(`${source} Keeping local history (local > server). local=`, localCount, 'server=', serverCount);
+        this.messages = localMessages as any;
+        this.saveMessageToHistory(JSON.stringify(this.messages));
+        this.autoSaveSnapshot();
+      } else {
+        this.messages = serverMessages;
+        console.log(`${source} Restored messages:`, this.messages.length);
+        this.saveMessageToHistory(JSON.stringify(this.messages));
+      }
+
+      if (typeof save.playerCardJson === 'string' && save.playerCardJson.length > 0) {
+        try {
+          this.playerCardStateService.reconcileWithServerSnapshot(save.playerCardJson);
+        } catch (e) {
+          console.error('[INVENTORY_DEBUG] Failed to reconcile player card:', e);
+          this.loadFromSessionAndSaveToDatabase();
+        }
+      } else {
+        console.warn('[INVENTORY_DEBUG] No playerCardJson in save data, using session storage');
+        this.loadFromSessionAndSaveToDatabase();
+      }
+      if (typeof save.adventureSummary === 'string' && save.adventureSummary.length > 0) {
+        try {
+          this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: JSON.parse(save.adventureSummary) }));
+        } catch {}
+      } else if (save?.adventureSummary && typeof save.adventureSummary === 'object') {
+        try {
+          this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: save.adventureSummary }));
+        } catch {}
+      }
+      if (typeof save.preferences === 'string') {
+        const parsed = this.stripPhaseMetadata(save.preferences);
+        if (parsed.phase) {
+          this.phaseTracker.setPhase(parsed.phase);
+        }
+        try { (this as any).preferencesService.setPreferences(parsed.value); } catch {}
+      }
+      if (typeof save.synopsis === 'string') {
+        try { (this as any).synopsisService.setSynopsis(save.synopsis); } catch {}
+      }
+
+      const phase = this.phaseTracker.getPhase();
+      if (phase === 'session0') {
+        this.sessionZeroMode.set(true);
+        this.onboardingCompleteState.set(true);
+      } else if (phase === 'quiz' || phase === 'create') {
+        this.sessionZeroMode.set(false);
+        this.onboardingCompleteState.set(false);
+      } else {
+        this.sessionZeroMode.set(false);
+        this.onboardingCompleteState.set(true);
+      }
+      this.restoredFromSave = true;
+      if (!this.sessionZeroMode()) {
+        this.navigateToCampaignRoute(true);
+      }
+    } catch (err) {
+      console.error(`${source} Failed to hydrate save`, err);
+    }
+  }
+
   private tryRestoreActiveSave(): void {
     let id: string | null = null;
     try {
       id = this.saves.activeSaveId();
-      try {
-        const sid = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-      } catch (e) {
-        console.error('[INVENTORY_DEBUG] Error getting sessionId:', e);
-      }
       if (!id) {
         return;
       }
     } catch (e) {
       console.error('[INVENTORY_DEBUG] Error in tryRestoreActiveSave:', e);
     }
-    this.saves.read(id).subscribe(save => {
-      try {
-      } catch {}
-      try {
-        // Set the sessionId from the save so subsequent API calls work
-        if (save?.sessionId) {
-          this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, save.sessionId);
-          console.log('[Restore] Applied sessionId from save:', save.sessionId);
-        } else {
-          console.warn('[Restore] Save has no sessionId!');
-        }
-        // Persist adventure slug for future saves
-        if (typeof save?.adventureSlug === 'string' && save.adventureSlug.trim()) {
-          this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, save.adventureSlug.trim());
-          console.log('[Restore] Applied adventureSlug from save:', save.adventureSlug);
-        }
-        
-        // Restore messages with safety: prefer local history if it has more messages
-        const msgs = Array.isArray(save?.messages) ? save.messages : [];
-        const serverMessages = msgs.map((m: any) => ({ role: m.role, content: m.content }));
-        // Read local history (from session/local storage)
-        let localMessages: any[] = [];
-        try {
-          const localStr = this.getCampaignMessages();
-          localMessages = localStr ? JSON.parse(localStr) : [];
-        } catch {}
-        const localCount = Array.isArray(localMessages) ? localMessages.length : 0;
-        const serverCount = serverMessages.length;
-        if (localCount > serverCount) {
-          console.log('[Restore] Keeping local history (local > server). local=', localCount, 'server=', serverCount);
-          // Keep existing local messages and persist; also push snapshot to server
-          this.messages = localMessages as any;
-          this.saveMessageToHistory(JSON.stringify(this.messages));
-          // Push the longer local transcript to backend so future restores include it
-          this.autoSaveSnapshot();
-        } else {
-          this.messages = serverMessages;
-          console.log('[Restore] Restored messages:', this.messages.length);
-          this.saveMessageToHistory(JSON.stringify(this.messages));
-        }
-        
-        // Restore snapshots
-        if (typeof save?.playerCardJson === 'string' && save.playerCardJson.length > 0) {
-          try {
-            // Delegate reconcile (session vs backend) to PlayerCardStateService
-            this.playerCardStateService.reconcileWithServerSnapshot(save.playerCardJson);
-          } catch (e) {
-            console.error('[INVENTORY_DEBUG] Failed to reconcile player card:', e);
-            this.loadFromSessionAndSaveToDatabase();
-          }
-        } else {
-          console.warn('[INVENTORY_DEBUG] No playerCardJson in save data, using session storage');
-          this.loadFromSessionAndSaveToDatabase();
-        }
-        if (typeof save?.adventureSummary === 'string' && save.adventureSummary.length > 0) {
-          try { this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: JSON.parse(save.adventureSummary) })); } catch {}
-        } else if (save?.adventureSummary && typeof save.adventureSummary === 'object') {
-          try { this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: save.adventureSummary })); } catch {}
-        }
-        if (typeof save?.preferences === 'string') {
-          const parsed = this.stripPhaseMetadata(save.preferences);
-          if (parsed.phase) {
-            this.phaseTracker.setPhase(parsed.phase);
-          }
-          try { (this as any).preferencesService.setPreferences(parsed.value); } catch {}
-        }
-        if (typeof save?.synopsis === 'string') {
-          try { (this as any).synopsisService.setSynopsis(save.synopsis); } catch {}
-        }
-
-        const phase = this.phaseTracker.getPhase();
-        if (phase === 'session0') {
-          this.sessionZeroMode.set(true);
-          this.onboardingCompleteState.set(true);
-        } else if (phase === 'quiz' || phase === 'create') {
-          this.sessionZeroMode.set(false);
-          this.onboardingCompleteState.set(false);
-        } else {
-          this.sessionZeroMode.set(false);
-          this.onboardingCompleteState.set(true);
-        }
-        this.restoredFromSave = true;
-        // If URL was /session-zero/chat, normalize to /campaign
-        try { void this.router.navigate([RouteNames.campaign], { replaceUrl: true }); } catch {}
-      } catch {}
+    if (!id) {
+      return;
+    }
+    this.saves.read(id).subscribe({
+      next: (save) => this.hydrateFromSave(save),
+      error: (err) => console.error('[Restore] Failed to read save', err)
     });
+  }
+
+  private navigateToCampaignRoute(replaceUrl: boolean = false): void {
+    const activeId = this.saves.activeSaveId();
+    const commands = activeId ? ['/', RouteNames.campaign, activeId] : ['/', RouteNames.campaign];
+    try {
+      void this.router.navigate(commands, { replaceUrl });
+    } catch (err) {
+      console.warn('[Navigate] Failed to navigate to campaign route', err);
+    }
+  }
+
+  private navigateToSessionZeroRoute(replaceUrl: boolean = false): void {
+    const activeId = this.saves.activeSaveId();
+    const commands = activeId ? ['/session-zero', activeId] : [RouteNames.sessionZeroChat];
+    try {
+      void this.router.navigate(commands, { replaceUrl });
+    } catch (err) {
+      console.warn('[Navigate] Failed to navigate to session zero route', err);
+    }
   }
 
   private ensurePlayerCardInitialized(): void {

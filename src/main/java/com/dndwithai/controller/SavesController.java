@@ -209,7 +209,10 @@ public class SavesController {
             } else {
                 // Create new
                 campaign = new Campaign();
-                campaign.setSessionId(UUID.randomUUID().toString());
+                if (payload.getSessionId() != null && !payload.getSessionId().isBlank()) {
+                    campaign.setSessionId(payload.getSessionId());
+                    log.info("[Upsert] Using client-supplied sessionId={} for new campaign", payload.getSessionId());
+                }
                 updateCampaignFromSaveData(campaign, payload);
                 campaign = campaignService.createCampaign(user, campaign);
             }

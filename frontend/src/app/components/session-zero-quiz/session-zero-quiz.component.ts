@@ -8,6 +8,7 @@ import { PhaseTrackerService } from '../../services/phase-tracker.service';
 import { SavedGamesService } from '../../services/saved-games.service';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
+import { Observable, of } from 'rxjs';
 
 type TriState = 'prefer' | 'okay' | 'avoid';
 type Alignment = 'Lawful Good'|'Neutral Good'|'Chaotic Good'|'Lawful Neutral'|'True Neutral'|'Chaotic Neutral'|'Lawful Evil'|'Neutral Evil'|'Chaotic Evil';
@@ -214,10 +215,7 @@ export class SessionZeroQuizComponent {
     const updated = this.replaceOrAppendBlock(current, block);
     this.prefs.setPreferences(updated);
     try { sessionStorage.setItem('SESSION0_QUIZ_BLOCK', block); } catch {}
-    this.persistQuizToBackend(block);
-    this.phaseTracker.setPhase('session0');
-    // Navigate to Session 0 chat
-    void this.router.navigate([RouteNames.sessionZeroChat]);
+    this.persistQuizAndNavigate(block);
   }
 
   skipAll(): void {
@@ -227,12 +225,10 @@ export class SessionZeroQuizComponent {
     const updated = this.replaceOrAppendBlock(current, block);
     this.prefs.setPreferences(updated);
     try { sessionStorage.setItem('SESSION0_QUIZ_BLOCK', block); } catch {}
-    this.persistQuizToBackend(block);
-    this.phaseTracker.setPhase('session0');
-    void this.router.navigate([RouteNames.sessionZeroChat]);
+    this.persistQuizAndNavigate(block);
   }
 
-  private persistQuizToBackend(block: string): void {
+  private persistQuizToBackend(block: string): Observable<any> {
     try {
       const slug = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ADVENTURE_SLUG) || '';
       const embedded = this.embedPhaseMetadata(block, 'session0');
@@ -247,13 +243,46 @@ export class SessionZeroQuizComponent {
         playerCardJson: '{}',
         messages: []
       };
-      this.savedGames.createOrUpdate(payload).subscribe({
-        next: () => {},
-        error: (err) => console.warn('[SessionZeroQuiz] Failed to persist preferences', err)
-      });
+      return this.savedGames.createOrUpdate(payload);
     } catch (err) {
-      console.warn('[SessionZeroQuiz] Unexpected error while persisting preferences', err);
+      console.warn('[SessionZeroQuiz] Unexpected error while preparing preferences payload', err);
+      return of(null);
     }
+  }
+
+  private persistQuizAndNavigate(block: string): void {
+    this.persistQuizToBackend(block).subscribe({
+      next: (save) => this.handleQuizPersistResult(save),
+      error: (err) => {
+        console.warn('[SessionZeroQuiz] Failed to persist preferences', err);
+        this.handleQuizPersistResult(null);
+      }
+    });
+  }
+
+  private handleQuizPersistResult(save: any): void {
+    this.phaseTracker.setPhase('session0');
+    const campaignId = this.extractCampaignId(save);
+    if (campaignId) {
+      this.savedGames.setActiveSaveId(campaignId);
+      this.navigateToSessionZeroRoute(campaignId);
+    } else {
+      this.navigateToSessionZeroRoute();
+    }
+  }
+
+  private extractCampaignId(save: any): string | null {
+    if (!save) return null;
+    const raw = save.id ?? save.campaignId;
+    return raw ? String(raw) : null;
+  }
+
+  private navigateToSessionZeroRoute(campaignId?: string | null): void {
+    if (campaignId) {
+      void this.router.navigate(['/session-zero', campaignId]);
+      return;
+    }
+    void this.router.navigate([RouteNames.sessionZeroChat]);
   }
 
   private buildPendingSaveName(slug: string): string {
