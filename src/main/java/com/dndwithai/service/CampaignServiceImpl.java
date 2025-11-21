@@ -455,27 +455,68 @@ public class CampaignServiceImpl implements CampaignService {
 
     @Override
     public void cloneCharacterToSession(Long shadowCampaignId, String targetSessionId) {
-        log.info("Cloning shadow campaign {} to session {}", shadowCampaignId, targetSessionId);
+        log.info("[ShadowCloneService] Cloning shadow campaign {} to session {}", shadowCampaignId, targetSessionId);
         
         Campaign shadow = campaignRepository.findById(shadowCampaignId)
                 .orElseThrow(() -> new IllegalArgumentException("Shadow campaign not found"));
-        
-        Campaign target = getCampaignBySessionId(targetSessionId)
-                .orElseThrow(() -> new IllegalArgumentException("Target campaign not found"));
-        
+        log.info("[ShadowCloneService] Loaded shadow campaign id={} sessionId={} name={} userId={}",
+                shadow.getId(), shadow.getSessionId(), shadow.getName(),
+                shadow.getUser() != null ? shadow.getUser().getId() : null);
+
+        Campaign target = getCampaignBySessionId(targetSessionId).orElse(null);
+        if (target == null) {
+            log.info("[ShadowCloneService] Target campaign not found for sessionId={}, creating new campaign", 
+                    targetSessionId);
+            Campaign newCampaign = new Campaign();
+            newCampaign.setSessionId(targetSessionId);
+            // Use shadow campaign's name/adventure metadata as a template
+            String baseName = shadow.getName() != null ? shadow.getName() : "New Campaign";
+            newCampaign.setName(baseName);
+            newCampaign.setAdventureSlug(shadow.getAdventureSlug());
+            newCampaign.setDescription("Started from saved character in shadow campaign '" + baseName + "'");
+            newCampaign.setPreferences(shadow.getPreferences());
+            newCampaign.setSynopsis(shadow.getSynopsis());
+            newCampaign.setAdventureSummary(shadow.getAdventureSummary());
+            // Explicitly mark as a normal (non-shadow) campaign
+            newCampaign.setIsHiddenCampaign(false);
+            // Bypass name-based deduplication in createCampaign: this must always
+            // be a brand-new campaign, even if another campaign shares the name.
+            newCampaign.setUser(shadow.getUser());
+            newCampaign.setCreatedAt(LocalDateTime.now());
+            newCampaign.setLastPlayed(LocalDateTime.now());
+
+            target = campaignRepository.save(newCampaign);
+            log.info("[ShadowCloneService] Created new target campaign id={} sessionId={} for userId={}",
+                    target.getId(), target.getSessionId(),
+                    target.getUser() != null ? target.getUser().getId() : null);
+        } else {
+            log.info("[ShadowCloneService] Loaded target campaign id={} sessionId={} name={} userId={}",
+                    target.getId(), target.getSessionId(), target.getName(),
+                    target.getUser() != null ? target.getUser().getId() : null);
+        }
+
         if (!shadow.getUser().getId().equals(target.getUser().getId())) {
-             throw new SecurityException("User mismatch");
+            log.warn("[ShadowCloneService] User mismatch: shadowUserId={} targetUserId={}",
+                    shadow.getUser().getId(),
+                    target.getUser() != null ? target.getUser().getId() : null);
+            throw new SecurityException("User mismatch");
         }
 
         PlayerCard shadowCard = shadow.getActivePlayerCard();
         if (shadowCard == null) {
+            log.error("[ShadowCloneService] Shadow campaign {} has no active player card", shadow.getId());
             throw new IllegalStateException("Shadow campaign has no active card");
         }
+        log.info("[ShadowCloneService] Using shadow playerCardId={} name='{}' lvl={}",
+                shadowCard.getId(), shadowCard.getName(), shadowCard.getLevel());
 
         PlayerCard newCard = clonePlayerCard(shadowCard, target);
-        
+        log.info("[ShadowCloneService] clonePlayerCard returned newCardId={}", newCard != null ? newCard.getId() : null);
+
         // Set as active in target
         setActivePlayerCard(target.getId(), newCard.getId(), target.getUser());
+        log.info("[ShadowCloneService] Set newCardId={} as active for targetCampaignId={}", 
+                newCard.getId(), target.getId());
     }
 
     private PlayerCard clonePlayerCard(PlayerCard source, Campaign targetCampaign) {

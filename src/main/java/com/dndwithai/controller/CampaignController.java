@@ -260,21 +260,33 @@ public class CampaignController {
         User user = (User) authentication.getPrincipal();
         Long shadowId = payload.get("shadowId") instanceof Number ? ((Number) payload.get("shadowId")).longValue() : null;
         String targetSessionId = (String) payload.get("targetSessionId");
+
+        log.info("[ShadowClone] HTTP POST /campaigns/shadow-clone user={} rawPayload={}", 
+                user != null ? user.getUsername() : "null", payload);
         
         if (shadowId == null || targetSessionId == null) {
+            log.warn("[ShadowClone] Bad request: missing shadowId or targetSessionId. shadowId={} targetSessionId={}",
+                    shadowId, targetSessionId);
             return ResponseEntity.badRequest().build();
         }
         
         // Ownership checks
         if (!campaignService.isCampaignOwnedByUser(shadowId, user)) {
+            log.warn("[ShadowClone] Forbidden: user does not own shadow campaign. user={} shadowId={}", 
+                    user.getUsername(), shadowId);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         
         try {
+            log.info("[ShadowClone] Invoking campaignService.cloneCharacterToSession shadowId={} targetSessionId={} user={}",
+                    shadowId, targetSessionId, user.getUsername());
             campaignService.cloneCharacterToSession(shadowId, targetSessionId);
+            log.info("[ShadowClone] cloneCharacterToSession completed successfully shadowId={} targetSessionId={} user={}",
+                    shadowId, targetSessionId, user.getUsername());
             return ResponseEntity.ok(java.util.Map.of("success", true));
         } catch (Exception e) {
-             log.error("Failed to clone shadow", e);
+             log.error("[ShadowClone] Failed to clone shadow. user={} shadowId={} targetSessionId={}",
+                     user != null ? user.getUsername() : "null", shadowId, targetSessionId, e);
              return ResponseEntity.internalServerError().body(java.util.Map.of("error", e.getMessage()));
         }
     }
