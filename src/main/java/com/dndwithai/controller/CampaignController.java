@@ -220,7 +220,13 @@ public class CampaignController {
         
         try {
             log.info("[ShadowCopy] Calling service to create shadow copy...");
-            Campaign shadow = campaignService.createShadowCopy(sourceSessionId, replaceOldest);
+            Optional<Campaign> shadowOpt = campaignService.createShadowCopy(sourceSessionId, replaceOldest);
+            if (shadowOpt.isEmpty()) {
+                log.info("[ShadowCopy] Duplicate character detected. Skipping new shadow campaign creation for user={}", 
+                        user.getUsername());
+                return ResponseEntity.ok(java.util.Map.of("success", true, "skipped", true));
+            }
+            Campaign shadow = shadowOpt.get();
             log.info("[ShadowCopy] Shadow copy created successfully - shadowId: {}, shadowName: {}", 
                     shadow.getId(), shadow.getName());
             return ResponseEntity.ok(java.util.Map.of("success", true, "id", shadow.getId()));

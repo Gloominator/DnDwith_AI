@@ -319,7 +319,7 @@ public class CampaignServiceImpl implements CampaignService {
     // ==== Shadow Campaign Methods ====
 
     @Override
-    public Campaign createShadowCopy(String sourceSessionId, boolean replaceOldest) {
+    public Optional<Campaign> createShadowCopy(String sourceSessionId, boolean replaceOldest) {
         log.info("[ShadowCopy] Starting shadow copy creation - sessionId: {}, replaceOldest: {}", 
                 sourceSessionId, replaceOldest);
         
@@ -350,7 +350,19 @@ public class CampaignServiceImpl implements CampaignService {
         log.info("[ShadowCopy] Source player card found - id: {}, name: {}, class: {}, level: {}", 
                 sourceCard.getId(), sourceCard.getName(), sourceCard.getPlayerClass(), sourceCard.getLevel());
 
-        // Check limit
+        // Duplicate guard – skip creation if a shadow character with the same name already exists
+        String normalizedName = sourceCard.getName() != null ? sourceCard.getName().trim() : null;
+        if (normalizedName != null && !normalizedName.isBlank()) {
+            boolean duplicateShadow = playerCardRepository
+                    .existsByUserAndNameIgnoreCaseAndCampaignOnlyTrue(user, normalizedName);
+            if (duplicateShadow) {
+                log.info("[ShadowCopy] Duplicate shadow character '{}' detected for user {}. Skipping save.",
+                        normalizedName, user.getUsername());
+                return Optional.empty();
+            }
+        }
+
+        // Check limit only when we plan to create a new shadow campaign
         log.debug("[ShadowCopy] Checking shadow campaign limit for user: {}", user.getUsername());
         long count = countShadows(user);
         log.info("[ShadowCopy] Current shadow count: {} (limit: 5)", count);
@@ -407,7 +419,7 @@ public class CampaignServiceImpl implements CampaignService {
             Campaign saved = campaignRepository.save(shadow);
             log.info("[ShadowCopy] Shadow copy creation completed successfully - shadowId: {}, shadowCardId: {}", 
                     saved.getId(), shadowCard.getId());
-            return saved;
+            return Optional.of(saved);
         } catch (Exception e) {
             log.error("[ShadowCopy] Failed to save shadow campaign with active player card", e);
             throw e;

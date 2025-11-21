@@ -36,6 +36,8 @@ public interface PlayerCardRepository extends JpaRepository<PlayerCard, Long> {
 
     boolean existsByUserIdAndName(Long userId, String name);
 
+    boolean existsByUserAndNameIgnoreCaseAndCampaignOnlyTrue(User user, String name);
+
     // Campaign-scoped helpers
     List<PlayerCard> findByCampaignId(Long campaignId);
 
