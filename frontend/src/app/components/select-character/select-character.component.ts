@@ -155,6 +155,12 @@ export class SelectCharacterComponent implements OnInit {
     const id = this.selectedId();
     if (!id) return;
 
+    const startSessionZeroFlow = () => {
+      this.phaseTracker.setPhase('quiz');
+      this.loading.set(false);
+      void this.router.navigate([RouteNames.sessionZeroQuiz]);
+    };
+
     // Clean up previous session data
     try {
       this.savedGames.setActiveSaveId(null);
@@ -172,8 +178,7 @@ export class SelectCharacterComponent implements OnInit {
           this.playerState.updatePlayerCard(card);
         } catch {}
       }
-      this.phaseTracker.setPhase('quiz');
-      void this.router.navigate([RouteNames.sessionZeroQuiz]);
+      startSessionZeroFlow();
       return;
     }
     
@@ -191,26 +196,24 @@ export class SelectCharacterComponent implements OnInit {
     this.loading.set(true);
     const currentSessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || Date.now().toString(36);
 
-    const finalizeNavigation = (campaignId: string) => {
-      this.phaseTracker.setPhase('play');
-      this.loading.set(false);
-      void this.router.navigate([RouteNames.campaign, campaignId]);
-    };
-
-    const hydrateCharacterAndNavigate = (campaignId: string, activeCardId?: string | null) => {
+    const hydrateShadowCardAndStartQuiz = (activeCardId?: string | null) => {
       if (!activeCardId) {
-        finalizeNavigation(campaignId);
+        startSessionZeroFlow();
         return;
       }
       this.chat.readCharacter(activeCardId).subscribe({
         next: (res) => {
           try {
             const parsed = JSON.parse(res.playerCard || '{}');
+            (parsed as any)._premade = true;
             this.playerState.updatePlayerCard(parsed);
           } catch {}
-          finalizeNavigation(campaignId);
+          try {
+            this.session.saveItemToSessionStorage(sessionStorageKeys.PLAYER_CARD_ID, activeCardId);
+          } catch {}
+          startSessionZeroFlow();
         },
-        error: () => finalizeNavigation(campaignId)
+        error: () => startSessionZeroFlow()
       });
     };
 
@@ -218,14 +221,14 @@ export class SelectCharacterComponent implements OnInit {
       this.chat.getCampaignBySessionId(currentSessionId).subscribe({
         next: (campaign) => {
           if (!campaign?.id) {
-            this.loading.set(false);
+            startSessionZeroFlow();
             return;
           }
           const campaignId = String(campaign.id);
           this.savedGames.syncFromRoute(campaignId, campaign.sessionId ? String(campaign.sessionId) : undefined);
-          hydrateCharacterAndNavigate(campaignId, campaign.activePlayerCardId ? String(campaign.activePlayerCardId) : null);
+          hydrateShadowCardAndStartQuiz(campaign.activePlayerCardId ? String(campaign.activePlayerCardId) : null);
         },
-        error: () => this.loading.set(false)
+        error: () => startSessionZeroFlow()
       });
     };
 
@@ -242,7 +245,7 @@ export class SelectCharacterComponent implements OnInit {
         }
 
         this.savedGames.syncFromRoute(campaignId, sessionIdFromResponse);
-        hydrateCharacterAndNavigate(campaignId, activeCardId);
+        hydrateShadowCardAndStartQuiz(activeCardId);
       },
       error: () => this.loading.set(false)
     });
