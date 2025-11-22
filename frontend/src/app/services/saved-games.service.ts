@@ -7,6 +7,7 @@ import { ChatMessage } from '../api/chat.service';
 import { Observable, of } from 'rxjs';
 import { catchError, tap, switchMap, map } from 'rxjs/operators';
 import { AuthService } from './auth.service';
+import { CampaignPhase } from './phase-tracker.service';
 
 export interface SavedGame {
   id: string;
@@ -14,6 +15,8 @@ export interface SavedGame {
   lastPlayed: number;
   adventureSlug?: string;
   sessionId?: string;
+  characterName?: string | null;
+  phase?: CampaignPhase | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -312,11 +315,88 @@ export class SavedGamesService {
           }
         } catch {}
         const games = list && Array.isArray(list)
-          ? list.map(s => ({ id: s.id, name: s.name, lastPlayed: s.lastPlayed as number, adventureSlug: s.adventureSlug, sessionId: s.sessionId }))
+          ? list.map(s => this.mapBackendSaveToClient(s))
           : [];
         const sorted = games.sort((a, b) => b.lastPlayed - a.lastPlayed);
         this.gamesState.set(sorted);
       });
+  }
+
+  private mapBackendSaveToClient(raw: any): SavedGame {
+    const id = raw?.id ? String(raw.id) : cryptoRandomId();
+    const lastPlayed = Number(raw?.lastPlayed) || 0;
+    const base: SavedGame = {
+      id,
+      name: raw?.name || 'Adventure',
+      lastPlayed,
+      adventureSlug: raw?.adventureSlug || undefined,
+      sessionId: raw?.sessionId ? String(raw.sessionId) : undefined
+    };
+    const derived = this.extractDerivedFields(raw);
+    return { ...base, ...derived };
+  }
+
+  private extractDerivedFields(raw: any): Pick<SavedGame, 'characterName' | 'phase'> {
+    const parsedCard = this.parsePlayerCardJson(raw?.playerCardJson);
+    const characterName = this.extractCharacterName(parsedCard);
+    const phase = this.extractPhase(parsedCard, raw?.preferences);
+    return { characterName, phase };
+  }
+
+  private parsePlayerCardJson(json: unknown): any {
+    if (!json || typeof json !== 'string') {
+      return null;
+    }
+    try {
+      return JSON.parse(json);
+    } catch {
+      return null;
+    }
+  }
+
+  private extractCharacterName(card: any): string | null {
+    const rawName = typeof card?.name === 'string' ? card.name.trim() : '';
+    return rawName || null;
+  }
+
+  private extractPhase(card: any, preferences: unknown): CampaignPhase | null {
+    const fromCard = this.extractPhaseFromCard(card);
+    if (fromCard) {
+      return fromCard;
+    }
+    return this.extractPhaseFromPreferences(preferences);
+  }
+
+  private extractPhaseFromCard(card: any): CampaignPhase | null {
+    const rawPhase = typeof card?._phase === 'string' ? card._phase.trim().toLowerCase() : '';
+    return this.asCampaignPhase(rawPhase);
+  }
+
+  private extractPhaseFromPreferences(preferences: unknown): CampaignPhase | null {
+    if (typeof preferences !== 'string') {
+      return null;
+    }
+    const match = preferences.match(/<!--phase:(create|quiz|session0|play)-->/i);
+    if (!match) {
+      return null;
+    }
+    const [, phase] = match;
+    return this.asCampaignPhase(phase?.toLowerCase());
+  }
+
+  private asCampaignPhase(value: string | null | undefined): CampaignPhase | null {
+    if (!value) {
+      return null;
+    }
+    switch (value) {
+      case 'create':
+      case 'quiz':
+      case 'session0':
+      case 'play':
+        return value;
+      default:
+        return null;
+    }
   }
 
   private broadcastSavesChanged(): void {

@@ -28,6 +28,7 @@ export class StartJourneyComponent implements OnInit {
   private readonly session = inject(SessionStorageService);
   private readonly prefs = inject(PlayerPreferencesService);
   private readonly playerState = inject(PlayerCardStateService);
+  private readonly defaultCharacterName = 'nameless wanderer';
 
   // UI state: 'saves' (Saved games) | 'new' (Choose premade)
   private readonly viewState: WritableSignal<'saves' | 'new'> = signal<'saves' | 'new'>('saves');
@@ -61,6 +62,74 @@ export class StartJourneyComponent implements OnInit {
   adventureBlurb(g: SavedGame): string {
     const pm = this.premadeBySlug((g as any).adventureSlug);
     return pm?.blurb || '';
+  }
+
+  displayTitle(g: SavedGame): string {
+    const title = this.adventureTitle(g);
+    const phase = this.getPhase(g);
+    if (phase === 'create' || phase === 'quiz') {
+      return `${title} - Unfinished Character Creation`;
+    }
+    const hero = this.heroName(g);
+    if (phase === 'session0') {
+      return `${title} - ${hero} (session 0)`;
+    }
+    if (phase === 'play') {
+      return `${title} - ${hero}`;
+    }
+    return `${title} - ${hero} (phase unknown)`;
+  }
+
+  gameStateLabel(g: SavedGame): string {
+    const phase = this.getPhase(g);
+    if (phase === 'create' || phase === 'quiz') {
+      return 'Unfinished character creation';
+    }
+    const hero = this.heroName(g);
+    if (phase === 'session0') {
+      return `${hero} in session 0 phase`;
+    }
+    if (phase === 'play') {
+      return `${hero} in campaign phase`;
+    }
+    return `${hero} in phase unknown`;
+  }
+
+  private heroName(g: SavedGame): string {
+    const named = typeof (g as any)?.characterName === 'string' ? ((g as any).characterName as string).trim() : '';
+    if (named) {
+      return named;
+    }
+    const legacy = this.extractNameFromCampaignTitle(g?.name);
+    if (legacy) {
+      return legacy;
+    }
+    return this.defaultCharacterName;
+  }
+
+  private extractNameFromCampaignTitle(name?: string | null): string | null {
+    if (!name || typeof name !== 'string') {
+      return null;
+    }
+    const separators = ['—', '–', '-'];
+    for (const sep of separators) {
+      if (!name.includes(sep)) {
+        continue;
+      }
+      const parts = name.split(sep).map(part => part.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        return parts[1];
+      }
+    }
+    return null;
+  }
+
+  private getPhase(g: SavedGame): string | null {
+    const phase = (g as any)?.phase;
+    if (phase === 'create' || phase === 'quiz' || phase === 'session0' || phase === 'play') {
+      return phase;
+    }
+    return null;
   }
 
   ngOnInit(): void {

@@ -9,7 +9,8 @@
     <div class="saved-list" *ngIf="savedGamesList()?.length; else emptyState">
       <div class="saved-item" *ngFor="let g of savedGamesList()">
         <div class="meta">
-          <div class="name">{{ adventureTitle(g) }}</div>
+          <div class="state">{{ gameStateLabel(g) }}</div>
+          <div class="name">{{ displayTitle(g) }}</div>
           <div class="blurb" *ngIf="adventureBlurb(g)">{{ adventureBlurb(g) }}</div>
           <div class="date">Last played: {{ g.lastPlayed | date:'medium' }}</div>
         </div>
