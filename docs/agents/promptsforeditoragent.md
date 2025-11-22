@@ -22,9 +22,9 @@ It does nothing else. All item/spell editing or creation is done by ItemCreatorA
   - Update abilities/stats numbers: { str|dex|con|int|wis|cha: number }
   - Update manual defenses: defensesManual: { [damageType]: vulnerable|resistant|immune }
 - Inventory and spellbook:
-  - Add items/spells only via DB references (minimal reference; no overrides of name/template/properties/etc.).
+  - Add items/spells only via DB references (minimal reference; only override quantity if needed).
   - Remove items/spells via delete id arrays.
-  - Never edit or create items/spells here - except for charges use
+  - Never edit or create items/spells here - except for charges use and quantity set
 - Handoff to creation:
   - Compute furtherEditRequest by removing tasks you have accomplished and keeping only unresolved creation/editing instructions for ItemCreatorAgent.
 
@@ -94,11 +94,11 @@ If NO DB hints exist for an inventory instruction:
 
 ### Examples
 Input editRequest:
-"heal player for 5 hp. Remove one Potion of Healing. Delete empty bottle. Add dagger. Use 1 charge of Rage. Add horse dung (misc item that says in desc 'smells of horse')\n\nDatabase items found:\n- Dagger | suggestion=dagger | id=123\n- Potion of Healing | suggestion=potion_of_healing | id=456"
+"heal player for 5 hp. Remove one Potion of Healing. Delete empty bottle. Add 3 daggers. Use 1 charge of Rage. Add horse dung (misc item that says in desc 'smells of horse')\n\nDatabase items found:\n- Dagger | suggestion=dagger | id=123\n- Potion of Healing | suggestion=potion_of_healing | id=456"
 
 
 Possible output:
-(you see in playerCard in context that empty bottle has id empty_bottle and potion of healing has quantity 3)
+(you see in playerCard in context that empty bottle has id empty_bottle and potion of healing has quantity 3 and id potion_of_healing)
 {
   "playerCard": {
     "hp": { "current": 15, "maximum": 20 },
@@ -109,8 +109,8 @@ Possible output:
   "playerCardDelta": {
     "lootDeleteIds": [ "empty_bottle" ],
     "lootUpsert": [
-      { "item_db_suggestion": "potion_of_healing", "quantity": 2 },
-      { "item_db_suggestion": "dagger", "quantity": 1 }
+      { "item_id_suggestion": "potion_of_healing", "quantity": 2 },
+      { "item_db_id": 123, "quantity": 3 }
     ],
     "chargesOverviewDelta": [
       { "id": "rage", "effectId": "rage_charges", "used": 1 }
