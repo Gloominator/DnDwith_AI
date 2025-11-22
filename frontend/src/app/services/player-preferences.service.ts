@@ -28,7 +28,10 @@ export class PlayerPreferencesService {
 		'[Neverwinter Docks, Drunken Monkey Inn]',
 		'Message text goes here.',
 		'',			
-		'- Any challenges try to make into skill checks. When you ask the player for a skillcheck, end your message with it and pause the game until the player tells you what they rolled',
+		'DICE / SKILL-CHECK FLOW (PAUSE THE GAME):',
+		'- When the player attempts any action with an uncertain outcome (attacks, saves, checks, contested actions, risky exploration), ask for the exact roll needed and END YOUR MESSAGE with that roll request.',
+		'- DO NOT resolve the outcome until the player provides the roll result. Wait for their reply, then narrate consequences.',
+		'- If DC isn’t known, omit it. If the relevant ability/skill is ambiguous, ask a clarifying question.',
 		
 		'- If the player engages in combat, start a proper DND 5e combat, mentioning combatant CR. Monitor player level and make sure his opponents aren\'t pushovers, look at player\'s preferred adventure difficulty to determine combat difficulty.',
 		'End story-related messages with 3 options what to do and 4 "your own idea"',
