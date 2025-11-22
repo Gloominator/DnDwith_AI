@@ -194,22 +194,35 @@ export class SelectCharacterComponent implements OnInit {
     // Clone shadow into current session
     this.chat.cloneShadowToSession(shadowId, currentSessionId).subscribe({
       next: () => {
-        this.chat.getCampaignBySessionId(currentSessionId).subscribe(campaign => {
-            if (campaign && campaign.activePlayerCardId) {
-                this.chat.readCharacter(campaign.activePlayerCardId.toString()).subscribe(res => {
-                    try {
-                        const parsed = JSON.parse(res.playerCard || '{}');
-                        this.playerState.updatePlayerCard(parsed);
-                        this.loading.set(false);
-                        this.phaseTracker.setPhase('quiz');
-                        void this.router.navigate([RouteNames.sessionZeroQuiz]);
-                    } catch {
-                        this.loading.set(false);
-                    }
-                });
-            } else {
-                this.loading.set(false); // Should not happen
+        this.chat.getCampaignBySessionId(currentSessionId).subscribe({
+          next: (campaign) => {
+            if (!campaign?.id) {
+              this.loading.set(false);
+              return;
             }
+            this.savedGames.syncFromRoute(String(campaign.id), campaign.sessionId ? String(campaign.sessionId) : undefined);
+            if (campaign.activePlayerCardId) {
+              this.chat.readCharacter(String(campaign.activePlayerCardId)).subscribe({
+                next: (res) => {
+                  try {
+                    const parsed = JSON.parse(res.playerCard || '{}');
+                    this.playerState.updatePlayerCard(parsed);
+                  } catch {}
+                  this.phaseTracker.setPhase('play');
+                  this.loading.set(false);
+                  void this.router.navigate([RouteNames.campaign, campaign.id]);
+                },
+                error: () => {
+                  this.loading.set(false);
+                  void this.router.navigate([RouteNames.campaign, campaign.id]);
+                }
+              });
+            } else {
+              this.loading.set(false);
+              void this.router.navigate([RouteNames.campaign, campaign.id]);
+            }
+          },
+          error: () => this.loading.set(false)
         });
       },
       error: () => this.loading.set(false)
@@ -252,6 +265,6 @@ export class SelectCharacterComponent implements OnInit {
       sessionStorage.setItem('NEW_CAMPAIGN_KICKOFF', '1');
     } catch {}
     this.phaseTracker.setPhase('create');
-    void this.router.navigate([RouteNames.campaign]);
+    void this.router.navigate(['/session-zero', 'new']);
   }
 }

@@ -3220,6 +3220,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       return;
     }
     try {
+      if (save?.id || save?.sessionId) {
+        this.saves.syncFromRoute(save?.id ? String(save.id) : null, save?.sessionId ? String(save.sessionId) : null);
+      }
       if (save.sessionId) {
         this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, String(save.sessionId));
         console.log(`${source} Applied sessionId from save:`, save.sessionId);

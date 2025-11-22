@@ -264,7 +264,8 @@ export class SessionZeroQuizComponent {
     this.phaseTracker.setPhase('session0');
     const campaignId = this.extractCampaignId(save);
     if (campaignId) {
-      this.savedGames.setActiveSaveId(campaignId);
+      const sessionId = save?.sessionId ? String(save.sessionId) : undefined;
+      this.savedGames.syncFromRoute(campaignId, sessionId);
       this.navigateToSessionZeroRoute(campaignId);
     } else {
       this.navigateToSessionZeroRoute();

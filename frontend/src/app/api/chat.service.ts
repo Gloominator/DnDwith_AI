@@ -253,8 +253,8 @@ export class ChatService {
   }
 
   // Get campaign by session ID to retrieve active player card ID
-  getCampaignBySessionId(sessionId: string): Observable<{ id: number; activePlayerCardId?: number }> {
-    return this.http.get<{ id: number; activePlayerCardId?: number }>(`${this.apiUrl}/campaigns/by-session/${sessionId}`);
+  getCampaignBySessionId(sessionId: string): Observable<{ id: number; sessionId?: string; activePlayerCardId?: number }> {
+    return this.http.get<{ id: number; sessionId?: string; activePlayerCardId?: number }>(`${this.apiUrl}/campaigns/by-session/${sessionId}`);
   }
 
   private handleError(error: HttpErrorResponse) {

@@ -6,6 +6,7 @@ import { catchError, map } from 'rxjs/operators';
 import { SavedGamesService } from '../services/saved-games.service';
 import { SessionStorageService } from '../services/session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
+import { RouteNames } from '../shared/const/route-names';
 
 export interface CampaignResolverData {
   mode: 'load' | 'create';
@@ -31,17 +32,16 @@ export const campaignResolver: ResolveFn<CampaignResolverData> = (route) => {
   return savedGames.read(campaignId).pipe(
     map((save) => {
       try {
-        if (save?.id) {
-          session.saveItemToSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID, String(save.id));
-        }
-        if (save?.sessionId) {
-          session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, String(save.sessionId));
-        }
+        savedGames.syncFromRoute(save?.id ? String(save.id) : null, save?.sessionId ? String(save.sessionId) : null);
         if (typeof save?.adventureSlug === 'string') {
           session.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, save.adventureSlug);
         }
       } catch (err) {
         console.warn('[CampaignResolver] Failed to sync session storage', err);
+      }
+      const routePath = route.routeConfig?.path || '';
+      if (routePath.startsWith(RouteNames.campaign)) {
+        messageService.add({ severity: 'success', summary: 'Campaign loaded', life: 1500 });
       }
 
       return {

@@ -4,8 +4,8 @@ import { environment } from '../../environment/environment';
 import { SessionStorageService } from './session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 import { ChatMessage } from '../api/chat.service';
-import { of } from 'rxjs';
-import { catchError, tap } from 'rxjs/operators';
+import { Observable, of } from 'rxjs';
+import { catchError, tap, switchMap, map } from 'rxjs/operators';
 import { AuthService } from './auth.service';
 
 export interface SavedGame {
@@ -24,6 +24,8 @@ export class SavedGamesService {
   private auth = inject(AuthService);
 
   private readonly STORAGE_KEY = 'SAVED_GAMES'; // legacy localseed for first run
+  private readonly LAST_CAMPAIGN_CACHE_KEY = 'LAST_CAMPAIGN_ID';
+  private readonly LAST_SESSION_CACHE_KEY = 'LAST_SESSION_ID';
   private readonly gamesState: WritableSignal<SavedGame[]> = signal<SavedGame[]>([]);
   private readonly activeSaveIdState: WritableSignal<string | null> = signal<string | null>(null);
 
@@ -83,6 +85,31 @@ export class SavedGamesService {
       } else {
         this.session.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID);
       }
+      if (typeof localStorage !== 'undefined') {
+        if (id) {
+          localStorage.setItem(this.LAST_CAMPAIGN_CACHE_KEY, id);
+        } else {
+          localStorage.removeItem(this.LAST_CAMPAIGN_CACHE_KEY);
+        }
+      }
+    } catch {}
+  }
+
+  syncFromRoute(campaignId: string | null, sessionId?: string | null): void {
+    this.setActiveSaveId(campaignId);
+    try {
+      if (sessionId) {
+        this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, sessionId);
+      } else {
+        this.session.removeItem(sessionStorageKeys.SESSION_ID);
+      }
+      if (typeof localStorage !== 'undefined') {
+        if (sessionId) {
+          localStorage.setItem(this.LAST_SESSION_CACHE_KEY, sessionId);
+        } else {
+          localStorage.removeItem(this.LAST_SESSION_CACHE_KEY);
+        }
+      }
     } catch {}
   }
 
@@ -111,31 +138,52 @@ export class SavedGamesService {
       } as any;
       console.log('[Saves] Upsert request debug:', dbg);
     } catch {}
-    // Ensure backend-friendly id: only numeric ids are allowed for update; else send blank to create new
-    // Also, avoid duplicate-name 500s on create by generating a unique name when id is blank
-    const cleanId = payload?.id && /^\d+$/.test(payload.id) ? payload.id : '';
-    const uniqueName = cleanId ? payload.name : `${payload.name || 'Unnamed Character'} — ${new Date().toISOString().slice(0,10)}`;
-    const body = { ...payload, id: cleanId, name: uniqueName } as any;
-    return this.http.post<any>(`${this.apiUrl}/saves/upsert`, body).pipe(
-      tap({
-        next: (res) => {
-          try {
-            const returnedId: string | undefined = res?.id ? String(res.id) : undefined;
-            const returnedSessionId: string | undefined = res?.sessionId ? String(res.sessionId) : undefined;
-            if (returnedId) {
-              this.setActiveSaveId(returnedId);
-            }
-            if (returnedSessionId) {
-              try { this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, returnedSessionId); } catch {}
-            }
-            console.log('[Saves] Upsert response OK. Returned id=', returnedId, 'sessionId=', returnedSessionId);
-          } catch {}
-          this.broadcastSavesChanged();
-          this.refresh();
-        },
-        error: (e) => {
-          console.error('[Saves] Upsert request failed:', e);
+    const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || undefined;
+    return this.resolveExistingCampaignId(payload?.id, sessionId).pipe(
+      switchMap((effectiveId) => {
+        const cleanId = effectiveId && /^\d+$/.test(effectiveId) ? effectiveId : '';
+        const uniqueName = cleanId ? payload.name : `${payload.name || 'Unnamed Character'} — ${new Date().toISOString().slice(0,10)}`;
+        const body = { ...payload, id: cleanId, name: uniqueName } as any;
+        if (sessionId) {
+          body.sessionId = sessionId;
         }
+        return this.http.post<any>(`${this.apiUrl}/saves/upsert`, body).pipe(
+          tap({
+            next: (res) => {
+              try {
+                const returnedId: string | undefined = res?.id ? String(res.id) : undefined;
+                const returnedSessionId: string | undefined = res?.sessionId ? String(res.sessionId) : undefined;
+                if (returnedId) {
+                  this.syncFromRoute(returnedId, returnedSessionId ?? sessionId);
+                } else if (returnedSessionId) {
+                  this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, returnedSessionId);
+                }
+                console.log('[Saves] Upsert response OK. Returned id=', returnedId, 'sessionId=', returnedSessionId);
+              } catch {}
+              this.broadcastSavesChanged();
+              this.refresh();
+            },
+            error: (e) => {
+              console.error('[Saves] Upsert request failed:', e);
+            }
+          })
+        );
+      })
+    );
+  }
+
+  private resolveExistingCampaignId(incomingId?: string | null, sessionId?: string): Observable<string | null> {
+    if (incomingId && /^\d+$/.test(incomingId)) {
+      return of(incomingId);
+    }
+    if (!sessionId) {
+      return of(null);
+    }
+    return this.http.get<{ id: number }>(`${this.apiUrl}/campaigns/by-session/${sessionId}`).pipe(
+      map(res => res?.id ? String(res.id) : null),
+      catchError((err) => {
+        console.warn('[Saves] Campaign lookup by session failed', err?.message || err);
+        return of(null);
       })
     );
   }

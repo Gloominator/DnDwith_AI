@@ -81,8 +81,8 @@ export class StartJourneyComponent implements OnInit {
 
   continueGame(game: SavedGame): void {
     try { this.savedGames.touch(game.id); } catch {}
-    try { this.savedGames.setActiveSaveId(game.id); } catch {}
-    void this.router.navigate([RouteNames.campaign]);
+    try { this.savedGames.syncFromRoute(game.id, game.sessionId); } catch {}
+    void this.router.navigate([RouteNames.campaign, game.id]);
   }
 
   deleteGame(game: SavedGame): void {
