@@ -26,6 +26,7 @@ export class SavedGamesService {
   private readonly STORAGE_KEY = 'SAVED_GAMES'; // legacy localseed for first run
   private readonly LAST_CAMPAIGN_CACHE_KEY = 'LAST_CAMPAIGN_ID';
   private readonly LAST_SESSION_CACHE_KEY = 'LAST_SESSION_ID';
+  private readonly SESSION_BINDINGS_KEY = 'SESSION_CAMPAIGN_BINDINGS';
   private readonly gamesState: WritableSignal<SavedGame[]> = signal<SavedGame[]>([]);
   private readonly activeSaveIdState: WritableSignal<string | null> = signal<string | null>(null);
 
@@ -110,6 +111,7 @@ export class SavedGamesService {
           localStorage.removeItem(this.LAST_SESSION_CACHE_KEY);
         }
       }
+      this.rememberSessionBinding(sessionId, campaignId);
     } catch {}
   }
 
@@ -139,7 +141,10 @@ export class SavedGamesService {
       console.log('[Saves] Upsert request debug:', dbg);
     } catch {}
     const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || undefined;
-    return this.resolveExistingCampaignId(payload?.id, sessionId).pipe(
+    const hasExistingCampaign = payload?.id && /^\d+$/.test(payload.id);
+    const binding = sessionId ? this.lookupSessionBinding(sessionId) : null;
+    const skipLookup = !hasExistingCampaign && !binding;
+    return this.resolveExistingCampaignId(hasExistingCampaign ? payload.id : binding, sessionId, skipLookup).pipe(
       switchMap((effectiveId) => {
         const cleanId = effectiveId && /^\d+$/.test(effectiveId) ? effectiveId : '';
         const uniqueName = cleanId ? payload.name : `${payload.name || 'Unnamed Character'} — ${new Date().toISOString().slice(0,10)}`;
@@ -172,20 +177,80 @@ export class SavedGamesService {
     );
   }
 
-  private resolveExistingCampaignId(incomingId?: string | null, sessionId?: string): Observable<string | null> {
+  private resolveExistingCampaignId(incomingId?: string | null, sessionId?: string, skipLookup?: boolean): Observable<string | null> {
     if (incomingId && /^\d+$/.test(incomingId)) {
+      console.log('[Saves] resolveExistingCampaignId using incoming id', incomingId);
       return of(incomingId);
     }
     if (!sessionId) {
+      console.log('[Saves] resolveExistingCampaignId no sessionId available');
       return of(null);
     }
+    const mapped = this.lookupSessionBinding(sessionId);
+    if (mapped) {
+      console.log('[Saves] resolveExistingCampaignId hit local binding', { sessionId, mapped });
+      return of(mapped);
+    }
+    if (skipLookup) {
+      console.log('[Saves] resolveExistingCampaignId skip backend lookup (no binding yet)', { sessionId });
+      return of(null);
+    }
+    console.log('[Saves] resolveExistingCampaignId querying backend for session', sessionId);
     return this.http.get<{ id: number }>(`${this.apiUrl}/campaigns/by-session/${sessionId}`).pipe(
-      map(res => res?.id ? String(res.id) : null),
+      map(res => {
+        const id = res?.id ? String(res.id) : null;
+        if (id) {
+          console.log('[Saves] resolveExistingCampaignId backend hit', { sessionId, id });
+          this.rememberSessionBinding(sessionId, id);
+        } else {
+          console.log('[Saves] resolveExistingCampaignId backend returned no id', { sessionId });
+        }
+        return id;
+      }),
       catchError((err) => {
         console.warn('[Saves] Campaign lookup by session failed', err?.message || err);
         return of(null);
       })
     );
+  }
+
+  private lookupSessionBinding(sessionId: string): string | null {
+    try {
+      const map = this.getSessionBindings();
+      return map[sessionId] ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private rememberSessionBinding(sessionId?: string | null, campaignId?: string | null): void {
+    if (!sessionId) return;
+    try {
+      const map = this.getSessionBindings();
+      if (campaignId) {
+        map[sessionId] = campaignId;
+      } else {
+        delete map[sessionId];
+      }
+      console.log('[Saves] rememberSessionBinding', { sessionId, campaignId });
+      const serialized = JSON.stringify(map);
+      this.session.saveItemToSessionStorage(this.SESSION_BINDINGS_KEY, serialized);
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(this.SESSION_BINDINGS_KEY, serialized);
+      }
+    } catch {}
+  }
+
+  private getSessionBindings(): Record<string, string> {
+    const raw = this.session.getItemFromSessionStorage(this.SESSION_BINDINGS_KEY)
+      || (typeof localStorage !== 'undefined' ? localStorage.getItem(this.SESSION_BINDINGS_KEY) : null);
+    if (!raw) return {};
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
   }
 
   read(id: string) {

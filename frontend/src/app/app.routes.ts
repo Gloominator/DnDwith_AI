@@ -22,13 +22,6 @@ export const routes: Routes = [
     resolve: { campaign: campaignResolver }
   },
   {
-    path: 'session-zero/:campaignId',
-    loadComponent: () => import('./components/dnd-chat/dnd-chat.component')
-      .then(m => m.DndChatComponent),
-    canActivate: [authGuard],
-    resolve: { campaign: campaignResolver }
-  },
-  {
     path: RouteNames.startJourney,
     loadComponent: () => import('./components/start-journey/start-journey.component')
       .then(m => m.StartJourneyComponent),
@@ -51,6 +44,13 @@ export const routes: Routes = [
     loadComponent: () => import('./components/dnd-chat/dnd-chat.component')
       .then(m => m.DndChatComponent),
     canActivate: [authGuard]
+  },
+  {
+    path: 'session-zero/:campaignId',
+    loadComponent: () => import('./components/dnd-chat/dnd-chat.component')
+      .then(m => m.DndChatComponent),
+    canActivate: [authGuard],
+    resolve: { campaign: campaignResolver }
   },
   {
     path: RouteNames.selectCharacter,

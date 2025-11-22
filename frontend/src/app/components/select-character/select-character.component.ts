@@ -190,40 +190,59 @@ export class SelectCharacterComponent implements OnInit {
 
     this.loading.set(true);
     const currentSessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || Date.now().toString(36);
-    
-    // Clone shadow into current session
+
+    const finalizeNavigation = (campaignId: string) => {
+      this.phaseTracker.setPhase('play');
+      this.loading.set(false);
+      void this.router.navigate([RouteNames.campaign, campaignId]);
+    };
+
+    const hydrateCharacterAndNavigate = (campaignId: string, activeCardId?: string | null) => {
+      if (!activeCardId) {
+        finalizeNavigation(campaignId);
+        return;
+      }
+      this.chat.readCharacter(activeCardId).subscribe({
+        next: (res) => {
+          try {
+            const parsed = JSON.parse(res.playerCard || '{}');
+            this.playerState.updatePlayerCard(parsed);
+          } catch {}
+          finalizeNavigation(campaignId);
+        },
+        error: () => finalizeNavigation(campaignId)
+      });
+    };
+
+    const legacyFetchAndNavigate = () => {
+      this.chat.getCampaignBySessionId(currentSessionId).subscribe({
+        next: (campaign) => {
+          if (!campaign?.id) {
+            this.loading.set(false);
+            return;
+          }
+          const campaignId = String(campaign.id);
+          this.savedGames.syncFromRoute(campaignId, campaign.sessionId ? String(campaign.sessionId) : undefined);
+          hydrateCharacterAndNavigate(campaignId, campaign.activePlayerCardId ? String(campaign.activePlayerCardId) : null);
+        },
+        error: () => this.loading.set(false)
+      });
+    };
+
+    // Clone shadow into current session and consume response metadata directly
     this.chat.cloneShadowToSession(shadowId, currentSessionId).subscribe({
-      next: () => {
-        this.chat.getCampaignBySessionId(currentSessionId).subscribe({
-          next: (campaign) => {
-            if (!campaign?.id) {
-              this.loading.set(false);
-              return;
-            }
-            this.savedGames.syncFromRoute(String(campaign.id), campaign.sessionId ? String(campaign.sessionId) : undefined);
-            if (campaign.activePlayerCardId) {
-              this.chat.readCharacter(String(campaign.activePlayerCardId)).subscribe({
-                next: (res) => {
-                  try {
-                    const parsed = JSON.parse(res.playerCard || '{}');
-                    this.playerState.updatePlayerCard(parsed);
-                  } catch {}
-                  this.phaseTracker.setPhase('play');
-                  this.loading.set(false);
-                  void this.router.navigate([RouteNames.campaign, campaign.id]);
-                },
-                error: () => {
-                  this.loading.set(false);
-                  void this.router.navigate([RouteNames.campaign, campaign.id]);
-                }
-              });
-            } else {
-              this.loading.set(false);
-              void this.router.navigate([RouteNames.campaign, campaign.id]);
-            }
-          },
-          error: () => this.loading.set(false)
-        });
+      next: (response) => {
+        const campaignId = response?.campaignId ? String(response.campaignId) : null;
+        const sessionIdFromResponse = response?.sessionId ? String(response.sessionId) : currentSessionId;
+        const activeCardId = response?.activePlayerCardId ? String(response.activePlayerCardId) : null;
+
+        if (!campaignId) {
+          legacyFetchAndNavigate();
+          return;
+        }
+
+        this.savedGames.syncFromRoute(campaignId, sessionIdFromResponse);
+        hydrateCharacterAndNavigate(campaignId, activeCardId);
       },
       error: () => this.loading.set(false)
     });

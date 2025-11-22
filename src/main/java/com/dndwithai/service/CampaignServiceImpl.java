@@ -468,7 +468,7 @@ public class CampaignServiceImpl implements CampaignService {
     }
 
     @Override
-    public void cloneCharacterToSession(Long shadowCampaignId, String targetSessionId) {
+    public Campaign cloneCharacterToSession(Long shadowCampaignId, String targetSessionId) {
         log.info("[ShadowCloneService] Cloning shadow campaign {} to session {}", shadowCampaignId, targetSessionId);
         
         Campaign shadow = campaignRepository.findById(shadowCampaignId)
@@ -528,9 +528,10 @@ public class CampaignServiceImpl implements CampaignService {
         log.info("[ShadowCloneService] clonePlayerCard returned newCardId={}", newCard != null ? newCard.getId() : null);
 
         // Set as active in target
-        setActivePlayerCard(target.getId(), newCard.getId(), target.getUser());
+        Campaign updatedTarget = setActivePlayerCard(target.getId(), newCard.getId(), target.getUser());
         log.info("[ShadowCloneService] Set newCardId={} as active for targetCampaignId={}", 
-                newCard.getId(), target.getId());
+                newCard.getId(), updatedTarget.getId());
+        return updatedTarget;
     }
 
     private PlayerCard clonePlayerCard(PlayerCard source, Campaign targetCampaign) {

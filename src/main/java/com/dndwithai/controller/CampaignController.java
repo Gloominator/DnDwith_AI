@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -321,10 +322,20 @@ public class CampaignController {
         try {
             log.info("[ShadowClone] Invoking campaignService.cloneCharacterToSession shadowId={} targetSessionId={} user={}",
                     shadowId, targetSessionId, user.getUsername());
-            campaignService.cloneCharacterToSession(shadowId, targetSessionId);
+            Campaign clonedCampaign = campaignService.cloneCharacterToSession(shadowId, targetSessionId);
             log.info("[ShadowClone] cloneCharacterToSession completed successfully shadowId={} targetSessionId={} user={}",
                     shadowId, targetSessionId, user.getUsername());
-            return ResponseEntity.ok(java.util.Map.of("success", true));
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("campaignId", clonedCampaign.getId());
+            response.put("sessionId", clonedCampaign.getSessionId());
+            if (clonedCampaign.getActivePlayerCard() != null) {
+                response.put("activePlayerCardId", clonedCampaign.getActivePlayerCard().getId());
+            }
+            response.put("name", clonedCampaign.getName());
+
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
              log.error("[ShadowClone] Failed to clone shadow. user={} shadowId={} targetSessionId={}",
                      user != null ? user.getUsername() : "null", shadowId, targetSessionId, e);

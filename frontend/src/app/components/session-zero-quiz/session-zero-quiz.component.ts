@@ -215,6 +215,7 @@ export class SessionZeroQuizComponent {
     const updated = this.replaceOrAppendBlock(current, block);
     this.prefs.setPreferences(updated);
     try { sessionStorage.setItem('SESSION0_QUIZ_BLOCK', block); } catch {}
+    console.log('[SessionZeroQuiz] submitQuiz triggered');
     this.persistQuizAndNavigate(block);
   }
 
@@ -243,6 +244,7 @@ export class SessionZeroQuizComponent {
         playerCardJson: '{}',
         messages: []
       };
+      console.log('[SessionZeroQuiz] persistQuizToBackend payload', payload);
       return this.savedGames.createOrUpdate(payload);
     } catch (err) {
       console.warn('[SessionZeroQuiz] Unexpected error while preparing preferences payload', err);
@@ -251,8 +253,12 @@ export class SessionZeroQuizComponent {
   }
 
   private persistQuizAndNavigate(block: string): void {
+    console.log('[SessionZeroQuiz] persistQuizAndNavigate start');
     this.persistQuizToBackend(block).subscribe({
-      next: (save) => this.handleQuizPersistResult(save),
+      next: (save) => {
+        console.log('[SessionZeroQuiz] persistQuizAndNavigate success', { save });
+        this.handleQuizPersistResult(save);
+      },
       error: (err) => {
         console.warn('[SessionZeroQuiz] Failed to persist preferences', err);
         this.handleQuizPersistResult(null);
@@ -261,10 +267,12 @@ export class SessionZeroQuizComponent {
   }
 
   private handleQuizPersistResult(save: any): void {
+    console.log('[SessionZeroQuiz] handleQuizPersistResult', { save });
     this.phaseTracker.setPhase('session0');
     const campaignId = this.extractCampaignId(save);
     if (campaignId) {
       const sessionId = save?.sessionId ? String(save.sessionId) : undefined;
+      console.log('[SessionZeroQuiz] Syncing route', { campaignId, sessionId });
       this.savedGames.syncFromRoute(campaignId, sessionId);
       this.navigateToSessionZeroRoute(campaignId);
     } else {
@@ -274,15 +282,21 @@ export class SessionZeroQuizComponent {
 
   private extractCampaignId(save: any): string | null {
     if (!save) return null;
+    if (save?.id) {
+      return String(save.id);
+    }
+    if (!save) return null;
     const raw = save.id ?? save.campaignId;
     return raw ? String(raw) : null;
   }
 
   private navigateToSessionZeroRoute(campaignId?: string | null): void {
     if (campaignId) {
+      console.log('[SessionZeroQuiz] Navigating to session-zero route with id', campaignId);
       void this.router.navigate(['/session-zero', campaignId]);
       return;
     }
+    console.log('[SessionZeroQuiz] Navigating to legacy session-zero/chat route');
     void this.router.navigate([RouteNames.sessionZeroChat]);
   }
 

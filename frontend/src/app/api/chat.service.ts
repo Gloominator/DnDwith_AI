@@ -26,6 +26,14 @@ export interface ChatMessage {
   };
 }
 
+export interface ShadowCloneResponse {
+  success: boolean;
+  campaignId?: number;
+  sessionId?: string;
+  activePlayerCardId?: number;
+  name?: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -248,8 +256,8 @@ export class ChatService {
     return this.http.delete<void>(`${this.apiUrl}/campaigns/shadow/${id}`);
   }
 
-  cloneShadowToSession(shadowId: number, targetSessionId: string): Observable<{ success: boolean }> {
-    return this.http.post<{ success: boolean }>(`${this.apiUrl}/campaigns/shadow-clone`, { shadowId, targetSessionId });
+  cloneShadowToSession(shadowId: number, targetSessionId: string): Observable<ShadowCloneResponse> {
+    return this.http.post<ShadowCloneResponse>(`${this.apiUrl}/campaigns/shadow-clone`, { shadowId, targetSessionId });
   }
 
   // Get campaign by session ID to retrieve active player card ID

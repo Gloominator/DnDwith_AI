@@ -22,7 +22,7 @@ if (!environment.production) {
 
   // App-specific tagged logs to suppress (e.g., [Hydrate], [Derived], etc.)
   const suppressedTagPatterns = [
-    /^\[(Saves|Spell|PlayerCard|SkillsDisplay|Hydrate|Derived|Derived\/DB|TogglePersist|History|SessionStorage|AC|ATTACK_STAT_DEBUG|Restore|AutoSave|InventoryDisplay|ItemEditor|EffectEditor|Tags|Init|Reconcile|Store|Autosave|Auth|Boot|ECOMMERCE|INVENTORY_DEBUG|SelectCharacter|Session State|SpellEditor|ImmediateSave)\]/i,
+    /^\[(Spell|PlayerCard|SkillsDisplay|Hydrate|Derived|Derived\/DB|TogglePersist|History|SessionStorage|AC|ATTACK_STAT_DEBUG|Restore|AutoSave|InventoryDisplay|ItemEditor|EffectEditor|Tags|Init|Reconcile|Store|Autosave|Auth|Boot|ECOMMERCE|INVENTORY_DEBUG|SelectCharacter|Session State|SpellEditor|ImmediateSave)\]/i,
     /^\[DBG]/i
   ];
 
@@ -42,8 +42,13 @@ if (!environment.production) {
     if (shouldSuppress(args)) { return; }
     originalWarn(...args);
   };
+  const noisyInfoPatterns = [
+    /^\[Saves]/i,
+    /^\[SessionZeroQuiz]/i
+  ];
+
   console.log = (...args: any[]) => {
-    if (shouldSuppress(args)) { return; }
+    if (shouldSuppress(args, noisyInfoPatterns)) { return; }
     originalLog(...args);
   };
   console.debug = (...args: any[]) => {

@@ -43,5 +43,5 @@ public interface CampaignService {
     Optional<Campaign> createShadowCopy(String sourceSessionId, boolean replaceOldest, boolean ignoreNameLimit);
     void deleteShadow(Long campaignId);
     long countShadows(User user);
-    void cloneCharacterToSession(Long shadowCampaignId, String targetSessionId);
+    Campaign cloneCharacterToSession(Long shadowCampaignId, String targetSessionId);
 }
