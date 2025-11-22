@@ -15,6 +15,8 @@ import com.dndwithai.model.game.SystemItem;
 import com.dndwithai.repository.InventorySlotRepository;
 import com.dndwithai.repository.CampaignRepository;
 import com.dndwithai.repository.PlayerCardRepository;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -171,6 +173,7 @@ public class OnboardingService {
         public java.util.Map<String, Skill> savingThrows;
         public java.util.Map<String, String> defensesManual;
         public java.util.List<Spell> spells;
+        public java.util.List<SimpleLootEntry> loot;
 
         static LightweightPlayerCard from(PlayerCard pc) {
             LightweightPlayerCard dto = new LightweightPlayerCard();
@@ -195,7 +198,75 @@ public class OnboardingService {
             dto.savingThrows = pc.getSavingThrows();
             dto.defensesManual = pc.getDefensesManual();
             dto.spells = pc.getSpells();
+            dto.loot = flattenLoot(pc);
             return dto;
+        }
+
+        private static List<SimpleLootEntry> flattenLoot(PlayerCard pc) {
+            if (pc == null || pc.getLoot() == null || pc.getLoot().isEmpty()) {
+                return Collections.emptyList();
+            }
+            List<SimpleLootEntry> loot = new ArrayList<>();
+            for (InventorySlot slot : pc.getLoot()) {
+                if (slot == null) continue;
+                Item item = null;
+                try {
+                    item = slot.getItem();
+                } catch (Exception ignore) {}
+                if (item == null) continue;
+
+                SimpleLootEntry entry = new SimpleLootEntry();
+                try { entry.item_id_suggestion = item.getItemIdSuggestion(); } catch (Exception ignore) {}
+                try { entry.name = item.getName(); } catch (Exception ignore) {}
+                try { entry.type = item.getType(); } catch (Exception ignore) {}
+                try { entry.description = item.getDescription(); } catch (Exception ignore) {}
+                try { entry.template = item.getTemplate(); } catch (Exception ignore) {}
+                try { entry.properties = sanitizeItemProperties(item.getProperties()); } catch (Exception ignore) {}
+                try { entry.quantity = slot.getQuantity() != null ? slot.getQuantity() : 1; } catch (Exception ignore) {}
+                try { entry.equipped = slot.getIsEquipped() != null ? slot.getIsEquipped() : Boolean.TRUE; } catch (Exception ignore) {}
+                try { entry.attuned = slot.getIsAttuned() != null ? slot.getIsAttuned() : Boolean.FALSE; } catch (Exception ignore) {}
+                loot.add(entry);
+            }
+            return loot;
+        }
+
+        private static Map<String, Object> sanitizeItemProperties(Map<String, Object> original) {
+            if (original == null || original.isEmpty()) {
+                return original;
+            }
+            Map<String, Object> copy = new LinkedHashMap<>(original);
+            try {
+                Object effects = copy.get("effects");
+                if (effects instanceof List<?>) {
+                    List<?> list = (List<?>) effects;
+                    List<Object> sanitized = new ArrayList<>(list.size());
+                    for (Object obj : list) {
+                        if (obj instanceof Map<?, ?>) {
+                            @SuppressWarnings("unchecked")
+                            Map<String, Object> eff = new LinkedHashMap<>((Map<String, Object>) obj);
+                            eff.remove("description");
+                            sanitized.add(eff);
+                        } else {
+                            sanitized.add(obj);
+                        }
+                    }
+                    copy.put("effects", sanitized);
+                }
+            } catch (Exception ignore) {}
+            return copy;
+        }
+
+        @JsonAutoDetect(fieldVisibility = Visibility.ANY)
+        private static final class SimpleLootEntry {
+            private String item_id_suggestion;
+            private String name;
+            private Integer quantity;
+            private String type;
+            private String description;
+            private String template;
+            private Map<String, Object> properties;
+            private Boolean equipped;
+            private Boolean attuned;
         }
     }
 
