@@ -26,6 +26,7 @@ export class SessionZeroQuizComponent {
   private phaseTracker = inject(PhaseTrackerService);
   private savedGames = inject(SavedGamesService);
   private sessionStorageService = inject(SessionStorageService);
+  private forceNewCampaignOnSubmit = false;
 
   // Budget sliders (must sum to 10)
   combat: WritableSignal<number> = signal(3);
@@ -234,14 +235,23 @@ export class SessionZeroQuizComponent {
       const slug = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ADVENTURE_SLUG) || '';
       const embedded = this.embedPhaseMetadata(block, 'session0');
       const now = Date.now();
+      const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
+      const newCampaignContext = this.getNewCampaignContext();
+      const forceNewCampaign = !!(newCampaignContext && newCampaignContext.sessionId && newCampaignContext.sessionId === sessionId);
+      if (forceNewCampaign) {
+        try { this.savedGames.setActiveSaveId(null); } catch {}
+      }
+      this.forceNewCampaignOnSubmit = forceNewCampaign;
+      const heroSnapshot = this.getStoredHeroSnapshot();
+      const idForPayload = forceNewCampaign ? '' : (this.savedGames.activeSaveId() || '');
       const payload = {
-        id: this.savedGames.activeSaveId() || '',
+        id: idForPayload,
         name: this.buildPendingSaveName(slug),
         adventureSlug: slug,
         createdAt: now,
         lastPlayed: now,
         preferences: embedded,
-        playerCardJson: '{}',
+        playerCardJson: heroSnapshot,
         messages: []
       };
       console.log('[SessionZeroQuiz] persistQuizToBackend payload', payload);
@@ -268,12 +278,17 @@ export class SessionZeroQuizComponent {
 
   private handleQuizPersistResult(save: any): void {
     console.log('[SessionZeroQuiz] handleQuizPersistResult', { save });
+    const forced = this.forceNewCampaignOnSubmit;
+    this.forceNewCampaignOnSubmit = false;
     this.phaseTracker.setPhase('session0');
     const campaignId = this.extractCampaignId(save);
     if (campaignId) {
       const sessionId = save?.sessionId ? String(save.sessionId) : undefined;
       console.log('[SessionZeroQuiz] Syncing route', { campaignId, sessionId });
       this.savedGames.syncFromRoute(campaignId, sessionId);
+      if (forced) {
+        this.clearNewCampaignContext();
+      }
       this.navigateToSessionZeroRoute(campaignId);
     } else {
       this.navigateToSessionZeroRoute();
@@ -394,6 +409,34 @@ export class SessionZeroQuizComponent {
       case 3: return 'hard';
       default: return 'super brutal';
     }
+  }
+
+  private getStoredHeroSnapshot(): string {
+    try {
+      const raw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
+      if (raw && raw.trim().length > 0) {
+        return raw;
+      }
+    } catch {}
+    return '{}';
+  }
+
+  private getNewCampaignContext(): { sessionId?: string; adventureSlug?: string } | null {
+    try {
+      const raw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return parsed;
+      }
+    } catch {}
+    return null;
+  }
+
+  private clearNewCampaignContext(): void {
+    try {
+      this.sessionStorageService.removeItem(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
+    } catch {}
   }
 }
 

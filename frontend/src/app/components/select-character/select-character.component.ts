@@ -178,6 +178,7 @@ export class SelectCharacterComponent implements OnInit {
           this.playerState.updatePlayerCard(card);
         } catch {}
       }
+      this.ensureNewCampaignContext();
       startSessionZeroFlow();
       return;
     }
@@ -288,5 +289,21 @@ export class SelectCharacterComponent implements OnInit {
     } catch {}
     this.phaseTracker.setPhase('create');
     void this.router.navigate([RouteNames.newCharacter]);
+  }
+
+  private ensureNewCampaignContext(): void {
+    try {
+      const slug = this.adventureSlug;
+      const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+      if (!slug || !sessionId) {
+        return;
+      }
+      const context = {
+        sessionId,
+        adventureSlug: slug,
+        createdAt: Date.now()
+      };
+      this.session.saveItemToSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT, JSON.stringify(context));
+    } catch {}
   }
 }

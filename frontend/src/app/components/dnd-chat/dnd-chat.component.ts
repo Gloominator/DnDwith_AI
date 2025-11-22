@@ -2664,12 +2664,19 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const listCount = Array.isArray(list) ? list.length : 'n/a';
     try { console.log('[Session0] Bind attempt', { reason, sessionId, playerCardId, listCount }); } catch {}
     this.logSaveDebug('session0_bind_attempt', { reason, sessionId, playerCardId, listCount, ensureRefresh });
+    const blockSlugFallback = this.shouldBlockSlugFallback(sessionId);
     const matched = Array.isArray(list)
       ? list.find((g: any) => {
           const matchesSession = sessionId && g?.sessionId === sessionId;
+          if (matchesSession) {
+            return true;
+          }
+          if (blockSlugFallback) {
+            return false;
+          }
           const matchesSlug = this.currentAdventureSlug() && g?.adventureSlug === this.currentAdventureSlug();
           const matchesCard = playerCardId && String(g?.playerCardId) === playerCardId;
-          return matchesSession || matchesSlug || matchesCard;
+          return !!(matchesSlug && matchesCard);
         })
       : null;
     if (matched?.id) {
@@ -2878,6 +2885,22 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private currentAdventureSlug(): string {
     try { return sessionStorage.getItem(sessionStorageKeys.ADVENTURE_SLUG as any) || ''; } catch { return ''; }
+  }
+
+  private shouldBlockSlugFallback(sessionId?: string | null): boolean {
+    if (!sessionId) {
+      return false;
+    }
+    try {
+      const raw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
+      if (!raw) {
+        return false;
+      }
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && parsed.sessionId === sessionId;
+    } catch {
+      return false;
+    }
   }
 
   private buildSaveName(): string {

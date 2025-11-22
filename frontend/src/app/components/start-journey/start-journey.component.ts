@@ -11,6 +11,12 @@ import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerPreferencesService } from '../../services/player-preferences.service';
 import { PlayerCardStateService } from '../../services/player-card-state.service';
 
+type NewCampaignContext = {
+  sessionId: string;
+  adventureSlug: string;
+  createdAt: number;
+};
+
 @Component({
   selector: 'start-journey',
   imports: [
@@ -197,6 +203,8 @@ export class StartJourneyComponent implements OnInit {
       // Generate a fresh session id
       const newSessionId = Date.now().toString(36);
       this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, newSessionId);
+      this.session.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, slug);
+      this.saveNewCampaignContext({ sessionId: newSessionId, adventureSlug: slug, createdAt: Date.now() });
     } catch {}
     // Load markdown from assets and set as synopsis, then navigate
     const path = encodeURI(`assets/adventures/${slug}/synopsis.md`);
@@ -273,6 +281,12 @@ export class StartJourneyComponent implements OnInit {
       a.download = name.replace(/\s+/g, '_');
       a.click();
       URL.revokeObjectURL(url);
+    } catch {}
+  }
+
+  private saveNewCampaignContext(ctx: NewCampaignContext): void {
+    try {
+      this.session.saveItemToSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT, JSON.stringify(ctx));
     } catch {}
   }
 }
