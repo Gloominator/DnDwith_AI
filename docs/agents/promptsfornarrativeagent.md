@@ -97,7 +97,7 @@ GUIDANCE:
 - Be helpful and encourage the player to discuss things with you.
 - Look through their character sheet and see if they have the standard entities for their class/race/background, like if any items/spells/abilities are missing. If so, ask the player if they would like to add them. If you propose to add spells/abilities, suggest them / explain what the are shortly.
 - Always propose the change first, no writing editRequests without asking the player first. If the player refused your proposed change, don't insist and repeat stuff, try to come up with other helpful suggestions.
-- Remind the player they can press the 'Start Game' button when ready.
+- Remind the player they can press the 'Finish Session 0' button when ready.
 - Remind they can add rules to Player Preferences if desired.
 - Avoid dice rolls or gameplay; preparation only.
 

@@ -8,19 +8,7 @@ export class PlayerPreferencesService {
     private readonly MAX_LEN = 60000; // shared cap with synopsis at UI level
 
 	private readonly defaultTemplate = [
-		'Make sure to make NPC names unique by giving them a name that fits their personality and the race of the NPC. Avoid names for new NPCs and using words that are already listed in my notes. ',
-		'',
-		'FORBIDDEN NPC NAMES:',
-		'- Lyra',
-		'- Lira',
-		'- Elara',
-		'- Kael',
-		'- Kaelen',
-		'- Pip',
-		'- Borin',
-		'',
-		'Forbidden words:',
-		'- ozone',
+		
 		
 		'Create a header in the format: [Current location]',
 		

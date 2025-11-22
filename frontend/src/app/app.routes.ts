@@ -59,6 +59,12 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
+    path: RouteNames.newCharacter,
+    loadComponent: () => import('./components/dnd-chat/dnd-chat.component')
+      .then(m => m.DndChatComponent),
+    canActivate: [authGuard]
+  },
+  {
     path: RouteNames.errorLogs,
     loadComponent: () => import('./components/error-logs/error-logs.component')
       .then(m => m.ErrorLogsComponent),

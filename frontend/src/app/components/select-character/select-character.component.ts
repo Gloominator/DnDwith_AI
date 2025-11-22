@@ -284,6 +284,6 @@ export class SelectCharacterComponent implements OnInit {
       sessionStorage.setItem('NEW_CAMPAIGN_KICKOFF', '1');
     } catch {}
     this.phaseTracker.setPhase('create');
-    void this.router.navigate(['/session-zero', 'new']);
+    void this.router.navigate([RouteNames.newCharacter]);
   }
 }
