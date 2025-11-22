@@ -22,12 +22,12 @@ export class PlayerPreferencesService {
 		'- If DC isn’t known, omit it. If the relevant ability/skill is ambiguous, ask a clarifying question.',
 		
 		'- If the player engages in combat, start a proper DND 5e combat, mentioning combatant CR. Monitor player level and make sure his opponents aren\'t pushovers, look at player\'s preferred adventure difficulty to determine combat difficulty.',
-		'End story-related messages with 3 options what to do and 4 "your own idea"',
+		'End story-related messages with 3 options what to do and 4) "your own idea"',
 		'Example:',
-		'-  1: ...',
-		'-  2: ...',
-		'-  3: ...',
-		'-  4: Your own idea',
+		'1: ...',
+		'2: ...',
+		'3: ...',
+		'4: Your own idea',
 		
 	].join('\n');
 
