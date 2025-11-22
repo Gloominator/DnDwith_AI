@@ -15,6 +15,15 @@ import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerCardStateService } from '../../services/player-card-state.service';
 import { SavedGamesService } from '../../services/saved-games.service';
 
+const BACK_BUTTON_ROUTE_PREFIXES = [
+  `/${RouteNames.campaign}`,
+  `/${RouteNames.selectCharacter}`,
+  `/${RouteNames.sessionZeroQuiz}`,
+  `/${RouteNames.sessionZeroChat}`,
+  '/session-zero', // covers /session-zero/:campaignId
+  `/${RouteNames.newCharacter}`
+];
+
 @Component({
   selector: 'app-header',
   standalone: true,
@@ -135,10 +144,18 @@ export class AppHeaderComponent {
 
   showBackToMainMenu(): boolean {
     try {
-      return this.router.url.includes('/' + RouteNames.campaign);
+      const current = this.router.url || '';
+      return BACK_BUTTON_ROUTE_PREFIXES.some(prefix => this.urlMatchesPrefix(current, prefix));
     } catch {
       return false;
     }
+  }
+
+  private urlMatchesPrefix(url: string, prefix: string): boolean {
+    if (!url || !prefix) return false;
+    const normalized = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
+    if (url === normalized) return true;
+    return url.startsWith(`${normalized}/`) || url.startsWith(`${normalized}?`);
   }
 
   goBackToMainMenu(): void {
