@@ -8,7 +8,7 @@ export class PlayerPreferencesService {
     private readonly MAX_LEN = 60000; // shared cap with synopsis at UI level
 
 	private readonly defaultTemplate = [
-		'Make sure to make NPC names unique by giving them a name that fits their personality and the race of the NPC. Avoid names for new NPCs that are already listed in my notes. ',
+		'Make sure to make NPC names unique by giving them a name that fits their personality and the race of the NPC. Avoid names for new NPCs and using words that are already listed in my notes. ',
 		'',
 		'FORBIDDEN NPC NAMES:',
 		'- Lyra',
@@ -19,16 +19,25 @@ export class PlayerPreferencesService {
 		'- Pip',
 		'- Borin',
 		'',
+		'Forbidden words:',
+		'- ozone',
+		
 		'Create a header in the format: [Current location]',
-		'Leave one blank line after the stamp, then write the message.',
+		
 		'Example:',
 		'[Neverwinter Docks, Drunken Monkey Inn]',
-		'blank line',
 		'Message text goes here.',
 		'',			
 		'- Any challenges try to make into skill checks. When you ask the player for a skillcheck, end your message with it and pause the game until the player tells you what they rolled',
-		'- Speak A2 English, avoid complicated words',
+		
 		'- If the player engages in combat, start a proper DND 5e combat, mentioning combatant CR. Monitor player level and make sure his opponents aren\'t pushovers, look at player\'s preferred adventure difficulty to determine combat difficulty.',
+		'End story-related messages with 3 options what to do and 4 "your own idea"',
+		'Example:',
+		'-  1: ...',
+		'-  2: ...',
+		'-  3: ...',
+		'-  4: Your own idea',
+		
 	].join('\n');
 
 	private readonly preferencesState: WritableSignal<string> = signal<string>('');
