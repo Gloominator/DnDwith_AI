@@ -201,7 +201,10 @@ public class OnboardingService {
 
     @Transactional(readOnly = true)
     public boolean characterExists(User user, String name) {
-        return playerCardRepository.existsByUserAndName(user, name);
+        if (name == null || name.isBlank()) {
+            return false;
+        }
+        return playerCardRepository.existsLibraryCharacterByNameIgnoreCase(user, name);
     }
 
     @Transactional

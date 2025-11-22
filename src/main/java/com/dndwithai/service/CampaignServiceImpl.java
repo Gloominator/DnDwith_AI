@@ -355,7 +355,7 @@ public class CampaignServiceImpl implements CampaignService {
             String normalizedName = sourceCard.getName() != null ? sourceCard.getName().trim() : null;
             if (normalizedName != null && !normalizedName.isBlank()) {
                 boolean duplicateShadow = playerCardRepository
-                        .existsByUserAndNameIgnoreCaseAndCampaignOnlyTrue(user, normalizedName);
+                        .existsLibraryCharacterByNameIgnoreCase(user, normalizedName);
                 if (duplicateShadow) {
                     log.info("[ShadowCopy] Duplicate shadow character '{}' detected for user {}. Skipping save.",
                             normalizedName, user.getUsername());

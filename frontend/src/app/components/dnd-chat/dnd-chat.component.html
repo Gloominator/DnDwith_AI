@@ -90,6 +90,7 @@
         pButton
         type="button"
         class="p-button-success keep-character-btn"
+        [disabled]="sessionZeroFinishPending"
         (click)="startGameFromSessionZero()"
       >
         Finish Session 0, start game

@@ -38,6 +38,14 @@ public interface PlayerCardRepository extends JpaRepository<PlayerCard, Long> {
 
     boolean existsByUserAndNameIgnoreCaseAndCampaignOnlyTrue(User user, String name);
 
+    @Query("SELECT CASE WHEN COUNT(pc) > 0 THEN TRUE ELSE FALSE END " +
+            "FROM PlayerCard pc " +
+            "WHERE pc.user = :user " +
+            "AND pc.campaign IS NOT NULL " +
+            "AND pc.campaign.isHiddenCampaign = true " +
+            "AND LOWER(pc.name) = LOWER(:name)")
+    boolean existsLibraryCharacterByNameIgnoreCase(@Param("user") User user, @Param("name") String name);
+
     // Campaign-scoped helpers
     List<PlayerCard> findByCampaignId(Long campaignId);
 

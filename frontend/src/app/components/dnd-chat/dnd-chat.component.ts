@@ -184,6 +184,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private onboardingCompleteState: WritableSignal<boolean> = signal(true);
   private sessionZeroMode: WritableSignal<boolean> = signal(false);
   sessionZeroStartPending = false;
+  sessionZeroFinishPending = false;
   private sessionZeroIntroBlock: string | null = null;
   private sessionZeroIntroSent = false;
   // Track whether we restored state from a save in this session
@@ -2688,10 +2689,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   startGameFromSessionZero(): void {
+    if (this.sessionZeroFinishPending) {
+      return;
+    }
     const sure = confirm('Start the game now? Session 0 chat will remain visible and we will switch to the normal game.');
     if (!sure) {
       return;
     }
+    this.sessionZeroFinishPending = true;
 
     const pc = this.playerCard();
     const isPremade = !!(pc as any)?._premade;
@@ -2830,35 +2835,44 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private finishSessionZero(): void {
     this.chatService.completeSessionZero()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((res: any) => {
-        // Persist playerCardId if backend returned it (premade flow)
-        try {
-          const returnedId = res?.playerCardId;
-          if (typeof returnedId === 'number' && Number.isFinite(returnedId)) {
-            this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.PLAYER_CARD_ID, String(returnedId));
-            try { console.log('[StartGame] Stored PLAYER_CARD_ID from session0/complete response:', returnedId); } catch {}
-          } else {
-            try { console.warn('[StartGame] No playerCardId in session0/complete response; will rely on subsequent save/read flow.'); } catch {}
-          }
-        } catch {}
-        // Reflect onboarding completed immediately in UI
-        this.onboardingCompleteState.set(true);
-        // Switch to normal campaign mode (Narrative + Editor agents)
-        this.sessionZeroMode.set(false);
-        this.phaseTracker.setPhase('play');
-        
+      .subscribe({
+        next: (res: any) => {
+          // Persist playerCardId if backend returned it (premade flow)
+          try {
+            const returnedId = res?.playerCardId;
+            if (typeof returnedId === 'number' && Number.isFinite(returnedId)) {
+              this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.PLAYER_CARD_ID, String(returnedId));
+              try { console.log('[StartGame] Stored PLAYER_CARD_ID from session0/complete response:', returnedId); } catch {}
+            } else {
+              try { console.warn('[StartGame] No playerCardId in session0/complete response; will rely on subsequent save/read flow.'); } catch {}
+            }
+          } catch {}
+          // Reflect onboarding completed immediately in UI
+          this.onboardingCompleteState.set(true);
+          // Switch to normal campaign mode (Narrative + Editor agents)
+          this.sessionZeroMode.set(false);
+          this.phaseTracker.setPhase('play');
 
-        // Persist current transcript into campaign history without erasing Session 0 history
-        this.saveMessageToHistory(JSON.stringify(this.messages));
-        // Do NOT create a new save here. Campaign is already created on /session0/chat
-        // and saving is handled by backend + autosave snapshot on turns.
-        // Append a visible kickoff message and send a normal turn to the Narrative agent
-        const kickoff = "Session 0 is complete. Let's start the game now. Please begin the opening scene.";
-        this.pushMessage({ role: 'user', content: kickoff });
-        this.saveMessageToHistory(JSON.stringify(this.messages));
-        this.autoSaveSnapshot();
-        this.sendKickoffAfterSessionZero(kickoff);
-        this.navigateToCampaignRoute(true);
+          // Persist current transcript into campaign history without erasing Session 0 history
+          this.saveMessageToHistory(JSON.stringify(this.messages));
+          // Do NOT create a new save here. Campaign is already created on /session0/chat
+          // and saving is handled by backend + autosave snapshot on turns.
+          // Append a visible kickoff message and send a normal turn to the Narrative agent
+          const kickoff = "Session 0 is complete. Let's start the game now. Please begin the opening scene.";
+          this.pushMessage({ role: 'user', content: kickoff });
+          this.saveMessageToHistory(JSON.stringify(this.messages));
+          this.autoSaveSnapshot();
+          this.sendKickoffAfterSessionZero(kickoff);
+        },
+        error: (err) => {
+          console.error('[StartGame] Session0 completion failed', err);
+          this.sessionZeroFinishPending = false;
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Unable to start game',
+            detail: 'Session 0 completion failed. Please try again.'
+          });
+        }
       });
   }
 
