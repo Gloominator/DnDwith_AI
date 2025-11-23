@@ -286,6 +286,7 @@ export class StartJourneyComponent implements OnInit {
 
   private saveNewCampaignContext(ctx: NewCampaignContext): void {
     try {
+      console.log('[NewCampaignContext] start-journey storing context', ctx);
       this.session.saveItemToSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT, JSON.stringify(ctx));
     } catch {}
   }

@@ -303,6 +303,7 @@ export class SelectCharacterComponent implements OnInit {
         adventureSlug: slug,
         createdAt: Date.now()
       };
+      console.log('[NewCampaignContext] select-character storing context', context);
       this.session.saveItemToSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT, JSON.stringify(context));
     } catch {}
   }

@@ -241,6 +241,12 @@ export class SessionZeroQuizComponent {
       if (forceNewCampaign) {
         try { this.savedGames.setActiveSaveId(null); } catch {}
       }
+      console.log('[SessionZeroQuiz] Persist payload decision', {
+        sessionId,
+        activeSaveId: this.savedGames.activeSaveId(),
+        hasContext: !!newCampaignContext,
+        contextMatchesSession: forceNewCampaign
+      });
       this.forceNewCampaignOnSubmit = forceNewCampaign;
       const heroSnapshot = this.getStoredHeroSnapshot();
       const idForPayload = forceNewCampaign ? '' : (this.savedGames.activeSaveId() || '');
@@ -277,7 +283,7 @@ export class SessionZeroQuizComponent {
   }
 
   private handleQuizPersistResult(save: any): void {
-    console.log('[SessionZeroQuiz] handleQuizPersistResult', { save });
+    console.log('[SessionZeroQuiz] handleQuizPersistResult', { save, forcedNew: this.forceNewCampaignOnSubmit });
     const forced = this.forceNewCampaignOnSubmit;
     this.forceNewCampaignOnSubmit = false;
     this.phaseTracker.setPhase('session0');
@@ -287,6 +293,7 @@ export class SessionZeroQuizComponent {
       console.log('[SessionZeroQuiz] Syncing route', { campaignId, sessionId });
       this.savedGames.syncFromRoute(campaignId, sessionId);
       if (forced) {
+        console.log('[SessionZeroQuiz] Clearing new campaign context after successful save', { campaignId });
         this.clearNewCampaignContext();
       }
       this.navigateToSessionZeroRoute(campaignId);
@@ -415,9 +422,11 @@ export class SessionZeroQuizComponent {
     try {
       const raw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.HERO);
       if (raw && raw.trim().length > 0) {
+        console.log('[SessionZeroQuiz] Loaded hero snapshot from storage', { length: raw.length });
         return raw;
       }
     } catch {}
+    console.warn('[SessionZeroQuiz] HERO snapshot missing, defaulting to empty object');
     return '{}';
   }
 
@@ -427,6 +436,7 @@ export class SessionZeroQuizComponent {
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
+        console.log('[NewCampaignContext] quiz read context', parsed);
         return parsed;
       }
     } catch {}
@@ -435,6 +445,7 @@ export class SessionZeroQuizComponent {
 
   private clearNewCampaignContext(): void {
     try {
+      console.log('[NewCampaignContext] quiz clearing context');
       this.sessionStorageService.removeItem(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
     } catch {}
   }
