@@ -279,9 +279,11 @@ public class GameService {
 
         try {
             ensureJobNotCancelled(jobContext);
+            log.info("[ChatJob] jobId={} sessionId={} invoking editor (requestLen={} chars)", jobContext.jobId(), sessionId, safeLength(editRequestWithHints));
             jobContext.updateStage(ChatJobService.JobStage.EDITOR);
             String editorJson = aiService.callCharacterEditorAI(sessionId, editorContextPlayerCard, editRequestWithHints, shortContext);
             dumpEditorResponse(sessionId, editorJson);
+            log.info("[ChatJob] jobId={} sessionId={} editor response len={}", jobContext.jobId(), sessionId, safeLength(editorJson));
 
             String editorFixed = attemptJsonFix(editorJson);
             boolean degraded = isDegradedEditorJson(editorJson, editorFixed);
@@ -322,6 +324,7 @@ public class GameService {
                     ensureJobNotCancelled(jobContext);
                     String repaired = aiService.callEditorRepair(sessionId, currentPlayerCard, editRequestText, shortContext, appliedPortion, brokenTail,
                             buildEditorErrorSummary(editorJson, editorFixed));
+                    dumpEditorRepairResponse(sessionId, repaired);
                     try {
                         var repairedNode = objectMapper.readTree(repaired);
                         var merged = mergeDeltaOnly(baseResult, repairedNode);
@@ -342,16 +345,19 @@ public class GameService {
 
                 boolean hasFurther = further != null && !further.trim().isEmpty() && !"none".equalsIgnoreCase(further.trim());
                 if (!hasFurther) {
+                    log.info("[ChatJob] jobId={} sessionId={} editor finished without further edit request", jobContext.jobId(), sessionId);
                     return dumpAndReturn(sessionId, isSessionZero, baseSanitized, "chat");
                 }
 
                 String updatedPlayerCardJson = applyDeltaToPlayerCardJson(currentPlayerCard, playerCardNode, playerCardDeltaNode);
                 dumpCreatorRequest(sessionId, updatedPlayerCardJson, further);
+                log.info("[ChatJob] jobId={} sessionId={} invoking item creator (ferLen={} chars)", jobContext.jobId(), sessionId, safeLength(further));
 
                 ensureJobNotCancelled(jobContext);
                 jobContext.updateStage(ChatJobService.JobStage.ITEMCREATOR);
                 String creatorJson = aiService.callItemCreatorAI(sessionId, updatedPlayerCardJson, further, shortContext);
-                dumpEditorResponse(sessionId, creatorJson);
+                dumpCreatorResponse(sessionId, creatorJson);
+                log.info("[ChatJob] jobId={} sessionId={} item creator response len={}", jobContext.jobId(), sessionId, safeLength(creatorJson));
                 String creatorFixed = attemptJsonFix(creatorJson);
                 try {
                     var creatorNode = objectMapper.readTree(creatorFixed);
@@ -373,6 +379,7 @@ public class GameService {
                 } catch (JsonProcessingException e) {
                     ensureJobNotCancelled(jobContext);
                     String repaired = aiService.callItemCreatorRepair(sessionId, updatedPlayerCardJson, further, shortContext, baseCombined, creatorFixed, "creator invalid JSON");
+                    dumpCreatorRepairResponse(sessionId, repaired);
                     try {
                         var repairedNode = objectMapper.readTree(repaired);
                         var merged = mergeDeltaOnly(baseResult, repairedNode);
@@ -386,6 +393,7 @@ public class GameService {
                     log.warn("Creator JSON schema validation failed: {}", schemaEx.getMessage());
                     ensureJobNotCancelled(jobContext);
                     String repaired = aiService.callItemCreatorRepair(sessionId, updatedPlayerCardJson, further, shortContext, baseCombined, creatorFixed, schemaEx.getMessage());
+                    dumpCreatorRepairResponse(sessionId, repaired);
                     try {
                         var repairedNode = objectMapper.readTree(repaired);
                         var merged = mergeDeltaOnly(baseResult, repairedNode);
@@ -456,6 +464,10 @@ public class GameService {
         appLogService.logSanitizedResponse(sessionId, "editor_response", editorJson);
     }
 
+    private void dumpEditorRepairResponse(String sessionId, String editorJson) {
+        appLogService.logSanitizedResponse(sessionId, "editor_response_repair", editorJson);
+    }
+
     private void dumpCreatorRequest(String sessionId, String updatedPlayerCardJson, String furtherEditRequest) {
         StringBuilder sb = new StringBuilder();
         sb.append("FURTHER EDIT REQUEST (natural language):\n");
@@ -466,6 +478,14 @@ public class GameService {
         String preview = card.length() > 4000 ? card.substring(0, 4000) + "\n... (truncated)" : card;
         sb.append(preview);
         appLogService.logSanitizedResponse(sessionId, "creator_request", sb.toString());
+    }
+
+    private void dumpCreatorResponse(String sessionId, String creatorJson) {
+        appLogService.logSanitizedResponse(sessionId, "creator_response", creatorJson);
+    }
+
+    private void dumpCreatorRepairResponse(String sessionId, String creatorJson) {
+        appLogService.logSanitizedResponse(sessionId, "creator_response_repair", creatorJson);
     }
     
     public void markSessionZeroCompleted(String sessionId) {
@@ -2170,6 +2190,10 @@ public class GameService {
     }
 
     private static String safe(String s) { return s == null ? "" : s; }
+
+    private static int safeLength(String value) {
+        return value == null ? 0 : value.length();
+    }
     
     // NOTE: Chat message persistence is disabled for now
     // The frontend manages chat history in sessionStorage

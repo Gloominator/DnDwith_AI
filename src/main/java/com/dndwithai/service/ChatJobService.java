@@ -65,6 +65,7 @@ public class ChatJobService {
         }
         JobState state = new JobState(sessionId, UUID.randomUUID().toString());
         JobState previous = jobsBySession.put(sessionId, state);
+        log.info("[ChatJob] Enqueued jobId={} sessionId={} previousJob={}", state.jobId, sessionId, previous == null ? "none" : previous.jobId);
         if (previous != null) {
             requestCancel(previous, "superseded");
         }
@@ -100,9 +101,11 @@ public class ChatJobService {
     }
 
     private void executeJob(JobState state, JobRunner runner) {
+        log.info("[ChatJob] Starting jobId={} sessionId={}", state.jobId, state.sessionId);
         JobContext context = new JobContext(state);
         try {
             runner.run(context);
+            log.info("[ChatJob] Completed jobId={} sessionId={} stage={}", state.jobId, state.sessionId, state.stage);
         } catch (CancellationException cancelEx) {
             log.debug("Chat job cancelled for session {} (jobId={})", state.sessionId, state.jobId);
             context.cancel("cancelled");
@@ -158,6 +161,10 @@ public class ChatJobService {
 
         public String sessionId() {
             return state.sessionId;
+        }
+
+        public String jobId() {
+            return state.jobId;
         }
 
         public boolean isCancellationRequested() {
