@@ -85,15 +85,19 @@ public class AppLogService {
     }
 
     public void logSanitizedResponse(String sessionId, String kind, String json) {
+        logSanitizedResponse(sessionId, null, kind, json);
+    }
+
+    public void logSanitizedResponse(String sessionId, String username, String kind, String json) {
         try {
-            String username = resolveUsername(sessionId);
+            String resolvedUsername = (username != null && !username.isBlank()) ? username : resolveUsername(sessionId);
             String safeKind = (kind == null || kind.isBlank()) ? "general" : kind.toLowerCase();
             String fileName = String.format("sanitized_response_%s_%s_%s.json", safeKind, sessionId, timestamp());
             String content = json == null ? "" : json;
-            String path = logStorage.write(username, currentDateFolder(), fileName, content);
+            String path = logStorage.write(resolvedUsername, currentDateFolder(), fileName, content);
 
             LogFile lf = new LogFile();
-            lf.setUsername(username == null ? "_unknown_user" : username);
+            lf.setUsername(resolvedUsername == null ? "_unknown_user" : resolvedUsername);
             lf.setSessionId(sessionId);
             lf.setCategory(LogFile.LogCategory.SANITIZED_RESPONSE);
             lf.setPathOrKey(path);

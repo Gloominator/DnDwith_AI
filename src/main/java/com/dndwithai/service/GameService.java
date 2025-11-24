@@ -55,7 +55,7 @@ public class GameService {
     private final EffectSchemaValidator effectSchemaValidator;
 
     @Transactional
-    public String processGameChat(ChatRequest request) {
+    public String processGameChat(ChatRequest request, String username) {
         try {
             String sessionId = request.getSessionId();
             List<ChatMessage> messages = request.getMessages();
@@ -204,7 +204,7 @@ public class GameService {
             String editorContextPlayerCard = lightMin == null || lightMin.isBlank() ? "{}" : lightMin;
 
             String editRequestWithHints = appendDbHints(sessionId, editRequestText);
-            dumpEditorRequest(sessionId, editRequestWithHints);
+            dumpEditorRequest(sessionId, username, editRequestWithHints);
 
             String summary = request.getSummary();
             List<ChatMessage> nonSystem = (messages == null)
@@ -225,6 +225,7 @@ public class GameService {
 
             EditorJobPayload payload = new EditorJobPayload(
                     sessionId,
+                    username,
                     isSessionZero,
                     messageOut,
                     currentPlayerCard,
@@ -269,6 +270,7 @@ public class GameService {
 
     private String runEditorChain(EditorJobPayload payload, ChatJobService.JobContext jobContext) {
         String sessionId = payload.sessionId();
+        String username = payload.username();
         boolean isSessionZero = payload.sessionZero();
         String currentPlayerCard = payload.currentPlayerCard();
         String editorContextPlayerCard = payload.editorContextPlayerCard();
@@ -282,7 +284,7 @@ public class GameService {
             log.info("[ChatJob] jobId={} sessionId={} invoking editor (requestLen={} chars)", jobContext.jobId(), sessionId, safeLength(editRequestWithHints));
             jobContext.updateStage(ChatJobService.JobStage.EDITOR);
             String editorJson = aiService.callCharacterEditorAI(sessionId, editorContextPlayerCard, editRequestWithHints, shortContext);
-            dumpEditorResponse(sessionId, editorJson);
+            dumpEditorResponse(sessionId, username, editorJson);
             log.info("[ChatJob] jobId={} sessionId={} editor response len={}", jobContext.jobId(), sessionId, safeLength(editorJson));
 
             String editorFixed = attemptJsonFix(editorJson);
@@ -306,7 +308,7 @@ public class GameService {
                     
                 }
                 var playerCardNode = editorNode.get("playerCard");
-                var playerCardDeltaNode = editorNode.get("playerCardDelta");
+                var playerCardDeltaNode = editorNode.has("playerCardDelta") ? editorNode.get("playerCardDelta") : null;
                 var baseResult = buildResultNode(narrativeMessage, playerCardNode, playerCardDeltaNode);
                 String baseCombined = objectMapper.writeValueAsString(baseResult);
                 String baseSanitized = responseSanitizer.sanitize(baseCombined, sessionId);
@@ -324,7 +326,7 @@ public class GameService {
                     ensureJobNotCancelled(jobContext);
                     String repaired = aiService.callEditorRepair(sessionId, currentPlayerCard, editRequestText, shortContext, appliedPortion, brokenTail,
                             buildEditorErrorSummary(editorJson, editorFixed));
-                    dumpEditorRepairResponse(sessionId, repaired);
+                    dumpEditorRepairResponse(sessionId, username, repaired);
                     try {
                         var repairedNode = objectMapper.readTree(repaired);
                         var merged = mergeDeltaOnly(baseResult, repairedNode);
@@ -350,13 +352,13 @@ public class GameService {
                 }
 
                 String updatedPlayerCardJson = applyDeltaToPlayerCardJson(currentPlayerCard, playerCardNode, playerCardDeltaNode);
-                dumpCreatorRequest(sessionId, updatedPlayerCardJson, further);
+                dumpCreatorRequest(sessionId, username, updatedPlayerCardJson, further);
                 log.info("[ChatJob] jobId={} sessionId={} invoking item creator (ferLen={} chars)", jobContext.jobId(), sessionId, safeLength(further));
 
                 ensureJobNotCancelled(jobContext);
                 jobContext.updateStage(ChatJobService.JobStage.ITEMCREATOR);
                 String creatorJson = aiService.callItemCreatorAI(sessionId, updatedPlayerCardJson, further, shortContext);
-                dumpCreatorResponse(sessionId, creatorJson);
+                dumpCreatorResponse(sessionId, username, creatorJson);
                 log.info("[ChatJob] jobId={} sessionId={} item creator response len={}", jobContext.jobId(), sessionId, safeLength(creatorJson));
                 String creatorFixed = attemptJsonFix(creatorJson);
                 try {
@@ -379,7 +381,7 @@ public class GameService {
                 } catch (JsonProcessingException e) {
                     ensureJobNotCancelled(jobContext);
                     String repaired = aiService.callItemCreatorRepair(sessionId, updatedPlayerCardJson, further, shortContext, baseCombined, creatorFixed, "creator invalid JSON");
-                    dumpCreatorRepairResponse(sessionId, repaired);
+                    dumpCreatorRepairResponse(sessionId, username, repaired);
                     try {
                         var repairedNode = objectMapper.readTree(repaired);
                         var merged = mergeDeltaOnly(baseResult, repairedNode);
@@ -393,7 +395,7 @@ public class GameService {
                     log.warn("Creator JSON schema validation failed: {}", schemaEx.getMessage());
                     ensureJobNotCancelled(jobContext);
                     String repaired = aiService.callItemCreatorRepair(sessionId, updatedPlayerCardJson, further, shortContext, baseCombined, creatorFixed, schemaEx.getMessage());
-                    dumpCreatorRepairResponse(sessionId, repaired);
+                    dumpCreatorRepairResponse(sessionId, username, repaired);
                     try {
                         var repairedNode = objectMapper.readTree(repaired);
                         var merged = mergeDeltaOnly(baseResult, repairedNode);
@@ -447,6 +449,7 @@ public class GameService {
 
     private record EditorJobPayload(
             String sessionId,
+            String username,
             boolean sessionZero,
             String messageOut,
             String currentPlayerCard,
@@ -456,19 +459,19 @@ public class GameService {
             String shortContext
     ) {}
 
-    private void dumpEditorRequest(String sessionId, String editRequestText) {
-        appLogService.logSanitizedResponse(sessionId, "editor_request", editRequestText);
+    private void dumpEditorRequest(String sessionId, String username, String editRequestText) {
+        appLogService.logSanitizedResponse(sessionId, username, "editor_request", editRequestText);
     }
 
-    private void dumpEditorResponse(String sessionId, String editorJson) {
-        appLogService.logSanitizedResponse(sessionId, "editor_response", editorJson);
+    private void dumpEditorResponse(String sessionId, String username, String editorJson) {
+        appLogService.logSanitizedResponse(sessionId, username, "editor_response", editorJson);
     }
 
-    private void dumpEditorRepairResponse(String sessionId, String editorJson) {
-        appLogService.logSanitizedResponse(sessionId, "editor_response_repair", editorJson);
+    private void dumpEditorRepairResponse(String sessionId, String username, String editorJson) {
+        appLogService.logSanitizedResponse(sessionId, username, "editor_response_repair", editorJson);
     }
 
-    private void dumpCreatorRequest(String sessionId, String updatedPlayerCardJson, String furtherEditRequest) {
+    private void dumpCreatorRequest(String sessionId, String username, String updatedPlayerCardJson, String furtherEditRequest) {
         StringBuilder sb = new StringBuilder();
         sb.append("FURTHER EDIT REQUEST (natural language):\n");
         sb.append(furtherEditRequest == null ? "none" : furtherEditRequest).append("\n\n");
@@ -477,15 +480,15 @@ public class GameService {
         // limit preview to avoid huge files
         String preview = card.length() > 4000 ? card.substring(0, 4000) + "\n... (truncated)" : card;
         sb.append(preview);
-        appLogService.logSanitizedResponse(sessionId, "creator_request", sb.toString());
+        appLogService.logSanitizedResponse(sessionId, username, "creator_request", sb.toString());
     }
 
-    private void dumpCreatorResponse(String sessionId, String creatorJson) {
-        appLogService.logSanitizedResponse(sessionId, "creator_response", creatorJson);
+    private void dumpCreatorResponse(String sessionId, String username, String creatorJson) {
+        appLogService.logSanitizedResponse(sessionId, username, "creator_response", creatorJson);
     }
 
-    private void dumpCreatorRepairResponse(String sessionId, String creatorJson) {
-        appLogService.logSanitizedResponse(sessionId, "creator_response_repair", creatorJson);
+    private void dumpCreatorRepairResponse(String sessionId, String username, String creatorJson) {
+        appLogService.logSanitizedResponse(sessionId, username, "creator_response_repair", creatorJson);
     }
     
     public void markSessionZeroCompleted(String sessionId) {
@@ -1276,6 +1279,10 @@ public class GameService {
                 mergeArrayAppend(baseDelta, deltaDelta, "spellsDeleteIds");
             }
         }
+        // Ensure playerCardDelta is always present, even if null
+        if (!merged.has("playerCardDelta")) {
+            merged.putNull("playerCardDelta");
+        }
         return merged;
     }
 
@@ -1636,6 +1643,14 @@ public class GameService {
             result.putNull("playerCardDelta");
         }
         return result;
+    }
+
+    private com.fasterxml.jackson.databind.node.ObjectNode ensurePlayerCardDeltaPresent(com.fasterxml.jackson.databind.node.ObjectNode node) {
+        if (node == null) return node;
+        if (!node.has("playerCardDelta")) {
+            node.putNull("playerCardDelta");
+        }
+        return node;
     }
 
     private static boolean charFromEndIs(String s, int fromEnd, char ch) {

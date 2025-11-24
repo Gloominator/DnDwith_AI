@@ -50,7 +50,7 @@ public class GameController {
             return ResponseEntity.status(rse.getStatusCode()).body(java.util.Map.of("error", rse.getReason()));
         }
         
-        String jsonResponse = gameService.processGameChat(request);
+        String jsonResponse = gameService.processGameChat(request, user.getUsername());
         
         log.debug("GameService returned response length: {}", jsonResponse.length());
         log.debug("Response starts with error message: {}", jsonResponse.contains("Unfortunately, an error occurred"));
@@ -138,7 +138,7 @@ public class GameController {
         }
         
         request.setSessionZero(Boolean.TRUE);
-        String jsonResponse = gameService.processGameChat(request);
+        String jsonResponse = gameService.processGameChat(request, user.getUsername());
         ChatMessage response = new ChatMessage("assistant", jsonResponse);
         return ResponseEntity.ok(response);
     }
