@@ -17,7 +17,7 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { delay, finalize, map, switchMap, take, tap, catchError } from 'rxjs/operators';
-import { ChatMessage, ChatService } from '../../api/chat.service';
+import { AssistantPayload, ChatMessage, ChatService, ChatTurnResponse } from '../../api/chat.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
@@ -49,6 +49,7 @@ import { ChargesService } from '../../services/charges.service';
 import { PhaseTrackerService, CampaignPhase } from '../../services/phase-tracker.service';
 import { ClientLogService } from '../../services/client-log.service';
 import { ToastModule } from 'primeng/toast';
+import { extractFirstJsonObject, stripMarkdownJson } from '../../shared/utils/json-utils';
 
 @Component({
   selector: 'app-dnd-chat',
@@ -121,6 +122,26 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const log = String(entry.logLine || '').trim();
     return log ? `${base} (${log})` : base;
   }
+
+  private ensureAssistantPayload(turn: ChatTurnResponse | null | undefined): AssistantPayload {
+    if (turn?.payload && typeof turn.payload === 'object') {
+      return turn.payload;
+    }
+    const fallback = turn?.raw?.content || '';
+    return { message: fallback };
+  }
+
+  private updateChainStateForJob(jobId?: string | null): void {
+    const trimmed = typeof jobId === 'string' && jobId.trim().length ? jobId.trim() : null;
+    this.currentJobId = trimmed;
+    if (trimmed) {
+      this.isChainInFlight.set(true);
+      this.chainProgressStage.set(null);
+    } else {
+      this.isChainInFlight.set(false);
+      this.chainProgressStage.set(null);
+    }
+  }
   getCurrencyAttachmentText(entry: { old: number; next: number; logLine?: string } | undefined): string {
     if (!entry) return '';
     const delta = entry.next - entry.old;
@@ -190,6 +211,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // Track whether we restored state from a save in this session
   private restoredFromSave: boolean = false;
   manualShadowSaveInProgress = false;
+  currentJobId: string | null = null;
+  isNarrativeStreaming: WritableSignal<boolean> = signal(false);
+  isChainInFlight: WritableSignal<boolean> = signal(false);
+  chainProgressStage: WritableSignal<'narrative' | 'editor' | 'itemcreator' | null> = signal(null);
+  chainError: WritableSignal<string | null> = signal(null);
 
   // Load JSON dialog state
   private showLoadJsonState: WritableSignal<boolean> = signal(false);
@@ -237,6 +263,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   ngOnInit(): void {
     console.log('[Init] DndChatComponent ngOnInit STARTED');
+    this.resetChainState(true);
     // Determine Session 0 mode based on the routed path first, then fall back to window location
     const routePath = this.route.snapshot.routeConfig?.path || this.route.routeConfig?.path || '';
     if (routePath?.startsWith('session-zero')) {
@@ -590,8 +617,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const text = (this.loadJsonText || '').trim();
     if (!text) { this.loadJsonError = 'Please paste JSON.'; return; }
     try {
-      const unwrapped = this.stripMarkdownJson(text);
-      const candidateStr = this.extractFirstJsonObject(unwrapped) ?? unwrapped;
+      const unwrapped = stripMarkdownJson(text);
+      const candidateStr = extractFirstJsonObject(unwrapped) ?? unwrapped;
       const parsed: any = JSON.parse(candidateStr);
       const cardPayload = (parsed && typeof parsed === 'object' && parsed.playerCard) ? parsed.playerCard : parsed;
       const normalized = this.normalizePlayerCard(cardPayload);
@@ -825,10 +852,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const payload = this.buildSessionZeroPayload();
     this.chatService.sendSessionZero(messages, payload)
       .pipe(
-        tap(result => this.parseMessage(result)),
+        tap(turn => this.handleAssistantTurn(turn)),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           this.isLoading.set(false);
+          this.isNarrativeStreaming.set(false);
           this.sessionZeroStartPending = false;
         })
       )
@@ -859,56 +887,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return Object.keys(payload).length ? payload : undefined;
   }
 
-  stripMarkdownJson(raw: string): string {
-    if (!raw) {
-      return '';
-    }
-    const match = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-    return match ? match[1] : raw;
-  };
-
-  // Extracts the first top-level JSON object from a string that may contain
-  // additional narrative text before/after the JSON.
-  private extractFirstJsonObject(raw: string): string | null {
-    if (!raw) return null;
-    const text = raw.trim();
-    const startIndex = text.indexOf('{');
-    if (startIndex < 0) return null;
-
-    let inString = false;
-    let isEscaped = false;
-    let depth = 0;
-
-    for (let i = startIndex; i < text.length; i++) {
-      const ch = text[i];
-
-      if (inString) {
-        if (isEscaped) {
-          isEscaped = false;
-        } else if (ch === '\\') {
-          isEscaped = true;
-        } else if (ch === '"') {
-          inString = false;
-        }
-        continue;
-      }
-
-      if (ch === '"') {
-        inString = true;
-        continue;
-      }
-      if (ch === '{') {
-        depth++;
-      } else if (ch === '}') {
-        depth--;
-        if (depth === 0) {
-          return text.slice(startIndex, i + 1);
-        }
-      }
-    }
-    return null;
-  }
-
   private getGameStartPrompts(): string { return ''; }
 
   private sendInstructionsAndStart(): void {
@@ -932,11 +910,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       firstTurnPayload.synopsisUpdated = true;
       firstTurnPayload.synopsis = synopsis;
     }
+    this.isNarrativeStreaming.set(true);
+    this.chainError.set(null);
     this.chatService.sendMessage(messages, firstTurnPayload)
       .pipe(
-        tap(result => this.parseMessage(result)),
+        tap(turn => this.handleAssistantTurn(turn)),
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isLoading.set(false))
+        finalize(() => {
+          this.isLoading.set(false);
+          this.isNarrativeStreaming.set(false);
+        })
       )
       .subscribe();
   }
@@ -1507,6 +1490,24 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private getBasePrompt(): string { return ''; }
 
+  private resetChainState(cancelBackend = false): void {
+    this.currentJobId = null;
+    this.isNarrativeStreaming.set(false);
+    this.isChainInFlight.set(false);
+    this.chainProgressStage.set(null);
+    this.chainError.set(null);
+    if (cancelBackend) {
+      try {
+        this.chatService.cancelChatJob()
+          .pipe(take(1))
+          .subscribe({
+            next: () => {},
+            error: () => {}
+          });
+      } catch {}
+    }
+  }
+
   sendMessage(): void {
     if (!this.userInput.trim()) return;
 
@@ -1522,6 +1523,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     this.userInput = '';
     this.isLoading.set(true);
+    this.isNarrativeStreaming.set(true);
+    this.chainError.set(null);
 
     // System JSON rules and player preferences are injected by backend now
 
@@ -1548,15 +1551,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     send$
       .pipe(
-        tap(result => {
-          this.parseMessage(result);
+        tap(turn => {
+          this.handleAssistantTurn(turn);
         }),
-        switchMap(result => {
+        switchMap(turn => {
           const count = this.messages?.length ?? 0;
-          return this.resolveGenerateSummeryObservble(count, result);
+          return this.resolveGenerateSummeryObservble(count, turn.raw);
         }),
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isLoading.set(false))
+        finalize(() => {
+          this.isLoading.set(false);
+          this.isNarrativeStreaming.set(false);
+        })
       )
       .subscribe();
   }
@@ -1583,18 +1589,21 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     if (prefsPayload) Object.assign(merged, prefsPayload);
     if (synopsisPayload) Object.assign(merged, synopsisPayload);
 
+    this.isNarrativeStreaming.set(true);
+    this.chainError.set(null);
     this.chatService.sendMessage(messages, (Object.keys(merged).length ? merged : undefined))
       .pipe(
-        tap(result => {
-          this.parseMessage(result);
+        tap(turn => {
+          this.handleAssistantTurn(turn);
         }),
-        switchMap(result => {
+        switchMap(turn => {
           const count = this.messages?.length ?? 0;
-          return this.resolveGenerateSummeryObservble(count, result);
+          return this.resolveGenerateSummeryObservble(count, turn.raw);
         }),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           this.isLoading.set(false);
+          this.isNarrativeStreaming.set(false);
           // After showing the first Narrative reply, normalize URL to /campaign
           this.navigateToCampaignRoute(true);
           this.autoSaveSnapshot();
@@ -1626,18 +1635,21 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const payload: any = { preferencesUpdated: true, preferences };
     if (synopsis) { payload.synopsisUpdated = true; payload.synopsis = synopsis; }
 
+    this.isNarrativeStreaming.set(true);
+    this.chainError.set(null);
     this.chatService.sendMessage(messages, payload)
       .pipe(
-        tap(result => {
-          this.parseMessage(result);
+        tap(turn => {
+          this.handleAssistantTurn(turn);
         }),
-        switchMap(result => {
+        switchMap(turn => {
           const count = this.messages?.length ?? 0;
-          return this.resolveGenerateSummeryObservble(count, result);
+          return this.resolveGenerateSummeryObservble(count, turn.raw);
         }),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           this.isLoading.set(false);
+          this.isNarrativeStreaming.set(false);
           this.autoSaveSnapshot();
         })
       )
@@ -1718,25 +1730,28 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return of(result);
   }
 
-  private parseMessage(result: {content: string, role: string}): void {
+  private handleAssistantTurn(turn: ChatTurnResponse): void {
     this.pendingStats.acceptAll();
 
-    const rawContent = this.stripMarkdownJson(result?.content);
-    
-    try {
-      const jsonCandidate = this.extractFirstJsonObject(rawContent) ?? rawContent;
-      const parsedAnswer = JSON.parse(jsonCandidate);
+    const parsedAnswer = this.ensureAssistantPayload(turn);
+    const role = turn?.raw?.role || 'assistant';
+    const displayMessage = typeof parsedAnswer.message === 'string'
+      ? parsedAnswer.message
+      : (turn?.raw?.content || '');
 
+    try {
       this.pushMessage({
-        content: parsedAnswer.message,
-        role: result.role
+        content: displayMessage,
+        role
       });
       this.saveMessageToHistory(JSON.stringify(this.messages));
+      this.updateChainStateForJob(parsedAnswer?.jobId);
+      this.isNarrativeStreaming.set(false);
       this.autoSaveSnapshot();
       // Persist display message and current player card snapshot to backend
       try {
         const userText = this.messages.length >= 2 ? this.messages[this.messages.length - 2]?.content : '';
-        const assistantText = parsedAnswer.message || '';
+        const assistantText = displayMessage || '';
         const snapshot = this.playerCard();
         const sanitized = snapshot ? this.playerCardStateService.getSanitizedPlayerCardForBackend(snapshot as any) : null;
         this.chatService.logTurn(userText, assistantText, sanitized || snapshot).subscribe({ next: () => {}, error: () => {} });
@@ -2219,13 +2234,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
       this.saveMessageToHistory(JSON.stringify(this.messages));
     } catch (error) {
-      console.error('Error parsing AI response:', error);
-      console.error('Raw content that failed to parse:', rawContent);
-      console.error('Result object:', result);
+      console.error('Error applying assistant response:', error);
+      console.error('Turn payload:', turn);
       this.messages.push({
         content: "⚠️ Unfortunately, an error occurred. Please, repeat your answer.",
-        role: result.role
+        role: turn?.raw?.role || 'assistant'
       });
+      this.isNarrativeStreaming.set(false);
+      this.isChainInFlight.set(false);
     }
   }
 
@@ -2463,13 +2479,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       ? this.chatService.sendSessionZero(messages)
       : this.chatService.sendMessage(messages, (Object.keys(merged).length ? merged : undefined));
 
+    this.isNarrativeStreaming.set(true);
+    this.chainError.set(null);
     send$
       .pipe(
-        tap(result => {
-          this.parseMessage(result);
+        tap(turn => {
+          this.handleAssistantTurn(turn);
         }),
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isLoading.set(false))
+        finalize(() => {
+          this.isLoading.set(false);
+          this.isNarrativeStreaming.set(false);
+        })
       )
       .subscribe({
         error: () => {

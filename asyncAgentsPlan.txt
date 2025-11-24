@@ -34,50 +34,26 @@ GameController
 /chat/progress returns { jobId, stage, done: boolean, result, error? }. done true when stage is DONE, FAILED, or CANCELLED.
 Add /chat/cancel (POST) taking { sessionId } or headers to identify session, invoking ChatJobService.cancelJob.
 Ensure controllers propagate sessionId consistently so frontend can resume polling (even though we drop on reload, API still needs jobId for active tab).
-Frontend (Pending)
-State additions (DndChatComponent)
-Add isNarrativeStreaming, isChainInFlight, currentJobId, progressStage, watchdogTimer.
-Keep currentJobId only in component memory (per requirement “job lost on reload”).
-On init, clear stored job info since reloads cancel jobs; optionally call /chat/cancel to ensure backend state resets.
-Send pipeline guards
-Wrap sendMessage, regenerateLastAssistant, session-zero kickoff, CTA buttons, and textarea keydown/Enter handlers with a guard:
-If isChainInFlight, bail early and maybe show tooltip “Chain still running”.
-When sending /chat:
-Set isNarrativeStreaming = true.
-On success:
-Immediately push the narrative assistant message to chat history.
-Set currentJobId from response; set isChainInFlight = true, isNarrativeStreaming = false.
-Disable input/send buttons but keep textarea visible (disabled state).
-Start progress polling loop (setInterval 1 s) hitting /chat/progress.
-Show progress banner (“Editing character sheet…” or “Forging items…”) based on stage.
-On error:
-Reset flags; allow user to retry.
-Progress polling loop
-Every 1 s, call /chat/progress?sessionId=....
-Update progressStage to keep banner text aligned.
-When response contains result.attachments or playerCardDelta, merge those into the latest assistant message:
-E.g., chips list updates each poll if attachments change.
-Once done true:
-Apply player card updates to local state using the diff payload.
-Append attachments (editor/creator outputs) to assistant message.
-Clear currentJobId, stop polling, set isChainInFlight = false.
-Re-enable input.
-If stage=FAILED or CANCELLED, surface error toast and keep UI unlocked.
-Watchdog / timeout
-Start a 180 s timer when stage transitions to EDITOR (i.e., after /chat returns and we kick off polling).
-Reset timer when we detect stage transitions (e.g., from EDITOR to ITEMCREATOR).
-If timer fires before done, show modal/banner “Chain took too long, retry?” with buttons:
-“Retry” calls new cancel endpoint (or stage-specific retry) then immediately resubmits the same agent prompt (using saved editRequest context). If that’s too heavy now, at least cancel job and unlock UI so user can manually resend.
-“Cancel” just cancels job and unlocks UI without retry.
-Integrate existing “repair mode” concept on backend; frontend just surfaces error.
-UI/UX adjustments
-Progress banner stays visible while isChainInFlight true, even if narrative text already rendered.
-When attachments arrive mid-job, mutate the existing assistant message rather than creating a new one so chips refresh live.
-Keep send button disabled (but visible) until chain completes; optionally show spinner or text “Finishing edits…”.
-Manual test checklist
-Normal editor+creator turn: verify narrative immediate, chips appear later, send unlocks post-job.
-Editor-only turn: ensure job finishes quickly, send re-enables.
-Timeout scenario: simulate long job, confirm watchdog prompts retry/cancel.
-Session-zero/regenerate/manual save flows respect isChainInFlight guard.
-Reload (or simulate) ensures job cancels and UI unblocks.
-Let me know if you’d like any adjustments before I start coding.
+Frontend (Chunk 1 - DONE)
+- ChatService: update `sendMessage` typing/handling to expect `{ narrativeMessage, jobId }`, add DTOs + helpers for `/chat/progress` and `/chat/cancel`, and surface a parsed response object so the component doesn’t keep re-parsing JSON strings.
+- DndChatComponent state scaffolding: introduce `isNarrativeStreaming`, `isChainInFlight`, `currentJobId`, `progressStage`, and `chainError`, keeping `currentJobId` in-memory per the “job lost on reload” requirement.
+- Response handling: when `/chat` resolves, push the narrative message immediately, store the returned `jobId` into `currentJobId`, and stub a simple “job complete” handler (no polling yet) so the state machine can be exercised via unit/manual tests.
+- Init/reset logic: on mount, clear any stale job state (and optionally ping `/chat/cancel`) so reloads leave the UI in an unlocked state.
+- Testing focus: manual API call through the component to ensure narrative still renders, `currentJobId` flips from null→value, and legacy UI behavior remains unchanged since guards/polling aren’t wired yet.
+
+Frontend (Chunk 2 - Pending)
+- Guard every send entry point (`sendMessage`, regenerate, CTA buttons, session-zero, textarea enter) using `isChainInFlight`; show a lightweight toast/tool tip when blocked.
+- Keep the textarea visible but disabled while the chain runs, flip `isNarrativeStreaming`/`isChainInFlight` at the right times, and surface a progress banner tied to `progressStage`.
+- Ensure manual saves and session-zero flows respect the same guard so no parallel chains can start.
+
+Frontend (Chunk 3 - Pending)
+- Add the 1 s polling loop for `/chat/progress`, updating `progressStage`, refreshing attachments, and applying player-card deltas when `result` arrives.
+- Implement the 180 s watchdog (stage-based) that offers “Retry” (cancel + resend) or “Cancel” (just cancel job & unlock UI), calling the new backend cancel endpoint.
+- When polling reports `done`, merge payloads into chat history/player card, clear `currentJobId`, stop polling, and re-enable input; handle `FAILED/CANCELLED` by surfacing toasts/error banners.
+
+Manual test checklist (after Chunk 3)
+- Normal editor+creator turn: narrative arrives immediately, chips appear later, send unlocks post-job.
+- Editor-only turn: job finishes quickly, send re-enables.
+- Timeout scenario: simulate long job, confirm watchdog prompts retry/cancel and cancel endpoint clears the lock.
+- Session-zero/regenerate/manual save flows respect `isChainInFlight` guard.
+- Reload mid-job: UI drops the job per spec and allows user to retry.

@@ -1,11 +1,12 @@
 import { Injectable, Injector, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subject, throwError } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { environment } from '../../environment/environment';
 import { SessionStorageService } from '../services/session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 import { PlayerCardStateService } from '../services/player-card-state.service';
+import { extractFirstJsonObject, stripMarkdownJson } from '../shared/utils/json-utils';
 
 export interface ChatMessage {
   role: string;
@@ -24,6 +25,28 @@ export interface ChatMessage {
     // Summarized entity changes from editor/itemcreator agents
     changes?: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>;
   };
+}
+
+export interface AssistantPayload {
+  message: string;
+  narrativeMessage?: string;
+  jobId?: string | null;
+  playerCard?: any;
+  playerCardDelta?: any;
+  [key: string]: any;
+}
+
+export interface ChatTurnResponse {
+  raw: ChatMessage;
+  payload: AssistantPayload;
+}
+
+export interface ChatProgressResponse {
+  jobId: string | null;
+  stage: 'narrative' | 'editor' | 'itemcreator' | 'done' | null;
+  done: boolean;
+  result?: AssistantPayload | null;
+  error?: string | null;
 }
 
 export interface ShadowCloneResponse {
@@ -61,7 +84,7 @@ export class ChatService {
     } catch {}
   }
 
-  sendMessage(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string }): Observable<ChatMessage> {
+  sendMessage(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string }): Observable<ChatTurnResponse> {
     const body: any = {
       messages,
       sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
@@ -83,18 +106,13 @@ export class ChatService {
       body.synopsis = options.synopsis ?? '';
     }
     return this.http.post<ChatMessage>(`${this.apiUrl}/chat`, body).pipe(
-      map(response => {
-        if (!response.role) {
-          return { ...response, role: 'assistant' };
-        }
-        return response;
-      }),
-      catchError(this.handleError)
+      map(response => this.toChatTurnResponse(response)),
+      catchError((error) => this.handleError(error))
     );
   }
 
   // Session 0 chat API
-  sendSessionZero(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string }): Observable<ChatMessage> {
+  sendSessionZero(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string }): Observable<ChatTurnResponse> {
     const body: any = {
       messages,
       sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
@@ -113,8 +131,8 @@ export class ChatService {
       body.synopsis = options.synopsis ?? '';
     }
     return this.http.post<ChatMessage>(`${this.apiUrl}/session0/chat`, body).pipe(
-      map(response => ({ ...response, role: response.role || 'assistant' })),
-      catchError(this.handleError)
+      map(response => this.toChatTurnResponse(response)),
+      catchError((error) => this.handleError(error))
     );
   }
 
@@ -123,7 +141,7 @@ export class ChatService {
     return this.http.post<{ success?: boolean }>(`${this.apiUrl}/session0/complete`, { sessionId }).pipe(
       catchError((error) => {
         console.error('[Session State] completeSessionZero API failed:', error);
-        return this.handleError(error);
+        return of({ success: false });
       })
     );
   }
@@ -154,7 +172,10 @@ export class ChatService {
         console.error('[Summarize API] Error status text:', error.statusText);
         console.error('[Summarize API] Error URL:', error.url);
         console.error('[Summarize API] Full error object:', error);
-        return this.handleError(error);
+        return of({
+          role: 'assistant',
+          content: `⚠️ Sorry, an error occurred while summarizing: ${error?.message ?? 'unknown error'}`
+        });
       })
     );
   }
@@ -174,9 +195,31 @@ export class ChatService {
   }
 
   // Chat progress polling (agent stage)
-  getChatProgress(): Observable<{ stage: 'narrative' | 'editor' | 'itemcreator' | null }> {
+  getChatProgress(): Observable<ChatProgressResponse> {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    return this.http.get<{ stage: 'narrative' | 'editor' | 'itemcreator' | null }>(`${this.apiUrl}/chat/progress`, { params: { sessionId } });
+    return this.http.get<ChatProgressResponse>(`${this.apiUrl}/chat/progress`, { params: { sessionId } }).pipe(
+      map(resp => ({
+        jobId: resp?.jobId ?? null,
+        stage: resp?.stage ?? null,
+        done: Boolean(resp?.done),
+        result: resp?.result ?? null,
+        error: resp?.error ?? null
+      }))
+    );
+  }
+
+  cancelChatJob(jobId?: string | null): Observable<{ cancelled: boolean }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sessionId) {
+      return of({ cancelled: false });
+    }
+    const payload: any = { sessionId };
+    if (jobId) {
+      payload.jobId = jobId;
+    }
+    return this.http.post<{ cancelled: boolean }>(`${this.apiUrl}/chat/cancel`, payload).pipe(
+      catchError(() => of({ cancelled: false }))
+    );
   }
 
   // Characters API (JWT auth provides user context)
@@ -265,7 +308,7 @@ export class ChatService {
     return this.http.get<{ id: number; sessionId?: string; activePlayerCardId?: number }>(`${this.apiUrl}/campaigns/by-session/${sessionId}`);
   }
 
-  private handleError(error: HttpErrorResponse) {
+  private handleError(error: HttpErrorResponse): Observable<ChatTurnResponse> {
     let errorMessage = 'An unknown error occurred!';
     if (error.error instanceof ErrorEvent) {
       errorMessage = `Error: ${error.error.message}`;
@@ -273,6 +316,38 @@ export class ChatService {
       errorMessage = `Error Code: ${error.status}\nMessage: ${error.error?.error || error.message}`;
     }
     console.error(errorMessage);
-    return throwError(() => ({ role: 'assistant', content: `⚠️ Sorry, an error occurred: ${errorMessage}` } as ChatMessage));
+    return of(this.createErrorTurn(`⚠️ Sorry, an error occurred: ${errorMessage}`));
+  }
+
+  private toChatTurnResponse(response: ChatMessage): ChatTurnResponse {
+    const normalized = response.role ? response : { ...response, role: 'assistant' };
+    const payload = this.parseAssistantPayload(normalized.content);
+    return {
+      raw: normalized,
+      payload
+    };
+  }
+
+  private parseAssistantPayload(content?: string | null): AssistantPayload {
+    if (!content) {
+      return { message: '' };
+    }
+    try {
+      const unwrapped = stripMarkdownJson(content);
+      const candidate = extractFirstJsonObject(unwrapped) ?? unwrapped;
+      const parsed = JSON.parse(candidate);
+      if (parsed && typeof parsed === 'object') {
+        return parsed as AssistantPayload;
+      }
+      return { message: content };
+    } catch (error) {
+      console.warn('[ChatService] Failed to parse assistant payload', error);
+      return { message: content };
+    }
+  }
+
+  private createErrorTurn(message: string): ChatTurnResponse {
+    const raw: ChatMessage = { role: 'assistant', content: message };
+    return { raw, payload: { message } };
   }
 }
