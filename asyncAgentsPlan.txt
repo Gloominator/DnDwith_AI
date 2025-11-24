@@ -46,11 +46,16 @@ Frontend (Chunk 2 - DONE)
 - Input controls (textarea, send, regenerate, session-zero CTA, finish buttons, manual save) now remain visible but disabled during a chain; `isNarrativeStreaming` still drives the narrative spinner while a new progress banner stays up whenever `isChainInFlight` is true.
 - Defaulted `chainProgressStage` to `editor` as soon as the backend returns a job id so the UI can display “editing/forging” messaging even before polling lands in Chunk 3.
 
-Frontend (Chunk 3 - DONE)
-- Added a 1 s polling loop against `/chat/progress`, wiring `chainProgressStage` updates and feeding any `result` payloads back through the existing delta-merging path so the latest assistant bubble gains attachments incrementally.
-- When a job reports `done`, the component now clears `currentJobId`, stops polling/watchdogs, re-enables input, and surfaces toast errors if the backend marked the chain failed or cancelled.
-- Introduced a 180 s per-stage watchdog that prompts the user (PrimeNG confirm) to Retry (cancel job + resend the saved payload) or Cancel (abort job and unlock UI). The watchdog resets on stage transitions and clears automatically on completion.
-- Captured the last request snapshot for every `/chat` send path (session zero, kickoffs, regenerate) so watchdog retry can reissue the exact payload.
+- Frontend (Chunk 3 - DONE)
+  - Added a 1 s polling loop against `/chat/progress`, wiring `chainProgressStage` updates and feeding any `result` payloads back through the existing delta-merging path so the latest assistant bubble gains attachments incrementally.
+  - When a job reports `done`, the component now clears `currentJobId`, stops polling/watchdogs, re-enables input, and surfaces toast errors if the backend marked the chain failed or cancelled.
+  - Introduced a 180 s per-stage watchdog that prompts the user (PrimeNG confirm) to Retry (cancel job + resend the saved payload) or Cancel (abort job and unlock UI). The watchdog resets on stage transitions and clears automatically on completion.
+  - Captured the last request snapshot for every `/chat` send path (session zero, kickoffs, regenerate) so watchdog retry can reissue the exact payload.
+
+- Frontend (Chunk 4 - DONE)
+  - Added a `beforeunload` listener so closing/reloading the tab cancels the active job (if any) before teardown.
+  - Listen to Angular `NavigationStart`; if we’re leaving `/chat` while `isChainInFlight` is true, cancel the job and clear UI state immediately.
+  - Ensure the listener is removed in `ngOnDestroy` to avoid duplicate handlers after navigation.
 
 Manual test checklist (after Chunk 3)
 - Normal editor+creator turn: narrative arrives immediately, chips appear later, send unlocks post-job.

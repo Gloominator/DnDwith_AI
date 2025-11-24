@@ -50,6 +50,8 @@ import { PhaseTrackerService, CampaignPhase } from '../../services/phase-tracker
 import { ClientLogService } from '../../services/client-log.service';
 import { ToastModule } from 'primeng/toast';
 import { extractFirstJsonObject, stripMarkdownJson } from '../../shared/utils/json-utils';
+import { filter } from 'rxjs/operators';
+import { NavigationStart } from '@angular/router';
 
 @Component({
   selector: 'app-dnd-chat',
@@ -382,6 +384,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private watchdogSub: Subscription | null = null;
   private lastUserRequestSnapshot: { messages: ChatMessage[]; options?: Record<string, any>; isSessionZero: boolean } | null = null;
   private lastProgressResultSignature: string | null = null;
+  private onBeforeUnload = (event: BeforeUnloadEvent) => {
+    if (!this.currentJobId) return;
+    try {
+      this.chatService.cancelChatJob(this.currentJobId)
+        .pipe(take(1))
+        .subscribe({ next: () => {}, error: () => {} });
+    } catch {}
+    event.preventDefault();
+    event.returnValue = '';
+  };
 
   private loadingEffect = effect(() => {
     if (this.isLoading()) {
@@ -394,6 +406,19 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   ngOnInit(): void {
     console.log('[Init] DndChatComponent ngOnInit STARTED');
     this.resetChainState(true);
+    try {
+      window.addEventListener('beforeunload', this.onBeforeUnload);
+    } catch {}
+    this.router.events
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        filter((evt): evt is NavigationStart => evt instanceof NavigationStart)
+      )
+      .subscribe(evt => {
+        if (this.shouldCancelForNavigation(evt)) {
+          this.resetChainState(true, true);
+        }
+      });
     // Determine Session 0 mode based on the routed path first, then fall back to window location
     const routePath = this.route.snapshot.routeConfig?.path || this.route.routeConfig?.path || '';
     if (routePath?.startsWith('session-zero')) {
@@ -492,6 +517,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.scrollToBottom();
     
     this.setupInlineRollHandlers();
+  }
+
+  ngOnDestroy(): void {
+    try {
+      window.removeEventListener('beforeunload', this.onBeforeUnload);
+    } catch {}
   }
 
   // === Load Character JSON ===
@@ -3782,6 +3813,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     if (!error || error === 'cancelled' || error === 'retrying') {
       this.chainError.set(null);
     }
+  }
+
+  private shouldCancelForNavigation(evt: NavigationStart): boolean {
+    if (!this.currentJobId || !evt?.url) {
+      return false;
+    }
+    const leavingChat = !evt.url.startsWith(`/${RouteNames.campaign}`) && !evt.url.startsWith('/session-zero');
+    return leavingChat && this.isChainInFlight();
   }
 
   private stopProgressPolling(): void {
