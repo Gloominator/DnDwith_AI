@@ -1,0 +1,83 @@
+Backend (Chunk 1 - DONE)
+GameService.processGameChat
+Split the current inline editor→creator workflow into two phases:
+Keep narrative generation and immediate response sanitization as-is, but after narrative is ready, return early with { narrativeMessage, jobId }.
+Gather everything needed for downstream agents (sessionId, sanitized editRequest with DB hints, snapshots of player cards, short context, summary).
+Hand those inputs to ChatJobService.enqueueEditorJob(...), receive jobId, and include it in the controller response.
+Ensure narrative result still logs and sanitizes exactly like today before enqueueing.
+Remove direct calls to editor/item-creator from this method; all post-narrative work moves into ChatJobService.
+ChatJobService (new)
+Provide:
+ExecutorService with a small fixed thread pool (size TBD, e.g., 4) for sequential job execution per session.
+ConcurrentHashMap<String, JobState> keyed by sessionId storing job metadata (jobId, stage enum, result payload, timestamps).
+JobState includes:
+jobId
+stage (NARRATIVE, EDITOR, ITEMCREATOR, DONE, FAILED, CANCELLED)
+result (playerCard, playerCardDelta, attachments, errors)
+createdAt, lastUpdated
+TTL sweeper (scheduled executor) that removes entries older than 180 s unless they’re done.
+Main methods:
+String enqueueEditorJob(JobInput input):
+Store initial state { stage: EDITOR, result: null }, then submit runnable:
+Call editor agent, update stage→EDITOR while running.
+On editor success with no furtherEditRequest, mark stage=DONE, set result payload, notify watchers.
+If editor emits furtherEditRequest, transition to ITEMCREATOR, call creator agent, merge outputs, mark done.
+Handle repair mode by reusing existing repair helper methods; update stage when retries happen.
+Capture attachments (chips) so frontend can append them later.
+Ensure each stage updates the map before and after expensive calls for accurate progress polling.
+Optional<JobState> getJobState(sessionId) for /chat/progress.
+void cancelJob(sessionId) that sets state to CANCELLED, interrupts runnable (if possible), and clears state to unblock frontend.
+When jobs complete successfully, store final payload until TTL expiry or until cancel endpoint (if implemented later). Since reloads drop jobs, TTL alone suffices.
+On exceptions, mark FAILED and include error message so frontend can prompt retry.
+GameController
+/chat response shape becomes { narrativeMessage, jobId } (plus any existing metadata that must stay).
+/chat/progress returns { jobId, stage, done: boolean, result, error? }. done true when stage is DONE, FAILED, or CANCELLED.
+Add /chat/cancel (POST) taking { sessionId } or headers to identify session, invoking ChatJobService.cancelJob.
+Ensure controllers propagate sessionId consistently so frontend can resume polling (even though we drop on reload, API still needs jobId for active tab).
+Frontend (Pending)
+State additions (DndChatComponent)
+Add isNarrativeStreaming, isChainInFlight, currentJobId, progressStage, watchdogTimer.
+Keep currentJobId only in component memory (per requirement “job lost on reload”).
+On init, clear stored job info since reloads cancel jobs; optionally call /chat/cancel to ensure backend state resets.
+Send pipeline guards
+Wrap sendMessage, regenerateLastAssistant, session-zero kickoff, CTA buttons, and textarea keydown/Enter handlers with a guard:
+If isChainInFlight, bail early and maybe show tooltip “Chain still running”.
+When sending /chat:
+Set isNarrativeStreaming = true.
+On success:
+Immediately push the narrative assistant message to chat history.
+Set currentJobId from response; set isChainInFlight = true, isNarrativeStreaming = false.
+Disable input/send buttons but keep textarea visible (disabled state).
+Start progress polling loop (setInterval 1 s) hitting /chat/progress.
+Show progress banner (“Editing character sheet…” or “Forging items…”) based on stage.
+On error:
+Reset flags; allow user to retry.
+Progress polling loop
+Every 1 s, call /chat/progress?sessionId=....
+Update progressStage to keep banner text aligned.
+When response contains result.attachments or playerCardDelta, merge those into the latest assistant message:
+E.g., chips list updates each poll if attachments change.
+Once done true:
+Apply player card updates to local state using the diff payload.
+Append attachments (editor/creator outputs) to assistant message.
+Clear currentJobId, stop polling, set isChainInFlight = false.
+Re-enable input.
+If stage=FAILED or CANCELLED, surface error toast and keep UI unlocked.
+Watchdog / timeout
+Start a 180 s timer when stage transitions to EDITOR (i.e., after /chat returns and we kick off polling).
+Reset timer when we detect stage transitions (e.g., from EDITOR to ITEMCREATOR).
+If timer fires before done, show modal/banner “Chain took too long, retry?” with buttons:
+“Retry” calls new cancel endpoint (or stage-specific retry) then immediately resubmits the same agent prompt (using saved editRequest context). If that’s too heavy now, at least cancel job and unlock UI so user can manually resend.
+“Cancel” just cancels job and unlocks UI without retry.
+Integrate existing “repair mode” concept on backend; frontend just surfaces error.
+UI/UX adjustments
+Progress banner stays visible while isChainInFlight true, even if narrative text already rendered.
+When attachments arrive mid-job, mutate the existing assistant message rather than creating a new one so chips refresh live.
+Keep send button disabled (but visible) until chain completes; optionally show spinner or text “Finishing edits…”.
+Manual test checklist
+Normal editor+creator turn: verify narrative immediate, chips appear later, send unlocks post-job.
+Editor-only turn: ensure job finishes quickly, send re-enables.
+Timeout scenario: simulate long job, confirm watchdog prompts retry/cancel.
+Session-zero/regenerate/manual save flows respect isChainInFlight guard.
+Reload (or simulate) ensures job cancels and UI unblocks.
+Let me know if you’d like any adjustments before I start coding.

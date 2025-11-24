@@ -10,6 +10,7 @@ import com.dndwithai.service.TokenUsageService;
 import com.dndwithai.service.OnboardingService;
 import com.dndwithai.service.GameService;
 import com.dndwithai.repository.ChatMessageRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +31,7 @@ public class GameController {
     private final OnboardingService onboardingService;
     private final ChatMessageRepository chatMessageRepository;
     private final com.dndwithai.service.TariffService tariffService;
+    private final ObjectMapper objectMapper;
     
     @PostMapping("/chat")
     public ResponseEntity<?> chat(@RequestBody ChatRequest request, Authentication authentication) {
@@ -65,12 +67,50 @@ public class GameController {
         if (!validateCampaignAccess(sessionId, user)) {
             return ResponseEntity.status(403).build();
         }
-        String stage = gameService.getProgressStage(sessionId);
-        String stageValue = stage == null ? null : stage.toLowerCase();
 
-        java.util.Map<String, String> response = new java.util.HashMap<>();
-        response.put("stage", stageValue);
+        var snapshotOpt = gameService.getJobSnapshot(sessionId);
+        java.util.Map<String, Object> response = new java.util.HashMap<>();
+        if (snapshotOpt.isEmpty()) {
+            response.put("jobId", null);
+            response.put("stage", null);
+            response.put("done", true);
+            response.put("result", null);
+            return ResponseEntity.ok(response);
+        }
+
+        var snapshot = snapshotOpt.get();
+        response.put("jobId", snapshot.jobId());
+        response.put("stage", snapshot.stage() == null ? null : snapshot.stage().name().toLowerCase());
+        response.put("done", snapshot.done());
+        if (snapshot.resultJson() != null) {
+            try {
+                response.put("result", objectMapper.readTree(snapshot.resultJson()));
+            } catch (Exception ex) {
+                log.warn("Failed to parse chat job result JSON for session {}", sessionId, ex);
+                response.put("result", snapshot.resultJson());
+            }
+        } else {
+            response.put("result", null);
+        }
+        if (snapshot.error() != null) {
+            response.put("error", snapshot.error());
+        }
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/chat/cancel")
+    public ResponseEntity<?> cancelChatJob(@RequestBody Map<String, String> body, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        String sessionId = body == null ? null : body.get("sessionId");
+        String jobId = body == null ? null : body.get("jobId");
+        if (sessionId == null || sessionId.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Missing sessionId"));
+        }
+        if (!validateCampaignAccess(sessionId, user)) {
+            return ResponseEntity.status(403).build();
+        }
+        boolean cancelled = gameService.cancelChatJob(sessionId, jobId);
+        return ResponseEntity.ok(Map.of("cancelled", cancelled));
     }
 
     @PostMapping("/session0/chat")
