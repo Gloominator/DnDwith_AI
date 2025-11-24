@@ -17,14 +17,14 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { delay, finalize, map, switchMap, take, tap, catchError } from 'rxjs/operators';
-import { AssistantPayload, ChatMessage, ChatService, ChatTurnResponse } from '../../api/chat.service';
+import { AssistantPayload, ChatMessage, ChatProgressResponse, ChatService, ChatTurnResponse } from '../../api/chat.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerCardComponent } from '../player-card/player-card.component';
 import { ButtonDirective, ButtonIcon, ButtonLabel } from 'primeng/button';
 // Frontend prompt constants removed: backend is authoritative for system prompts
-import { Observable, of, throwError, interval, Subscription } from 'rxjs';
+import { Observable, of, interval, Subscription, timer } from 'rxjs';
 import { PlayerCard } from '../../shared/interfaces/player-card.interface';
 import { Tooltip } from 'primeng/tooltip';
 import { LoadingIndicatorComponent } from '../../shared/components/loading-indicator.component';
@@ -131,15 +131,133 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return { message: fallback };
   }
 
-  private updateChainStateForJob(jobId?: string | null): void {
+  private rememberRequestSnapshot(messages: ChatMessage[], options: any, isSessionZero: boolean): void {
+    try {
+      const clonedMessages = JSON.parse(JSON.stringify(messages));
+      const clonedOptions = options ? JSON.parse(JSON.stringify(options)) : undefined;
+      this.lastUserRequestSnapshot = { messages: clonedMessages, options: clonedOptions, isSessionZero };
+    } catch {
+      this.lastUserRequestSnapshot = null;
+    }
+  }
+
+  private updateChainStateForJob(jobId?: string | null, skipWatchers = false): void {
     const trimmed = typeof jobId === 'string' && jobId.trim().length ? jobId.trim() : null;
     this.currentJobId = trimmed;
     if (trimmed) {
       this.isChainInFlight.set(true);
-      this.chainProgressStage.set(null);
+      if (!this.chainProgressStage()) {
+        this.chainProgressStage.set('editor');
+      }
+      if (!skipWatchers) {
+        this.lastProgressResultSignature = null;
+        this.startProgressPolling(trimmed);
+        this.startWatchdog('editor');
+      }
     } else {
       this.isChainInFlight.set(false);
       this.chainProgressStage.set(null);
+      if (!skipWatchers) {
+        this.stopProgressPolling();
+        this.clearWatchdog();
+      }
+    }
+  }
+
+  private startWatchdog(stage: 'editor' | 'itemcreator'): void {
+    this.clearWatchdog();
+    this.watchdogSub = timer(180_000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.handleWatchdogTimeout(stage));
+  }
+
+  private clearWatchdog(): void {
+    if (this.watchdogSub) {
+      try { this.watchdogSub.unsubscribe(); } catch {}
+      this.watchdogSub = null;
+    }
+  }
+
+  private handleWatchdogTimeout(stage: 'editor' | 'itemcreator'): void {
+    this.watchdogSub = null;
+    const detail = stage === 'editor'
+      ? 'Editing your character sheet is taking longer than expected.'
+      : 'Forging items is taking longer than expected.';
+    this.chainError.set(detail);
+    this.confirmationService.confirm({
+      header: 'Still working...',
+      message: `${detail} Would you like to retry or cancel?`,
+      acceptLabel: 'Retry',
+      rejectLabel: 'Cancel',
+      accept: () => this.retryCurrentChain(),
+      reject: () => this.cancelCurrentChain()
+    });
+  }
+
+  private cancelCurrentChain(): void {
+    if (!this.currentJobId) {
+      this.finishChain('cancelled');
+      return;
+    }
+    this.chatService.cancelChatJob(this.currentJobId)
+      .pipe(take(1))
+      .subscribe({
+        next: () => this.finishChain('cancelled'),
+        error: () => this.finishChain('cancelled')
+      });
+  }
+
+  private retryCurrentChain(): void {
+    if (!this.lastUserRequestSnapshot) {
+      this.messageService.add({ severity: 'warn', summary: 'Nothing to retry', detail: 'No previous request is available.' });
+      return;
+    }
+    const jobId = this.currentJobId;
+    const proceed = () => {
+      this.finishChain('retrying', true);
+      this.resendLastRequest();
+    };
+    if (!jobId) {
+      proceed();
+      return;
+    }
+    this.chatService.cancelChatJob(jobId)
+      .pipe(take(1))
+      .subscribe({
+        next: proceed,
+        error: proceed
+      });
+  }
+
+  private resendLastRequest(): void {
+    const snapshot = this.lastUserRequestSnapshot;
+    if (!snapshot) {
+      return;
+    }
+    try {
+      const clonedMessages = JSON.parse(JSON.stringify(snapshot.messages));
+      const clonedOptions = snapshot.options ? JSON.parse(JSON.stringify(snapshot.options)) : undefined;
+      this.rememberRequestSnapshot(clonedMessages, clonedOptions, snapshot.isSessionZero);
+      this.isLoading.set(true);
+      this.isNarrativeStreaming.set(true);
+      this.chainError.set(null);
+      const send$ = snapshot.isSessionZero
+        ? this.chatService.sendSessionZero(clonedMessages, clonedOptions)
+        : this.chatService.sendMessage(clonedMessages, clonedOptions);
+      send$
+        .pipe(
+          tap(turn => this.handleAssistantTurn(turn)),
+          switchMap(turn => this.resolveGenerateSummeryObservble(this.messages?.length ?? 0, turn.raw)),
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => {
+            this.isLoading.set(false);
+            this.isNarrativeStreaming.set(false);
+          })
+        )
+        .subscribe();
+    } catch (error) {
+      console.error('[Retry] Failed to clone snapshot', error);
+      this.messageService.add({ severity: 'error', summary: 'Retry failed', detail: 'Could not reconstruct the previous request.' });
     }
   }
   getCurrencyAttachmentText(entry: { old: number; next: number; logLine?: string } | undefined): string {
@@ -216,6 +334,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   isChainInFlight: WritableSignal<boolean> = signal(false);
   chainProgressStage: WritableSignal<'narrative' | 'editor' | 'itemcreator' | null> = signal(null);
   chainError: WritableSignal<string | null> = signal(null);
+  chainStatusLabel = computed(() => {
+    const stage = this.chainProgressStage();
+    switch (stage) {
+      case 'editor':
+        return 'Editing your character sheet...';
+      case 'itemcreator':
+        return 'Forging your items...';
+      default:
+        return 'Finishing assistant updates...';
+    }
+  });
 
   // Load JSON dialog state
   private showLoadJsonState: WritableSignal<boolean> = signal(false);
@@ -250,13 +379,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
   });
   private progressPollSub: Subscription | null = null;
+  private watchdogSub: Subscription | null = null;
+  private lastUserRequestSnapshot: { messages: ChatMessage[]; options?: Record<string, any>; isSessionZero: boolean } | null = null;
+  private lastProgressResultSignature: string | null = null;
 
   private loadingEffect = effect(() => {
     if (this.isLoading()) {
       this.loadingStage.set('narrative');
-      this.startProgressPolling();
     } else {
-      this.stopProgressPolling();
       this.loadingStage.set(null);
     }
   });
@@ -840,6 +970,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   startSessionZeroFromCta(): void {
+    if (this.blockIfChainActive('Start Session 0')) return;
     if (!this.sessionZeroIntroBlock || this.sessionZeroStartPending) return;
     const content = this.sessionZeroIntroBlock;
     this.sessionZeroStartPending = true;
@@ -850,6 +981,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const messages: ChatMessage[] = [{ role: 'user', content }];
     this.isLoading.set(true);
     const payload = this.buildSessionZeroPayload();
+    this.isNarrativeStreaming.set(true);
+    this.chainError.set(null);
+    this.rememberRequestSnapshot(messages, payload, true);
     this.chatService.sendSessionZero(messages, payload)
       .pipe(
         tap(turn => this.handleAssistantTurn(turn)),
@@ -890,6 +1024,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private getGameStartPrompts(): string { return ''; }
 
   private sendInstructionsAndStart(): void {
+    if (this.blockIfChainActive('Start a new session')) {
+      return;
+    }
     const initialSystem = '';
 
     const preferences = (this.preferencesService.getPreferences() || '').slice(0, 60000).trim();
@@ -912,6 +1049,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
     this.isNarrativeStreaming.set(true);
     this.chainError.set(null);
+    this.rememberRequestSnapshot(messages, firstTurnPayload, false);
     this.chatService.sendMessage(messages, firstTurnPayload)
       .pipe(
         tap(turn => this.handleAssistantTurn(turn)),
@@ -1490,26 +1628,55 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private getBasePrompt(): string { return ''; }
 
-  private resetChainState(cancelBackend = false): void {
+  handleTextareaEnter(event: Event): void {
+    const keyboardEvent = event as KeyboardEvent;
+    if (keyboardEvent.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    this.sendMessage();
+  }
+
+  private blockIfChainActive(action?: string): boolean {
+    if (!this.isChainInFlight()) {
+      return false;
+    }
+    const detail = action
+      ? `${action} is unavailable while the previous turn finishes.`
+      : 'Previous turn is still processing. Please wait.';
+    this.messageService.add({
+      severity: 'info',
+      summary: 'Please wait',
+      detail
+    });
+    return true;
+  }
+
+  private resetChainState(cancelBackend = false, preserveSnapshot = false): void {
+    const activeJobId = this.currentJobId;
     this.currentJobId = null;
     this.isNarrativeStreaming.set(false);
     this.isChainInFlight.set(false);
     this.chainProgressStage.set(null);
     this.chainError.set(null);
-    if (cancelBackend) {
+    if (cancelBackend && activeJobId) {
       try {
-        this.chatService.cancelChatJob()
+        this.chatService.cancelChatJob(activeJobId)
           .pipe(take(1))
-          .subscribe({
-            next: () => {},
-            error: () => {}
-          });
+          .subscribe({ next: () => {}, error: () => {} });
       } catch {}
+    }
+    this.stopProgressPolling();
+    this.clearWatchdog();
+    this.lastProgressResultSignature = null;
+    if (!preserveSnapshot) {
+      this.lastUserRequestSnapshot = null;
     }
   }
 
   sendMessage(): void {
     if (!this.userInput.trim()) return;
+    if (this.blockIfChainActive('Send a new message')) return;
 
     // Ensure no ambiguity: commit any pending stat changes before serializing state
     this.pendingStats.acceptAll();
@@ -1545,9 +1712,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const merged: any = { };
     if (prefsPayload) Object.assign(merged, prefsPayload);
     if (synopsisPayload) Object.assign(merged, synopsisPayload);
+    const requestOptions = (Object.keys(merged).length ? merged : undefined);
+    this.rememberRequestSnapshot(messages, requestOptions, this.sessionZeroMode());
     const send$ = this.sessionZeroMode()
-      ? this.chatService.sendSessionZero(messages)
-      : this.chatService.sendMessage(messages, (Object.keys(merged).length ? merged : undefined));
+      ? this.chatService.sendSessionZero(messages, requestOptions)
+      : this.chatService.sendMessage(messages, requestOptions);
 
     send$
       .pipe(
@@ -1568,6 +1737,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private sendKickoffAfterSessionZero(kickoff: string): void {
+    if (this.blockIfChainActive('Send kickoff')) {
+      return;
+    }
     // Ensure pending stat changes are committed before serializing state
     this.pendingStats.acceptAll();
 
@@ -1591,7 +1763,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     this.isNarrativeStreaming.set(true);
     this.chainError.set(null);
-    this.chatService.sendMessage(messages, (Object.keys(merged).length ? merged : undefined))
+    const requestOptions = (Object.keys(merged).length ? merged : undefined);
+    this.rememberRequestSnapshot(messages, requestOptions, this.sessionZeroMode());
+    this.chatService.sendMessage(messages, requestOptions)
       .pipe(
         tap(turn => {
           this.handleAssistantTurn(turn);
@@ -1613,6 +1787,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private sendNewCampaignKickoff(kickoff: string): void {
+    if (this.blockIfChainActive('Send kickoff')) {
+      return;
+    }
     // Ensure pending stat changes are committed before serializing state
     this.pendingStats.acceptAll();
     this.triggerInitialSaveIfMissing();
@@ -1637,6 +1814,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     this.isNarrativeStreaming.set(true);
     this.chainError.set(null);
+    this.rememberRequestSnapshot(messages, payload, false);
     this.chatService.sendMessage(messages, payload)
       .pipe(
         tap(turn => {
@@ -1730,7 +1908,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return of(result);
   }
 
-  private handleAssistantTurn(turn: ChatTurnResponse): void {
+  private handleAssistantTurn(turn: ChatTurnResponse, options?: { pushMessage?: boolean; skipStateUpdate?: boolean }): void {
     this.pendingStats.acceptAll();
 
     const parsedAnswer = this.ensureAssistantPayload(turn);
@@ -1738,24 +1916,32 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const displayMessage = typeof parsedAnswer.message === 'string'
       ? parsedAnswer.message
       : (turn?.raw?.content || '');
+    const shouldPush = options?.pushMessage !== false;
+    const shouldUpdateState = options?.skipStateUpdate !== true;
 
     try {
-      this.pushMessage({
-        content: displayMessage,
-        role
-      });
+      if (shouldPush) {
+        this.pushMessage({
+          content: displayMessage,
+          role
+        });
+      }
       this.saveMessageToHistory(JSON.stringify(this.messages));
-      this.updateChainStateForJob(parsedAnswer?.jobId);
+      if (shouldUpdateState) {
+        this.updateChainStateForJob(parsedAnswer?.jobId);
+      }
       this.isNarrativeStreaming.set(false);
       this.autoSaveSnapshot();
       // Persist display message and current player card snapshot to backend
-      try {
-        const userText = this.messages.length >= 2 ? this.messages[this.messages.length - 2]?.content : '';
-        const assistantText = displayMessage || '';
-        const snapshot = this.playerCard();
-        const sanitized = snapshot ? this.playerCardStateService.getSanitizedPlayerCardForBackend(snapshot as any) : null;
-        this.chatService.logTurn(userText, assistantText, sanitized || snapshot).subscribe({ next: () => {}, error: () => {} });
-      } catch {}
+      if (shouldPush) {
+        try {
+          const userText = this.messages.length >= 2 ? this.messages[this.messages.length - 2]?.content : '';
+          const assistantText = displayMessage || '';
+          const snapshot = this.playerCard();
+          const sanitized = snapshot ? this.playerCardStateService.getSanitizedPlayerCardForBackend(snapshot as any) : null;
+          this.chatService.logTurn(userText, assistantText, sanitized || snapshot).subscribe({ next: () => {}, error: () => {} });
+        } catch {}
+      }
 
       const newCardFromAI = parsedAnswer.playerCard;
       const playerCardDelta = parsedAnswer.playerCardDelta;
@@ -2435,6 +2621,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   regenerateLastAssistant(): void {
+    if (this.blockIfChainActive('Regenerate response')) return;
     if (this.isLoading()) return;
 
     // Find last assistant message index
@@ -2475,9 +2662,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     if (prefsPayload) Object.assign(merged, prefsPayload);
     if (synopsisPayload) Object.assign(merged, synopsisPayload);
 
+    const requestOptions = (Object.keys(merged).length ? merged : undefined);
+    this.rememberRequestSnapshot(messages, requestOptions, this.sessionZeroMode());
     const send$ = this.sessionZeroMode()
-      ? this.chatService.sendSessionZero(messages)
-      : this.chatService.sendMessage(messages, (Object.keys(merged).length ? merged : undefined));
+      ? this.chatService.sendSessionZero(messages, requestOptions)
+      : this.chatService.sendMessage(messages, requestOptions);
 
     this.isNarrativeStreaming.set(true);
     this.chainError.set(null);
@@ -2718,6 +2907,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   startGameFromSessionZero(): void {
+    if (this.blockIfChainActive('Finish Session 0')) {
+      return;
+    }
     if (this.sessionZeroFinishPending) {
       return;
     }
@@ -2802,6 +2994,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   onManualShadowSaveClick(): void {
+    if (this.blockIfChainActive('Save to library')) {
+      return;
+    }
     const confirmed = confirm('Save a snapshot of this character to Your Characters? This creates a copy you can reuse later.');
     if (!confirmed) {
       return;
@@ -3517,23 +3712,82 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
   }
 
-  private startProgressPolling(): void {
+  private startProgressPolling(jobId: string): void {
     if (this.progressPollSub) return;
-    this.progressPollSub = interval(500)
+    this.progressPollSub = interval(1000)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         switchMap(() => this.chatService.getChatProgress()),
-        catchError(() => of({ stage: null as any }))
+        catchError(() => of(null))
       )
-      .subscribe(({ stage }) => {
-        if (stage === 'narrative' || stage === 'editor' || stage === 'itemcreator' || stage === null) {
-          this.loadingStage.set(stage as any);
-        }
-      });
+      .subscribe(resp => this.handleProgressResponse(resp));
+  }
+
+  private handleProgressResponse(resp: ChatProgressResponse | null): void {
+    if (!resp || !this.currentJobId) {
+      return;
+    }
+    if (resp.jobId && resp.jobId !== this.currentJobId) {
+      return;
+    }
+    if (resp.stage && resp.stage !== this.chainProgressStage()) {
+      this.chainProgressStage.set(resp.stage as any);
+      if (resp.stage === 'itemcreator') {
+        this.startWatchdog('itemcreator');
+      } else if (resp.stage === 'editor') {
+        this.startWatchdog('editor');
+      }
+    }
+    if (resp.result) {
+      this.applyProgressResult(resp.result);
+    }
+    if (resp.done) {
+      if (resp.error) {
+        this.chainError.set(resp.error);
+      }
+      this.finishChain(resp.error);
+    }
+  }
+
+  private applyProgressResult(result: AssistantPayload): void {
+    try {
+      const signature = JSON.stringify(result);
+      if (signature === this.lastProgressResultSignature) {
+        return;
+      }
+      this.lastProgressResultSignature = signature;
+    } catch {
+      this.lastProgressResultSignature = null;
+    }
+    const syntheticTurn: ChatTurnResponse = {
+      raw: { role: 'assistant', content: result.message ?? '' },
+      payload: result
+    };
+    this.handleAssistantTurn(syntheticTurn, { pushMessage: false, skipStateUpdate: true });
+  }
+
+  private finishChain(error?: string | null, preserveSnapshot = false): void {
+    this.stopProgressPolling();
+    this.clearWatchdog();
+    this.lastProgressResultSignature = null;
+    this.isChainInFlight.set(false);
+    this.chainProgressStage.set(null);
+    this.currentJobId = null;
+    if (error && error !== 'cancelled' && error !== 'retrying') {
+      this.messageService.add({ severity: 'warn', summary: 'Chain incomplete', detail: error });
+    }
+    if (!preserveSnapshot) {
+      this.lastUserRequestSnapshot = null;
+    }
+    if (!error || error === 'cancelled' || error === 'retrying') {
+      this.chainError.set(null);
+    }
   }
 
   private stopProgressPolling(): void {
-    try { this.progressPollSub?.unsubscribe(); } catch {}
-    this.progressPollSub = null;
+    if (this.progressPollSub) {
+      try { this.progressPollSub.unsubscribe(); } catch {}
+      this.progressPollSub = null;
+    }
   }
 }

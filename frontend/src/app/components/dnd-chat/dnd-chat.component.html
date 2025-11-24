@@ -45,7 +45,7 @@
           type="button"
           class="p-button-secondary p-button-sm"
           style="margin-left: 8px;"
-          [disabled]="manualShadowSaveInProgress"
+          [disabled]="manualShadowSaveInProgress || isChainInFlight()"
           (click)="onManualShadowSaveClick()"
           pTooltip="Save a snapshot of this character to Your Characters"
           tooltipPosition="right"
@@ -90,7 +90,7 @@
         pButton
         type="button"
         class="p-button-success keep-character-btn"
-        [disabled]="sessionZeroFinishPending"
+        [disabled]="sessionZeroFinishPending || isChainInFlight()"
         (click)="startGameFromSessionZero()"
       >
         Finish Session 0, start game
@@ -109,7 +109,7 @@
             type="button"
             class="p-button-warning"
             (click)="startSessionZeroFromCta()"
-            [disabled]="sessionZeroStartPending"
+          [disabled]="sessionZeroStartPending || isChainInFlight()"
           >
             Start Session 0
           </button>
@@ -135,8 +135,8 @@
               ><i class="pi pi-pencil"></i></button>
 
               @if ($index === messages.length - 1 && message.role === 'assistant') {
-                <button
-                  [disabled]="isLoading()"
+              <button
+                [disabled]="isLoading() || isChainInFlight()"
                   pButton
                   type="button"
                   pButtonIcon="pi pi-refresh"
@@ -226,10 +226,17 @@
 
           </div>
         }
-        @if(isLoading()) {
+        @if(isNarrativeStreaming()) {
           <div class="message assistant">
             <div class="message-content-loader">
               <app-loading-indicator [label]="loadingLabel()" />
+            </div>
+          </div>
+        }
+        @if(!isNarrativeStreaming() && isChainInFlight()) {
+          <div class="message assistant">
+            <div class="message-content-loader">
+              <app-loading-indicator [label]="chainStatusLabel()" />
             </div>
           </div>
         }
@@ -299,14 +306,15 @@
       <div class="input-area">
         <textarea
           [(ngModel)]="userInput"
-          (keyup.enter)="sendMessage()"
+          [disabled]="isChainInFlight()"
+          (keydown.enter)="handleTextareaEnter($event)"
           placeholder="What is your next move?"
           rows="3"
         ></textarea>
         <button
           pButton
           (click)="sendMessage()"
-          [disabled]="isLoading() || !userInput.trim()">
+          [disabled]="isLoading() || isChainInFlight() || !userInput.trim()">
           Send
         </button>
       </div>

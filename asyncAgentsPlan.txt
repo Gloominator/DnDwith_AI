@@ -41,15 +41,16 @@ Frontend (Chunk 1 - DONE)
 - Init/reset logic: on mount, clear any stale job state (and optionally ping `/chat/cancel`) so reloads leave the UI in an unlocked state.
 - Testing focus: manual API call through the component to ensure narrative still renders, `currentJobId` flips from null→value, and legacy UI behavior remains unchanged since guards/polling aren’t wired yet.
 
-Frontend (Chunk 2 - Pending)
-- Guard every send entry point (`sendMessage`, regenerate, CTA buttons, session-zero, textarea enter) using `isChainInFlight`; show a lightweight toast/tool tip when blocked.
-- Keep the textarea visible but disabled while the chain runs, flip `isNarrativeStreaming`/`isChainInFlight` at the right times, and surface a progress banner tied to `progressStage`.
-- Ensure manual saves and session-zero flows respect the same guard so no parallel chains can start.
+Frontend (Chunk 2 - DONE)
+- Guarded every send entry point (`sendMessage`, regenerate, CTA buttons, session-zero flows, textarea enter) with `isChainInFlight`, showing a toast when blocked.
+- Input controls (textarea, send, regenerate, session-zero CTA, finish buttons, manual save) now remain visible but disabled during a chain; `isNarrativeStreaming` still drives the narrative spinner while a new progress banner stays up whenever `isChainInFlight` is true.
+- Defaulted `chainProgressStage` to `editor` as soon as the backend returns a job id so the UI can display “editing/forging” messaging even before polling lands in Chunk 3.
 
-Frontend (Chunk 3 - Pending)
-- Add the 1 s polling loop for `/chat/progress`, updating `progressStage`, refreshing attachments, and applying player-card deltas when `result` arrives.
-- Implement the 180 s watchdog (stage-based) that offers “Retry” (cancel + resend) or “Cancel” (just cancel job & unlock UI), calling the new backend cancel endpoint.
-- When polling reports `done`, merge payloads into chat history/player card, clear `currentJobId`, stop polling, and re-enable input; handle `FAILED/CANCELLED` by surfacing toasts/error banners.
+Frontend (Chunk 3 - DONE)
+- Added a 1 s polling loop against `/chat/progress`, wiring `chainProgressStage` updates and feeding any `result` payloads back through the existing delta-merging path so the latest assistant bubble gains attachments incrementally.
+- When a job reports `done`, the component now clears `currentJobId`, stops polling/watchdogs, re-enables input, and surfaces toast errors if the backend marked the chain failed or cancelled.
+- Introduced a 180 s per-stage watchdog that prompts the user (PrimeNG confirm) to Retry (cancel job + resend the saved payload) or Cancel (abort job and unlock UI). The watchdog resets on stage transitions and clears automatically on completion.
+- Captured the last request snapshot for every `/chat` send path (session zero, kickoffs, regenerate) so watchdog retry can reissue the exact payload.
 
 Manual test checklist (after Chunk 3)
 - Normal editor+creator turn: narrative arrives immediately, chips appear later, send unlocks post-job.
