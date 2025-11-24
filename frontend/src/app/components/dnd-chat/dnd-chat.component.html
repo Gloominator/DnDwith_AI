@@ -306,7 +306,6 @@
       <div class="input-area">
         <textarea
           [(ngModel)]="userInput"
-          [disabled]="isChainInFlight()"
           (keydown.enter)="handleTextareaEnter($event)"
           placeholder="What is your next move?"
           rows="3"

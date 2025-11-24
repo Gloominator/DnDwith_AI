@@ -222,6 +222,40 @@ export class ChatService {
     );
   }
 
+  cancelChatJobBeacon(jobId?: string | null): void {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sessionId) {
+      return;
+    }
+    const payload: any = { sessionId };
+    if (jobId) {
+      payload.jobId = jobId;
+    }
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+        navigator.sendBeacon(`${this.apiUrl}/chat/cancel`, blob);
+        return;
+      }
+    } catch (err) {
+      console.warn('[ChatService] sendBeacon cancel failed', err);
+    }
+    try {
+      if (typeof fetch === 'function') {
+        fetch(`${this.apiUrl}/chat/cancel`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          keepalive: true,
+          mode: 'cors',
+          credentials: 'include'
+        }).catch(() => {});
+      }
+    } catch (err) {
+      console.warn('[ChatService] keepalive cancel failed', err);
+    }
+  }
+
   // Characters API (JWT auth provides user context)
   listCharacters(): Observable<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string; campaignId?: string }> }> {
     return this.http.get<{ items: Array<{ id: string; name: string; cls: string; lvl: number; updatedAt: string; campaignId?: string }> }>(`${this.apiUrl}/characters`);

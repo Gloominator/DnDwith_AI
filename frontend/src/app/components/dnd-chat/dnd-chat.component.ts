@@ -168,7 +168,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private startWatchdog(stage: 'editor' | 'itemcreator'): void {
     this.clearWatchdog();
-    this.watchdogSub = timer(180_000)
+    this.watchdogSub = timer(120_000)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.handleWatchdogTimeout(stage));
   }
@@ -386,11 +386,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private lastProgressResultSignature: string | null = null;
   private onBeforeUnload = (event: BeforeUnloadEvent) => {
     if (!this.currentJobId) return;
-    try {
-      this.chatService.cancelChatJob(this.currentJobId)
-        .pipe(take(1))
-        .subscribe({ next: () => {}, error: () => {} });
-    } catch {}
+    this.resetChainState(true, true, true);
     event.preventDefault();
     event.returnValue = '';
   };
@@ -416,7 +412,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       )
       .subscribe(evt => {
         if (this.shouldCancelForNavigation(evt)) {
-          this.resetChainState(true, true);
+          this.resetChainState(true, true, true);
         }
       });
     // Determine Session 0 mode based on the routed path first, then fall back to window location
@@ -1664,6 +1660,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     if (keyboardEvent.shiftKey) {
       return;
     }
+    if (this.isChainInFlight()) {
+      this.blockIfChainActive('Send a new message');
+      return;
+    }
     event.preventDefault();
     this.sendMessage();
   }
@@ -1683,7 +1683,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return true;
   }
 
-  private resetChainState(cancelBackend = false, preserveSnapshot = false): void {
+  private resetChainState(cancelBackend = false, preserveSnapshot = false, useBeacon = false): void {
     const activeJobId = this.currentJobId;
     this.currentJobId = null;
     this.isNarrativeStreaming.set(false);
@@ -1691,11 +1691,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.chainProgressStage.set(null);
     this.chainError.set(null);
     if (cancelBackend && activeJobId) {
-      try {
-        this.chatService.cancelChatJob(activeJobId)
-          .pipe(take(1))
-          .subscribe({ next: () => {}, error: () => {} });
-      } catch {}
+      if (useBeacon) {
+        try { this.chatService.cancelChatJobBeacon(activeJobId); } catch {}
+      } else {
+        try {
+          this.chatService.cancelChatJob(activeJobId)
+            .pipe(take(1))
+            .subscribe({ next: () => {}, error: () => {} });
+        } catch {}
+      }
     }
     this.stopProgressPolling();
     this.clearWatchdog();
