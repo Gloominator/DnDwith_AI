@@ -285,6 +285,7 @@ export class PlayerCardComponent implements OnInit {
   initiativeModifier = () => {
     const dexMod = (this.equipmentBonuses()?.statsBonuses || {})['dex'] ?? 0;
     const { totalBonus } = this.computeGlobalCheckBonus('initiative' as any);
+    console.log('[INIT DEBUG] initiativeModifier() called:', { dexMod, totalBonus, result: dexMod + totalBonus });
     return dexMod + totalBonus;
   }
   private selectedMode: WritableSignal<string> = signal(RollStateEnum.NORMAL);
@@ -632,6 +633,7 @@ export class PlayerCardComponent implements OnInit {
     this.rollBus.onInitiativeRequested
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ mode }) => {
+        console.log('[INIT DEBUG] rollBus.onInitiativeRequested triggered with mode:', mode);
         try { this.rollInitiative(mode); } catch {}
       });
 
@@ -1154,20 +1156,31 @@ export class PlayerCardComponent implements OnInit {
       const enabledIds = (kind === 'savingThrow') ? this._lastEnabledToggleIdsForSavingThrows : (kind === 'initiative' ? this._lastEnabledToggleIdsForInitiative : this._lastEnabledToggleIdsForAbilities);
       const isEnabled = enabledIds === null || enabledIds.includes(compoundId) || enabledIds.includes(effect.id);
       
-      console.log('[PlayerCard] consider effect', {
-        kind,
-        sourceId,
-        effectId: effect.id,
-        compoundId,
-        isEnabled,
-        lastEnabled: enabledIds
-      });
+      if (kind === 'initiative') {
+        console.log('[INIT DEBUG] computeGlobalCheckBonus consider:', {
+          sourceId,
+          effectId: effect.id,
+          compoundId,
+          enabledIds,
+          isEnabled,
+          effectProperties: effect?.properties
+        });
+      }
 
-      if (!isEnabled) return;
+      if (!isEnabled) {
+        if (kind === 'initiative') console.log('[INIT DEBUG] Effect NOT enabled, skipping');
+        return;
+      }
       const val = this.computeCheckBonusAmount(effect, abilityMods);
+      if (kind === 'initiative') {
+        console.log('[INIT DEBUG] computeCheckBonusAmount returned:', val, 'current total before add:', total);
+      }
       if (val > 0) {
         total += val;
         parts.push(`+${val} (${String(effect?.name || 'Bonus')})`);
+        if (kind === 'initiative') {
+          console.log('[INIT DEBUG] Added to total, new total:', total, 'parts:', parts);
+        }
       }
     };
 
@@ -1185,6 +1198,9 @@ export class PlayerCardComponent implements OnInit {
       for (const e of effs) { if (e?.type === 'CHECK_BONUS') consider((sp as any).id_suggestion, e); }
     }
 
+    if (kind === 'initiative') {
+      console.log('[INIT DEBUG] computeGlobalCheckBonus FINAL RETURN:', { totalBonus: total, parts });
+    }
     return { totalBonus: total, parts };
   }
 
@@ -1193,6 +1209,7 @@ export class PlayerCardComponent implements OnInit {
     const dice = typeof effect?.properties?.dice === 'string' ? effect.properties.dice : '';
     const flat = typeof effect?.properties?.flat === 'number' ? effect.properties.flat : undefined;
     const abil = typeof effect?.properties?.abilityMod === 'string' ? String(effect.properties.abilityMod).toLowerCase() : '';
+    console.log('[INIT DEBUG] computeCheckBonusAmount input:', { effectId: effect?.id, dice, flat, abil, flatType: typeof flat });
     if (dice) {
       const parts = dice.trim().match(/^(\d+)[dD](\d+)(?:([+-])(\d+))?$/);
       if (!parts) {
@@ -1208,14 +1225,20 @@ export class PlayerCardComponent implements OnInit {
         let sum = 0;
         for (let i = 0; i < numDice; i++) sum += Math.floor(Math.random() * diceType) + 1;
         total += sum + modifier;
+        console.log('[INIT DEBUG] computeCheckBonusAmount dice roll:', { numDice, diceType, sum, modifier, totalAfterDice: total });
       }
     }
-    if (typeof flat === 'number' && flat >= 0) total += flat;
+    if (typeof flat === 'number' && flat >= 0) {
+      total += flat;
+      console.log('[INIT DEBUG] computeCheckBonusAmount flat added:', { flat, totalAfterFlat: total });
+    }
     if (abil && typeof abilityMods?.[abil] === 'number') {
       const mod = (abilityMods as any)[abil] || 0;
       // Minimum +1 for ability mod bonuses globally
       total += Math.max(1, mod);
+      console.log('[INIT DEBUG] computeCheckBonusAmount abil mod added:', { abil, mod, totalAfterAbil: total });
     }
+    console.log('[INIT DEBUG] computeCheckBonusAmount final total:', total);
     return total;
   }
 
@@ -1355,36 +1378,102 @@ export class PlayerCardComponent implements OnInit {
 
   // Initiative: d20 + Dex mod + initiative bonuses
   private _initiativeToggleState: Map<string, boolean> = new Map();
-  readonly initiativeExtraToggles = computed(() => {
+  private collectInitiativeCheckBonusEntries(): { sourceId: string; effect: any }[] {
+    const entries: { sourceId: string; effect: any }[] = [];
     const card = this.playerCardStateService.playerCard$();
     const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
     const spells = Array.isArray(card?.spells) ? card!.spells : [];
+    const appliesToInitiative = (effect: any) => {
+      const raw = effect?.properties?.appliesTo;
+      const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+      return list.includes('initiative');
+    };
+
+    console.log('[INIT DEBUG] collectInitiativeCheckBonusEntries called', { itemsCount: items.length, spellsCount: spells.length });
+
+    for (const it of (items || [])) {
+      if ((it as any)?.equipped === false) continue;
+      const effs = Array.isArray(it?.properties?.effects) ? it.properties.effects : [];
+      for (const e of effs) {
+        if (e?.type !== 'CHECK_BONUS') continue;
+        if (!appliesToInitiative(e)) continue;
+        console.log('[INIT DEBUG] Found item CHECK_BONUS for initiative:', { itemId: (it as any).item_id_suggestion || (it as any).id_suggestion, effectId: e.id, effect: e });
+        entries.push({ sourceId: (it as any).item_id_suggestion || (it as any).id_suggestion, effect: e });
+      }
+    }
+
+    for (const sp of (spells || [])) {
+      const hasToggle = Array.isArray((sp as any)?.effects) && (sp as any).effects.some((e: any) => String(e?.type) === 'TOGGLEABLE');
+      const isPassive = !!(sp as any)?.isPassive;
+      const isActive = (sp as any)?.isActive;
+      console.log('[INIT DEBUG] Checking spell:', { spellId: (sp as any).id_suggestion, hasToggle, isPassive, isActive });
+      
+      if (hasToggle && (sp as any)?.isActive === false) {
+        console.log('[INIT DEBUG] Skipping spell (toggleable but not active)');
+        continue;
+      }
+      if (!hasToggle && !(sp as any)?.isPassive) {
+        console.log('[INIT DEBUG] Skipping spell (not toggleable and not passive)');
+        continue;
+      }
+
+      const effs = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
+      console.log('[INIT DEBUG] Spell effects:', effs.map((e: any) => ({ id: e.id, type: e.type })));
+      for (const e of effs) {
+        if (e?.type !== 'CHECK_BONUS') continue;
+        if (!appliesToInitiative(e)) continue;
+        console.log('[INIT DEBUG] Found spell CHECK_BONUS for initiative:', { spellId: (sp as any).id_suggestion, effectId: e.id, effect: e });
+        entries.push({ sourceId: (sp as any).id_suggestion, effect: e });
+      }
+    }
+
+    console.log('[INIT DEBUG] collectInitiativeCheckBonusEntries result:', entries.map(e => `${e.sourceId}:${e.effect.id}`));
+    return entries;
+  }
+
+  private isInitiativeToggleSavedOn(compoundId: string): boolean {
+    return this._initiativeToggleState.has(compoundId) ? !!this._initiativeToggleState.get(compoundId) : true;
+  }
+
+  private refreshInitiativeEnabledToggleIdsFromState(): void {
+    console.log('[INIT DEBUG] refreshInitiativeEnabledToggleIdsFromState called');
+    console.log('[INIT DEBUG] Current _initiativeToggleState:', Object.fromEntries(this._initiativeToggleState.entries()));
+    const entries = this.collectInitiativeCheckBonusEntries();
+    if (!entries.length) {
+      console.log('[INIT DEBUG] No entries found, setting _lastEnabledToggleIdsForInitiative = null');
+      this._lastEnabledToggleIdsForInitiative = null;
+      return;
+    }
+    const enabled: string[] = [];
+    for (const { sourceId, effect } of entries) {
+      const compoundId = `${sourceId}:${effect.id}`;
+      const isSavedOn = this.isInitiativeToggleSavedOn(compoundId);
+      console.log('[INIT DEBUG] Checking toggle:', { compoundId, isSavedOn });
+      if (isSavedOn) {
+        enabled.push(compoundId);
+      }
+    }
+    this._lastEnabledToggleIdsForInitiative = enabled;
+    console.log('[INIT DEBUG] _lastEnabledToggleIdsForInitiative set to:', enabled);
+  }
+
+  readonly initiativeExtraToggles = computed(() => {
     type Toggle = { id: string; label: string; checked: boolean };
     const toggles: Toggle[] = [];
     const seen = new Set<string>();
-    const addIfApplicable = (sourceId: string, effect: any) => {
-      const raw = effect?.properties?.appliesTo;
-      const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
-      if (!list.includes('initiative')) return;
+    for (const { sourceId, effect } of this.collectInitiativeCheckBonusEntries()) {
       const compoundId = `${sourceId}:${effect.id}`;
-      if (seen.has(compoundId)) return;
+      if (seen.has(compoundId)) continue;
       seen.add(compoundId);
-      const saved = this._initiativeToggleState.has(compoundId) ? !!this._initiativeToggleState.get(compoundId) : true;
+      const saved = this.isInitiativeToggleSavedOn(compoundId);
       toggles.push({ id: compoundId, label: String(effect?.name || 'Bonus'), checked: saved });
-    };
-    for (const it of (items || [])) {
-      const effs = Array.isArray(it?.properties?.effects) ? it.properties.effects : [];
-      for (const e of effs) { if (e?.type === 'CHECK_BONUS') addIfApplicable((it as any).item_id_suggestion || (it as any).id_suggestion, e); }
-    }
-    for (const sp of (spells || [])) {
-      const effs = Array.isArray((sp as any)?.effects) ? (sp as any).effects : [];
-      for (const e of effs) { if (e?.type === 'CHECK_BONUS') addIfApplicable((sp as any).id_suggestion, e); }
     }
     return toggles.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
   });
   onInitiativeToggleChanged(evt: { id: string; checked: boolean }): void {
     if (!evt || !evt.id) return;
     this._initiativeToggleState.set(evt.id, !!evt.checked);
+    this.refreshInitiativeEnabledToggleIdsFromState();
   }
   initiativeToggleStateForPanel(): { [id: string]: boolean } {
     const obj: { [id: string]: boolean } = {};
@@ -1406,6 +1495,11 @@ export class PlayerCardComponent implements OnInit {
     });
   }
   rollInitiative(rollMode: string = RollStateEnum.NORMAL): void {
+    console.log('[INIT DEBUG] ========== rollInitiative START ==========');
+    console.log('[INIT DEBUG] rollMode:', rollMode);
+    console.log('[INIT DEBUG] _lastEnabledToggleIdsForInitiative BEFORE refresh:', this._lastEnabledToggleIdsForInitiative);
+    this.refreshInitiativeEnabledToggleIdsFromState();
+    console.log('[INIT DEBUG] _lastEnabledToggleIdsForInitiative AFTER refresh:', this._lastEnabledToggleIdsForInitiative);
     const abilityData = this.equipmentBonuses()?.statsBonuses || {};
     const dexMod = abilityData?.['dex'] ?? 0;
     const card = this.playerCardStateService.playerCard$();
@@ -1429,12 +1523,18 @@ export class PlayerCardComponent implements OnInit {
       const ann = adjusted.triggers > 0 ? ` (Halfling Lucky x${adjusted.triggers})` : '';
       details = `Roll: ${this.formatLuckyDieDisplayForChecks(initial, adjusted)}${ann}`;
     }
+    console.log('[INIT DEBUG] rollInitiative - about to call computeGlobalCheckBonus');
     const { totalBonus, parts } = this.computeGlobalCheckBonus('initiative' as any);
+    console.log('[INIT DEBUG] rollInitiative - computeGlobalCheckBonus returned:', { totalBonus, parts });
     const mod = dexMod + totalBonus;
     const final = d20Roll + mod;
-    const modifierString = mod >= 0 ? `+ ${mod}` : `- ${Math.abs(mod)}`;
-    const partsString = parts.length ? ' ' + parts.join(' ') : '';
-    const resultDescription = `Initiative: ${final} (${details} ${modifierString}${partsString})`;
+    console.log('[INIT DEBUG] rollInitiative calculation:', { d20Roll, dexMod, totalBonus, mod, final });
+    // Build modifier breakdown: show dex separately from CHECK_BONUS parts
+    const dexString = dexMod >= 0 ? `+${dexMod} (Dex)` : `${dexMod} (Dex)`;
+    const partsWithDex = [dexString, ...parts];
+    const breakdownString = partsWithDex.join(' ');
+    const resultDescription = `Initiative: ${final} (${details} ${breakdownString})`;
+    console.log('[INIT DEBUG] rollInitiative result:', resultDescription);
     this.emitRollResults.emit({ type: 'INITIATIVE', description: resultDescription });
     this.confirmationService.close();
   }
@@ -1864,3 +1964,4 @@ export class PlayerCardComponent implements OnInit {
     this.playerCardStateService.updatePlayerCard({ ...currentCard, spells: updatedSpells });
   }
 }
+
