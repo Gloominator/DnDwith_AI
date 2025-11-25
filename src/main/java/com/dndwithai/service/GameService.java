@@ -151,13 +151,6 @@ public class GameService {
             if (fullPlayerCardFromClient != null && !fullPlayerCardFromClient.isBlank()) {
                 var lightNode = lightPlayerCardService.buildLightNode(fullPlayerCardFromClient);
                 lightMin = lightPlayerCardService.toMinified(lightNode);
-                // Dev logs: pretty version to aid debugging (model will still get minified)
-                try {
-                    // Also log the exact minified string we intend to send
-                    appLogService.logSanitizedResponse(sessionId, "light_playercard_minified", lightMin);
-                    String pretty = lightPlayerCardService.toPretty(lightNode);
-                    appLogService.logSanitizedResponse(sessionId, "light_playercard_pretty", pretty);
-                } catch (Exception ignore) {}
             } else {
                 lightMin = "{}";
             }

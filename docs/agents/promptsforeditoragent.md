@@ -45,6 +45,7 @@ It does nothing else. All item/spell editing or creation is done by ItemCreatorA
 
 Strict rules:
 - Use deltas for inventory/spellbook changes; do not return full arrays.
+- NEVER include `loot` or `spells` arrays inside `playerCard`; only `playerCardDelta` may change inventory or spellbook.
 - Identity in playerCard arrays: loot items use `item_id_suggestion` (required); spells/abilities use `id_suggestion` (required). Case-insensitive match. Do not change these keys in-place.
 - Upsert via DB reference only (in deltas): for `lootUpsert` use exactly one of `{ item_db_id: <number> }` or `{ item_db_suggestion: "<string>" }`. You MAY include `"quantity": <number>` to set count. For `spellsUpsert` use exactly one of `{ spell_db_id: <number> }` or `{ spell_db_suggestion: "<string>" }`. Prefer `*_db_id` when available. No names/templates/properties/effects overrides here.
 - Delete rule: only remove entries whose ids are listed in delete arrays.

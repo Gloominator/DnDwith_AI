@@ -1978,7 +1978,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         } catch {}
       }
 
-      const newCardFromAI = parsedAnswer.playerCard;
+      const newCardFromAI = parsedAnswer.playerCard
+        ? { ...(parsedAnswer.playerCard as Record<string, any>) }
+        : null;
       const playerCardDelta = parsedAnswer.playerCardDelta;
       const hasDelta = playerCardDelta && typeof playerCardDelta === 'object';
 
@@ -1993,6 +1995,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
       // Only update player card if newCardFromAI is not null
       if (newCardFromAI) {
+        // Inventory/spell changes must always come from playerCardDelta; never trust top-level arrays
+        delete (newCardFromAI as any).loot;
+        delete (newCardFromAI as any).spells;
+
         // Strings: ignore empty; Numbers: require typeof number
         if (typeof newCardFromAI.name === 'string' && newCardFromAI.name.trim()) {
           finalUpdatedCard.name = newCardFromAI.name;
@@ -2060,17 +2066,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           (finalUpdatedCard as any).consumablesLog = newCardFromAI.consumablesLog;
         }
 
-        // Legacy array handling (disabled when delta present)
-        if (!hasDelta) {
-          if (Array.isArray(newCardFromAI.loot)) {
-            finalUpdatedCard.loot = newCardFromAI.loot;
-          }
-          if (Array.isArray(newCardFromAI.spells)) {
-            const normalizedSpells = newCardFromAI.spells
-              .map((s: any) => this.normalizeSpellForState(s));
-            finalUpdatedCard.spells = normalizedSpells as any;
-          }
-        }
       }
 
       // Apply delta-based updates for loot and spells if provided

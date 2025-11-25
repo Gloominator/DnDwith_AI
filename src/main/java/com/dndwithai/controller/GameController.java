@@ -51,10 +51,7 @@ public class GameController {
         }
         
         String jsonResponse = gameService.processGameChat(request, user.getUsername());
-        
-        log.debug("GameService returned response length: {}", jsonResponse.length());
-        log.debug("Response starts with error message: {}", jsonResponse.contains("Unfortunately, an error occurred"));
-        
+
         ChatMessage response = new ChatMessage("assistant", jsonResponse);
         log.info("Returning chat response for user: {}", user.getUsername());
         
