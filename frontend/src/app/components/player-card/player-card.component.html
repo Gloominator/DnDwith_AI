@@ -211,6 +211,21 @@
 
       <p-divider />
 
+      <!-- Hidden instances for programmatic roll access (chat tokens) -->
+      <app-inventory-display
+        #inventoryForTokens
+        style="display: none; position: absolute; pointer-events: none;"
+        (emitRollResults)="setFromInventoryDiceRollResult($event)"
+        [inventoryItems]="stateCard()?.loot"
+      />
+      <app-spellbook-display
+        #spellbookForTokens
+        style="display: none; position: absolute; pointer-events: none;"
+        [spells]="spellsForDisplay()"
+        [abilityModifiers]="(equipmentBonuses()?.statsBonuses) || {}"
+        (spellCasted)="handleSpellCast($event)"
+      />
+
       <div class="inventory-wrapper">
         <p-accordion>
           <p-accordion-tab *ngIf="hasDefenses(); else emptyDefensesHeader">

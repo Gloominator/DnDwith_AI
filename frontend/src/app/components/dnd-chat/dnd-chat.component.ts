@@ -804,9 +804,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       const key = Array.from(cl).find(c => c.startsWith('key-'))?.replace('key-', '') || '';
       const modeCls = Array.from(cl).find(c => c.startsWith('mode-'))?.replace('mode-', '') || 'normal';
       const mode = (modeCls.toUpperCase() as RollMode) || 'NORMAL';
-      // Roll click handler logs disabled to reduce console clutter
+      console.log('[DEBUG ROLL-CLICK] classList:', Array.from(cl), 'kind:', kind, 'key:', key, 'mode:', mode);
       if (!kind) {
-        // Roll click handler logs disabled to reduce console clutter
+        console.log('[DEBUG ROLL-CLICK] No kind found, returning');
         return;
       }
       if (kind === 'skill') this.rollBus.requestSkill(key, mode);
@@ -820,6 +820,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         }
       } else if (kind === 'item' || kind === 'spell') {
         // Dispatch to PlayerCard via roll bus so real roll logic runs and emits results
+        console.log('[DEBUG ROLL-CLICK] Dispatching', kind, 'request for key:', key, 'mode:', mode);
         if (kind === 'item') this.rollBus.requestItem(key, mode);
         else this.rollBus.requestSpell(key, mode);
       }
@@ -1255,10 +1256,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private resolveEntityByKey(rawKey: string): { kind: 'spell'|'item'; spell?: any; item?: any } | null {
     const card = this.playerCard();
+    console.log('[DEBUG RESOLVE] card exists:', !!card, 'rawKey:', rawKey);
     if (!card) return null;
     const target = this.normalizeEntityKey(rawKey);
     const spells = Array.isArray(card.spells) ? card.spells : [];
     const items = Array.isArray(card.loot) ? card.loot : [];
+    console.log('[DEBUG RESOLVE] target:', target, 'spells count:', spells.length, 'items count:', items.length);
 
     // Prefer spells over items when both share an ID
     const foundSpell = spells.find((sp: any) => {
@@ -1483,15 +1486,26 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             html = `<span class=\"roll-token kind-skill key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
           } else {
             // Try item/spell by ID suggestion (case-insensitive, spaces/dashes ignored). Prefer spells over items.
+            console.log('[DEBUG RENDER] Trying to resolve entity for label:', label);
             const resolved = this.resolveEntityByKey(label);
+            console.log('[DEBUG RENDER] Resolved:', resolved ? { kind: resolved.kind, name: resolved.spell?.name || resolved.item?.name } : 'NULL');
             if (resolved && (resolved.kind === 'spell' || resolved.kind === 'item')) {
               const normalizedKey = this.normalizeEntityKey(label);
               const kindClass = resolved.kind === 'spell' ? 'kind-spell' : 'kind-item';
               const displayName = this.escapeHtml(String(resolved.kind === 'spell' ? (resolved.spell?.name || '') : (resolved.item?.name || '')) || '');
-              const text = displayName || this.escapeHtml(label);
+              // Build visible text with ADV/DISADV prefix, comment, DC, and item name
+              const itemVisibleParts: string[] = [];
+              if (mode === 'ADVANTAGE') itemVisibleParts.push('(ADV)');
+              else if (mode === 'DISADVANTAGE') itemVisibleParts.push('(DISADV)');
+              if (safeComment) itemVisibleParts.push(safeComment + ':');
+              if (dc) itemVisibleParts.push(`DC ${this.escapeHtml(dc)}`);
+              itemVisibleParts.push(displayName || this.escapeHtml(label));
+              const text = itemVisibleParts.join(' ');
+              console.log('[DEBUG RENDER] Generated HTML class:', `roll-token ${kindClass} key-${normalizedKey} mode-${mode.toLowerCase()}`);
               html = `<span class=\"roll-token ${kindClass} key-${this.escapeHtml(normalizedKey)} mode-${mode.toLowerCase()}\">${text}</span>`;
             } else {
               // Unknown form; leave as plain text
+              console.log('[DEBUG RENDER] Could not resolve, skipping');
               continue;
             }
           }

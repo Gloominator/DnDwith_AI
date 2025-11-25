@@ -5,6 +5,7 @@ import {
   effect,
   input,
   OnInit,
+  AfterViewInit,
   inject,
   Output, EventEmitter, WritableSignal, computed, DestroyRef,
   ViewChild
@@ -103,7 +104,7 @@ interface CharacterBase {
     MessageService
   ]
 })
-export class PlayerCardComponent implements OnInit {
+export class PlayerCardComponent implements OnInit, AfterViewInit {
   @Output() emitRollResults: EventEmitter<{ [key: string]: string }> = new EventEmitter();
   @Output() openBugReport: EventEmitter<void> = new EventEmitter<void>();
   bugThanks = input<number | null>(null);
@@ -158,8 +159,8 @@ export class PlayerCardComponent implements OnInit {
   // Using static: false to resolve after view init implicitly by Angular
   // These components will emit results back via (emitRollResults) and (spellCasted)
   // which we already handle and forward to chat.
-  @ViewChild(InventoryDisplayComponent) private inventoryDisplay?: InventoryDisplayComponent;
-  @ViewChild(SpellbookDisplayComponent) private spellbookDisplay?: SpellbookDisplayComponent;
+  @ViewChild('inventoryForTokens', { static: false }) private inventoryDisplay?: InventoryDisplayComponent;
+  @ViewChild('spellbookForTokens', { static: false }) private spellbookDisplay?: SpellbookDisplayComponent;
   // Expose a spells array for UI that always reflects centralized state (fallback to input when absent)
   readonly spellsForDisplay = computed<Spell[]>(() => {
     const stateSpells: any = this.playerCardStateService.playerCard$()?.spells;
@@ -654,32 +655,55 @@ export class PlayerCardComponent implements OnInit {
       });
   }
 
+  ngAfterViewInit(): void {
+    console.log('[DEBUG ViewChild] ngAfterViewInit - inventoryDisplay:', this.inventoryDisplay ? 'EXISTS' : 'NULL');
+    console.log('[DEBUG ViewChild] ngAfterViewInit - spellbookDisplay:', this.spellbookDisplay ? 'EXISTS' : 'NULL');
+    console.log('[DEBUG ViewChild] stateCard:', this.stateCard() ? 'EXISTS' : 'NULL');
+    console.log('[DEBUG ViewChild] stateCard.loot:', this.stateCard()?.loot ? this.stateCard()?.loot?.length + ' items' : 'NULL');
+    console.log('[DEBUG ViewChild] spellsForDisplay:', this.spellsForDisplay()?.length + ' spells');
+  }
+
   private normalizeKeyForLookup(s: string): string { return String(s || '').toLowerCase().replace(/[\s-]+/g, ''); }
 
   private handleItemTokenRequest(id: string, mode: RollMode): void {
+    console.log('[DEBUG ITEM-TOKEN] handleItemTokenRequest called with id:', id, 'mode:', mode);
     const card = this.playerCardStateService.playerCard$();
-    if (!card) return;
+    if (!card) { console.log('[DEBUG ITEM-TOKEN] No card found'); return; }
     const target = this.normalizeKeyForLookup(id);
+    console.log('[DEBUG ITEM-TOKEN] Normalized target:', target);
     const items = Array.isArray(card.loot) ? card.loot : [];
-    const item = items.find(it => this.normalizeKeyForLookup((it as any)?.item_id_suggestion || (it as any)?.id_suggestion) === target);
+    console.log('[DEBUG ITEM-TOKEN] Available items:', items.map((it: any) => ({ id: it?.item_id_suggestion, name: it?.name, normalizedId: this.normalizeKeyForLookup(it?.item_id_suggestion || ''), normalizedName: this.normalizeKeyForLookup(it?.name || '') })));
+    // Match by id_suggestion OR name (consistent with dnd-chat resolveEntityByKey)
+    const item = items.find(it => {
+      const idMatch = this.normalizeKeyForLookup((it as any)?.item_id_suggestion || (it as any)?.id_suggestion) === target;
+      const nameMatch = this.normalizeKeyForLookup((it as any)?.name || '') === target;
+      return idMatch || nameMatch;
+    });
+    console.log('[DEBUG ITEM-TOKEN] Found item:', item ? (item as any).name : 'NONE');
     if (!item) return;
     const inv = this.inventoryDisplay;
+    console.log('[DEBUG ITEM-TOKEN] inventoryDisplay:', inv ? 'EXISTS' : 'NULL');
     if (!inv) return;
     // Route by item type/action availability
+    console.log('[DEBUG ITEM-TOKEN] item.type:', item.type, 'hasEffects:', Array.isArray(item.properties?.effects), 'effectsLength:', item.properties?.effects?.length);
     if ((item.type === 'WEAPON') && Array.isArray(item.properties?.effects) && item.properties.effects.length) {
+      console.log('[DEBUG ITEM-TOKEN] Calling rollAttackAndDamage');
       inv.rollAttackAndDamage(item as any, mode as any);
       return;
     }
     if ((item.type === 'CONSUMABLE') && Array.isArray(item.properties?.effect_details) && item.properties.effect_details.length) {
+      console.log('[DEBUG ITEM-TOKEN] Calling useConsumable');
       inv.useConsumable(item as any);
       return;
     }
     // Generic tools use
     if (Array.isArray(item.properties?.effects) && (item.properties.effects as any[]).some((e: any) => e?.type === 'TOOLS')) {
+      console.log('[DEBUG ITEM-TOKEN] Calling useItemGeneric');
       inv.useItemGeneric(item as any, mode as any);
       return;
     }
     // Fallback: emit description as chat text
+    console.log('[DEBUG ITEM-TOKEN] Falling back to description emit');
     const description = String(item?.description || item?.name || '').trim();
     if (description) this.setFromInventoryDiceRollResult({ type: `ITEM_INFO_${(item as any).item_id_suggestion || (item as any).id_suggestion}`, description });
   }
@@ -689,7 +713,12 @@ export class PlayerCardComponent implements OnInit {
     if (!card) return;
     const target = this.normalizeKeyForLookup(id);
     const spells = Array.isArray(card.spells) ? card.spells : [];
-    const spell = spells.find(sp => this.normalizeKeyForLookup((sp as any)?.id_suggestion) === target);
+    // Match by id_suggestion OR name (consistent with dnd-chat resolveEntityByKey)
+    const spell = spells.find(sp => {
+      const idMatch = this.normalizeKeyForLookup((sp as any)?.id_suggestion) === target;
+      const nameMatch = this.normalizeKeyForLookup((sp as any)?.name || '') === target;
+      return idMatch || nameMatch;
+    });
     if (!spell) return;
 
     // For passive spells, output description directly
