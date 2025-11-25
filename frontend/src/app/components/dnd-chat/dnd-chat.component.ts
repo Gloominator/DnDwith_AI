@@ -475,7 +475,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     } catch {}
 
     if (resolved?.mode === 'load' && !this.sessionZeroMode() && resolved.data) {
-      this.hydrateFromSave(resolved.data, '[Resolver]');
+      this.hydrateFromSave(resolved.data);
     }
 
     if (this.sessionZeroMode()) {
@@ -1256,12 +1256,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private resolveEntityByKey(rawKey: string): { kind: 'spell'|'item'; spell?: any; item?: any } | null {
     const card = this.playerCard();
-    console.log('[DEBUG RESOLVE] card exists:', !!card, 'rawKey:', rawKey);
     if (!card) return null;
     const target = this.normalizeEntityKey(rawKey);
     const spells = Array.isArray(card.spells) ? card.spells : [];
     const items = Array.isArray(card.loot) ? card.loot : [];
-    console.log('[DEBUG RESOLVE] target:', target, 'spells count:', spells.length, 'items count:', items.length);
 
     // Prefer spells over items when both share an ID
     const foundSpell = spells.find((sp: any) => {
@@ -1486,9 +1484,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             html = `<span class=\"roll-token kind-skill key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
           } else {
             // Try item/spell by ID suggestion (case-insensitive, spaces/dashes ignored). Prefer spells over items.
-            console.log('[DEBUG RENDER] Trying to resolve entity for label:', label);
             const resolved = this.resolveEntityByKey(label);
-            console.log('[DEBUG RENDER] Resolved:', resolved ? { kind: resolved.kind, name: resolved.spell?.name || resolved.item?.name } : 'NULL');
             if (resolved && (resolved.kind === 'spell' || resolved.kind === 'item')) {
               const normalizedKey = this.normalizeEntityKey(label);
               const kindClass = resolved.kind === 'spell' ? 'kind-spell' : 'kind-item';
@@ -1501,11 +1497,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
               if (dc) itemVisibleParts.push(`DC ${this.escapeHtml(dc)}`);
               itemVisibleParts.push(displayName || this.escapeHtml(label));
               const text = itemVisibleParts.join(' ');
-              console.log('[DEBUG RENDER] Generated HTML class:', `roll-token ${kindClass} key-${normalizedKey} mode-${mode.toLowerCase()}`);
               html = `<span class=\"roll-token ${kindClass} key-${this.escapeHtml(normalizedKey)} mode-${mode.toLowerCase()}\">${text}</span>`;
             } else {
               // Unknown form; leave as plain text
-              console.log('[DEBUG RENDER] Could not resolve, skipping');
               continue;
             }
           }
