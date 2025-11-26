@@ -40,11 +40,20 @@ public class PlayerCard {
     @Column(name = "temp_hp")
     private Integer tempHP;
 
+    @Column(columnDefinition = "TEXT")
     private String hpLog;
+
     private Integer currency;
+
+    @Column(columnDefinition = "TEXT")
     private String currencyLog;
+
+    @Column(columnDefinition = "TEXT")
     private String chargesLog;
+
+    @Column(columnDefinition = "TEXT")
     private String consumablesLog;
+
     private String name;
     private String race;
 
@@ -55,6 +64,8 @@ public class PlayerCard {
     private String background;
     private Integer level;
     private Integer exp;
+
+    @Column(columnDefinition = "TEXT")
     private String expLog;
 
     // Player's inventory - collection of InventorySlots linking to items
