@@ -1955,7 +1955,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private handleAssistantTurn(turn: ChatTurnResponse, options?: { pushMessage?: boolean; skipStateUpdate?: boolean }): void {
-    this.pendingStats.acceptAll();
+    // CRITICAL: Reset streaming state IMMEDIATELY when response arrives
+    // This prevents infinite "Writing the story..." if any code below throws
+    this.isNarrativeStreaming.set(false);
+
+    try {
+      this.pendingStats.acceptAll();
+    } catch (e) {
+      console.warn('[handleAssistantTurn] pendingStats.acceptAll() failed:', e);
+    }
 
     const parsedAnswer = this.ensureAssistantPayload(turn);
     const role = turn?.raw?.role || 'assistant';
@@ -1976,7 +1984,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       if (shouldUpdateState) {
         this.updateChainStateForJob(parsedAnswer?.jobId);
       }
-      this.isNarrativeStreaming.set(false);
       this.autoSaveSnapshot();
       // Persist display message and current player card snapshot to backend
       if (shouldPush) {
