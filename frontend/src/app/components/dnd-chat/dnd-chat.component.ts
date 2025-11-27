@@ -1967,9 +1967,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     const parsedAnswer = this.ensureAssistantPayload(turn);
     const role = turn?.raw?.role || 'assistant';
-    const displayMessage = typeof parsedAnswer.message === 'string'
-      ? parsedAnswer.message
-      : (turn?.raw?.content || '');
+    // Prefer narrativeMessage (has proper \n line breaks) over message (flattened text)
+    const displayMessage = typeof parsedAnswer.narrativeMessage === 'string'
+      ? parsedAnswer.narrativeMessage
+      : (typeof parsedAnswer.message === 'string'
+        ? parsedAnswer.message
+        : (turn?.raw?.content || ''));
     const shouldPush = options?.pushMessage !== false;
     const shouldUpdateState = options?.skipStateUpdate !== true;
 
