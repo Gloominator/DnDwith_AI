@@ -1,7 +1,7 @@
 import { Injectable, Injector, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subject, of } from 'rxjs';
-import { catchError, map, tap } from 'rxjs/operators';
+import { Observable, Subject, of, TimeoutError } from 'rxjs';
+import { catchError, map, tap, timeout } from 'rxjs/operators';
 import { environment } from '../../environment/environment';
 import { SessionStorageService } from '../services/session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
@@ -66,6 +66,9 @@ export class ChatService {
   private sessionService = inject(SessionStorageService);
   private injector = inject(Injector);
 
+  // Client-side timeout for chat requests (2 minutes - less than backend's 3min × 3 retries)
+  private readonly CHAT_TIMEOUT_MS = 2 * 60 * 1000;
+
   // Local UI message bus for out-of-band notifications (e.g., editor/inventory changes)
   private localUiMessageSubject = new Subject<ChatMessage>();
   public readonly localUiMessage$ = this.localUiMessageSubject.asObservable();
@@ -106,6 +109,7 @@ export class ChatService {
       body.synopsis = options.synopsis ?? '';
     }
     return this.http.post<ChatMessage>(`${this.apiUrl}/chat`, body).pipe(
+      timeout(this.CHAT_TIMEOUT_MS),
       map(response => this.toChatTurnResponse(response)),
       catchError((error) => this.handleError(error))
     );
@@ -131,6 +135,7 @@ export class ChatService {
       body.synopsis = options.synopsis ?? '';
     }
     return this.http.post<ChatMessage>(`${this.apiUrl}/session0/chat`, body).pipe(
+      timeout(this.CHAT_TIMEOUT_MS),
       map(response => this.toChatTurnResponse(response)),
       catchError((error) => this.handleError(error))
     );
@@ -342,14 +347,27 @@ export class ChatService {
     return this.http.get<{ id: number; sessionId?: string; activePlayerCardId?: number }>(`${this.apiUrl}/campaigns/by-session/${sessionId}`);
   }
 
-  private handleError(error: HttpErrorResponse): Observable<ChatTurnResponse> {
+  private handleError(error: HttpErrorResponse | TimeoutError | Error): Observable<ChatTurnResponse> {
     let errorMessage = 'An unknown error occurred!';
-    if (error.error instanceof ErrorEvent) {
-      errorMessage = `Error: ${error.error.message}`;
-    } else {
-      errorMessage = `Error Code: ${error.status}\nMessage: ${error.error?.error || error.message}`;
+    
+    // Handle timeout errors specifically
+    if (error instanceof TimeoutError) {
+      console.error('[ChatService] Request timed out after', this.CHAT_TIMEOUT_MS / 1000, 'seconds');
+      return of(this.createErrorTurn('⚠️ The AI is taking too long to respond. Please try again or check your connection.'));
     }
-    console.error(errorMessage);
+    
+    // Handle HTTP errors
+    if (error instanceof HttpErrorResponse) {
+      if (error.error instanceof ErrorEvent) {
+        errorMessage = `Error: ${error.error.message}`;
+      } else {
+        errorMessage = `Error Code: ${error.status}\nMessage: ${error.error?.error || error.message}`;
+      }
+    } else if (error instanceof Error) {
+      errorMessage = error.message;
+    }
+    
+    console.error('[ChatService] Error:', errorMessage);
     return of(this.createErrorTurn(`⚠️ Sorry, an error occurred: ${errorMessage}`));
   }
 
