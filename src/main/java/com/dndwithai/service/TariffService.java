@@ -41,13 +41,14 @@ public class TariffService {
     private static final double PRO_EXPL_STORAGE_USD_PER_M_PER_HOUR = 4.50;
 
     // Fixed tariffs
-    // none: 0, test: 0.05, basic: 5, luxury: 15
+    // none: 0, test: 0.05, basic: 5, luxury: 15, pro-test: 6 (Gemini 3 Pro, low thinking), pro-stable: 6 (Gemini 2.5 Pro, full thinking)
     private static final Map<String, Double> TARIFF_LIMITS = Map.of(
             "none", 0.0,
             "test", 0.05,
             "basic", 5.0,
             "luxury", 15.0,
-            "pro-test", 6.0
+            "pro-test", 6.0,
+            "pro-stable", 6.0
     );
 
     public record TariffPlan(String name, double limitUsd) {}
@@ -58,7 +59,8 @@ public class TariffService {
                 new TariffPlan("test", TARIFF_LIMITS.get("test")),
                 new TariffPlan("basic", TARIFF_LIMITS.get("basic")),
                 new TariffPlan("luxury", TARIFF_LIMITS.get("luxury")),
-                new TariffPlan("pro-test", TARIFF_LIMITS.get("pro-test"))
+                new TariffPlan("pro-test", TARIFF_LIMITS.get("pro-test")),
+                new TariffPlan("pro-stable", TARIFF_LIMITS.get("pro-stable"))
         );
     }
 
@@ -176,6 +178,28 @@ public class TariffService {
     }
 
     private boolean isProEverywhere(User user) {
+        String t = safeLower(user == null ? null : user.getTariff());
+        return "pro-test".equals(t) || "pro-stable".equals(t);
+    }
+
+    /**
+     * Returns true if user is on the pro-stable tariff (Gemini 2.5 Pro with full thinking).
+     */
+    public boolean isProStable(String sessionId) {
+        User user = resolveUserBySession(sessionId);
+        return isProStable(user);
+    }
+
+    private boolean isProStable(User user) {
+        String t = safeLower(user == null ? null : user.getTariff());
+        return "pro-stable".equals(t);
+    }
+
+    /**
+     * Returns true if user is on the pro-test tariff (Gemini 3 Pro Preview with low thinking).
+     */
+    public boolean isProTest(String sessionId) {
+        User user = resolveUserBySession(sessionId);
         String t = safeLower(user == null ? null : user.getTariff());
         return "pro-test".equals(t);
     }

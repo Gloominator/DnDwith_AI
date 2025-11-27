@@ -19,8 +19,10 @@ public class GeminiConfig {
     private String key;
 
     private String url;
-    // Optional override for Pro model endpoint (used by specific agents like SUMMARY)
+    // Optional override for Pro model endpoint (used by pro-test tariff - Gemini 3 Pro Preview)
     private String urlPro;
+    // Stable Pro endpoint (used by pro-stable tariff - Gemini 2.5 Pro with full thinking)
+    private String urlProStable;
     
     // Configurable maximum output tokens for Gemini responses
     // Global legacy cap (used as absolute upper bound)

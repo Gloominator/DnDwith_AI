@@ -32,26 +32,41 @@ public class GeminiClient {
 		int maxAttempts = 3;
 		long baseMs = 1500;
 		long maxMs = 12000;
+		String modelName = extractModelName(url);
+		int payloadKb = jsonBody == null ? 0 : jsonBody.length() / 1024;
+		
 		for (int attempt = 1; attempt <= maxAttempts; attempt++) {
 			Request request = new Request.Builder()
 					.url(url)
 					.post(RequestBody.create(jsonBody, MediaType.parse("application/json")))
 					.addHeader("Content-Type", "application/json")
 					.build();
+			
+			long startTime = System.currentTimeMillis();
+			log.info("[Gemini] Sending request: model={}, payload={}KB, attempt={}/{}", modelName, payloadKb, attempt, maxAttempts);
+			
 			try (Response response = okHttpClient.newCall(request).execute()) {
+				long firstByteTime = System.currentTimeMillis() - startTime;
 				int code = response.code();
 				String body = response.body() != null ? response.body().string() : "";
+				long totalTime = System.currentTimeMillis() - startTime;
+				
 				if (code >= 200 && code < 300) {
+					log.info("[Gemini] Response OK: model={}, firstByte={}ms, total={}ms, responseSize={}KB", 
+						modelName, firstByteTime, totalTime, body.length() / 1024);
 					return body;
 				}
 				if (code == 429 || code == 503 || code >= 500) {
 					long ra = parseRetryAfterMillis(response);
 					long backoff = ra > 0 ? ra : computeBackoffDelay(baseMs, attempt, maxMs);
+					log.warn("[Gemini] Retryable error: model={}, code={}, firstByte={}ms, backoff={}ms, attempt={}/{}", 
+						modelName, code, firstByteTime, backoff, attempt, maxAttempts);
 					sleepSilently(backoff);
 					continue;
 				}
 				// For 4xx errors (e.g., schema issues), dump both request and response for debugging
 				// But avoid repeated large dumps for common schema 400s to reduce I/O churn
+				log.error("[Gemini] Client error: model={}, code={}, firstByte={}ms", modelName, code, firstByteTime);
 				try {
 					String lower = body == null ? "" : body.toLowerCase();
 					boolean isSchema400 = code == 400 && (lower.contains("response_schema") || lower.contains("additionalproperties"));
@@ -65,6 +80,9 @@ public class GeminiClient {
 				} catch (Exception ignored) {}
 				throw new IOException("Unexpected response code: " + code + " body=" + body);
 			} catch (IOException ioe) {
+				long elapsed = System.currentTimeMillis() - startTime;
+				log.warn("[Gemini] IO error after {}ms: model={}, error={}, attempt={}/{}", 
+					elapsed, modelName, ioe.getMessage(), attempt, maxAttempts);
 				if (attempt == maxAttempts) throw ioe;
 				long backoff = computeBackoffDelay(baseMs, attempt, maxMs);
 				sleepSilently(backoff);
@@ -78,25 +96,41 @@ public class GeminiClient {
         int maxAttempts = 3;
         long baseMs = 1500;
         long maxMs = 12000;
+        String modelName = extractModelName(url);
+        int payloadKb = jsonBody == null ? 0 : jsonBody.length() / 1024;
+        
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             Request request = new Request.Builder()
                     .url(url)
                     .post(RequestBody.create(jsonBody, MediaType.parse("application/json")))
                     .addHeader("Content-Type", "application/json")
                     .build();
+            
+            long startTime = System.currentTimeMillis();
+            log.info("[Gemini] Sending request: model={}, payload={}KB, attempt={}/{}, session={}", 
+                modelName, payloadKb, attempt, maxAttempts, sessionId != null ? sessionId.substring(0, Math.min(8, sessionId.length())) : "null");
+            
             try (Response response = okHttpClient.newCall(request).execute()) {
+                long firstByteTime = System.currentTimeMillis() - startTime;
                 int code = response.code();
                 String body = response.body() != null ? response.body().string() : "";
+                long totalTime = System.currentTimeMillis() - startTime;
+                
                 if (code >= 200 && code < 300) {
+                    log.info("[Gemini] Response OK: model={}, firstByte={}ms, total={}ms, responseSize={}KB", 
+                        modelName, firstByteTime, totalTime, body.length() / 1024);
                     return body;
                 }
                 if (code == 429 || code == 503 || code >= 500) {
                     long ra = parseRetryAfterMillis(response);
                     long backoff = ra > 0 ? ra : computeBackoffDelay(baseMs, attempt, maxMs);
+                    log.warn("[Gemini] Retryable error: model={}, code={}, firstByte={}ms, backoff={}ms, attempt={}/{}", 
+                        modelName, code, firstByteTime, backoff, attempt, maxAttempts);
                     sleepSilently(backoff);
                     continue;
                 }
                 // For 4xx errors - capture request/response under the user derived from sessionId
+                log.error("[Gemini] Client error: model={}, code={}, firstByte={}ms", modelName, code, firstByteTime);
                 try {
                     String tag = "HTTP_" + code;
                     appLogService.logGeminiRequest(sessionId, tag, jsonBody);
@@ -104,6 +138,9 @@ public class GeminiClient {
                 } catch (Exception ignored) {}
                 throw new IOException("Unexpected response code: " + code + " body=" + body);
             } catch (IOException ioe) {
+                long elapsed = System.currentTimeMillis() - startTime;
+                log.warn("[Gemini] IO error after {}ms: model={}, error={}, attempt={}/{}", 
+                    elapsed, modelName, ioe.getMessage(), attempt, maxAttempts);
                 if (attempt == maxAttempts) throw ioe;
                 long backoff = computeBackoffDelay(baseMs, attempt, maxMs);
                 sleepSilently(backoff);
@@ -122,6 +159,25 @@ public class GeminiClient {
 			return originalUrl.replaceAll("([?&]key=)([^&#]+)", "$1***");
 		} catch (Exception ignored) {
 			return originalUrl;
+		}
+	}
+
+	/**
+	 * Extracts model name from Gemini API URL for logging (e.g., "gemini-2.5-flash" from full URL).
+	 */
+	private String extractModelName(String url) {
+		if (url == null) return "unknown";
+		try {
+			// URL pattern: .../models/{model-name}:generateContent?key=...
+			int modelsIdx = url.indexOf("/models/");
+			if (modelsIdx < 0) return "unknown";
+			int start = modelsIdx + 8; // length of "/models/"
+			int end = url.indexOf(":", start);
+			if (end < 0) end = url.indexOf("?", start);
+			if (end < 0) end = url.length();
+			return url.substring(start, end);
+		} catch (Exception e) {
+			return "unknown";
 		}
 	}
 

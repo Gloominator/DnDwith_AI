@@ -49,9 +49,20 @@ public class GeminiExplicitCacheService {
 			return null;
 		}
 		boolean useProModel = false;
-		try { useProModel = tariffService.isProEverywhere(sessionId); } catch (Exception ignore) {}
-		//String model = useProModel ? "models/gemini-2.5-pro" : "models/gemini-2.5-flash";
-		String model = useProModel ? "models/gemini-3-pro-preview" : "models/gemini-2.5-flash";
+		boolean useProStable = false;
+		try { 
+			useProModel = tariffService.isProEverywhere(sessionId);
+			useProStable = tariffService.isProStable(sessionId);
+		} catch (Exception ignore) {}
+		// pro-stable uses Gemini 2.5 Pro, pro-test uses Gemini 3 Pro Preview
+		String model;
+		if (useProStable) {
+			model = "models/gemini-2.5-pro";
+		} else if (useProModel) {
+			model = "models/gemini-3-pro-preview";
+		} else {
+			model = "models/gemini-2.5-flash";
+		}
 		String fingerprint = sha256Hex(compositeText);
 		String cacheKey = model + ":" + fingerprint;
 		long now = System.currentTimeMillis();

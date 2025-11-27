@@ -30,9 +30,27 @@ public class GeminiClientAdapter implements LlmClient {
         try {
             boolean proEverywhere = tariffService.isProEverywhere(sessionId);
             if (proEverywhere || agent == com.dndwithai.service.TokenUsageService.Agent.SUMMARY) {
-                String pro = geminiConfig.getUrlPro();
-                return pro != null && !pro.isBlank();
+                // Check if any pro URL is configured
+                String proPrimary = geminiConfig.getUrlPro();
+                String proStable = geminiConfig.getUrlProStable();
+                return (proPrimary != null && !proPrimary.isBlank()) || (proStable != null && !proStable.isBlank());
             }
+        } catch (Exception ignore) {}
+        return false;
+    }
+
+    /**
+     * Returns true if we should use low thinking mode.
+     * Only pro-test tariff uses low thinking; pro-stable uses full thinking.
+     */
+    private boolean shouldUseLowThinking(com.dndwithai.service.TokenUsageService.Agent agent, String sessionId) {
+        // SUMMARY agent always uses full thinking regardless of tariff
+        if (agent == com.dndwithai.service.TokenUsageService.Agent.SUMMARY) {
+            return false;
+        }
+        try {
+            // Only pro-test tariff uses low thinking
+            return tariffService.isProTest(sessionId);
         } catch (Exception ignore) {}
         return false;
     }
@@ -41,7 +59,19 @@ public class GeminiClientAdapter implements LlmClient {
         // Use Pro endpoint for SUMMARY agent when configured; default to flash otherwise
         String base = geminiConfig.getUrl();
         if (shouldUsePro(agent, sessionId)) {
-            base = geminiConfig.getUrlPro();
+            // pro-stable tariff uses Gemini 2.5 Pro (stable), pro-test uses Gemini 3 Pro Preview
+            try {
+                if (tariffService.isProStable(sessionId)) {
+                    String stable = geminiConfig.getUrlProStable();
+                    if (stable != null && !stable.isBlank()) {
+                        base = stable;
+                    }
+                } else {
+                    base = geminiConfig.getUrlPro();
+                }
+            } catch (Exception e) {
+                base = geminiConfig.getUrlPro();
+            }
         }
         return base + "?key=" + geminiConfig.getKey();
     }
@@ -64,10 +94,9 @@ public class GeminiClientAdapter implements LlmClient {
         TokenUsageService.Agent agent = (req.getAgent() == null)
                 ? TokenUsageService.Agent.OTHER
                 : req.getAgent();
-        // Determine if using Pro model (for thinkingConfig)
-        // SUMMARY agent uses Pro endpoint but keeps full (high) thinking for quality
-        boolean usePro = shouldUsePro(agent, req.getSessionId());
-        boolean useLowThinking = usePro && agent != TokenUsageService.Agent.SUMMARY;
+        // Determine if using low thinking mode
+        // pro-test uses low thinking, pro-stable uses full thinking, SUMMARY always uses full thinking
+        boolean useLowThinking = shouldUseLowThinking(agent, req.getSessionId());
 
 		String requestBody;
 		if (req.getCachedContentName() != null && !req.getCachedContentName().isEmpty()) {
