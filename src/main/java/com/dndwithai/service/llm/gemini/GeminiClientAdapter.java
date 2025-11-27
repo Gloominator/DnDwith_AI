@@ -26,18 +26,23 @@ public class GeminiClientAdapter implements LlmClient {
 	private final GeminiExplicitCacheService explicitCacheService;
     private final com.dndwithai.service.TariffService tariffService;
 
-    private String apiUrl(com.dndwithai.service.TokenUsageService.Agent agent, String sessionId) {
-        // Use Pro endpoint for SUMMARY agent when configured; default to flash otherwise
-        String base = geminiConfig.getUrl();
+    private boolean shouldUsePro(com.dndwithai.service.TokenUsageService.Agent agent, String sessionId) {
         try {
             boolean proEverywhere = tariffService.isProEverywhere(sessionId);
             if (proEverywhere || agent == com.dndwithai.service.TokenUsageService.Agent.SUMMARY) {
                 String pro = geminiConfig.getUrlPro();
-                if (pro != null && !pro.isBlank()) {
-                    base = pro;
-                }
+                return pro != null && !pro.isBlank();
             }
         } catch (Exception ignore) {}
+        return false;
+    }
+
+    private String apiUrl(com.dndwithai.service.TokenUsageService.Agent agent, String sessionId) {
+        // Use Pro endpoint for SUMMARY agent when configured; default to flash otherwise
+        String base = geminiConfig.getUrl();
+        if (shouldUsePro(agent, sessionId)) {
+            base = geminiConfig.getUrlPro();
+        }
         return base + "?key=" + geminiConfig.getKey();
     }
 
@@ -56,27 +61,32 @@ public class GeminiClientAdapter implements LlmClient {
 			req.setResponseSchema(null);
 		}
 
-		String requestBody;
-		if (req.getCachedContentName() != null && !req.getCachedContentName().isEmpty()) {
-			if (req.getResponseSchema() != null) {
-				requestBody = buildRequestWithCacheAndSchema(req.getCachedContentName(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens(), req.getResponseSchema());
-			} else if (req.isMimeJson()) {
-				requestBody = buildRequestWithCacheJson(req.getCachedContentName(), req.getUserPrompt(), coalesce(req.getTemperature(), 0.2), req.getMaxOutputTokens());
-			} else {
-				requestBody = buildRequestWithCacheJson(req.getCachedContentName(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens());
-			}
-		} else {
-			if (req.getResponseSchema() != null) {
-				requestBody = buildRequestWithSystemAndSchema(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens(), req.getResponseSchema());
-			} else if (req.isMimeJson()) {
-				requestBody = buildRequestWithSystemJson(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 0.5), req.getMaxOutputTokens());
-			} else {
-				requestBody = buildRequestWithSystem(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens());
-			}
-		}
         TokenUsageService.Agent agent = (req.getAgent() == null)
                 ? TokenUsageService.Agent.OTHER
                 : req.getAgent();
+        // Determine if using Pro model (for thinkingConfig)
+        // SUMMARY agent uses Pro endpoint but keeps full (high) thinking for quality
+        boolean usePro = shouldUsePro(agent, req.getSessionId());
+        boolean useLowThinking = usePro && agent != TokenUsageService.Agent.SUMMARY;
+
+		String requestBody;
+		if (req.getCachedContentName() != null && !req.getCachedContentName().isEmpty()) {
+			if (req.getResponseSchema() != null) {
+				requestBody = buildRequestWithCacheAndSchema(req.getCachedContentName(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens(), req.getResponseSchema(), useLowThinking);
+			} else if (req.isMimeJson()) {
+				requestBody = buildRequestWithCacheJson(req.getCachedContentName(), req.getUserPrompt(), coalesce(req.getTemperature(), 0.2), req.getMaxOutputTokens(), useLowThinking);
+			} else {
+				requestBody = buildRequestWithCacheJson(req.getCachedContentName(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens(), useLowThinking);
+			}
+		} else {
+			if (req.getResponseSchema() != null) {
+				requestBody = buildRequestWithSystemAndSchema(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens(), req.getResponseSchema(), useLowThinking);
+			} else if (req.isMimeJson()) {
+				requestBody = buildRequestWithSystemJson(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 0.5), req.getMaxOutputTokens(), useLowThinking);
+			} else {
+				requestBody = buildRequestWithSystem(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens(), useLowThinking);
+			}
+		}
         String fullUrl = apiUrl(agent, req.getSessionId());
 		String responseBody;
         try {
@@ -89,11 +99,11 @@ public class GeminiClientAdapter implements LlmClient {
 				// Retry once without schema
 				req.setResponseSchema(null);
 				if (req.getCachedContentName() != null && !req.getCachedContentName().isEmpty()) {
-					requestBody = buildRequestWithCacheJson(req.getCachedContentName(), req.getUserPrompt(), coalesce(req.getTemperature(), 0.2), req.getMaxOutputTokens());
+					requestBody = buildRequestWithCacheJson(req.getCachedContentName(), req.getUserPrompt(), coalesce(req.getTemperature(), 0.2), req.getMaxOutputTokens(), useLowThinking);
 				} else if (req.isMimeJson()) {
-					requestBody = buildRequestWithSystemJson(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 0.5), req.getMaxOutputTokens());
+					requestBody = buildRequestWithSystemJson(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 0.5), req.getMaxOutputTokens(), useLowThinking);
 				} else {
-					requestBody = buildRequestWithSystem(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens());
+					requestBody = buildRequestWithSystem(req.getSystemPrompt(), req.getUserPrompt(), coalesce(req.getTemperature(), 1.0), req.getMaxOutputTokens(), useLowThinking);
 				}
                 responseBody = geminiClient.postJsonWithRetries(fullUrl, requestBody, req.getSessionId());
 			} else {
@@ -147,21 +157,28 @@ public class GeminiClientAdapter implements LlmClient {
 		return userContent;
 	}
 
-	private ObjectNode createGenerationConfig(double temperature, int maxOutputTokens) {
+	private ObjectNode createGenerationConfig(double temperature, int maxOutputTokens, boolean useLowThinking) {
 		ObjectNode generationConfig = objectMapper.createObjectNode();
 		generationConfig.put("temperature", temperature);
 		generationConfig.put("maxOutputTokens", maxOutputTokens);
+		// For Gemini 3 Pro: set thinking level to "low" for faster responses
+		// (except SUMMARY agent which keeps full thinking for quality)
+		if (useLowThinking) {
+			ObjectNode thinkingConfig = objectMapper.createObjectNode();
+			thinkingConfig.put("thinkingLevel", "low");
+			generationConfig.set("thinkingConfig", thinkingConfig);
+		}
 		return generationConfig;
 	}
 
-	private ObjectNode createGenerationConfigJson(double temperature, int maxOutputTokens) {
-		ObjectNode generationConfig = createGenerationConfig(temperature, maxOutputTokens);
+	private ObjectNode createGenerationConfigJson(double temperature, int maxOutputTokens, boolean useLowThinking) {
+		ObjectNode generationConfig = createGenerationConfig(temperature, maxOutputTokens, useLowThinking);
 		generationConfig.put("response_mime_type", "application/json");
 		return generationConfig;
 	}
 
-	private ObjectNode createGenerationConfigJsonWithSchema(double temperature, int maxOutputTokens, JsonNode responseSchema) {
-		ObjectNode generationConfig = createGenerationConfigJson(temperature, maxOutputTokens);
+	private ObjectNode createGenerationConfigJsonWithSchema(double temperature, int maxOutputTokens, JsonNode responseSchema, boolean useLowThinking) {
+		ObjectNode generationConfig = createGenerationConfigJson(temperature, maxOutputTokens, useLowThinking);
 		generationConfig.set("response_schema", responseSchema);
 		return generationConfig;
 	}
@@ -184,37 +201,37 @@ public class GeminiClientAdapter implements LlmClient {
 		return requestBody;
 	}
 
-	private String buildRequestWithSystem(String systemPrompt, String userPrompt, double temperature, int maxOutputTokens) throws com.fasterxml.jackson.core.JsonProcessingException {
+	private String buildRequestWithSystem(String systemPrompt, String userPrompt, double temperature, int maxOutputTokens, boolean useLowThinking) throws com.fasterxml.jackson.core.JsonProcessingException {
 		ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
-		ObjectNode generationConfig = createGenerationConfig(temperature, maxOutputTokens);
+		ObjectNode generationConfig = createGenerationConfig(temperature, maxOutputTokens, useLowThinking);
 		requestBody.set("generationConfig", generationConfig);
 		return objectMapper.writeValueAsString(requestBody);
 	}
 
-	private String buildRequestWithSystemJson(String systemPrompt, String userPrompt, double temperature, int maxOutputTokens) throws com.fasterxml.jackson.core.JsonProcessingException {
+	private String buildRequestWithSystemJson(String systemPrompt, String userPrompt, double temperature, int maxOutputTokens, boolean useLowThinking) throws com.fasterxml.jackson.core.JsonProcessingException {
 		ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
-		ObjectNode generationConfig = createGenerationConfigJson(temperature, maxOutputTokens);
+		ObjectNode generationConfig = createGenerationConfigJson(temperature, maxOutputTokens, useLowThinking);
 		requestBody.set("generationConfig", generationConfig);
 		return objectMapper.writeValueAsString(requestBody);
 	}
 
-	private String buildRequestWithSystemAndSchema(String systemPrompt, String userPrompt, double temperature, int maxOutputTokens, JsonNode responseSchema) throws com.fasterxml.jackson.core.JsonProcessingException {
+	private String buildRequestWithSystemAndSchema(String systemPrompt, String userPrompt, double temperature, int maxOutputTokens, JsonNode responseSchema, boolean useLowThinking) throws com.fasterxml.jackson.core.JsonProcessingException {
 		ObjectNode requestBody = createRequestBodyWithSystemAndUser(systemPrompt, userPrompt);
-		ObjectNode generationConfig = createGenerationConfigJsonWithSchema(temperature, maxOutputTokens, responseSchema);
+		ObjectNode generationConfig = createGenerationConfigJsonWithSchema(temperature, maxOutputTokens, responseSchema, useLowThinking);
 		requestBody.set("generationConfig", generationConfig);
 		return objectMapper.writeValueAsString(requestBody);
 	}
 
-	private String buildRequestWithCacheJson(String cachedContentName, String userPrompt, double temperature, int maxOutputTokens) throws com.fasterxml.jackson.core.JsonProcessingException {
+	private String buildRequestWithCacheJson(String cachedContentName, String userPrompt, double temperature, int maxOutputTokens, boolean useLowThinking) throws com.fasterxml.jackson.core.JsonProcessingException {
 		ObjectNode requestBody = createRequestBodyWithCachedContent(cachedContentName, userPrompt);
-		ObjectNode generationConfig = createGenerationConfigJson(temperature, maxOutputTokens);
+		ObjectNode generationConfig = createGenerationConfigJson(temperature, maxOutputTokens, useLowThinking);
 		requestBody.set("generationConfig", generationConfig);
 		return objectMapper.writeValueAsString(requestBody);
 	}
 
-	private String buildRequestWithCacheAndSchema(String cachedContentName, String userPrompt, double temperature, int maxOutputTokens, JsonNode responseSchema) throws com.fasterxml.jackson.core.JsonProcessingException {
+	private String buildRequestWithCacheAndSchema(String cachedContentName, String userPrompt, double temperature, int maxOutputTokens, JsonNode responseSchema, boolean useLowThinking) throws com.fasterxml.jackson.core.JsonProcessingException {
 		ObjectNode requestBody = createRequestBodyWithCachedContent(cachedContentName, userPrompt);
-		ObjectNode generationConfig = createGenerationConfigJsonWithSchema(temperature, maxOutputTokens, responseSchema);
+		ObjectNode generationConfig = createGenerationConfigJsonWithSchema(temperature, maxOutputTokens, responseSchema, useLowThinking);
 		requestBody.set("generationConfig", generationConfig);
 		return objectMapper.writeValueAsString(requestBody);
 	}
