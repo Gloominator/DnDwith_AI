@@ -35,6 +35,7 @@ import { PlayerPreferencesService } from '../../services/player-preferences.serv
 import { CatalogService } from '../../services/catalog.service';
 import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
 import { ConfirmPopup, ConfirmPopupModule } from 'primeng/confirmpopup';
+import { ConfirmDialog } from 'primeng/confirmdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { RollOptionsPanelComponent, RollState } from '../../shared/components/roll-options-panel/roll-options-panel.component';
 import { RollRequestBusService, RollMode } from '../../services/roll-request-bus.service';
@@ -66,6 +67,7 @@ import { NavigationStart } from '@angular/router';
     LoadingIndicatorComponent,
     ConfirmPopup,
     ConfirmPopupModule,
+    ConfirmDialog,
     RollOptionsPanelComponent,
     ToastModule
   ],
@@ -187,6 +189,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       : 'Forging items is taking longer than expected.';
     this.chainError.set(detail);
     this.confirmationService.confirm({
+      key: 'deleteMessageDialog',
       header: 'Still working...',
       message: `${detail} Would you like to retry or cancel?`,
       acceptLabel: 'Retry',
@@ -2651,6 +2654,32 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     messageToUpdate.isEditing = false;
     this.saveMessageToHistory(JSON.stringify(this.messages));
     // After message handling cycle, ensure UI reflects any state changes
+    queueMicrotask(() => {
+      try {
+        this.cdRef.detectChanges();
+      } catch {}
+    });
+  }
+
+  confirmDeleteMessage(event: Event, index: number): void {
+    this.confirmationService.confirm({
+      key: 'deleteMessageDialog',
+      message: "Are you sure you want to delete this message? It can't be returned.",
+      header: 'Delete Message',
+      icon: 'pi pi-trash',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: () => {
+        this.deleteMessage(index);
+      }
+    });
+  }
+
+  deleteMessage(index: number): void {
+    if (index < 0 || index >= this.messages.length) return;
+    this.messages.splice(index, 1);
+    this.saveMessageToHistory(JSON.stringify(this.messages));
     queueMicrotask(() => {
       try {
         this.cdRef.detectChanges();

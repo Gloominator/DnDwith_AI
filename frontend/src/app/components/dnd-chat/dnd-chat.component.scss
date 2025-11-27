@@ -145,6 +145,11 @@
     opacity: 1;
     pointer-events: auto;
   }
+
+  &:hover .delete-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 /* Chat attachments under messages (confirmations + logs) */
@@ -212,6 +217,20 @@
   opacity: 0;
   transition: opacity 0.15s ease-in-out;
   pointer-events: none;
+}
+
+.delete-btn {
+  flex-shrink: 0;
+  margin-top: 0.5rem;
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
+  pointer-events: none;
+  color: #ef4444 !important;
+
+  &:hover {
+    color: #dc2626 !important;
+    background-color: rgba(239, 68, 68, 0.1) !important;
+  }
 }
 
 .edit-area {

@@ -134,6 +134,17 @@
                 tooltipPosition="left"
               ><i class="pi pi-pencil"></i></button>
 
+              <button
+                [disabled]="isLoading()"
+                pButton
+                type="button"
+                pButtonIcon="pi pi-trash"
+                class="p-button-text p-button-rounded delete-btn"
+                (click)="confirmDeleteMessage($event, $index)"
+                pTooltip="Delete"
+                tooltipPosition="left"
+              ><i class="pi pi-trash"></i></button>
+
               @if ($index === messages.length - 1 && message.role === 'assistant') {
               <button
                 [disabled]="isLoading() || isChainInFlight()"
@@ -303,6 +314,7 @@
           <app-roll-options-panel (rollEmit)="onInlineRollPanelEmit($event)"/>
         </ng-template>
       </p-confirmpopup>
+      <p-confirmDialog key="deleteMessageDialog"></p-confirmDialog>
       <div class="input-area">
         <textarea
           [(ngModel)]="userInput"
