@@ -263,3 +263,75 @@
     margin-top: 1rem;
   }
 }
+
+// TTS Settings Dialog styles
+.tts-settings-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 0.5rem 0;
+}
+
+.tts-setting-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  label {
+    font-weight: 500;
+    color: var(--text-color);
+    font-size: 0.95rem;
+  }
+
+  .prompt-hint {
+    color: var(--text-color-secondary);
+    font-size: 0.8rem;
+  }
+}
+
+.tts-prompt-input {
+  width: 100%;
+  resize: vertical;
+  min-height: 80px;
+}
+
+.tts-settings-footer {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  gap: 1rem;
+}
+
+// Voice dropdown option styling
+:host ::ng-deep {
+  .tts-voice-select {
+    width: 100%;
+  }
+  
+  .tts-voice-option {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.25rem 0;
+
+    .voice-name {
+      font-weight: 500;
+    }
+
+    .voice-desc {
+      font-size: 0.8rem;
+      color: var(--text-color-secondary);
+    }
+  }
+
+  .tts-settings-dialog {
+    .p-dialog-content {
+      padding: 1.25rem 1.5rem;
+    }
+    
+    .p-dialog-footer {
+      padding: 1rem 1.5rem;
+      border-top: 1px solid var(--surface-border);
+    }
+  }
+}

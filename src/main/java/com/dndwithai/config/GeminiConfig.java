@@ -25,6 +25,8 @@ public class GeminiConfig {
     private String urlProStable;
     // Flash Lite endpoint (used for fast speech-to-text transcription)
     private String urlFlashLite;
+    // Text-to-Speech API endpoint (Gemini TTS via Cloud Text-to-Speech API)
+    private String urlTts;
     
     // Configurable maximum output tokens for Gemini responses
     // Global legacy cap (used as absolute upper bound)
@@ -43,6 +45,7 @@ public class GeminiConfig {
         log.info("Gemini API URL (flash/default): {}", url);
         log.info("Gemini API URL (pro/override): {}", urlPro);
         log.info("Gemini API URL (flash-lite/stt): {}", urlFlashLite);
+        log.info("Gemini API URL (tts): {}", urlTts);
         log.info("Gemini maxOutputTokens (legacy cap): {}", maxOutputTokens);
         log.info("Gemini caps: chat={}, summary={}", maxOutputTokensChat, maxOutputTokensSummary);
         log.info("=== END DEBUG ===");

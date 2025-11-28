@@ -120,6 +120,87 @@
   </ng-template>
 </p-dialog>
 
+<!-- TTS Settings Dialog -->
+<p-dialog 
+  [(visible)]="ttsSettingsOpen" 
+  [modal]="true" 
+  [style]="{width: '500px'}" 
+  [draggable]="false" 
+  [resizable]="false" 
+  header="Text-to-Speech Settings"
+  styleClass="tts-settings-dialog">
+  
+  <div class="tts-settings-content">
+    <!-- Enable/Disable Toggle -->
+    <div class="tts-setting-row">
+      <label for="tts-enabled">Enable TTS</label>
+      <p-inputSwitch 
+        id="tts-enabled"
+        [(ngModel)]="ttsEnabled">
+      </p-inputSwitch>
+    </div>
+
+    <!-- Voice Selection -->
+    <div class="tts-setting-row">
+      <label for="tts-voice">Voice</label>
+      <p-select 
+        id="tts-voice"
+        [(ngModel)]="ttsVoice"
+        [options]="ttsVoiceOptions"
+        optionLabel="name"
+        optionValue="name"
+        [filter]="true"
+        filterPlaceholder="Search voices..."
+        placeholder="Select a voice"
+        styleClass="tts-voice-select">
+        <ng-template let-voice pTemplate="item">
+          <div class="tts-voice-option">
+            <span class="voice-name">{{ voice.name }}</span>
+            <span class="voice-desc">{{ voice.description }}</span>
+          </div>
+        </ng-template>
+        <ng-template let-voice pTemplate="selectedItem">
+          <span>{{ voice.name }}</span>
+        </ng-template>
+      </p-select>
+    </div>
+
+    <!-- Style Prompt -->
+    <div class="tts-setting-row">
+      <label for="tts-prompt">Style Instructions</label>
+      <textarea 
+        pTextarea
+        id="tts-prompt"
+        [(ngModel)]="ttsPrompt"
+        [rows]="3"
+        [maxlength]="500"
+        placeholder="e.g., Speak in a mysterious tone..."
+        class="tts-prompt-input">
+      </textarea>
+      <small class="prompt-hint">Guides how the voice delivers the narration (max 500 chars)</small>
+    </div>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="tts-settings-footer">
+      <button 
+        pButton 
+        type="button" 
+        label="Reset to Defaults" 
+        class="p-button-text p-button-secondary"
+        (click)="resetTtsSettings()">
+      </button>
+      <button 
+        pButton 
+        type="button" 
+        label="Save" 
+        class="p-button-primary"
+        (click)="saveTtsSettings()">
+      </button>
+    </div>
+  </ng-template>
+</p-dialog>
+
 <p-drawer
   [(visible)]="isSidebarVisible"
   [closeOnEscape]="true"

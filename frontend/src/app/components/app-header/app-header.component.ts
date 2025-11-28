@@ -1,11 +1,15 @@
 import { Component, signal, WritableSignal, inject } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { StickyHeaderDirective } from '../../shared/directives/sticky-header.directive';
 import { Drawer } from 'primeng/drawer';
 import { Dialog } from 'primeng/dialog';
 import { Menu } from 'primeng/menu';
 import { MenuItem } from 'primeng/api';
+import { Select } from 'primeng/select';
+import { InputSwitch } from 'primeng/inputswitch';
+import { Textarea } from 'primeng/textarea';
 import { ChatService } from '../../api/chat.service';
 import { AuthService } from '../../services/auth.service';
 import { Router } from '@angular/router';
@@ -14,6 +18,7 @@ import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerCardStateService } from '../../services/player-card-state.service';
 import { SavedGamesService } from '../../services/saved-games.service';
+import { TtsSettingsService, TtsVoice } from '../../services/tts-settings.service';
 
 const BACK_BUTTON_ROUTE_PREFIXES = [
   `/${RouteNames.campaign}`,
@@ -27,7 +32,7 @@ const BACK_BUTTON_ROUTE_PREFIXES = [
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [CommonModule, ButtonModule, StickyHeaderDirective, Drawer, Menu, Dialog ],
+  imports: [CommonModule, FormsModule, ButtonModule, StickyHeaderDirective, Drawer, Menu, Dialog, Select, InputSwitch, Textarea],
   templateUrl: './app-header.component.html',
   styleUrls: ['./app-header.component.scss']
 })
@@ -38,22 +43,40 @@ export class AppHeaderComponent {
   private sessionStorageService = inject(SessionStorageService);
   private playerState = inject(PlayerCardStateService);
   private savedGames = inject(SavedGamesService);
+  ttsSettings = inject(TtsSettingsService);
 
   isSidebarVisible: boolean = false;
   activeSection: WritableSignal<string> = signal('HOME');
   usageOpen: boolean = false;
   persistentOpen: boolean = false;
+  ttsSettingsOpen: boolean = false;
   usage = signal<{ tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; narrative?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }, editor?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }, summary?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; } } | null>(null);
   meta = signal<{ ttlSeconds: number; inputUsdPerMillion: number; outputUsdPerMillion: number; explicitCacheIngestUsdPerMillion: number; explicitCacheStorageUsdPerMillionPerHour: number; } | null>(null);
   persistent = signal<{ periodKey: string; totals: any; byAgent: Record<string, any>; rates: any; ttlSeconds: number; } | null>(null);
 
   userMenuItems: MenuItem[] = [
     {
+      label: 'TTS Settings',
+      icon: 'pi pi-volume-up',
+      command: () => this.openTtsSettings()
+    },
+    {
+      separator: true
+    },
+    {
       label: 'Logout',
       icon: 'pi pi-sign-out',
       command: () => this.logout()
     }
   ];
+
+  // TTS voice options for dropdown
+  ttsVoiceOptions: TtsVoice[] = this.ttsSettings.getVoices();
+  
+  // Local bound values for the dialog (two-way binding)
+  ttsEnabled = this.ttsSettings.isEnabled();
+  ttsVoice = this.ttsSettings.getVoice();
+  ttsPrompt = this.ttsSettings.getPrompt();
 
   get currentUsername(): string {
     return this.authService.getCurrentUser()?.username || 'User';
@@ -74,6 +97,30 @@ export class AppHeaderComponent {
 
   logout(): void {
     this.authService.logout();
+  }
+
+  openTtsSettings(): void {
+    // Load current settings into local variables
+    this.ttsEnabled = this.ttsSettings.isEnabled();
+    this.ttsVoice = this.ttsSettings.getVoice();
+    this.ttsPrompt = this.ttsSettings.getPrompt();
+    this.ttsSettingsOpen = true;
+  }
+
+  saveTtsSettings(): void {
+    this.ttsSettings.updateSettings({
+      enabled: this.ttsEnabled,
+      voice: this.ttsVoice,
+      prompt: this.ttsPrompt
+    });
+    this.ttsSettingsOpen = false;
+  }
+
+  resetTtsSettings(): void {
+    this.ttsSettings.resetToDefaults();
+    this.ttsEnabled = this.ttsSettings.isEnabled();
+    this.ttsVoice = this.ttsSettings.getVoice();
+    this.ttsPrompt = this.ttsSettings.getPrompt();
   }
 
   toggleUsagePanel() {

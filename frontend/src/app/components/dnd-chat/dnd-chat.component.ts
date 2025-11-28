@@ -54,6 +54,8 @@ import { AudioRecordingService } from '../../services/audio-recording.service';
 import { extractFirstJsonObject, stripMarkdownJson } from '../../shared/utils/json-utils';
 import { filter } from 'rxjs/operators';
 import { NavigationStart } from '@angular/router';
+import { TtsService } from '../../services/tts.service';
+import { TtsSettingsService } from '../../services/tts-settings.service';
 
 @Component({
   selector: 'app-dnd-chat',
@@ -88,6 +90,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private phaseTracker = inject(PhaseTrackerService);
   private clientLog = inject(ClientLogService);
   private messageService = inject(MessageService);
+  
+  // TTS services (exposed for template binding)
+  ttsService = inject(TtsService);
+  ttsSettings = inject(TtsSettingsService);
 
   // Expose pending state to template for the latest assistant message controls
   pending = this.pendingStats.pending$;
@@ -521,6 +527,47 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           this.pushMessage(msg);
           this.saveMessageToHistory(JSON.stringify(this.messages));
           this.autoSaveSnapshot();
+        });
+    } catch {}
+
+    // Subscribe to TTS status events for toast notifications
+    try {
+      this.ttsService.status$
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(event => {
+          switch (event.status) {
+            case 'synthesizing':
+              this.messageService.add({
+                severity: 'info',
+                summary: 'Generating Speech',
+                detail: 'Please wait while audio is being generated...',
+                life: 30000, // Long duration as synthesis can take time
+                key: 'tts-status'
+              });
+              break;
+            case 'playing':
+              this.messageService.clear('tts-status');
+              this.messageService.add({
+                severity: 'success',
+                summary: 'Playing',
+                detail: 'Click the button again to stop or replay',
+                life: 3000,
+                key: 'tts-status'
+              });
+              break;
+            case 'error':
+              this.messageService.clear('tts-status');
+              this.messageService.add({
+                severity: 'error',
+                summary: 'TTS Error',
+                detail: event.message || 'Speech synthesis failed',
+                life: 5000
+              });
+              break;
+            case 'idle':
+              this.messageService.clear('tts-status');
+              break;
+          }
         });
     } catch {}
   }
@@ -1783,6 +1830,77 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   // ===== END AUDIO RECORDING =====
+
+  // ===== TEXT-TO-SPEECH =====
+  
+  /**
+   * Speak a message using TTS.
+   * If already speaking this message, stops playback.
+   */
+  speakMessage(message: ChatMessage): void {
+    const messageId = message.id || '';
+    
+    // If already playing this message, stop it
+    if (this.ttsService.isPlayingMessage(messageId)) {
+      this.ttsService.stop();
+      return;
+    }
+    
+    // Extract plain text from message content (strip any JSON formatting)
+    let textToSpeak = message.content || '';
+    
+    // Try to parse as JSON and extract the message field
+    try {
+      const stripped = stripMarkdownJson(textToSpeak);
+      const candidate = extractFirstJsonObject(stripped) ?? stripped;
+      const parsed = JSON.parse(candidate);
+      if (parsed && typeof parsed === 'object' && parsed.message) {
+        textToSpeak = parsed.message;
+      }
+    } catch {
+      // Not JSON, use content as-is
+    }
+    
+    // Strip HTML tags for cleaner speech
+    textToSpeak = textToSpeak.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    
+    if (!textToSpeak) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Nothing to speak',
+        detail: 'This message has no text content.'
+      });
+      return;
+    }
+    
+    // Check text length limit
+    if (textToSpeak.length > TtsService.MAX_TEXT_LENGTH) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Text too long',
+        detail: `Message exceeds ${TtsService.MAX_TEXT_LENGTH} characters. TTS is limited to shorter messages.`
+      });
+      return;
+    }
+    
+    this.ttsService.speakMessage(textToSpeak, messageId);
+  }
+  
+  /**
+   * Get the appropriate icon for the TTS button based on state.
+   */
+  getTtsIcon(message: ChatMessage): string {
+    const messageId = message.id || '';
+    if (this.ttsService.isSynthesizing() && this.ttsService.playingMessageId() === messageId) {
+      return 'pi-spin pi-spinner';
+    }
+    if (this.ttsService.isPlayingMessage(messageId)) {
+      return 'pi-stop';
+    }
+    return 'pi-volume-up';
+  }
+  
+  // ===== END TEXT-TO-SPEECH =====
 
   private blockIfChainActive(action?: string): boolean {
     if (!this.isChainInFlight()) {

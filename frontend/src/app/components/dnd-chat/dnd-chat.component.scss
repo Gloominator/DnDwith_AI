@@ -150,6 +150,11 @@
     opacity: 1;
     pointer-events: auto;
   }
+
+  &:hover .speak-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 /* Chat attachments under messages (confirmations + logs) */
@@ -230,6 +235,41 @@
   &:hover {
     color: #dc2626 !important;
     background-color: rgba(239, 68, 68, 0.1) !important;
+  }
+}
+
+.speak-btn {
+  flex-shrink: 0;
+  margin-top: 0.5rem;
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out, color 0.15s ease-in-out;
+  pointer-events: none;
+  color: #60a5fa !important;
+
+  &:hover {
+    color: #3b82f6 !important;
+    background-color: rgba(96, 165, 250, 0.1) !important;
+  }
+
+  &.speaking {
+    opacity: 1;
+    pointer-events: auto;
+    color: #f59e0b !important;
+    animation: pulse-speak 1.5s ease-in-out infinite;
+
+    &:hover {
+      color: #d97706 !important;
+      background-color: rgba(245, 158, 11, 0.1) !important;
+    }
+  }
+}
+
+@keyframes pulse-speak {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
   }
 }
 
