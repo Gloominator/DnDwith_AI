@@ -35,6 +35,12 @@ public class TariffService {
     // Output: $10.00 per million audio tokens
     private static final double TTS_INPUT_USD_PER_M_TOKENS = 0.50;
     private static final double TTS_OUTPUT_USD_PER_M_TOKENS = 10.00;
+    
+    // STT pricing (Gemini 2.5 Flash Lite - audio input)
+    // Input (audio): $0.30 per million tokens
+    // Output (text): $0.40 per million tokens
+    private static final double STT_INPUT_USD_PER_M_TOKENS = 0.30;
+    private static final double STT_OUTPUT_USD_PER_M_TOKENS = 0.40;
 
     // Pro (used for SUMMARY agent). Two tiers based on prompt size threshold (<= 200k vs > 200k)
     private static final int PRO_PROMPT_TIER_THRESHOLD = 200_000;
@@ -190,6 +196,45 @@ public class TariffService {
     
     public TtsPricing getTtsPricing() {
         return new TtsPricing(TTS_INPUT_USD_PER_M_TOKENS, TTS_OUTPUT_USD_PER_M_TOKENS);
+    }
+
+    /**
+     * Records cost for Speech-to-Text transcription.
+     * Gemini Flash Lite pricing: $0.30/M input (audio) tokens + $0.40/M output (text) tokens
+     *
+     * @param sessionId Session ID to resolve user
+     * @param inputTokens Number of input (audio) tokens
+     * @param outputTokens Number of output (text) tokens
+     */
+    @Transactional
+    public void recordSttCost(String sessionId, int inputTokens, int outputTokens) {
+        User user = resolveUserBySession(sessionId);
+        if (user == null) return;
+        if (!hasActiveTariff(user)) return;
+        maybeRotateCycle(user);
+
+        if (inputTokens <= 0 && outputTokens <= 0) return;
+        
+        double inputCost = (Math.max(0, inputTokens) / 1_000_000.0) * STT_INPUT_USD_PER_M_TOKENS;
+        double outputCost = (Math.max(0, outputTokens) / 1_000_000.0) * STT_OUTPUT_USD_PER_M_TOKENS;
+        double delta = inputCost + outputCost;
+        
+        if (delta <= 0) return;
+
+        log.info("[Tariff] Recording STT cost: user={}, inputTokens={}, outputTokens={}, cost=${}", 
+                user.getUsername(), inputTokens, outputTokens, String.format("%.6f", delta));
+
+        user.setTariffCycleCostUsd(safe(user.getTariffCycleCostUsd()) + delta);
+        userRepository.save(user);
+    }
+    
+    /**
+     * Returns STT pricing info for display purposes.
+     */
+    public record SttPricing(double inputUsdPerMillion, double outputUsdPerMillion) {}
+    
+    public SttPricing getSttPricing() {
+        return new SttPricing(STT_INPUT_USD_PER_M_TOKENS, STT_OUTPUT_USD_PER_M_TOKENS);
     }
 
     private void maybeRotateCycle(User user) {

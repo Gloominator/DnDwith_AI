@@ -21,14 +21,19 @@ public class TranscriptionService {
     private final ObjectMapper objectMapper;
 
     /**
+     * Result of STT transcription including text and token usage for billing.
+     */
+    public record SttResult(String text, int inputTokens, int outputTokens) {}
+
+    /**
      * Transcribes audio using Gemini 2.0 Flash Lite.
      *
      * @param audioBase64 Base64-encoded audio data
      * @param mimeType    MIME type of the audio (e.g., "audio/webm", "audio/mp4")
-     * @return Transcribed text
+     * @return SttResult with transcribed text and token usage
      * @throws IOException if API call fails
      */
-    public String transcribeAudio(String audioBase64, String mimeType) throws IOException {
+    public SttResult transcribeAudio(String audioBase64, String mimeType) throws IOException {
         if (audioBase64 == null || audioBase64.isBlank()) {
             throw new IllegalArgumentException("Audio data is required");
         }
@@ -74,12 +79,39 @@ public class TranscriptionService {
         long elapsed = System.currentTimeMillis() - startTime;
         log.info("[Transcription] API response received in {}ms", elapsed);
         
+        // Extract token usage for billing
+        int[] tokenUsage = extractTokenUsage(response);
+        int inputTokens = tokenUsage[0];
+        int outputTokens = tokenUsage[1];
+        
         // Parse response and extract text
         String transcribedText = extractTextFromResponse(response);
-        log.info("[Transcription] Transcribed {} characters", 
-                transcribedText != null ? transcribedText.length() : 0);
+        log.info("[Transcription] Transcribed {} characters, inputTokens={}, outputTokens={}", 
+                transcribedText != null ? transcribedText.length() : 0, inputTokens, outputTokens);
         
-        return transcribedText != null ? transcribedText : "";
+        return new SttResult(transcribedText != null ? transcribedText : "", inputTokens, outputTokens);
+    }
+
+    /**
+     * Extracts token usage from Gemini response for billing.
+     * @return int[2] with [inputTokens, outputTokens]
+     */
+    private int[] extractTokenUsage(String response) {
+        try {
+            JsonNode root = objectMapper.readTree(response);
+            JsonNode usageMetadata = root.path("usageMetadata");
+            
+            int promptTokens = usageMetadata.path("promptTokenCount").asInt(0);
+            int candidatesTokens = usageMetadata.path("candidatesTokenCount").asInt(0);
+            
+            log.info("[Transcription] Token usage: promptTokens(audio)={}, candidatesTokens(text)={}", 
+                    promptTokens, candidatesTokens);
+            
+            return new int[] { promptTokens, candidatesTokens };
+        } catch (Exception e) {
+            log.warn("[Transcription] Failed to extract token usage: {}", e.getMessage());
+            return new int[] { 0, 0 };
+        }
     }
 
     private String extractTextFromResponse(String response) {

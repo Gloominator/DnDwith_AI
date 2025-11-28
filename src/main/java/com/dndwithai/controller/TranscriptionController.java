@@ -1,6 +1,7 @@
 package com.dndwithai.controller;
 
 import com.dndwithai.service.TranscriptionService;
+import com.dndwithai.service.TariffService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +16,7 @@ import java.util.Map;
 public class TranscriptionController {
 
     private final TranscriptionService transcriptionService;
+    private final TariffService tariffService;
 
     // Max audio payload size: ~40 seconds at typical bitrate ≈ 800KB base64
     private static final int MAX_AUDIO_BASE64_LENGTH = 1_100_000;
@@ -45,12 +47,21 @@ public class TranscriptionController {
             log.info("[Transcription] Processing audio: {} chars, mimeType: {}", 
                     request.getAudioBase64().length(), mimeType);
 
-            String transcribedText = transcriptionService.transcribeAudio(request.getAudioBase64(), mimeType);
+            TranscriptionService.SttResult result = transcriptionService.transcribeAudio(request.getAudioBase64(), mimeType);
 
-            log.info("[Transcription] Success, transcribed {} characters", 
-                    transcribedText != null ? transcribedText.length() : 0);
+            log.info("[Transcription] Success, transcribed {} characters (input: {} tokens, output: {} tokens)", 
+                    result.text() != null ? result.text().length() : 0, result.inputTokens(), result.outputTokens());
 
-            return ResponseEntity.ok(new TranscriptionResponse(transcribedText != null ? transcribedText : ""));
+            // Record STT cost to user's tariff balance (based on actual token usage)
+            if (request.getSessionId() != null && !request.getSessionId().isBlank()) {
+                try {
+                    tariffService.recordSttCost(request.getSessionId(), result.inputTokens(), result.outputTokens());
+                } catch (Exception e) {
+                    log.warn("[Transcription] Failed to record STT cost: {}", e.getMessage());
+                }
+            }
+
+            return ResponseEntity.ok(new TranscriptionResponse(result.text() != null ? result.text() : ""));
 
         } catch (IllegalArgumentException e) {
             log.warn("[Transcription] Validation error: {}", e.getMessage());
@@ -65,6 +76,7 @@ public class TranscriptionController {
     public static class TranscriptionRequest {
         private String audioBase64;
         private String mimeType;
+        private String sessionId;  // For tariff cost tracking
     }
 
     @Data

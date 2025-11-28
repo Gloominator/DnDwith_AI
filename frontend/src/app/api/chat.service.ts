@@ -407,9 +407,11 @@ export class ChatService {
 
   // Speech-to-text transcription
   transcribeAudio(audioBase64: string, mimeType: string): Observable<{ text: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
     return this.http.post<{ text: string }>(`${this.apiUrl}/transcribe`, {
       audioBase64,
-      mimeType
+      mimeType,
+      sessionId: sessionId || undefined  // For tariff cost tracking
     }).pipe(
       timeout(this.TRANSCRIPTION_TIMEOUT_MS),
       catchError((error) => {
