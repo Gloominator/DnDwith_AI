@@ -315,7 +315,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   recordingTimeDisplay = computed(() => {
     const ms = this.audioService.durationMs();
     const seconds = Math.floor(ms / 1000);
-    const remaining = 25 - seconds;
+    const maxSeconds = this.audioService.MAX_DURATION_MS / 1000;
+    const remaining = maxSeconds - seconds;
     return remaining > 0 ? `${remaining}s` : '0s';
   });
   isNewCampaign: WritableSignal<boolean> = signal(true)

@@ -16,8 +16,8 @@ public class TranscriptionController {
 
     private final TranscriptionService transcriptionService;
 
-    // Max audio payload size: ~25 seconds at typical bitrate ≈ 500KB base64
-    private static final int MAX_AUDIO_BASE64_LENGTH = 700_000;
+    // Max audio payload size: ~40 seconds at typical bitrate ≈ 800KB base64
+    private static final int MAX_AUDIO_BASE64_LENGTH = 1_100_000;
 
     @PostMapping("/transcribe")
     public ResponseEntity<?> transcribe(@RequestBody TranscriptionRequest request) {
@@ -34,7 +34,7 @@ public class TranscriptionController {
             if (request.getAudioBase64().length() > MAX_AUDIO_BASE64_LENGTH) {
                 log.warn("[Transcription] Audio too large: {} chars (max: {})", 
                         request.getAudioBase64().length(), MAX_AUDIO_BASE64_LENGTH);
-                return ResponseEntity.badRequest().body(Map.of("error", "Audio file too large (max 25 seconds)"));
+                return ResponseEntity.badRequest().body(Map.of("error", "Audio file too large (max 40 seconds)"));
             }
 
             String mimeType = request.getMimeType();

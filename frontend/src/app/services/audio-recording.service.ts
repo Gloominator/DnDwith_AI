@@ -23,7 +23,7 @@ export class AudioRecordingService {
 
   // Configuration
   readonly MIN_DURATION_MS = 1000; // 1 second minimum
-  readonly MAX_DURATION_MS = 25000; // 25 seconds maximum
+  readonly MAX_DURATION_MS = 40000; // 40 seconds maximum
 
   /**
    * Request microphone permission
