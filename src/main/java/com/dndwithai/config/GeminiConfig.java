@@ -23,6 +23,8 @@ public class GeminiConfig {
     private String urlPro;
     // Stable Pro endpoint (used by pro-stable tariff - Gemini 2.5 Pro with full thinking)
     private String urlProStable;
+    // Flash Lite endpoint (used for fast speech-to-text transcription)
+    private String urlFlashLite;
     
     // Configurable maximum output tokens for Gemini responses
     // Global legacy cap (used as absolute upper bound)
@@ -40,6 +42,7 @@ public class GeminiConfig {
         log.info("Config key field: {}", key != null && !key.isEmpty() && !key.equals("NOT_SET") ? "EXISTS (length: " + key.length() + ")" : "EMPTY (value: '" + key + "')");
         log.info("Gemini API URL (flash/default): {}", url);
         log.info("Gemini API URL (pro/override): {}", urlPro);
+        log.info("Gemini API URL (flash-lite/stt): {}", urlFlashLite);
         log.info("Gemini maxOutputTokens (legacy cap): {}", maxOutputTokens);
         log.info("Gemini caps: chat={}, summary={}", maxOutputTokensChat, maxOutputTokensSummary);
         log.info("=== END DEBUG ===");

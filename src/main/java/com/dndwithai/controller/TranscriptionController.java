@@ -1,0 +1,79 @@
+package com.dndwithai.controller;
+
+import com.dndwithai.service.TranscriptionService;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequiredArgsConstructor
+@Slf4j
+public class TranscriptionController {
+
+    private final TranscriptionService transcriptionService;
+
+    // Max audio payload size: ~25 seconds at typical bitrate ≈ 500KB base64
+    private static final int MAX_AUDIO_BASE64_LENGTH = 700_000;
+
+    @PostMapping("/transcribe")
+    public ResponseEntity<?> transcribe(@RequestBody TranscriptionRequest request) {
+        try {
+            log.info("[Transcription] POST /transcribe received");
+
+            // Validate request
+            if (request == null || request.getAudioBase64() == null || request.getAudioBase64().isBlank()) {
+                log.warn("[Transcription] Missing audio data");
+                return ResponseEntity.badRequest().body(Map.of("error", "Audio data is required"));
+            }
+
+            // Check payload size
+            if (request.getAudioBase64().length() > MAX_AUDIO_BASE64_LENGTH) {
+                log.warn("[Transcription] Audio too large: {} chars (max: {})", 
+                        request.getAudioBase64().length(), MAX_AUDIO_BASE64_LENGTH);
+                return ResponseEntity.badRequest().body(Map.of("error", "Audio file too large (max 25 seconds)"));
+            }
+
+            String mimeType = request.getMimeType();
+            if (mimeType == null || mimeType.isBlank()) {
+                mimeType = "audio/webm";
+            }
+
+            log.info("[Transcription] Processing audio: {} chars, mimeType: {}", 
+                    request.getAudioBase64().length(), mimeType);
+
+            String transcribedText = transcriptionService.transcribeAudio(request.getAudioBase64(), mimeType);
+
+            log.info("[Transcription] Success, transcribed {} characters", 
+                    transcribedText != null ? transcribedText.length() : 0);
+
+            return ResponseEntity.ok(new TranscriptionResponse(transcribedText != null ? transcribedText : ""));
+
+        } catch (IllegalArgumentException e) {
+            log.warn("[Transcription] Validation error: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("[Transcription] Failed to transcribe audio", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Transcription failed: " + e.getMessage()));
+        }
+    }
+
+    @Data
+    public static class TranscriptionRequest {
+        private String audioBase64;
+        private String mimeType;
+    }
+
+    @Data
+    public static class TranscriptionResponse {
+        private final String text;
+        
+        public TranscriptionResponse(String text) {
+            this.text = text;
+        }
+    }
+}
+

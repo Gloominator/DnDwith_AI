@@ -50,6 +50,7 @@ import { ChargesService } from '../../services/charges.service';
 import { PhaseTrackerService, CampaignPhase } from '../../services/phase-tracker.service';
 import { ClientLogService } from '../../services/client-log.service';
 import { ToastModule } from 'primeng/toast';
+import { AudioRecordingService } from '../../services/audio-recording.service';
 import { extractFirstJsonObject, stripMarkdownJson } from '../../shared/utils/json-utils';
 import { filter } from 'rxjs/operators';
 import { NavigationStart } from '@angular/router';
@@ -306,6 +307,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   messages: ChatMessage[] = [];
   userInput: string = '';
   isLoading: WritableSignal<boolean> = signal(false);
+
+  // Audio recording state
+  private audioService = inject(AudioRecordingService);
+  isRecording = this.audioService.isRecording;
+  isTranscribing = signal(false);
+  recordingTimeDisplay = computed(() => {
+    const ms = this.audioService.durationMs();
+    const seconds = Math.floor(ms / 1000);
+    const remaining = 25 - seconds;
+    return remaining > 0 ? `${remaining}s` : '0s';
+  });
   isNewCampaign: WritableSignal<boolean> = signal(true)
   instructions: string = '';
   playerCardStateService: PlayerCardStateService = inject(PlayerCardStateService);
@@ -1678,6 +1690,98 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     event.preventDefault();
     this.sendMessage();
   }
+
+  // ===== AUDIO RECORDING FOR SPEECH-TO-TEXT =====
+  
+  onMicDown(event: Event): void {
+    event.preventDefault();
+    if (this.isLoading() || this.isChainInFlight() || this.isTranscribing()) {
+      return;
+    }
+    this.audioService.startRecording().then(started => {
+      if (!started) {
+        const error = this.audioService.error();
+        if (error) {
+          this.messageService.add({
+            severity: 'warn',
+            summary: 'Microphone Error',
+            detail: error
+          });
+        }
+      }
+    });
+  }
+
+  onMicUp(event: Event): void {
+    event.preventDefault();
+    if (!this.isRecording()) {
+      return;
+    }
+    this.processRecording();
+  }
+
+  onMicLeave(event: Event): void {
+    // If mouse leaves while recording, treat as release
+    if (this.isRecording()) {
+      this.processRecording();
+    }
+  }
+
+  private async processRecording(): Promise<void> {
+    const result = await this.audioService.stopRecording();
+    
+    if (!result) {
+      // Recording was too short (< 1s) or failed - already handled by service
+      return;
+    }
+
+    this.isTranscribing.set(true);
+
+    try {
+      const base64 = await this.audioService.blobToBase64(result.blob);
+      
+      this.chatService.transcribeAudio(base64, result.mimeType)
+        .pipe(take(1))
+        .subscribe({
+          next: (response) => {
+            this.isTranscribing.set(false);
+            if (response.text && response.text.trim()) {
+              // Append to existing input with newline if there's already text
+              if (this.userInput.trim()) {
+                this.userInput = this.userInput.trimEnd() + '\n' + response.text.trim();
+              } else {
+                this.userInput = response.text.trim();
+              }
+            } else {
+              this.messageService.add({
+                severity: 'info',
+                summary: 'No speech detected',
+                detail: 'Could not transcribe any speech from the recording.'
+              });
+            }
+          },
+          error: (err) => {
+            this.isTranscribing.set(false);
+            console.error('[DndChat] Transcription error:', err);
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Transcription Failed',
+              detail: err.message || 'Failed to transcribe audio. Please try again.'
+            });
+          }
+        });
+    } catch (err) {
+      this.isTranscribing.set(false);
+      console.error('[DndChat] Failed to process recording:', err);
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Recording Error',
+        detail: 'Failed to process the recording. Please try again.'
+      });
+    }
+  }
+
+  // ===== END AUDIO RECORDING =====
 
   private blockIfChainActive(action?: string): boolean {
     if (!this.isChainInFlight()) {

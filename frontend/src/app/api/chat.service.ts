@@ -68,6 +68,8 @@ export class ChatService {
 
   // Client-side timeout for chat requests (2 minutes - less than backend's 3min × 3 retries)
   private readonly CHAT_TIMEOUT_MS = 2 * 60 * 1000;
+  // Timeout for transcription requests (30 seconds should be plenty for audio transcription)
+  private readonly TRANSCRIPTION_TIMEOUT_MS = 30 * 1000;
 
   // Local UI message bus for out-of-band notifications (e.g., editor/inventory changes)
   private localUiMessageSubject = new Subject<ChatMessage>();
@@ -401,5 +403,26 @@ export class ChatService {
   private createErrorTurn(message: string): ChatTurnResponse {
     const raw: ChatMessage = { role: 'assistant', content: message };
     return { raw, payload: { message } };
+  }
+
+  // Speech-to-text transcription
+  transcribeAudio(audioBase64: string, mimeType: string): Observable<{ text: string }> {
+    return this.http.post<{ text: string }>(`${this.apiUrl}/transcribe`, {
+      audioBase64,
+      mimeType
+    }).pipe(
+      timeout(this.TRANSCRIPTION_TIMEOUT_MS),
+      catchError((error) => {
+        console.error('[ChatService] Transcription error:', error);
+        if (error instanceof TimeoutError) {
+          throw new Error('Transcription timed out. Please try again.');
+        }
+        if (error instanceof HttpErrorResponse) {
+          const message = error.error?.error || error.message || 'Transcription failed';
+          throw new Error(message);
+        }
+        throw new Error('Transcription failed. Please try again.');
+      })
+    );
   }
 }

@@ -322,12 +322,31 @@
           placeholder="What is your next move?"
           rows="3"
         ></textarea>
-        <button
-          pButton
-          (click)="sendMessage()"
-          [disabled]="isLoading() || isChainInFlight() || !userInput.trim()">
-          Send
-        </button>
+        <div class="input-buttons">
+          <button
+            pButton
+            class="mic-btn"
+            [class.recording]="isRecording()"
+            [class.transcribing]="isTranscribing()"
+            [disabled]="isLoading() || isChainInFlight() || isTranscribing()"
+            (mousedown)="onMicDown($event)"
+            (mouseup)="onMicUp($event)"
+            (mouseleave)="onMicLeave($event)"
+            (touchstart)="onMicDown($event)"
+            (touchend)="onMicUp($event)"
+            pTooltip="Hold to record (1-25s)"
+            tooltipPosition="top"
+          >
+            <i class="pi" [ngClass]="isTranscribing() ? 'pi-spin pi-spinner' : (isRecording() ? 'pi-stop-circle' : 'pi-microphone')"></i>
+            <span class="recording-time" *ngIf="isRecording()">{{ recordingTimeDisplay() }}</span>
+          </button>
+          <button
+            pButton
+            (click)="sendMessage()"
+            [disabled]="isLoading() || isChainInFlight() || !userInput.trim()">
+            Send
+          </button>
+        </div>
       </div>
 
       <!-- Bug report dialog -->
