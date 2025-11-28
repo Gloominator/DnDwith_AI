@@ -36,16 +36,21 @@ public class TextToSpeechService {
     public static final String DEFAULT_PROMPT = "Speak as a dungeon master narrating an adventure";
 
     /**
+     * Result of TTS synthesis including audio and token usage for billing.
+     */
+    public record TtsResult(byte[] audioData, int inputTokens, int outputTokens) {}
+
+    /**
      * Synthesizes speech from text using Gemini TTS via the Generative Language API.
      *
      * @param text   The text to convert to speech (max 5000 chars)
      * @param voice  The voice name (e.g., "Kore", "Charon", "Fenrir")
      * @param prompt Style instructions (e.g., "speak in a mysterious tone")
-     * @return Audio data as byte array (MP3 format)
+     * @return TtsResult with audio data and token usage
      * @throws IOException           if API call fails
      * @throws IllegalArgumentException if text exceeds max length
      */
-    public byte[] synthesizeSpeech(String text, String voice, String prompt) throws IOException {
+    public TtsResult synthesizeSpeech(String text, String voice, String prompt) throws IOException {
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("Text is required for speech synthesis");
         }
@@ -109,14 +114,43 @@ public class TextToSpeechService {
             String responseBody = response.body() != null ? response.body().string() : "";
 
             if (code >= 200 && code < 300) {
+                // Extract token usage for billing
+                int[] tokenUsage = extractTokenUsage(responseBody);
+                int inputTokens = tokenUsage[0];
+                int outputTokens = tokenUsage[1];
+                
                 byte[] audioBytes = extractAudioFromGeminiResponse(responseBody);
-                log.info("[TTS] Synthesis complete: {}ms, audio={}bytes", elapsed, audioBytes.length);
-                return audioBytes;
+                log.info("[TTS] Synthesis complete: {}ms, audio={}bytes, inputTokens={}, outputTokens={}", 
+                        elapsed, audioBytes.length, inputTokens, outputTokens);
+                return new TtsResult(audioBytes, inputTokens, outputTokens);
             }
 
             log.error("[TTS] API error: code={}, elapsed={}ms, body={}", code, elapsed, 
                     responseBody.length() > 500 ? responseBody.substring(0, 500) : responseBody);
             throw new IOException("TTS API returned error code: " + code + " - " + responseBody);
+        }
+    }
+    
+    /**
+     * Extracts token usage from Gemini response for billing.
+     * @return int[2] with [inputTokens, outputTokens]
+     */
+    private int[] extractTokenUsage(String response) {
+        try {
+            JsonNode root = objectMapper.readTree(response);
+            JsonNode usageMetadata = root.path("usageMetadata");
+            
+            int promptTokens = usageMetadata.path("promptTokenCount").asInt(0);
+            int candidatesTokens = usageMetadata.path("candidatesTokenCount").asInt(0);
+            
+            // For TTS, candidatesTokenCount represents audio tokens
+            log.info("[TTS] Token usage: promptTokens={}, candidatesTokens(audio)={}", 
+                    promptTokens, candidatesTokens);
+            
+            return new int[] { promptTokens, candidatesTokens };
+        } catch (Exception e) {
+            log.warn("[TTS] Failed to extract token usage: {}", e.getMessage());
+            return new int[] { 0, 0 };
         }
     }
 

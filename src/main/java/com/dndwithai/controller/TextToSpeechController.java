@@ -52,18 +52,19 @@ public class TextToSpeechController {
                     request.getVoice() != null ? request.getVoice() : "default",
                     request.getPrompt() != null ? request.getPrompt().length() : 0);
 
-            byte[] audioBytes = textToSpeechService.synthesizeSpeech(
+            TextToSpeechService.TtsResult result = textToSpeechService.synthesizeSpeech(
                     request.getText(),
                     request.getVoice(),
                     request.getPrompt()
             );
 
-            log.info("[TTS] Success, returning {} bytes of audio", audioBytes.length);
+            log.info("[TTS] Success, returning {} bytes of audio (input: {} tokens, output: {} tokens)", 
+                    result.audioData().length, result.inputTokens(), result.outputTokens());
             
-            // Record TTS cost to user's tariff balance
+            // Record TTS cost to user's tariff balance (based on actual token usage)
             if (request.getSessionId() != null && !request.getSessionId().isBlank()) {
                 try {
-                    tariffService.recordTtsCost(request.getSessionId(), request.getText().length());
+                    tariffService.recordTtsCost(request.getSessionId(), result.inputTokens(), result.outputTokens());
                 } catch (Exception e) {
                     log.warn("[TTS] Failed to record TTS cost: {}", e.getMessage());
                 }
@@ -72,13 +73,13 @@ public class TextToSpeechController {
             HttpHeaders headers = new HttpHeaders();
             // Gemini TTS returns PCM which we convert to WAV
             headers.setContentType(MediaType.parseMediaType("audio/wav"));
-            headers.setContentLength(audioBytes.length);
+            headers.setContentLength(result.audioData().length);
             // Allow caching for repeated plays of same message
             headers.setCacheControl("private, max-age=3600");
 
             return ResponseEntity.ok()
                     .headers(headers)
-                    .body(audioBytes);
+                    .body(result.audioData());
 
         } catch (IllegalArgumentException e) {
             log.warn("[TTS] Validation error: {}", e.getMessage());

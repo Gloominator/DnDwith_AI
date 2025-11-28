@@ -30,8 +30,11 @@ public class TariffService {
     private static final double FLASH_EXPL_INGEST_USD_PER_M = 0.075;
     private static final double FLASH_EXPL_STORAGE_USD_PER_M_PER_HOUR = 1.00;
     
-    // TTS pricing (per million characters, based on Google Cloud TTS standard pricing)
-    private static final double TTS_USD_PER_M_CHARS = 4.00;
+    // TTS pricing (Gemini 2.5 Flash TTS / Flash-Lite Preview TTS)
+    // Input: $0.50 per million text tokens
+    // Output: $10.00 per million audio tokens
+    private static final double TTS_INPUT_USD_PER_M_TOKENS = 0.50;
+    private static final double TTS_OUTPUT_USD_PER_M_TOKENS = 10.00;
 
     // Pro (used for SUMMARY agent). Two tiers based on prompt size threshold (<= 200k vs > 200k)
     private static final int PRO_PROMPT_TIER_THRESHOLD = 200_000;
@@ -152,35 +155,41 @@ public class TariffService {
 
     /**
      * Records cost for Text-to-Speech generation.
-     * Charged per character based on Google Cloud TTS standard pricing.
+     * Gemini TTS pricing: $0.50/M input tokens + $10.00/M output (audio) tokens
      *
      * @param sessionId Session ID to resolve user
-     * @param characterCount Number of characters converted to speech
+     * @param inputTokens Number of input (text) tokens
+     * @param outputTokens Number of output (audio) tokens
      */
     @Transactional
-    public void recordTtsCost(String sessionId, int characterCount) {
+    public void recordTtsCost(String sessionId, int inputTokens, int outputTokens) {
         User user = resolveUserBySession(sessionId);
         if (user == null) return;
         if (!hasActiveTariff(user)) return;
         maybeRotateCycle(user);
 
-        if (characterCount <= 0) return;
+        if (inputTokens <= 0 && outputTokens <= 0) return;
         
-        double delta = (characterCount / 1_000_000.0) * TTS_USD_PER_M_CHARS;
+        double inputCost = (Math.max(0, inputTokens) / 1_000_000.0) * TTS_INPUT_USD_PER_M_TOKENS;
+        double outputCost = (Math.max(0, outputTokens) / 1_000_000.0) * TTS_OUTPUT_USD_PER_M_TOKENS;
+        double delta = inputCost + outputCost;
+        
         if (delta <= 0) return;
 
-        log.info("[Tariff] Recording TTS cost: user={}, chars={}, cost=${}", 
-                user.getUsername(), characterCount, String.format("%.6f", delta));
+        log.info("[Tariff] Recording TTS cost: user={}, inputTokens={}, outputTokens={}, cost=${}", 
+                user.getUsername(), inputTokens, outputTokens, String.format("%.6f", delta));
 
         user.setTariffCycleCostUsd(safe(user.getTariffCycleCostUsd()) + delta);
         userRepository.save(user);
     }
     
     /**
-     * Returns the TTS rate per million characters for display purposes.
+     * Returns TTS pricing info for display purposes.
      */
-    public double getTtsRatePerMillionChars() {
-        return TTS_USD_PER_M_CHARS;
+    public record TtsPricing(double inputUsdPerMillion, double outputUsdPerMillion) {}
+    
+    public TtsPricing getTtsPricing() {
+        return new TtsPricing(TTS_INPUT_USD_PER_M_TOKENS, TTS_OUTPUT_USD_PER_M_TOKENS);
     }
 
     private void maybeRotateCycle(User user) {
