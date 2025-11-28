@@ -1,6 +1,7 @@
 package com.dndwithai.controller;
 
 import com.dndwithai.service.TextToSpeechService;
+import com.dndwithai.service.TariffService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +20,7 @@ import java.util.Map;
 public class TextToSpeechController {
 
     private final TextToSpeechService textToSpeechService;
+    private final TariffService tariffService;
 
     /**
      * Synthesize speech from text.
@@ -57,6 +59,15 @@ public class TextToSpeechController {
             );
 
             log.info("[TTS] Success, returning {} bytes of audio", audioBytes.length);
+            
+            // Record TTS cost to user's tariff balance
+            if (request.getSessionId() != null && !request.getSessionId().isBlank()) {
+                try {
+                    tariffService.recordTtsCost(request.getSessionId(), request.getText().length());
+                } catch (Exception e) {
+                    log.warn("[TTS] Failed to record TTS cost: {}", e.getMessage());
+                }
+            }
 
             HttpHeaders headers = new HttpHeaders();
             // Gemini TTS returns PCM which we convert to WAV
@@ -96,6 +107,7 @@ public class TextToSpeechController {
         private String text;
         private String voice;
         private String prompt;
+        private String sessionId;  // For tariff cost tracking
     }
 
     @Data

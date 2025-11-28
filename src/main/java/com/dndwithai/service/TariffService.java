@@ -29,6 +29,9 @@ public class TariffService {
     private static final double FLASH_OUTPUT_USD_PER_M = 2.50;
     private static final double FLASH_EXPL_INGEST_USD_PER_M = 0.075;
     private static final double FLASH_EXPL_STORAGE_USD_PER_M_PER_HOUR = 1.00;
+    
+    // TTS pricing (per million characters, based on Google Cloud TTS standard pricing)
+    private static final double TTS_USD_PER_M_CHARS = 4.00;
 
     // Pro (used for SUMMARY agent). Two tiers based on prompt size threshold (<= 200k vs > 200k)
     private static final int PRO_PROMPT_TIER_THRESHOLD = 200_000;
@@ -145,6 +148,39 @@ public class TariffService {
 
         user.setTariffCycleCostUsd(safe(user.getTariffCycleCostUsd()) + delta);
         userRepository.save(user);
+    }
+
+    /**
+     * Records cost for Text-to-Speech generation.
+     * Charged per character based on Google Cloud TTS standard pricing.
+     *
+     * @param sessionId Session ID to resolve user
+     * @param characterCount Number of characters converted to speech
+     */
+    @Transactional
+    public void recordTtsCost(String sessionId, int characterCount) {
+        User user = resolveUserBySession(sessionId);
+        if (user == null) return;
+        if (!hasActiveTariff(user)) return;
+        maybeRotateCycle(user);
+
+        if (characterCount <= 0) return;
+        
+        double delta = (characterCount / 1_000_000.0) * TTS_USD_PER_M_CHARS;
+        if (delta <= 0) return;
+
+        log.info("[Tariff] Recording TTS cost: user={}, chars={}, cost=${}", 
+                user.getUsername(), characterCount, String.format("%.6f", delta));
+
+        user.setTariffCycleCostUsd(safe(user.getTariffCycleCostUsd()) + delta);
+        userRepository.save(user);
+    }
+    
+    /**
+     * Returns the TTS rate per million characters for display purposes.
+     */
+    public double getTtsRatePerMillionChars() {
+        return TTS_USD_PER_M_CHARS;
     }
 
     private void maybeRotateCycle(User user) {

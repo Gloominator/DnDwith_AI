@@ -4,11 +4,14 @@ import { Observable, Subject, throwError } from 'rxjs';
 import { catchError, timeout } from 'rxjs/operators';
 import { environment } from '../../environment/environment';
 import { TtsSettingsService } from './tts-settings.service';
+import { SessionStorageService } from './session-storage.service';
+import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 
 export interface TtsSynthesizeRequest {
   text: string;
   voice?: string;
   prompt?: string;
+  sessionId?: string;  // For tariff cost tracking
 }
 
 export type TtsStatus = 'idle' | 'synthesizing' | 'playing' | 'error';
@@ -23,6 +26,7 @@ export interface TtsStatusEvent {
 export class TtsService {
   private http = inject(HttpClient);
   private ttsSettings = inject(TtsSettingsService);
+  private sessionStorage = inject(SessionStorageService);
   private apiUrl = environment.apiUrl;
 
   // Timeout for TTS requests (90 seconds - longer texts may take time)
@@ -101,7 +105,8 @@ export class TtsService {
     const request: TtsSynthesizeRequest = {
       text: text.trim(),
       voice: this.ttsSettings.getVoice(),
-      prompt: this.ttsSettings.getPrompt()
+      prompt: this.ttsSettings.getPrompt(),
+      sessionId: this.sessionStorage.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || undefined
     };
 
     this.synthesize(request).subscribe({
