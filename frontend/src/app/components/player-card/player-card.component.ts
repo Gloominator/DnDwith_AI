@@ -664,10 +664,15 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
         try { this.rollInitiative(mode); } catch {}
       });
 
-    (this.rollBus as any).onDiceRequested
+    this.rollBus.onDiceRequested
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ notation }: { notation: string }) => {
-        try { this.rollRawDice(notation); } catch {}
+      .subscribe(({ notation, mode }: { notation: string; mode: RollMode }) => {
+        console.log('[DEBUG PlayerCard] onDiceRequested received:', notation, 'mode:', mode);
+        try { 
+          this.rollRawDice(notation, mode); 
+        } catch (e) {
+          console.error('[DEBUG PlayerCard] rollRawDice threw:', e);
+        }
       });
 
     // Handle item/spell requests from chat tokens
@@ -1542,14 +1547,22 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
     this.confirmationService.close();
   }
 
-  private rollRawDice(notation: string): void {
-    if (!notation || typeof notation !== 'string') return;
+  private rollRawDice(notation: string, mode: RollMode = 'NORMAL'): void {
+    console.log('[DEBUG rollRawDice] called with:', notation, 'mode:', mode);
+    if (!notation || typeof notation !== 'string') {
+      console.log('[DEBUG rollRawDice] Invalid notation, returning early');
+      return;
+    }
     const trimmed = notation.trim();
     const m = trimmed.match(/^(\d+)[dD](\d+)(?:\s*([+-])\s*(\d+))?$/);
+    console.log('[DEBUG rollRawDice] regex match result:', m);
     if (!m) {
       const staticValue = parseInt(trimmed, 10);
       if (!isNaN(staticValue)) {
+        console.log('[DEBUG rollRawDice] Static value detected:', staticValue);
         this.emitRollResults.emit({ type: 'DICE', description: `Roll ${trimmed}: ${staticValue}` });
+      } else {
+        console.log('[DEBUG rollRawDice] No match and not a static value');
       }
       return;
     }
@@ -1560,17 +1573,64 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
       modifier = parseInt(m[4], 10);
       if (m[3] === '-') modifier = -modifier;
     }
-    const rolls: number[] = [];
-    let sum = 0;
-    for (let i = 0; i < numDice; i++) {
-      const r = Math.floor(Math.random() * die) + 1;
-      rolls.push(r);
-      sum += r;
+
+    // For advantage/disadvantage, roll twice and pick best/worst
+    const rollOnce = (): { rolls: number[]; sum: number } => {
+      const rolls: number[] = [];
+      let sum = 0;
+      for (let i = 0; i < numDice; i++) {
+        const r = Math.floor(Math.random() * die) + 1;
+        rolls.push(r);
+        sum += r;
+      }
+      return { rolls, sum };
+    };
+
+    let finalRolls: number[];
+    let finalSum: number;
+    let modeLabel = '';
+    let extraInfo = '';
+
+    if (mode === 'ADVANTAGE' || mode === 'DISADVANTAGE') {
+      const roll1 = rollOnce();
+      const roll2 = rollOnce();
+      const total1 = roll1.sum + modifier;
+      const total2 = roll2.sum + modifier;
+      
+      if (mode === 'ADVANTAGE') {
+        modeLabel = ' (ADV)';
+        if (total1 >= total2) {
+          finalRolls = roll1.rolls;
+          finalSum = roll1.sum;
+          extraInfo = ` [${roll1.rolls.join('+')}=${roll1.sum} vs ~~${roll2.rolls.join('+')}=${roll2.sum}~~]`;
+        } else {
+          finalRolls = roll2.rolls;
+          finalSum = roll2.sum;
+          extraInfo = ` [~~${roll1.rolls.join('+')}=${roll1.sum}~~ vs ${roll2.rolls.join('+')}=${roll2.sum}]`;
+        }
+      } else {
+        modeLabel = ' (DIS)';
+        if (total1 <= total2) {
+          finalRolls = roll1.rolls;
+          finalSum = roll1.sum;
+          extraInfo = ` [${roll1.rolls.join('+')}=${roll1.sum} vs ~~${roll2.rolls.join('+')}=${roll2.sum}~~]`;
+        } else {
+          finalRolls = roll2.rolls;
+          finalSum = roll2.sum;
+          extraInfo = ` [~~${roll1.rolls.join('+')}=${roll1.sum}~~ vs ${roll2.rolls.join('+')}=${roll2.sum}]`;
+        }
+      }
+    } else {
+      const result = rollOnce();
+      finalRolls = result.rolls;
+      finalSum = result.sum;
     }
-    const total = sum + modifier;
+
+    const total = finalSum + modifier;
     const modStr = modifier ? (modifier > 0 ? `+${modifier}` : String(modifier)) : '';
-    const breakdown = `${rolls.join('+')}${modStr}`;
-    const desc = `Roll ${trimmed}: ${total} (${breakdown})`;
+    const breakdown = `${finalRolls.join('+')}${modStr}`;
+    const desc = `Roll${modeLabel} ${trimmed}: ${total} (${breakdown})${extraInfo}`;
+    console.log('[DEBUG rollRawDice] Emitting result:', desc);
     this.emitRollResults.emit({ type: 'DICE', description: desc });
   }
 

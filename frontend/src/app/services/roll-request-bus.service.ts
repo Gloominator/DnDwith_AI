@@ -18,7 +18,7 @@ export class RollRequestBusService {
 	private readonly abilitySubject = new Subject<{ key: string; mode: RollMode }>();
 	private readonly savingThrowSubject = new Subject<{ key: 'str'|'dex'|'con'|'int'|'wis'|'cha'; mode: RollMode }>();
 	private readonly initiativeSubject = new Subject<{ key: 'initiative'; mode: RollMode }>();
-	private readonly diceSubject = new Subject<{ notation: string }>();
+	private readonly diceSubject = new Subject<{ notation: string; mode: RollMode }>();
 	private readonly itemSubject = new Subject<{ id: string; mode: RollMode }>();
 	private readonly spellSubject = new Subject<{ id: string; mode: RollMode }>();
 	private readonly debug = true;
@@ -51,10 +51,10 @@ export class RollRequestBusService {
 		this.initiativeSubject.next({ key: 'initiative', mode });
 	}
 
-	requestDice(notation: string): void {
+	requestDice(notation: string, mode: RollMode = 'NORMAL'): void {
 		if (!notation) return;
-		if (this.debug) console.log('[RollBus] requestDice', { notation });
-		this.diceSubject.next({ notation });
+		if (this.debug) console.log('[RollBus] requestDice', { notation, mode });
+		this.diceSubject.next({ notation, mode });
 	}
 
 	requestItem(id: string, mode: RollMode = 'NORMAL'): void {

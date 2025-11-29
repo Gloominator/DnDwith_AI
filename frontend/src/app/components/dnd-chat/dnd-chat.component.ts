@@ -894,9 +894,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       else if (kind === 'savingThrow') this.rollBus.requestSavingThrow(key as any, mode);
       else if (kind === 'initiative') this.rollBus.requestInitiative(mode);
       else if (kind === 'dice') {
-        const notation = (el.getAttribute('data-notation') || '').trim();
+        // Decode notation from class: notation-1d20p5 -> 1d20+5, notation-1d20m4 -> 1d20-4
+        const notationCls = Array.from(cl).find(c => c.startsWith('notation-'))?.replace('notation-', '') || '';
+        const notation = notationCls.replace(/p/g, '+').replace(/m/g, '-');
+        console.log('[DEBUG DICE-CLICK] notation from class:', notation, 'raw class:', notationCls, 'mode:', mode);
         if (notation) {
-          (this.rollBus as any).requestDice(notation);
+          console.log('[DEBUG DICE-CLICK] calling requestDice with:', notation, 'mode:', mode);
+          this.rollBus.requestDice(notation, mode);
+        } else {
+          console.warn('[DEBUG DICE-CLICK] No notation found!');
         }
       } else if (kind === 'item' || kind === 'spell') {
         // Dispatch to PlayerCard via roll bus so real roll logic runs and emits results
@@ -1655,10 +1661,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         const visibleText = visibleParts.join(' ');
 
         if (diceMatch) {
-          const attrs: string[] = [`data-notation=\"${this.escapeHtml(label)}\"`];
-          if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
-          if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
-          html = `<span class=\"roll-token kind-dice key-dice mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
+          // Encode notation in a class-safe format: 1d20+5 -> notation-1d20p5, 1d20-4 -> notation-1d20m4
+          const encodedNotation = label.replace(/\+/g, 'p').replace(/-/g, 'm').replace(/\s+/g, '');
+          // Build visible text with emoji for dice rolls: 🎲 1d20+5
+          const diceVisibleParts: string[] = [];
+          if (mode === 'ADVANTAGE') diceVisibleParts.push('(ADV)');
+          else if (mode === 'DISADVANTAGE') diceVisibleParts.push('(DISADV)');
+          if (safeComment) diceVisibleParts.push(safeComment + ':');
+          if (dc) diceVisibleParts.push(`DC ${this.escapeHtml(dc)}`);
+          diceVisibleParts.push(`🎲 ${safeLabel}`);
+          const diceVisibleText = diceVisibleParts.join(' ');
+          html = `<span class="roll-token kind-dice notation-${encodedNotation} mode-${mode.toLowerCase()}">${diceVisibleText}</span>`;
         } else if (saveMatch) {
           const abilRaw = saveMatch[1];
           const map: Record<string,string> = { 'strength':'str','dexterity':'dex','constitution':'con','intelligence':'int','wisdom':'wis','charisma':'cha','str':'str','dex':'dex','con':'con','int':'int','wis':'wis','cha':'cha' };
@@ -3410,6 +3423,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   setDiceRollResult(rollEvent: { type?: string; description?: string; [key: string]: any }): void {
+    console.log('[DEBUG setDiceRollResult] received:', rollEvent);
     const type = rollEvent.type || 'ROLL';
     const description = rollEvent.description || '';
     const label = this.extractRollLabel(type, description);
@@ -3421,6 +3435,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       description
     };
     
+    console.log('[DEBUG setDiceRollResult] adding pending roll:', roll);
     this.pendingRolls.update(rolls => [...rolls, roll]);
     
     // Scroll chat to bottom to show the pending roll message
