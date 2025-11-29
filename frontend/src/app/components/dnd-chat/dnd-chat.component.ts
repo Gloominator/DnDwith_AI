@@ -1316,12 +1316,144 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private renderToken(kind: 'skill'|'ability', key: string, label: string, mode: RollMode): string {
     // Button-like inline element. Encode metadata in classes to avoid sanitizer stripping attributes.
-    const safe = this.escapeHtml(label);
     const kindCls = kind === 'skill' ? 'kind-skill' : 'kind-ability';
     const keyCls = `key-${key}`; // keys are lowercase with underscores
     const modeCls = `mode-${mode.toLowerCase()}`;
-    // Roll token rendering logs disabled to reduce console clutter
+    
+    // Build display text with emoji and modifier
+    let displayLabel: string;
+    if (kind === 'skill') {
+      const mod = this.getSkillModifier(key);
+      const friendlyName = this.formatSkillName(key);
+      displayLabel = `🎲 ${friendlyName} ${this.formatModifier(mod)}`;
+    } else {
+      // ability check
+      const mod = this.getAbilityModifier(key);
+      const friendlyName = this.abilityFullNames[key] || key.toUpperCase();
+      displayLabel = `🎲 ${friendlyName} ${this.formatModifier(mod)}`;
+    }
+    const safe = this.escapeHtml(displayLabel);
     return `<span class="roll-token ${kindCls} ${keyCls} ${modeCls}">${safe}</span>`;
+  }
+
+  // Skill-to-ability mapping
+  private readonly skillAbilityMap: Record<string, string> = {
+    acrobatics: 'dex', animal_handling: 'wis', arcana: 'int', athletics: 'str',
+    deception: 'cha', history: 'int', insight: 'wis', intimidation: 'cha',
+    investigation: 'int', medicine: 'wis', nature: 'int', perception: 'wis',
+    performance: 'cha', persuasion: 'cha', religion: 'int', sleight_of_hand: 'dex',
+    stealth: 'dex', survival: 'wis'
+  };
+
+  // Ability key to full name mapping
+  private readonly abilityFullNames: Record<string, string> = {
+    str: 'Strength', dex: 'Dexterity', con: 'Constitution',
+    int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma'
+  };
+
+  private formatSkillName(key: string): string {
+    return key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  }
+
+  private formatModifier(mod: number | null): string {
+    if (mod === null) return '(?)';
+    return mod >= 0 ? `(+${mod})` : `(${mod})`;
+  }
+
+  private getProficiencyBonus(): number {
+    const card = this.playerCard();
+    if (!card) return 0;
+    const level = Number((card as any)?.level ?? 1);
+    return Math.ceil(level / 4) + 1;
+  }
+
+  private getSkillModifier(skillKey: string): number | null {
+    const card = this.playerCard();
+    if (!card) return null;
+
+    const abilityKey = this.skillAbilityMap[skillKey];
+    if (!abilityKey) return null;
+
+    const abilities = (card as any)?.abilities || {};
+    const abilityScore = abilities[abilityKey];
+    if (typeof abilityScore !== 'number') return null;
+
+    const abilityMod = Math.floor((abilityScore - 10) / 2);
+    const profBonus = this.getProficiencyBonus();
+
+    const skillsData = (card as any)?.skills || {};
+    const raw = skillsData[skillKey];
+    const isProficient = typeof raw === 'boolean' ? raw : (raw?.proficient ?? false);
+    const isDouble = typeof raw === 'boolean' ? false : (raw?.doubleprof ?? false);
+
+    let totalBonus = abilityMod + (isProficient ? (isDouble ? (profBonus * 2) : profBonus) : 0);
+
+    // Apply SHAPESHIFT skill floor if present
+    try {
+      const floors = this.playerCardStateService.shapeshiftFloors$();
+      const floor = typeof floors?.skills?.[skillKey] === 'number' ? Number(floors.skills[skillKey]) : undefined;
+      if (typeof floor === 'number') {
+        totalBonus = Math.max(totalBonus, floor);
+      }
+    } catch {}
+
+    return totalBonus;
+  }
+
+  private getAbilityModifier(abilityKey: string): number | null {
+    const card = this.playerCard();
+    if (!card) return null;
+
+    const abilities = (card as any)?.abilities || {};
+    const abilityScore = abilities[abilityKey];
+    if (typeof abilityScore !== 'number') return null;
+
+    let mod = Math.floor((abilityScore - 10) / 2);
+
+    // Apply SHAPESHIFT ability mod floor if present
+    try {
+      const floors = this.playerCardStateService.shapeshiftFloors$();
+      const floor = typeof (floors?.abilityMods as any)?.[abilityKey] === 'number' 
+        ? Number((floors?.abilityMods as any)[abilityKey]) 
+        : undefined;
+      if (typeof floor === 'number') {
+        mod = Math.max(mod, floor);
+      }
+    } catch {}
+
+    return mod;
+  }
+
+  private getSavingThrowModifier(abilityKey: string): number | null {
+    const card = this.playerCard();
+    if (!card) return null;
+
+    const abilities = (card as any)?.abilities || {};
+    const abilityScore = abilities[abilityKey];
+    if (typeof abilityScore !== 'number') return null;
+
+    const abilityMod = Math.floor((abilityScore - 10) / 2);
+    const profBonus = this.getProficiencyBonus();
+
+    const savingThrows = (card as any)?.savingThrows || {};
+    const raw = savingThrows[abilityKey];
+    const isProficient = !!(raw && raw.proficient);
+    const isDouble = !!(raw && raw.doubleprof);
+
+    let totalBonus = abilityMod + (isProficient ? (isDouble ? (profBonus * 2) : profBonus) : 0);
+
+    // Apply SHAPESHIFT save mod floor if present
+    try {
+      const floors = this.playerCardStateService.shapeshiftFloors$();
+      const floor = typeof (floors?.saveMods as any)?.[abilityKey] === 'number' 
+        ? Number((floors?.saveMods as any)[abilityKey]) 
+        : undefined;
+      if (typeof floor === 'number') {
+        totalBonus = Math.max(totalBonus, floor);
+      }
+    } catch {}
+
+    return totalBonus;
   }
 
   private normalizeEntityKey(input: string): string {
@@ -1521,11 +1653,20 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           const attrs: string[] = [];
           if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
           if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
-            html = `<span class=\"roll-token kind-savingthrow key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
-          } else if (label.match(/^\s*(roll\s+)?initiative\s*$/i)) {
-            const visibleText = this.escapeHtml('Roll Initiative');
-            html = `<span class=\"roll-token kind-initiative key-initiative mode-${mode.toLowerCase()}\">${visibleText}</span>`;
-          } else if (abilityOnlyMatch) {
+          // Build visible text with emoji and modifier: 🎲 STR Save (+3)
+          const saveMod = this.getSavingThrowModifier(key);
+          const saveVisibleParts: string[] = [];
+          if (mode === 'ADVANTAGE') saveVisibleParts.push('(ADV)');
+          else if (mode === 'DISADVANTAGE') saveVisibleParts.push('(DISADV)');
+          if (safeComment) saveVisibleParts.push(safeComment + ':');
+          if (dc) saveVisibleParts.push(`DC ${this.escapeHtml(dc)}`);
+          saveVisibleParts.push(`🎲 ${key.toUpperCase()} Save ${this.formatModifier(saveMod)}`);
+          const saveVisibleText = saveVisibleParts.join(' ');
+          html = `<span class=\"roll-token kind-savingthrow key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${saveVisibleText}</span>`;
+        } else if (label.match(/^\s*(roll\s+)?initiative\s*$/i)) {
+          const initVisibleText = this.escapeHtml('Roll Initiative');
+          html = `<span class=\"roll-token kind-initiative key-initiative mode-${mode.toLowerCase()}\">${initVisibleText}</span>`;
+        } else if (abilityOnlyMatch) {
           const abilRaw = abilityOnlyMatch[1];
           const map: Record<string,string> = { 'strength':'str','dexterity':'dex','constitution':'con','intelligence':'int','wisdom':'wis','charisma':'cha','str':'str','dex':'dex','con':'con','int':'int','wis':'wis','cha':'cha' };
           const key = map[(abilRaw || '').toLowerCase()];
@@ -1533,7 +1674,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           const attrs: string[] = [];
           if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
           if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
-          html = `<span class=\"roll-token kind-ability key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
+          // Build visible text with emoji and modifier: 🎲 Strength (+2)
+          const abilMod = this.getAbilityModifier(key);
+          const abilFullName = this.abilityFullNames[key] || key.toUpperCase();
+          const abilVisibleParts: string[] = [];
+          if (mode === 'ADVANTAGE') abilVisibleParts.push('(ADV)');
+          else if (mode === 'DISADVANTAGE') abilVisibleParts.push('(DISADV)');
+          if (safeComment) abilVisibleParts.push(safeComment + ':');
+          if (dc) abilVisibleParts.push(`DC ${this.escapeHtml(dc)}`);
+          abilVisibleParts.push(`🎲 ${abilFullName} ${this.formatModifier(abilMod)}`);
+          const abilVisibleText = abilVisibleParts.join(' ');
+          html = `<span class=\"roll-token kind-ability key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${abilVisibleText}</span>`;
         } else {
           // Ability(Skill) form inside brackets, e.g., "Strength (Athletics)" or "STR(Athletics)"
           const abilSkillMatch = label.match(/^\s*(STR|DEX|CON|INT|WIS|CHA|Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s*\(\s*([^\)]+?)\s*\)\s*$/i);
@@ -1544,7 +1695,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
               const attrs: string[] = [];
               if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
               if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
-              html = `<span class=\"roll-token kind-skill key-${skillKey} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
+              // Build visible text with emoji and modifier: 🎲 Athletics (+5)
+              const skillMod = this.getSkillModifier(skillKey);
+              const skillFriendlyName = this.formatSkillName(skillKey);
+              const skillVisibleParts: string[] = [];
+              if (mode === 'ADVANTAGE') skillVisibleParts.push('(ADV)');
+              else if (mode === 'DISADVANTAGE') skillVisibleParts.push('(DISADV)');
+              if (safeComment) skillVisibleParts.push(safeComment + ':');
+              if (dc) skillVisibleParts.push(`DC ${this.escapeHtml(dc)}`);
+              skillVisibleParts.push(`🎲 ${skillFriendlyName} ${this.formatModifier(skillMod)}`);
+              const skillVisibleText = skillVisibleParts.join(' ');
+              html = `<span class=\"roll-token kind-skill key-${skillKey} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${skillVisibleText}</span>`;
               addMatch(start, end, html);
               continue;
             }
@@ -1557,7 +1718,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             const attrs: string[] = [];
             if (dc) attrs.push(`data-dc=\"${this.escapeHtml(dc)}\"`);
             if (comment) attrs.push(`data-comment=\"${this.escapeHtml(comment)}\"`);
-            html = `<span class=\"roll-token kind-skill key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${visibleText}</span>`;
+            // Build visible text with emoji and modifier: 🎲 Athletics (+5)
+            const skillMod2 = this.getSkillModifier(key);
+            const skillFriendlyName2 = this.formatSkillName(key);
+            const skillVisibleParts2: string[] = [];
+            if (mode === 'ADVANTAGE') skillVisibleParts2.push('(ADV)');
+            else if (mode === 'DISADVANTAGE') skillVisibleParts2.push('(DISADV)');
+            if (safeComment) skillVisibleParts2.push(safeComment + ':');
+            if (dc) skillVisibleParts2.push(`DC ${this.escapeHtml(dc)}`);
+            skillVisibleParts2.push(`🎲 ${skillFriendlyName2} ${this.formatModifier(skillMod2)}`);
+            const skillVisibleText2 = skillVisibleParts2.join(' ');
+            html = `<span class=\"roll-token kind-skill key-${key} mode-${mode.toLowerCase()}\" ${attrs.join(' ')}>${skillVisibleText2}</span>`;
           } else {
             // Try item/spell by ID suggestion (case-insensitive, spaces/dashes ignored). Prefer spells over items.
             const resolved = this.resolveEntityByKey(label);
