@@ -89,7 +89,7 @@ export class ChatService {
     } catch {}
   }
 
-  sendMessage(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string }): Observable<ChatTurnResponse> {
+  sendMessage(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string; storyNotesUpdated?: boolean; storyNotes?: string }): Observable<ChatTurnResponse> {
     const body: any = {
       messages,
       sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
@@ -110,6 +110,10 @@ export class ChatService {
       body.synopsisUpdated = true;
       body.synopsis = options.synopsis ?? '';
     }
+    if (options?.storyNotesUpdated === true) {
+      body.storyNotesUpdated = true;
+      body.storyNotes = options.storyNotes ?? '';
+    }
     return this.http.post<ChatMessage>(`${this.apiUrl}/chat`, body).pipe(
       timeout(this.CHAT_TIMEOUT_MS),
       map(response => this.toChatTurnResponse(response)),
@@ -118,7 +122,7 @@ export class ChatService {
   }
 
   // Session 0 chat API
-  sendSessionZero(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string }): Observable<ChatTurnResponse> {
+  sendSessionZero(messages: ChatMessage[], options?: { preferencesUpdated?: boolean; preferences?: string; synopsisUpdated?: boolean; synopsis?: string; storyNotesUpdated?: boolean; storyNotes?: string }): Observable<ChatTurnResponse> {
     const body: any = {
       messages,
       sessionId: this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID)
@@ -135,6 +139,10 @@ export class ChatService {
     if (options?.synopsisUpdated === true) {
       body.synopsisUpdated = true;
       body.synopsis = options.synopsis ?? '';
+    }
+    if (options?.storyNotesUpdated === true) {
+      body.storyNotesUpdated = true;
+      body.storyNotes = options.storyNotes ?? '';
     }
     return this.http.post<ChatMessage>(`${this.apiUrl}/session0/chat`, body).pipe(
       timeout(this.CHAT_TIMEOUT_MS),

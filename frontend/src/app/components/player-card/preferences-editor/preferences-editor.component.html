@@ -1,0 +1,49 @@
+<form [formGroup]="preferencesForm" (ngSubmit)="save()" class="preferences-editor-form">
+  <p-tabView>
+    <p-tabPanel header="Player Preferences">
+      <ng-template pTemplate="content">
+        <div class="reset-row">
+          <button 
+            pButton 
+            type="button" 
+            label="Reset to Default" 
+            class="p-button-text p-button-sm p-button-secondary"
+            (click)="resetToDefault()">
+          </button>
+        </div>
+        <textarea 
+          pInputTextarea 
+          formControlName="preferences" 
+          rows="15" 
+          [autoResize]="true"
+          (input)="clampPreferences()"
+          placeholder="Write your preferences for the DM here...">
+        </textarea>
+      </ng-template>
+    </p-tabPanel>
+
+    <p-tabPanel header="Synopsis (SPOILER)">
+      <ng-template pTemplate="content">
+        <p class="synopsis-warning">⚠️ This tab may contain adventure spoilers and planned story details.</p>
+        <textarea 
+          pInputTextarea 
+          formControlName="synopsis" 
+          rows="15" 
+          [autoResize]="true"
+          (input)="clampSynopsis()"
+          placeholder="Outline the adventure skeleton, arcs, beats, locations, key NPCs...">
+        </textarea>
+      </ng-template>
+    </p-tabPanel>
+  </p-tabView>
+
+  <div class="char-counter" [class.near-limit]="combinedLength > 58000">
+    {{ combinedLength }}/{{ COMBINED_MAX }}
+  </div>
+</form>
+
+<div class="p-dialog-footer">
+  <button pButton type="button" label="Cancel" class="p-button-text" (click)="close()"></button>
+  <button pButton type="button" label="Save" class="p-button-success" (click)="save()"></button>
+</div>
+

@@ -3,7 +3,6 @@
     <h4>Adventure Summary</h4>
     <div class="header-actions">
       <button
-        [disabled]="!summaryData()"
         pButton
         label="Edit"
         class="p-button-sm p-button-outlined"
@@ -17,6 +16,7 @@
       <p-tablist>
         <p-tab value="general">Story</p-tab>
         <p-tab value="characters">Characters</p-tab>
+        <p-tab value="playerNotes">Player Notes</p-tab>
       </p-tablist>
       <p-tabpanels>
         <p-tabpanel value="general">
@@ -24,6 +24,10 @@
         </p-tabpanel>
         <p-tabpanel value="characters">
           <p class="summary-text">{{ summaryData()?.keyRelationships || 'No character interactions recorded.' }}</p>
+        </p-tabpanel>
+        <p-tabpanel value="playerNotes">
+          <p class="summary-text">{{ playerStoryNotes() || 'No player notes yet. Use Edit to add notes for the DM.' }}</p>
+          <p class="notes-hint" *ngIf="playerStoryNotes()">These notes are shown to the DM with "Player noted this:" prefix.</p>
         </p-tabpanel>
       </p-tabpanels>
     </p-tabs>

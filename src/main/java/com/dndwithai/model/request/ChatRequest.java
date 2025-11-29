@@ -19,6 +19,9 @@ public class ChatRequest {
     // New optional fields for adventure synopsis caching (narrative-only)
     private Boolean synopsisUpdated;
     private String synopsis;
+    // New optional fields for player story notes (sent to AI with "Player noted:" prefix)
+    private Boolean storyNotesUpdated;
+    private String storyNotes;
     // Client source-of-truth snapshot for editor agent
     private String currentPlayerCard;
     // Optional adventure summary

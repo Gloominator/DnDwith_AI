@@ -11,6 +11,16 @@
         <textarea pInputTextarea formControlName="keyRelationships" rows="15" [autoResize]="true"></textarea>
       </ng-template>
     </p-tabPanel>
+
+    <p-tabPanel header="Player Notes">
+      <ng-template pTemplate="content">
+        <p class="notes-description">Notes you write here will be shown to the DM with "Player noted this:" prefix. Use this to highlight important story details.</p>
+        <textarea pInputTextarea formControlName="storyNotes" rows="10" [autoResize]="true" [maxlength]="STORY_NOTES_MAX" placeholder="Write notes for the DM here..."></textarea>
+        <div class="char-counter" [class.near-limit]="storyNotesLength > 1800">
+          {{ storyNotesLength }}/{{ STORY_NOTES_MAX }}
+        </div>
+      </ng-template>
+    </p-tabPanel>
   </p-tabView>
 </form>
 

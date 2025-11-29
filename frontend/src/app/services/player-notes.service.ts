@@ -1,4 +1,6 @@
 import { Injectable, signal, WritableSignal } from '@angular/core';
+import { SessionStorageService } from './session-storage.service';
+import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 
 @Injectable({ providedIn: 'root' })
 export class PlayerNotesService {
@@ -7,10 +9,18 @@ export class PlayerNotesService {
 
 	private readonly notesState: WritableSignal<string> = signal<string>('');
 
-	constructor() {
-		const stored = (typeof localStorage !== 'undefined') ? (localStorage.getItem(this.STORAGE_KEY) || '') : '';
-		const initial = stored && stored.length > 0 ? stored : '';
-		this.notesState.set(this.clamp(initial));
+	constructor(private session: SessionStorageService) {
+		// Prefer namespaced key for this session; fallback to legacy global key for migration
+		const nsKey = this.getStorageKey();
+		const readLocal = (key: string) => (typeof localStorage !== 'undefined') ? (localStorage.getItem(key) || '') : '';
+		let initial = readLocal(nsKey);
+		if (!initial) {
+			// Migrate from legacy global key if present
+			const legacy = readLocal(this.STORAGE_KEY);
+			initial = legacy && legacy.length > 0 ? legacy : '';
+		}
+		const clamped = this.clamp(initial);
+		this.notesState.set(clamped);
 		this.persist();
 	}
 
@@ -41,8 +51,17 @@ export class PlayerNotesService {
 	private persist(): void {
 		try {
 			if (typeof localStorage !== 'undefined') {
-				localStorage.setItem(this.STORAGE_KEY, this.notesState());
+				localStorage.setItem(this.getStorageKey(), this.notesState());
 			}
 		} catch {}
 	}
-} 
+
+	private getStorageKey(): string {
+		try {
+			const sid = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
+			return sid ? `${this.STORAGE_KEY}::${sid}` : this.STORAGE_KEY;
+		} catch {
+			return this.STORAGE_KEY;
+		}
+	}
+}

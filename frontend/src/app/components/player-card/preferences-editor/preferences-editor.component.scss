@@ -1,0 +1,43 @@
+:host ::ng-deep {
+  .p-textarea {
+    width: 100%;
+  }
+}
+
+.reset-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
+}
+
+.synopsis-warning {
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background-color: #fff3e0;
+  border-left: 3px solid #ff9800;
+  font-size: 0.9rem;
+  color: #e65100;
+  border-radius: 0 4px 4px 0;
+}
+
+.char-counter {
+  text-align: right;
+  font-size: 0.8rem;
+  color: #666;
+  margin-top: 0.5rem;
+
+  &.near-limit {
+    color: #d32f2f;
+    font-weight: 600;
+  }
+}
+
+.p-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #ddd;
+  margin-top: 1rem;
+}
+

@@ -48,8 +48,10 @@ public class GameService {
     private final ChatJobService chatJobService;
     private static final int MAX_PREFERENCES_LEN = 60_000; // shared cap per tab
     private static final int MAX_SYNOPSIS_LEN = 60_000; // shared cap per tab
+    private static final int MAX_STORY_NOTES_LEN = 2_000; // story notes for DM
     private final Map<String, String> preferencesCache = new ConcurrentHashMap<>();
     private final Map<String, String> synopsisCache = new ConcurrentHashMap<>();
+    private final Map<String, String> storyNotesCache = new ConcurrentHashMap<>();
     private final Map<String, Boolean> sessionZeroCompleted = new ConcurrentHashMap<>();
     
     private final EffectSchemaValidator effectSchemaValidator;
@@ -99,8 +101,28 @@ public class GameService {
                 }
             }
 
+            // Handle story notes update/clear (player notes for DM context)
+            if (Boolean.TRUE.equals(request.getStoryNotesUpdated())) {
+                String incoming = request.getStoryNotes() == null ? "" : request.getStoryNotes();
+                String normalized = normalizeStoryNotes(incoming);
+                log.info("[Chat] sessionId={}, storyNotesUpdated=true, incomingLen={}, normalizedLen={}",
+                        sessionId, incoming == null ? "null" : incoming.length(), normalized.length());
+                if (normalized.isEmpty()) {
+                    storyNotesCache.remove(sessionId);
+                } else {
+                    storyNotesCache.put(sessionId, normalized);
+                }
+                // Persist to campaign immediately
+                try {
+                    campaignService.updateStoryNotes(sessionId, normalized);
+                } catch (Exception e) {
+                    log.warn("[Chat] Failed to persist story notes for session {}", sessionId, e);
+                }
+            }
+
             String cachedPreferences = preferencesCache.get(sessionId);
             String cachedSynopsis = synopsisCache.get(sessionId);
+            String cachedStoryNotes = storyNotesCache.get(sessionId);
             log.info("[Chat] sessionId={}, cachedPrefLen={}, cachedSynopsisLen={}",
                     sessionId,
                     cachedPreferences == null ? "null" : cachedPreferences.length(),
@@ -151,13 +173,20 @@ public class GameService {
             if (fullPlayerCardFromClient != null && !fullPlayerCardFromClient.isBlank()) {
                 var lightNode = lightPlayerCardService.buildLightNode(fullPlayerCardFromClient);
                 lightMin = lightPlayerCardService.toMinified(lightNode);
+                // Dev logs: pretty version to aid debugging (model will still get minified)
+                try {
+                    // Also log the exact minified string we intend to send
+                    appLogService.logSanitizedResponse(sessionId, "light_playercard_minified", lightMin);
+                    String pretty = lightPlayerCardService.toPretty(lightNode);
+                    appLogService.logSanitizedResponse(sessionId, "light_playercard_pretty", pretty);
+                } catch (Exception ignore) {}
             } else {
                 lightMin = "{}";
             }
 
             String narrativeJson = isSessionZero
-                    ? aiService.callSessionZeroAI(sessionId, messages, cachedPreferences, cachedSynopsis, lightMin)
-                    : aiService.callNarrativeAI(sessionId, messages, cachedPreferences, cachedSynopsis, lightMin);
+                    ? aiService.callSessionZeroAI(sessionId, messages, cachedPreferences, cachedSynopsis, cachedStoryNotes, lightMin)
+                    : aiService.callNarrativeAI(sessionId, messages, cachedPreferences, cachedSynopsis, cachedStoryNotes, lightMin);
             
 
             // Fix/sanitize narrative JSON, then parse
@@ -920,6 +949,15 @@ public class GameService {
         String trimmed = text.trim();
         if (trimmed.length() > MAX_SYNOPSIS_LEN) {
             return trimmed.substring(0, MAX_SYNOPSIS_LEN);
+        }
+        return trimmed;
+    }
+
+    private String normalizeStoryNotes(String text) {
+        if (text == null) return "";
+        String trimmed = text.trim();
+        if (trimmed.length() > MAX_STORY_NOTES_LEN) {
+            return trimmed.substring(0, MAX_STORY_NOTES_LEN);
         }
         return trimmed;
     }

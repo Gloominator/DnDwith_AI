@@ -34,6 +34,8 @@ import { PendingStatsService, PendingChangesState } from '../../services/pending
 import { PlayerPreferencesService } from '../../services/player-preferences.service';
 import { CatalogService } from '../../services/catalog.service';
 import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
+import { PlayerNotesService } from '../../services/player-notes.service';
+import { PlayerStoryNotesService } from '../../services/player-story-notes.service';
 import { ConfirmPopup, ConfirmPopupModule } from 'primeng/confirmpopup';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -346,6 +348,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private chargesService = inject(ChargesService);
   private preferencesService = inject(PlayerPreferencesService);
   private synopsisService = inject(AdventureSynopsisService);
+  private playerNotesService = inject(PlayerNotesService);
+  private storyNotesService = inject(PlayerStoryNotesService);
   private confirmationService = inject(ConfirmationService);
   private rollBus = inject(RollRequestBusService);
   // Item/Spell rendering support
@@ -1122,6 +1126,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       payload.synopsisUpdated = true;
       payload.synopsis = synopsis;
     }
+    const storyNotes = (this.storyNotesService.getStoryNotes() || '').slice(0, 2000).trim();
+    if (storyNotes) {
+      payload.storyNotesUpdated = true;
+      payload.storyNotes = storyNotes;
+    }
     return Object.keys(payload).length ? payload : undefined;
   }
 
@@ -1135,6 +1144,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     const preferences = (this.preferencesService.getPreferences() || '').slice(0, 60000).trim();
     const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 60000).trim();
+    const storyNotes = (this.storyNotesService.getStoryNotes() || '').slice(0, 2000).trim();
 
     const userPrompt = `
     **Game Context:**
@@ -1150,6 +1160,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     if (synopsis) {
       firstTurnPayload.synopsisUpdated = true;
       firstTurnPayload.synopsis = synopsis;
+    }
+    if (storyNotes) {
+      firstTurnPayload.storyNotesUpdated = true;
+      firstTurnPayload.storyNotes = storyNotes;
     }
     this.isNarrativeStreaming.set(true);
     this.chainError.set(null);
@@ -2180,9 +2194,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     const prefsPayload = this.preferencesService.consumeDirtyPayload();
     const synopsisPayload = this.synopsisService.consumeDirtyPayload();
+    const storyNotesPayload = this.storyNotesService.consumeDirtyPayload();
     const merged: any = { };
     if (prefsPayload) Object.assign(merged, prefsPayload);
     if (synopsisPayload) Object.assign(merged, synopsisPayload);
+    if (storyNotesPayload) Object.assign(merged, storyNotesPayload);
     const requestOptions = (Object.keys(merged).length ? merged : undefined);
     this.rememberRequestSnapshot(messages, requestOptions, this.sessionZeroMode());
     const send$ = this.sessionZeroMode()
@@ -2228,9 +2244,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     const prefsPayload = this.preferencesService.consumeDirtyPayload();
     const synopsisPayload = this.synopsisService.consumeDirtyPayload();
+    const storyNotesPayload = this.storyNotesService.consumeDirtyPayload();
     const merged: any = { };
     if (prefsPayload) Object.assign(merged, prefsPayload);
     if (synopsisPayload) Object.assign(merged, synopsisPayload);
+    if (storyNotesPayload) Object.assign(merged, storyNotesPayload);
 
     this.isNarrativeStreaming.set(true);
     this.chainError.set(null);
@@ -2277,11 +2295,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     const messages: ChatMessage[] = [{ role: 'user', content: userPrompt }];
 
-    // On first normal turn, always send preferences and synopsis if available
+    // On first normal turn, always send preferences, synopsis, and storyNotes if available
     const preferences = (this.preferencesService.getPreferences() || '').slice(0, 60000).trim();
     const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 60000).trim();
+    const storyNotes = (this.storyNotesService.getStoryNotes() || '').slice(0, 2000).trim();
     const payload: any = { preferencesUpdated: true, preferences };
     if (synopsis) { payload.synopsisUpdated = true; payload.synopsis = synopsis; }
+    if (storyNotes) { payload.storyNotesUpdated = true; payload.storyNotes = storyNotes; }
 
     this.isNarrativeStreaming.set(true);
     this.chainError.set(null);
@@ -3160,9 +3180,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     const prefsPayload = this.preferencesService.consumeDirtyPayload();
     const synopsisPayload = this.synopsisService.consumeDirtyPayload();
+    const storyNotesPayload = this.storyNotesService.consumeDirtyPayload();
     const merged: any = { };
     if (prefsPayload) Object.assign(merged, prefsPayload);
     if (synopsisPayload) Object.assign(merged, synopsisPayload);
+    if (storyNotesPayload) Object.assign(merged, storyNotesPayload);
 
     const requestOptions = (Object.keys(merged).length ? merged : undefined);
     this.rememberRequestSnapshot(messages, requestOptions, this.sessionZeroMode());
@@ -3789,9 +3811,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return `${slug || 'Campaign'} — ${who} — ${stamp}`;
   }
 
-  private snapshotState(): { preferences: string; synopsis: string; playerCardJson: string; adventureSummary: any; messages: any[] } {
+  private snapshotState(): { preferences: string; synopsis: string; playerNotes: string; storyNotes: string; playerCardJson: string; adventureSummary: any; messages: any[] } {
     const prefs = (this.preferencesService.getPreferences() || '');
     const synopsis = (this.synopsisService.getSynopsis() || '');
+    const playerNotes = (this.playerNotesService.getNotes() || '');
+    const storyNotes = (this.storyNotesService.getStoryNotes() || '');
     const currentCard = this.playerCard();
     const phase = this.phaseTracker.getPhase();
 
@@ -3820,7 +3844,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     const summary = this.campaignSummary();
     const preferencesWithPhase = this.embedPhaseMetadata(prefs, phase);
-    return { preferences: preferencesWithPhase, synopsis, playerCardJson, adventureSummary: summary, messages: this.messages.map(m => ({ role: m.role, content: m.content })) };
+    return { preferences: preferencesWithPhase, synopsis, playerNotes, storyNotes, playerCardJson, adventureSummary: summary, messages: this.messages.map(m => ({ role: m.role, content: m.content })) };
   }
 
   private createInitialSave(): void {
@@ -4198,6 +4222,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       }
       if (typeof save.synopsis === 'string') {
         try { (this as any).synopsisService.setSynopsis(save.synopsis); } catch {}
+      }
+      if (typeof save.playerNotes === 'string') {
+        try { this.playerNotesService.setNotes(save.playerNotes); } catch {}
+      }
+      if (typeof save.storyNotes === 'string') {
+        try { this.storyNotesService.setStoryNotes(save.storyNotes); } catch {}
       }
 
       const phase = this.phaseTracker.getPhase();

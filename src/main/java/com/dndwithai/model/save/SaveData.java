@@ -21,6 +21,8 @@ public class SaveData {
     private String preferences;       // player preferences text
     private String synopsis;          // adventure synopsis text
     private String playerCardJson;    // JSON string (player card)
+    private String playerNotes;       // personal notes (not shown to DM)
+    private String storyNotes;        // story notes for DM (sent to AI context)
 
     // Accept legacy string or object; always expose as object in new format
     @JsonDeserialize(using = AdventureSummaryLenientDeserializer.class)

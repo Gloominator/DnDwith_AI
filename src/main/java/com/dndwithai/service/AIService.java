@@ -120,7 +120,7 @@ public class AIService {
     
     private final OnboardingService onboardingService;
 
-    public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis, String lightPlayerCardJson) {
+    public String callNarrativeAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis, String storyNotes, String lightPlayerCardJson) {
         try {
             // Cache base DM guide + synopsis only (exclude preferences from system to stabilize cache)
             String systemPrompt = buildNarrativeSystemPrompt(synopsis);
@@ -129,7 +129,7 @@ public class AIService {
                 systemPrompt = systemPrompt + "\n\n" + buildNewCampaignCreationBlock();
             }
             // Move preferences to user prompt so edits won't invalidate cached fingerprint
-            String userPrompt = buildNarrativeUserPrompt(messages, cachedPreferences, lightPlayerCardJson);
+            String userPrompt = buildNarrativeUserPrompt(messages, cachedPreferences, storyNotes, lightPlayerCardJson);
 
             // Try EXPLICIT cache first (composite: DM guide + preferences)
             try {
@@ -177,12 +177,12 @@ public class AIService {
         }
     }
 
-    public String callSessionZeroAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis, String lightPlayerCardJson) {
+    public String callSessionZeroAI(String sessionId, List<ChatMessage> messages, String cachedPreferences, String synopsis, String storyNotes, String lightPlayerCardJson) {
         try {
             // Cache base Session 0 guide + synopsis only
             String systemPrompt = buildSessionZeroSystemPrompt(synopsis);
             // Move preferences to user prompt for Session 0 flow as well
-            String userPrompt = buildSessionZeroUserPrompt(messages, lightPlayerCardJson, cachedPreferences);
+            String userPrompt = buildSessionZeroUserPrompt(messages, lightPlayerCardJson, cachedPreferences, storyNotes);
 
             // Try EXPLICIT cache first (composite: Session 0 guide + preferences)
             try {
@@ -648,11 +648,15 @@ public class AIService {
         return prompt.toString();
     }
 
-    private String buildSessionZeroUserPrompt(List<ChatMessage> messages, String lightPlayerCardJson, String cachedPreferences) {
+    private String buildSessionZeroUserPrompt(List<ChatMessage> messages, String lightPlayerCardJson, String cachedPreferences, String storyNotes) {
         StringBuilder sb = new StringBuilder();
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
             sb.append("PLAYER PREFERENCES:\n");
             sb.append(cachedPreferences).append("\n---\n");
+        }
+        if (storyNotes != null && !storyNotes.isEmpty()) {
+            sb.append("PLAYER NOTED THIS:\n");
+            sb.append(storyNotes).append("\n---\n");
         }
         sb.append("CURRENT PLAYER CARD (JSON, LIGHT):\n");
         sb.append(lightPlayerCardJson == null || lightPlayerCardJson.isBlank() ? "{}" : lightPlayerCardJson).append("\n---\n");
@@ -680,11 +684,15 @@ NEW CAMPAIGN / CHARACTER CREATION:
         return promptLoader.loadNarrativeNewCampaignBlockOrDefault(fallback);
     }
 
-    private String buildNarrativeUserPrompt(List<ChatMessage> messages, String cachedPreferences, String lightPlayerCardJson) {
+    private String buildNarrativeUserPrompt(List<ChatMessage> messages, String cachedPreferences, String storyNotes, String lightPlayerCardJson) {
         StringBuilder sb = new StringBuilder();
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
             sb.append("PLAYER PREFERENCES:\n");
             sb.append(cachedPreferences).append("\n---\n");
+        }
+        if (storyNotes != null && !storyNotes.isEmpty()) {
+            sb.append("PLAYER NOTED THIS:\n");
+            sb.append(storyNotes).append("\n---\n");
         }
         if (lightPlayerCardJson != null && !lightPlayerCardJson.isBlank()) {
             sb.append("CURRENT PLAYER CARD (JSON, LIGHT):\n");

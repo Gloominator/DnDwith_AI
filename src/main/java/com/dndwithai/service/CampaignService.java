@@ -28,6 +28,8 @@ public interface CampaignService {
     Campaign updateLastPlayed(String sessionId);
     Campaign updatePreferences(String sessionId, String preferences);
     Campaign updateSynopsis(String sessionId, String synopsis);
+    Campaign updatePlayerNotes(String sessionId, String playerNotes);
+    Campaign updateStoryNotes(String sessionId, String storyNotes);
     Campaign markSessionZeroCompleted(String sessionId);
     Campaign markOnboardingCompleted(String sessionId);
 

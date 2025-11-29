@@ -21,6 +21,8 @@ import { InputTextarea } from 'primeng/inputtextarea';
 export class SummaryEditorComponent implements OnInit {
   summaryForm: FormGroup;
   initialData: AdventureSummary;
+  initialStoryNotes: string = '';
+  readonly STORY_NOTES_MAX = 2000;
 
   private fb = inject(FormBuilder);
   public dialogRef = inject(DynamicDialogRef);
@@ -29,6 +31,7 @@ export class SummaryEditorComponent implements OnInit {
 
   ngOnInit(): void {
     this.initialData = this.config.data.summary;
+    this.initialStoryNotes = this.config.data.storyNotes || '';
     this.buildForm();
   }
 
@@ -36,19 +39,29 @@ export class SummaryEditorComponent implements OnInit {
     this.summaryForm = this.fb.group({
       adventureHistory: [this.initialData?.adventureHistory || '', Validators.required],
       keyRelationships: [this.initialData?.keyRelationships || '', Validators.required],
+      storyNotes: [this.initialStoryNotes, Validators.maxLength(this.STORY_NOTES_MAX)],
     });
+  }
+
+  get storyNotesLength(): number {
+    return (this.summaryForm.get('storyNotes')?.value || '').length;
   }
 
   save(): void {
     if (this.summaryForm.invalid) {
       return;
     }
-    const updatedSummary = this.summaryForm.getRawValue();
+    const formValue = this.summaryForm.getRawValue();
+    const updatedSummary = {
+      adventureHistory: formValue.adventureHistory,
+      keyRelationships: formValue.keyRelationships
+    };
     this.playerCardStateService.updateCampaignSummary(updatedSummary);
-    this.dialogRef.close(true);
+    // Return storyNotes separately to be handled by the parent component
+    this.dialogRef.close({ wasSaved: true, storyNotes: formValue.storyNotes });
   }
 
   close(): void {
-    this.dialogRef.close();
+    this.dialogRef.close({ wasSaved: false });
   }
 }

@@ -127,6 +127,8 @@ export class SavedGamesService {
     lastPlayed: number;
     preferences?: string;
     synopsis?: string;
+    playerNotes?: string;
+    storyNotes?: string;
     playerCardJson?: string;
     adventureSummary?: any;
     messages?: ChatMessage[];

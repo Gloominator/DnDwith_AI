@@ -51,6 +51,8 @@ import { AdventureSynopsisService } from '../../services/adventure-synopsis.serv
 import { PendingStatsService } from '../../services/pending-stats.service';
 import { PlayerPreferencesService } from '../../services/player-preferences.service';
 import { PlayerNotesService } from '../../services/player-notes.service';
+import { DialogService } from 'primeng/dynamicdialog';
+import { PreferencesEditorComponent } from './preferences-editor/preferences-editor.component';
 import { RollRequestBusService, RollMode } from '../../services/roll-request-bus.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DefenseKind } from '../../shared/interfaces/player-card.interface';
@@ -101,7 +103,8 @@ interface CharacterBase {
   ],
   providers: [
     ConfirmationService,
-    MessageService
+    MessageService,
+    DialogService
   ]
 })
 export class PlayerCardComponent implements OnInit, AfterViewInit {
@@ -293,6 +296,7 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
   private readonly preferencesService = inject(PlayerPreferencesService);
   private readonly synopsisService = inject(AdventureSynopsisService);
   private readonly notesService = inject(PlayerNotesService);
+  private readonly dialogService = inject(DialogService);
   private rollBus = inject(RollRequestBusService);
   private destroyRef = inject(DestroyRef);
   private chargesService = inject(ChargesService);
@@ -332,6 +336,30 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
   }
   synopsisRevealed = signal<boolean>(false);
   revealSynopsis = () => this.synopsisRevealed.set(true);
+
+  openPreferencesModal(): void {
+    const ref = this.dialogService.open(PreferencesEditorComponent, {
+      header: 'Edit Player Preferences',
+      width: '70vw',
+      maximizable: true,
+      data: {
+        preferences: this.preferencesService.getPreferences(),
+        synopsis: this.synopsisService.getSynopsis(),
+        defaultTemplate: this.preferencesService.getDefaultTemplate()
+      }
+    });
+
+    ref.onClose.subscribe((result: { wasSaved: boolean; preferences?: string; synopsis?: string } | undefined) => {
+      if (result && result.wasSaved) {
+        if (result.preferences !== undefined) {
+          this.preferencesService.setPreferences(result.preferences);
+        }
+        if (result.synopsis !== undefined) {
+          this.synopsisService.setSynopsis(result.synopsis);
+        }
+      }
+    });
+  }
 
   // Notes bindings
   readonly playerNotes = this.notesService.notes$();
@@ -656,11 +684,6 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    console.log('[DEBUG ViewChild] ngAfterViewInit - inventoryDisplay:', this.inventoryDisplay ? 'EXISTS' : 'NULL');
-    console.log('[DEBUG ViewChild] ngAfterViewInit - spellbookDisplay:', this.spellbookDisplay ? 'EXISTS' : 'NULL');
-    console.log('[DEBUG ViewChild] stateCard:', this.stateCard() ? 'EXISTS' : 'NULL');
-    console.log('[DEBUG ViewChild] stateCard.loot:', this.stateCard()?.loot ? this.stateCard()?.loot?.length + ' items' : 'NULL');
-    console.log('[DEBUG ViewChild] spellsForDisplay:', this.spellsForDisplay()?.length + ' spells');
   }
 
   private normalizeKeyForLookup(s: string): string { return String(s || '').toLowerCase().replace(/[\s-]+/g, ''); }

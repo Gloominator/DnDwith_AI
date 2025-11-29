@@ -15,6 +15,7 @@ import { TabsModule } from 'primeng/tabs';
 import { ButtonModule } from 'primeng/button';
 import { AdventureSummary } from '../../shared/interfaces/sammery';
 import { PlayerCardStateService } from '../../services/player-card-state.service';
+import { PlayerStoryNotesService } from '../../services/player-story-notes.service';
 import { DialogService } from 'primeng/dynamicdialog';
 import { SummaryEditorComponent } from './summary-editor/summary-editor.component';
 
@@ -36,7 +37,9 @@ import { SummaryEditorComponent } from './summary-editor/summary-editor.componen
 export class AdventureSummaryComponent implements OnInit {
   private dialogService = inject(DialogService);
   playerCardStateService: PlayerCardStateService = inject(PlayerCardStateService);
+  private storyNotesService = inject(PlayerStoryNotesService);
   readonly summaryData: Signal<AdventureSummary | null> = this.playerCardStateService.campaignSummary$;
+  readonly playerStoryNotes = this.storyNotesService.storyNotes$();
   @Output() summaryChange = new EventEmitter<AdventureSummary>();
   summaryForm: FormGroup;
   selectedTab = signal<string>('general');
@@ -68,12 +71,16 @@ export class AdventureSummaryComponent implements OnInit {
       width: '70vw',
       maximizable: true,
       data: {
-        summary: this.summaryData()
+        summary: this.summaryData(),
+        storyNotes: this.storyNotesService.getStoryNotes()
       }
     });
 
-    ref.onClose.subscribe((wasSaved: boolean) => {
-      // no-op
+    ref.onClose.subscribe((result: { wasSaved: boolean; storyNotes?: string } | boolean) => {
+      // Handle storyNotes update if saved
+      if (result && typeof result === 'object' && result.wasSaved && result.storyNotes !== undefined) {
+        this.storyNotesService.setStoryNotes(result.storyNotes);
+      }
     });
   }
 }

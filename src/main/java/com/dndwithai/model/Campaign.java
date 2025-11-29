@@ -53,6 +53,12 @@ public class Campaign {
     @Column(columnDefinition = "TEXT")
     private String synopsis;
 
+    @Column(columnDefinition = "TEXT")
+    private String playerNotes;     // personal notes (not shown to DM)
+
+    @Column(columnDefinition = "TEXT")
+    private String storyNotes;      // story notes for DM (sent to AI context)
+
     // Campaign state
     private Boolean sessionZeroCompleted = false;
 

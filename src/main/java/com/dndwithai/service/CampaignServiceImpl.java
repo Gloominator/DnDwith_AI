@@ -254,6 +254,30 @@ public class CampaignServiceImpl implements CampaignService {
     }
 
     @Override
+    public Campaign updatePlayerNotes(String sessionId, String playerNotes) {
+        Optional<Campaign> campaignOpt = getCampaignBySessionId(sessionId);
+        if (campaignOpt.isPresent()) {
+            Campaign campaign = campaignOpt.get();
+            campaign.setPlayerNotes(playerNotes);
+            campaign.updateLastPlayed();
+            return campaignRepository.save(campaign);
+        }
+        return null;
+    }
+
+    @Override
+    public Campaign updateStoryNotes(String sessionId, String storyNotes) {
+        Optional<Campaign> campaignOpt = getCampaignBySessionId(sessionId);
+        if (campaignOpt.isPresent()) {
+            Campaign campaign = campaignOpt.get();
+            campaign.setStoryNotes(storyNotes);
+            campaign.updateLastPlayed();
+            return campaignRepository.save(campaign);
+        }
+        return null;
+    }
+
+    @Override
     public Campaign markSessionZeroCompleted(String sessionId) {
         Optional<Campaign> campaignOpt = getCampaignBySessionId(sessionId);
         if (campaignOpt.isPresent()) {

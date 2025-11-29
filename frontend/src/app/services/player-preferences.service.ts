@@ -103,4 +103,8 @@ export class PlayerPreferencesService {
 		this.persist();
 		this.isDirty = true;
 	}
+
+	getDefaultTemplate(): string {
+		return this.defaultTemplate;
+	}
 } 
