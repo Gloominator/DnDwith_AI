@@ -509,3 +509,76 @@
 .result-item:nth-child(odd) {
 	background-color: #e9ecef;
 }
+
+// Pending roll message styles
+.pending-roll-message {
+  &.message.user .message-content {
+    // Different background hue - slightly muted/desaturated version of user message color
+    background-color: #5a9bd4;
+    border: 2px dashed rgba(255, 255, 255, 0.5);
+    
+    .role-label {
+      opacity: 0.85;
+      font-style: italic;
+    }
+  }
+
+  .pending-roll-item {
+    margin-top: 0.5rem;
+    
+    &:first-child {
+      margin-top: 0.25rem;
+    }
+  }
+
+  .roll-label {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.5rem;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    transition: background-color 0.15s ease;
+    user-select: none;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    i {
+      font-size: 0.7rem;
+      opacity: 0.8;
+    }
+  }
+
+  .roll-description {
+    margin-top: 0.35rem;
+    margin-left: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    background: rgba(0, 0, 0, 0.15);
+    border-radius: 8px;
+    font-size: 0.9em;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, 0.95);
+  }
+
+  .delete-pending-btn {
+    flex-shrink: 0;
+    margin-top: 0.5rem;
+    opacity: 0;
+    transition: opacity 0.15s ease-in-out;
+    pointer-events: none;
+    color: rgba(255, 255, 255, 0.8) !important;
+
+    &:hover {
+      color: #fca5a5 !important;
+      background-color: rgba(239, 68, 68, 0.2) !important;
+    }
+  }
+
+  &:hover .delete-pending-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

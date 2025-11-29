@@ -252,6 +252,35 @@
 
           </div>
         }
+
+        <!-- Pending roll message -->
+        @if (hasPendingRolls()) {
+          <div class="message user pending-roll-message">
+            <div class="message-content">
+              <strong class="role-label">You (pending rolls):</strong>
+              @for (roll of pendingRolls(); track roll.id) {
+                <div class="pending-roll-item">
+                  <span class="roll-label" (click)="toggleRollSpoiler(roll.id)">
+                    {{ roll.label }}
+                    <i class="pi" [ngClass]="expandedRollIds().has(roll.id) ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+                  </span>
+                  @if (expandedRollIds().has(roll.id)) {
+                    <div class="roll-description">{{ roll.description }}</div>
+                  }
+                </div>
+              }
+            </div>
+            <button
+              pButton
+              type="button"
+              class="p-button-text p-button-rounded delete-pending-btn"
+              (click)="clearPendingRolls()"
+              pTooltip="Clear pending rolls"
+              tooltipPosition="left"
+            ><i class="pi pi-trash"></i></button>
+          </div>
+        }
+
         @if(isNarrativeStreaming()) {
           <div class="message assistant">
             <div class="message-content-loader">
@@ -358,7 +387,7 @@
           <button
             pButton
             (click)="sendMessage()"
-            [disabled]="isLoading() || isChainInFlight() || !userInput.trim()">
+            [disabled]="isLoading() || isChainInFlight() || (!userInput.trim() && !hasPendingRolls())">
             Send
           </button>
         </div>

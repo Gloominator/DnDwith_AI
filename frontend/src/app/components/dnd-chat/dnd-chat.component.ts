@@ -57,6 +57,14 @@ import { NavigationStart } from '@angular/router';
 import { TtsService } from '../../services/tts.service';
 import { TtsSettingsService } from '../../services/tts-settings.service';
 
+// Pending roll message interface for rolls queued before sending
+export interface PendingRoll {
+  id: string;
+  type: string;           // e.g., 'SKILL_CHECK_PERSUASION'
+  label: string;          // e.g., 'Persuasion Check'
+  description: string;    // full roll text: 'Persuasion Check: 18 (1d20+5)'
+}
+
 @Component({
   selector: 'app-dnd-chat',
   imports: [
@@ -313,6 +321,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   messages: ChatMessage[] = [];
   userInput: string = '';
   isLoading: WritableSignal<boolean> = signal(false);
+
+  // Pending rolls state - rolls queued before sending message
+  pendingRolls: WritableSignal<PendingRoll[]> = signal([]);
+  expandedRollIds: WritableSignal<Set<string>> = signal(new Set());
+  hasPendingRolls = computed(() => this.pendingRolls().length > 0);
 
   // Audio recording state
   private audioService = inject(AudioRecordingService);
@@ -1944,20 +1957,38 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   sendMessage(): void {
-    if (!this.userInput.trim()) return;
+    const hasText = this.userInput.trim();
+    const rolls = this.pendingRolls();
+    const hasRolls = rolls.length > 0;
+    
+    // Need either text or pending rolls to send
+    if (!hasText && !hasRolls) return;
     if (this.blockIfChainActive('Send a new message')) return;
 
     // Ensure no ambiguity: commit any pending stat changes before serializing state
     this.pendingStats.acceptAll();
 
+    // Build message content: user text + pending rolls (if any)
+    let messageContent = this.userInput.trim();
+    
+    if (hasRolls) {
+      const rollsText = rolls.map(r => r.description).join('\n');
+      messageContent = messageContent
+        ? `${messageContent}\n---\n${rollsText}`
+        : rollsText;
+    }
+
     this.pushMessage({
-      content: this.userInput,
+      content: messageContent,
       role: 'user'
     });
     this.saveMessageToHistory(JSON.stringify(this.messages));
     this.autoSaveSnapshot();
 
+    // Clear both user input and pending rolls
     this.userInput = '';
+    this.pendingRolls.set([]);
+    this.expandedRollIds.set(new Set());
     this.isLoading.set(true);
     this.isNarrativeStreaming.set(true);
     this.chainError.set(null);
@@ -3040,12 +3071,164 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return date.getTime().toString(36);
   }
 
-  setDiceRollResult(rollEvent: {[key: string]: string}): void {
-    const newRollMarker = `${rollEvent.description}`;
+  // === Pending Roll Helpers ===
+  
+  // Maps for label extraction
+  private readonly abilitiesMap: Record<string, string> = {
+    str: 'Strength',
+    dex: 'Dexterity',
+    con: 'Constitution',
+    int: 'Intelligence',
+    wis: 'Wisdom',
+    cha: 'Charisma'
+  };
 
-    this.userInput = this.userInput.trim()
-      ? `${this.userInput.trim()} ${newRollMarker}`
-      : newRollMarker;
+  private readonly skillsLabelMap: Record<string, string> = {
+    acrobatics: 'Acrobatics',
+    animal_handling: 'Animal Handling',
+    arcana: 'Arcana',
+    athletics: 'Athletics',
+    deception: 'Deception',
+    history: 'History',
+    insight: 'Insight',
+    intimidation: 'Intimidation',
+    investigation: 'Investigation',
+    medicine: 'Medicine',
+    nature: 'Nature',
+    perception: 'Perception',
+    performance: 'Performance',
+    persuasion: 'Persuasion',
+    religion: 'Religion',
+    sleight_of_hand: 'Sleight of Hand',
+    stealth: 'Stealth',
+    survival: 'Survival'
+  };
+
+  /**
+   * Extract a human-readable label from a roll event type and description.
+   * Examples:
+   *   SKILL_CHECK_PERCEPTION -> "Perception Check"
+   *   SAVING_THROW_DEX -> "Dexterity Save"
+   *   WEAPON_ATTACK_xxx -> extracts weapon name from description
+   */
+  private extractRollLabel(type: string, description: string): string {
+    const upperType = (type || '').toUpperCase();
+    
+    // Skill checks: SKILL_CHECK_PERCEPTION -> "Perception Check"
+    if (upperType.startsWith('SKILL_CHECK_')) {
+      const skillKey = upperType.replace('SKILL_CHECK_', '').toLowerCase();
+      const skillName = this.skillsLabelMap[skillKey] || this.capitalize(skillKey.replace(/_/g, ' '));
+      return `${skillName} Check`;
+    }
+    
+    // Ability checks: ABILITY_CHECK_STRENGTH -> "Strength Check"
+    if (upperType.startsWith('ABILITY_CHECK_')) {
+      const abilityKey = upperType.replace('ABILITY_CHECK_', '').toLowerCase();
+      const abilityName = this.abilitiesMap[abilityKey] || this.capitalize(abilityKey);
+      return `${abilityName} Check`;
+    }
+    
+    // Saving throws: SAVING_THROW_DEX -> "Dexterity Save"
+    if (upperType.startsWith('SAVING_THROW_')) {
+      const abilityKey = upperType.replace('SAVING_THROW_', '').toLowerCase();
+      const abilityName = this.abilitiesMap[abilityKey] || this.capitalize(abilityKey);
+      return `${abilityName} Save`;
+    }
+    
+    // Initiative
+    if (upperType === 'INITIATIVE') {
+      return 'Initiative';
+    }
+    
+    // Free dice rolls: extract notation from description like "Rolling 1d20: 15"
+    if (upperType === 'FREE_DICE_ROLL' || upperType === 'DICE') {
+      const match = description.match(/Rolling?\s+(\d+d\d+)/i) || description.match(/Roll\s+(\d+d\d+)/i);
+      if (match) {
+        return `${match[1]} Roll`;
+      }
+      return 'Dice Roll';
+    }
+    
+    // Weapon attacks: extract item name from description (usually starts with name)
+    if (upperType.startsWith('WEAPON_ATTACK_')) {
+      // Description format: "Longsword Attack: 18 to hit..."
+      const nameMatch = description.match(/^([^:]+)\s+Attack/i);
+      if (nameMatch) {
+        return `${nameMatch[1].trim()} Attack`;
+      }
+      return 'Weapon Attack';
+    }
+    
+    // Consumable use: "Used Potion of Healing..."
+    if (upperType.startsWith('CONSUMABLE_USE_')) {
+      const nameMatch = description.match(/^Used\s+([^.]+)/i);
+      if (nameMatch) {
+        return nameMatch[1].trim();
+      }
+      return 'Consumable';
+    }
+    
+    // Item use: similar pattern
+    if (upperType.startsWith('ITEM_USE_')) {
+      const nameMatch = description.match(/^(?:Used\s+)?([^:.]+)/i);
+      if (nameMatch) {
+        return nameMatch[1].trim();
+      }
+      return 'Item Use';
+    }
+    
+    // Spell cast: "Fireball: ..." or "Cast Fireball..."
+    if (upperType.startsWith('SPELL_') || upperType.includes('SPELL')) {
+      const nameMatch = description.match(/^(?:Cast\s+)?([^:]+):/i) || description.match(/^([^:.]+)/i);
+      if (nameMatch) {
+        return nameMatch[1].trim();
+      }
+      return 'Spell';
+    }
+    
+    // Fallback: try to extract first meaningful words from description
+    const fallbackMatch = description.match(/^([^:]+):/);
+    if (fallbackMatch) {
+      return fallbackMatch[1].trim();
+    }
+    
+    return 'Roll';
+  }
+
+  private capitalize(str: string): string {
+    return str.charAt(0).toUpperCase() + str.slice(1);
+  }
+
+  toggleRollSpoiler(rollId: string): void {
+    this.expandedRollIds.update(ids => {
+      const newSet = new Set(ids);
+      if (newSet.has(rollId)) {
+        newSet.delete(rollId);
+      } else {
+        newSet.add(rollId);
+      }
+      return newSet;
+    });
+  }
+
+  clearPendingRolls(): void {
+    this.pendingRolls.set([]);
+    this.expandedRollIds.set(new Set());
+  }
+
+  setDiceRollResult(rollEvent: { type?: string; description?: string; [key: string]: any }): void {
+    const type = rollEvent.type || 'ROLL';
+    const description = rollEvent.description || '';
+    const label = this.extractRollLabel(type, description);
+    
+    const roll: PendingRoll = {
+      id: this.generateId(),
+      type,
+      label,
+      description
+    };
+    
+    this.pendingRolls.update(rolls => [...rolls, roll]);
   }
 
   // === Onboarding helpers ===
