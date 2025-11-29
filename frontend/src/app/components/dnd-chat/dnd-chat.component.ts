@@ -3229,6 +3229,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     };
     
     this.pendingRolls.update(rolls => [...rolls, roll]);
+    
+    // Scroll chat to bottom to show the pending roll message
+    this.scrollToBottom();
   }
 
   // === Onboarding helpers ===
