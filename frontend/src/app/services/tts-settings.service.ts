@@ -9,6 +9,7 @@ export interface TtsSettings {
   enabled: boolean;
   voice: string;
   prompt: string;
+  speed: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -19,6 +20,9 @@ export class TtsSettingsService {
   static readonly DEFAULT_VOICE = 'Kore';
   static readonly DEFAULT_PROMPT = 'Speak as a dungeon master narrating an adventure';
   static readonly DEFAULT_ENABLED = true;
+  static readonly DEFAULT_SPEED = 1.0;
+  static readonly MIN_SPEED = 0.5;
+  static readonly MAX_SPEED = 3.0;
 
   // Available voices - matches backend TextToSpeechService.getAvailableVoices()
   static readonly AVAILABLE_VOICES: TtsVoice[] = [
@@ -58,17 +62,20 @@ export class TtsSettingsService {
   private readonly enabledState = signal(TtsSettingsService.DEFAULT_ENABLED);
   private readonly voiceState = signal(TtsSettingsService.DEFAULT_VOICE);
   private readonly promptState = signal(TtsSettingsService.DEFAULT_PROMPT);
+  private readonly speedState = signal(TtsSettingsService.DEFAULT_SPEED);
 
   // Public readonly signals
   readonly enabled = this.enabledState.asReadonly();
   readonly voice = this.voiceState.asReadonly();
   readonly prompt = this.promptState.asReadonly();
+  readonly speed = this.speedState.asReadonly();
 
   // Computed settings object
   readonly settings = computed<TtsSettings>(() => ({
     enabled: this.enabledState(),
     voice: this.voiceState(),
-    prompt: this.promptState()
+    prompt: this.promptState(),
+    speed: this.speedState()
   }));
 
   constructor() {
@@ -89,6 +96,10 @@ export class TtsSettingsService {
 
   getPrompt(): string {
     return this.promptState();
+  }
+
+  getSpeed(): number {
+    return this.speedState();
   }
 
   setEnabled(enabled: boolean): void {
@@ -112,6 +123,13 @@ export class TtsSettingsService {
     this.saveToStorage();
   }
 
+  setSpeed(speed: number): void {
+    // Clamp speed to valid range
+    const clamped = Math.max(TtsSettingsService.MIN_SPEED, Math.min(TtsSettingsService.MAX_SPEED, speed));
+    this.speedState.set(clamped);
+    this.saveToStorage();
+  }
+
   updateSettings(settings: Partial<TtsSettings>): void {
     if (settings.enabled !== undefined) {
       this.enabledState.set(settings.enabled);
@@ -125,6 +143,10 @@ export class TtsSettingsService {
     if (settings.prompt !== undefined) {
       this.promptState.set(settings.prompt?.slice(0, 500) || '');
     }
+    if (settings.speed !== undefined) {
+      const clamped = Math.max(TtsSettingsService.MIN_SPEED, Math.min(TtsSettingsService.MAX_SPEED, settings.speed));
+      this.speedState.set(clamped);
+    }
     this.saveToStorage();
   }
 
@@ -132,6 +154,7 @@ export class TtsSettingsService {
     this.enabledState.set(TtsSettingsService.DEFAULT_ENABLED);
     this.voiceState.set(TtsSettingsService.DEFAULT_VOICE);
     this.promptState.set(TtsSettingsService.DEFAULT_PROMPT);
+    this.speedState.set(TtsSettingsService.DEFAULT_SPEED);
     this.saveToStorage();
   }
 
@@ -153,6 +176,10 @@ export class TtsSettingsService {
       if (typeof settings.prompt === 'string') {
         this.promptState.set(settings.prompt.slice(0, 500));
       }
+      if (typeof settings.speed === 'number') {
+        const clamped = Math.max(TtsSettingsService.MIN_SPEED, Math.min(TtsSettingsService.MAX_SPEED, settings.speed));
+        this.speedState.set(clamped);
+      }
     } catch (e) {
       console.warn('[TtsSettings] Failed to load settings from storage:', e);
     }
@@ -165,7 +192,8 @@ export class TtsSettingsService {
       const settings: TtsSettings = {
         enabled: this.enabledState(),
         voice: this.voiceState(),
-        prompt: this.promptState()
+        prompt: this.promptState(),
+        speed: this.speedState()
       };
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(settings));
     } catch (e) {

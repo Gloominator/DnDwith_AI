@@ -165,6 +165,9 @@ export class TtsService {
     try {
       this.currentAudio = new Audio(url);
       
+      // Apply playback speed from settings
+      this.currentAudio.playbackRate = this.ttsSettings.getSpeed();
+      
       this.currentAudio.oncanplaythrough = () => {
         // Audio is loaded and ready to play
         this.emitStatus('playing', this.currentMessageId, 'Playing audio...');

@@ -165,6 +165,23 @@
       </p-select>
     </div>
 
+    <!-- Speech Speed -->
+    <div class="tts-setting-row tts-speed-row">
+      <label for="tts-speed">Speed</label>
+      <div class="tts-speed-control">
+        <p-slider 
+          id="tts-speed"
+          [(ngModel)]="ttsSpeed"
+          [min]="minSpeed"
+          [max]="maxSpeed"
+          [step]="speedStep"
+          styleClass="tts-speed-slider">
+        </p-slider>
+        <span class="speed-value">{{ ttsSpeed.toFixed(1) }}x</span>
+      </div>
+      <small class="speed-hint">0.5x (slow) to 3.0x (fast) - adjusts playback speed</small>
+    </div>
+
     <!-- Style Prompt -->
     <div class="tts-setting-row">
       <label for="tts-prompt">Style Instructions</label>

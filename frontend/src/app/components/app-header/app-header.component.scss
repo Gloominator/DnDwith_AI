@@ -334,4 +334,35 @@
       border-top: 1px solid var(--surface-border);
     }
   }
+
+  .tts-speed-slider {
+    width: 100%;
+  }
+}
+
+// Speed control styling
+.tts-speed-row {
+  .tts-speed-control {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    
+    p-slider {
+      flex: 1;
+    }
+    
+    .speed-value {
+      min-width: 3.5rem;
+      text-align: right;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--primary-color);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+  
+  .speed-hint {
+    color: var(--text-color-secondary);
+    font-size: 0.8rem;
+  }
 }

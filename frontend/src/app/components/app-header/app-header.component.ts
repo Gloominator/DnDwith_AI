@@ -10,6 +10,8 @@ import { MenuItem } from 'primeng/api';
 import { Select } from 'primeng/select';
 import { InputSwitch } from 'primeng/inputswitch';
 import { Textarea } from 'primeng/textarea';
+import { Slider } from 'primeng/slider';
+import { TtsSettingsService as TtsSettingsServiceStatic } from '../../services/tts-settings.service';
 import { ChatService } from '../../api/chat.service';
 import { AuthService } from '../../services/auth.service';
 import { Router } from '@angular/router';
@@ -32,7 +34,7 @@ const BACK_BUTTON_ROUTE_PREFIXES = [
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, StickyHeaderDirective, Drawer, Menu, Dialog, Select, InputSwitch, Textarea],
+  imports: [CommonModule, FormsModule, ButtonModule, StickyHeaderDirective, Drawer, Menu, Dialog, Select, InputSwitch, Textarea, Slider],
   templateUrl: './app-header.component.html',
   styleUrls: ['./app-header.component.scss']
 })
@@ -77,6 +79,12 @@ export class AppHeaderComponent {
   ttsEnabled = this.ttsSettings.isEnabled();
   ttsVoice = this.ttsSettings.getVoice();
   ttsPrompt = this.ttsSettings.getPrompt();
+  ttsSpeed = this.ttsSettings.getSpeed();
+  
+  // Speed slider constraints
+  readonly minSpeed = TtsSettingsServiceStatic.MIN_SPEED;
+  readonly maxSpeed = TtsSettingsServiceStatic.MAX_SPEED;
+  readonly speedStep = 0.1;
 
   get currentUsername(): string {
     return this.authService.getCurrentUser()?.username || 'User';
@@ -104,6 +112,7 @@ export class AppHeaderComponent {
     this.ttsEnabled = this.ttsSettings.isEnabled();
     this.ttsVoice = this.ttsSettings.getVoice();
     this.ttsPrompt = this.ttsSettings.getPrompt();
+    this.ttsSpeed = this.ttsSettings.getSpeed();
     this.ttsSettingsOpen = true;
   }
 
@@ -111,7 +120,8 @@ export class AppHeaderComponent {
     this.ttsSettings.updateSettings({
       enabled: this.ttsEnabled,
       voice: this.ttsVoice,
-      prompt: this.ttsPrompt
+      prompt: this.ttsPrompt,
+      speed: this.ttsSpeed
     });
     this.ttsSettingsOpen = false;
   }
@@ -121,6 +131,7 @@ export class AppHeaderComponent {
     this.ttsEnabled = this.ttsSettings.isEnabled();
     this.ttsVoice = this.ttsSettings.getVoice();
     this.ttsPrompt = this.ttsSettings.getPrompt();
+    this.ttsSpeed = this.ttsSettings.getSpeed();
   }
 
   toggleUsagePanel() {
