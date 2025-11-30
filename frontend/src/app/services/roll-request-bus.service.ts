@@ -21,7 +21,6 @@ export class RollRequestBusService {
 	private readonly diceSubject = new Subject<{ notation: string; mode: RollMode }>();
 	private readonly itemSubject = new Subject<{ id: string; mode: RollMode }>();
 	private readonly spellSubject = new Subject<{ id: string; mode: RollMode }>();
-	private readonly debug = true;
 
 	readonly onSkillRequested = this.skillSubject.asObservable();
 	readonly onAbilityRequested = this.abilitySubject.asObservable();
@@ -32,42 +31,35 @@ export class RollRequestBusService {
 	readonly onSpellRequested = this.spellSubject.asObservable();
 
 	requestSkill(key: string, mode: RollMode = 'NORMAL'): void {
-		if (this.debug) console.log('[RollBus] requestSkill', { key, mode });
 		this.skillSubject.next({ key, mode });
 	}
 
 	requestAbility(key: string, mode: RollMode = 'NORMAL'): void {
-		if (this.debug) console.log('[RollBus] requestAbility', { key, mode });
 		this.abilitySubject.next({ key, mode });
 	}
 
 	requestSavingThrow(key: 'str'|'dex'|'con'|'int'|'wis'|'cha', mode: RollMode = 'NORMAL'): void {
-		if (this.debug) console.log('[RollBus] requestSavingThrow', { key, mode });
 		this.savingThrowSubject.next({ key, mode });
 	}
 
 	requestInitiative(mode: RollMode = 'NORMAL'): void {
-		if (this.debug) console.log('[RollBus] requestInitiative', { mode });
 		this.initiativeSubject.next({ key: 'initiative', mode });
 	}
 
 	requestDice(notation: string, mode: RollMode = 'NORMAL'): void {
 		if (!notation) return;
-		if (this.debug) console.log('[RollBus] requestDice', { notation, mode });
 		this.diceSubject.next({ notation, mode });
 	}
 
 	requestItem(id: string, mode: RollMode = 'NORMAL'): void {
 		const norm = String(id || '').trim();
 		if (!norm) return;
-		if (this.debug) console.log('[RollBus] requestItem', { id: norm, mode });
 		this.itemSubject.next({ id: norm, mode });
 	}
 
 	requestSpell(id: string, mode: RollMode = 'NORMAL'): void {
 		const norm = String(id || '').trim();
 		if (!norm) return;
-		if (this.debug) console.log('[RollBus] requestSpell', { id: norm, mode });
 		this.spellSubject.next({ id: norm, mode });
 	}
 } 

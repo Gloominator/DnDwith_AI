@@ -671,36 +671,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
     for (const id of ids) {
       try {
-        console.log(`[DEBUG] Fetching entity with ID: ${id}`);
         const entity = await this.catalogService.getById(id).toPromise();
-        try {
-          console.log('[DEBUG][DB_ENTITY] raw dto', {
-            id: entity?.id,
-            type: entity?.type,
-            name: entity?.name,
-            itemIdSuggestion: entity?.itemIdSuggestion,
-            hasProperties: !!entity?.properties,
-            propsKeys: entity?.properties ? Object.keys(entity.properties) : [],
-            level: entity?.properties?.level,
-            isPassive: entity?.properties?.isPassive,
-            castType: entity?.properties?.castType,
-            effectsLen: Array.isArray(entity?.properties?.effects) ? entity.properties.effects.length : -1,
-            addChildEntityCount: Array.isArray(entity?.properties?.effects) ? entity.properties.effects.filter((e: any) => String(e?.type) === 'ADD_CHILD_ENTITY').length : 0
-          });
-        } catch {}
 
         if (entity) {
           // Check if it's a spell, ability, or item and add accordingly
           if (entity.type === 'SPELL') {
-            try { console.log('[DEBUG][ADD] adding SPELL from DB dto'); } catch {}
             this.addSpellToPlayerCard(entity);
             results.push(`✓ Added spell: ${entity.name || entity.id_suggestion}`);
           } else if (entity.type === 'ABILITY') {
-            try { console.log('[DEBUG][ADD] adding ABILITY from DB dto'); } catch {}
             this.addSpellToPlayerCard(entity);
             results.push(`✓ Added ability: ${entity.name || entity.id_suggestion}`);
           } else if (entity.type === 'ITEM' || entity.type === 'MISC_ITEM' || entity.type === 'WEAPON' || entity.type === 'ARMOR' || entity.type === 'OTHER' || entity.type === 'CONSUMABLE' || entity.type === 'AMMUNITION') {
-            try { console.log('[DEBUG][ADD] adding ITEM from DB dto'); } catch {}
             this.playerCardStateService.addItemToInventory(entity);
             results.push(`✓ Added item: ${entity.name || entity.item_id_suggestion || entity.id_suggestion}`);
           } else {
@@ -711,7 +692,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           results.push(`✗ ID ${id} doesn't exist`);
         }
       } catch (error) {
-        console.error(`[DEBUG] Error fetching entity ${id}:`, error);
         results.push(`✗ ID ${id} doesn't exist or error occurred`);
       }
     }
@@ -759,16 +739,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         tags,
         properties: { ...cleanProperties, tags: tagsProps && tagsProps.length ? tagsProps : tags }
       };
-      try {
-        console.log('[DEBUG][ADD] spell normalized', {
-          id: normalized.id_suggestion,
-          level: normalized.level,
-          isPassive: normalized.isPassive,
-          castType: normalized.castType,
-          effectsLen: Array.isArray(normalized.effects) ? normalized.effects.length : -1,
-          addChildEntityCount: Array.isArray(normalized.effects) ? normalized.effects.filter((e: any) => String(e?.type || '').toUpperCase() === 'ADD_CHILD_ENTITY').length : 0
-        });
-      } catch {}
       const updatedSpells = [...currentSpells, normalized];
 
       // On AI-driven removal flows elsewhere, call updatePlayerCard which now clears suppression keys
@@ -884,9 +854,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       const key = Array.from(cl).find(c => c.startsWith('key-'))?.replace('key-', '') || '';
       const modeCls = Array.from(cl).find(c => c.startsWith('mode-'))?.replace('mode-', '') || 'normal';
       const mode = (modeCls.toUpperCase() as RollMode) || 'NORMAL';
-      console.log('[DEBUG ROLL-CLICK] classList:', Array.from(cl), 'kind:', kind, 'key:', key, 'mode:', mode);
       if (!kind) {
-        console.log('[DEBUG ROLL-CLICK] No kind found, returning');
         return;
       }
       if (kind === 'skill') this.rollBus.requestSkill(key, mode);
@@ -897,16 +865,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         // Decode notation from class: notation-1d20p5 -> 1d20+5, notation-1d20m4 -> 1d20-4
         const notationCls = Array.from(cl).find(c => c.startsWith('notation-'))?.replace('notation-', '') || '';
         const notation = notationCls.replace(/p/g, '+').replace(/m/g, '-');
-        console.log('[DEBUG DICE-CLICK] notation from class:', notation, 'raw class:', notationCls, 'mode:', mode);
         if (notation) {
-          console.log('[DEBUG DICE-CLICK] calling requestDice with:', notation, 'mode:', mode);
           this.rollBus.requestDice(notation, mode);
-        } else {
-          console.warn('[DEBUG DICE-CLICK] No notation found!');
         }
       } else if (kind === 'item' || kind === 'spell') {
         // Dispatch to PlayerCard via roll bus so real roll logic runs and emits results
-        console.log('[DEBUG ROLL-CLICK] Dispatching', kind, 'request for key:', key, 'mode:', mode);
         if (kind === 'item') this.rollBus.requestItem(key, mode);
         else this.rollBus.requestSpell(key, mode);
       }
@@ -3423,7 +3386,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   setDiceRollResult(rollEvent: { type?: string; description?: string; [key: string]: any }): void {
-    console.log('[DEBUG setDiceRollResult] received:', rollEvent);
     const type = rollEvent.type || 'ROLL';
     const description = rollEvent.description || '';
     const label = this.extractRollLabel(type, description);
@@ -3435,7 +3397,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       description
     };
     
-    console.log('[DEBUG setDiceRollResult] adding pending roll:', roll);
     this.pendingRolls.update(rolls => [...rolls, roll]);
     
     // Scroll chat to bottom to show the pending roll message

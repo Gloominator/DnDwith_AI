@@ -667,11 +667,10 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
     this.rollBus.onDiceRequested
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ notation, mode }: { notation: string; mode: RollMode }) => {
-        console.log('[DEBUG PlayerCard] onDiceRequested received:', notation, 'mode:', mode);
         try { 
           this.rollRawDice(notation, mode); 
         } catch (e) {
-          console.error('[DEBUG PlayerCard] rollRawDice threw:', e);
+          // Error handled silently
         }
       });
 
@@ -694,44 +693,34 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
   private normalizeKeyForLookup(s: string): string { return String(s || '').toLowerCase().replace(/[\s-]+/g, ''); }
 
   private handleItemTokenRequest(id: string, mode: RollMode): void {
-    console.log('[DEBUG ITEM-TOKEN] handleItemTokenRequest called with id:', id, 'mode:', mode);
     const card = this.playerCardStateService.playerCard$();
-    if (!card) { console.log('[DEBUG ITEM-TOKEN] No card found'); return; }
+    if (!card) { return; }
     const target = this.normalizeKeyForLookup(id);
-    console.log('[DEBUG ITEM-TOKEN] Normalized target:', target);
     const items = Array.isArray(card.loot) ? card.loot : [];
-    console.log('[DEBUG ITEM-TOKEN] Available items:', items.map((it: any) => ({ id: it?.item_id_suggestion, name: it?.name, normalizedId: this.normalizeKeyForLookup(it?.item_id_suggestion || ''), normalizedName: this.normalizeKeyForLookup(it?.name || '') })));
     // Match by id_suggestion OR name (consistent with dnd-chat resolveEntityByKey)
     const item = items.find(it => {
       const idMatch = this.normalizeKeyForLookup((it as any)?.item_id_suggestion || (it as any)?.id_suggestion) === target;
       const nameMatch = this.normalizeKeyForLookup((it as any)?.name || '') === target;
       return idMatch || nameMatch;
     });
-    console.log('[DEBUG ITEM-TOKEN] Found item:', item ? (item as any).name : 'NONE');
     if (!item) return;
     const inv = this.inventoryDisplay;
-    console.log('[DEBUG ITEM-TOKEN] inventoryDisplay:', inv ? 'EXISTS' : 'NULL');
     if (!inv) return;
     // Route by item type/action availability
-    console.log('[DEBUG ITEM-TOKEN] item.type:', item.type, 'hasEffects:', Array.isArray(item.properties?.effects), 'effectsLength:', item.properties?.effects?.length);
     if ((item.type === 'WEAPON') && Array.isArray(item.properties?.effects) && item.properties.effects.length) {
-      console.log('[DEBUG ITEM-TOKEN] Calling rollAttackAndDamage');
       inv.rollAttackAndDamage(item as any, mode as any);
       return;
     }
     if ((item.type === 'CONSUMABLE') && Array.isArray(item.properties?.effect_details) && item.properties.effect_details.length) {
-      console.log('[DEBUG ITEM-TOKEN] Calling useConsumable');
       inv.useConsumable(item as any);
       return;
     }
     // Generic tools use
     if (Array.isArray(item.properties?.effects) && (item.properties.effects as any[]).some((e: any) => e?.type === 'TOOLS')) {
-      console.log('[DEBUG ITEM-TOKEN] Calling useItemGeneric');
       inv.useItemGeneric(item as any, mode as any);
       return;
     }
     // Fallback: emit description as chat text
-    console.log('[DEBUG ITEM-TOKEN] Falling back to description emit');
     const description = String(item?.description || item?.name || '').trim();
     if (description) this.setFromInventoryDiceRollResult({ type: `ITEM_INFO_${(item as any).item_id_suggestion || (item as any).id_suggestion}`, description });
   }
@@ -1548,21 +1537,15 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
   }
 
   private rollRawDice(notation: string, mode: RollMode = 'NORMAL'): void {
-    console.log('[DEBUG rollRawDice] called with:', notation, 'mode:', mode);
     if (!notation || typeof notation !== 'string') {
-      console.log('[DEBUG rollRawDice] Invalid notation, returning early');
       return;
     }
     const trimmed = notation.trim();
     const m = trimmed.match(/^(\d+)[dD](\d+)(?:\s*([+-])\s*(\d+))?$/);
-    console.log('[DEBUG rollRawDice] regex match result:', m);
     if (!m) {
       const staticValue = parseInt(trimmed, 10);
       if (!isNaN(staticValue)) {
-        console.log('[DEBUG rollRawDice] Static value detected:', staticValue);
         this.emitRollResults.emit({ type: 'DICE', description: `Roll ${trimmed}: ${staticValue}` });
-      } else {
-        console.log('[DEBUG rollRawDice] No match and not a static value');
       }
       return;
     }
@@ -1630,7 +1613,6 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
     const modStr = modifier ? (modifier > 0 ? `+${modifier}` : String(modifier)) : '';
     const breakdown = `${finalRolls.join('+')}${modStr}`;
     const desc = `Roll${modeLabel} ${trimmed}: ${total} (${breakdown})${extraInfo}`;
-    console.log('[DEBUG rollRawDice] Emitting result:', desc);
     this.emitRollResults.emit({ type: 'DICE', description: desc });
   }
 
