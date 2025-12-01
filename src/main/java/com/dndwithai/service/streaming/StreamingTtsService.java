@@ -202,6 +202,12 @@ public class StreamingTtsService {
             // Encode PCM data as base64 for transport
             String base64Audio = java.util.Base64.getEncoder().encodeToString(chunk.pcmData());
             
+            // Log first few chunks for debugging
+            if (chunk.index() < 5) {
+                log.info("[StreamingTTS DEBUG] Sending chunk {} for session {}: {} bytes", 
+                    chunk.index(), sessionId, chunk.pcmData().length);
+            }
+            
             sendEvent(emitter, EVENT_AUDIO, Map.of(
                 "sessionId", sessionId,
                 "index", chunk.index(),
@@ -209,6 +215,11 @@ public class StreamingTtsService {
                 "bytes", chunk.pcmData().length
             ));
             
+        } catch (IllegalStateException e) {
+            // Emitter already completed - this is expected when client disconnects early
+            // Log at debug level to avoid noise
+            log.debug("[StreamingTTS] Cannot send chunk {} for session {} - emitter completed (client may have disconnected)", 
+                chunk.index(), sessionId);
         } catch (Exception e) {
             log.error("[StreamingTTS] Failed to send audio chunk {} for session {}", 
                 chunk.index(), sessionId, e);

@@ -427,8 +427,14 @@ public class GeminiLiveClient {
                     byte[] pcmData = Base64.getDecoder().decode(base64Data);
                     totalBytes += pcmData.length;
                     
-                    log.debug("[GeminiLive] Audio chunk {}: {} bytes, mimeType={}", 
-                        chunkIndex, pcmData.length, mimeType);
+                    // Log first few chunks at INFO level for debugging
+                    if (chunkIndex < 5) {
+                        log.info("[GeminiLive DEBUG] Received audio chunk {}: {} bytes, mimeType={}", 
+                            chunkIndex, pcmData.length, mimeType);
+                    } else {
+                        log.debug("[GeminiLive] Audio chunk {}: {} bytes, mimeType={}", 
+                            chunkIndex, pcmData.length, mimeType);
+                    }
                     
                     // Emit the chunk
                     onChunk.accept(new AudioChunk(pcmData, chunkIndex++));

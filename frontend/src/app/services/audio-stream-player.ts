@@ -18,6 +18,7 @@ export interface AudioChunk {
 export interface AudioStreamConfig {
   sampleRate?: number;      // Default: 24000 Hz
   bufferThreshold?: number; // Chunks to buffer before starting (default: 2)
+  playbackRate?: number;    // Playback speed (default: 1.0, range: 0.5-3.0)
   onPlaybackStart?: () => void;
   onPlaybackEnd?: () => void;
   onError?: (error: Error) => void;
@@ -33,9 +34,13 @@ export class AudioStreamPlayer {
   private chunksReceived = 0;
   private chunksPlayed = 0;
   
+  // Store all received chunks for caching/replay
+  private allReceivedChunks: AudioChunk[] = [];
+  
   // Configuration
   private readonly sampleRate: number;
   private readonly bufferThreshold: number;
+  private playbackRate: number;
   private readonly onPlaybackStart?: () => void;
   private readonly onPlaybackEnd?: () => void;
   private readonly onError?: (error: Error) => void;
@@ -46,7 +51,9 @@ export class AudioStreamPlayer {
   
   constructor(config: AudioStreamConfig = {}) {
     this.sampleRate = config.sampleRate ?? 24000;
-    this.bufferThreshold = config.bufferThreshold ?? 2;
+    // Buffer 3 chunks before starting (about 120ms at 24kHz) for smoother start
+    this.bufferThreshold = config.bufferThreshold ?? 3;
+    this.playbackRate = config.playbackRate ?? 1.0;
     this.onPlaybackStart = config.onPlaybackStart;
     this.onPlaybackEnd = config.onPlaybackEnd;
     this.onError = config.onError;
@@ -89,11 +96,20 @@ export class AudioStreamPlayer {
       return;
     }
     
+    // Store for caching/replay
+    this.allReceivedChunks.push(chunk);
+    
     this.chunkQueue.push(chunk);
     this.chunksReceived++;
     
+    // Only log first few chunks to reduce spam
+    if (chunk.index < 3) {
+      console.log('[AudioStreamPlayer] Chunk', chunk.index, 'queued');
+    }
+    
     // Start playback once we have enough chunks buffered
     if (!this.isPlaying && this.chunkQueue.length >= this.bufferThreshold) {
+      console.log('[AudioStreamPlayer] Starting playback - buffer ready');
       this.startPlayback();
     } else if (this.isPlaying) {
       // Process queue if already playing
@@ -118,10 +134,10 @@ export class AudioStreamPlayer {
   }
   
   /**
-   * Stop playback and clean up.
+   * Stop playback but keep cached chunks for replay.
    */
   stop(): void {
-    console.log('[AudioStreamPlayer] Stopping');
+    console.log('[AudioStreamPlayer] Stopping (keeping cache)');
     this.isStopped = true;
     this.isPlaying = false;
     this.chunkQueue = [];
@@ -133,8 +149,18 @@ export class AudioStreamPlayer {
     
     this.gainNode = null;
     this.scheduledEndTime = 0;
-    this.chunksReceived = 0;
+    // Don't reset chunksReceived - keep for cache info
     this.chunksPlayed = 0;
+  }
+  
+  /**
+   * Full cleanup including cache.
+   */
+  destroy(): void {
+    console.log('[AudioStreamPlayer] Destroying (clearing cache)');
+    this.stop();
+    this.allReceivedChunks = [];
+    this.chunksReceived = 0;
   }
   
   /**
@@ -144,6 +170,61 @@ export class AudioStreamPlayer {
     if (this.gainNode) {
       this.gainNode.gain.value = Math.max(0, Math.min(1, volume));
     }
+  }
+  
+  /**
+   * Set playback speed (0.5-3.0).
+   * Note: Only affects newly scheduled buffers, not already playing ones.
+   */
+  setPlaybackRate(rate: number): void {
+    this.playbackRate = Math.max(0.5, Math.min(3.0, rate));
+  }
+  
+  /**
+   * Get all received chunks (for caching).
+   */
+  getAllChunks(): AudioChunk[] {
+    return [...this.allReceivedChunks];
+  }
+  
+  /**
+   * Check if has cached chunks.
+   */
+  hasCachedChunks(): boolean {
+    return this.allReceivedChunks.length > 0;
+  }
+  
+  /**
+   * Replay from cached chunks.
+   * Resets playback state and plays all cached chunks.
+   */
+  async replayFromCache(): Promise<void> {
+    if (this.allReceivedChunks.length === 0) {
+      console.log('[AudioStreamPlayer] No cached chunks to replay');
+      return;
+    }
+    
+    console.log('[AudioStreamPlayer] Replaying from cache:', this.allReceivedChunks.length, 'chunks');
+    
+    // Reset playback state but keep cached chunks
+    this.isStopped = false;
+    this.isPlaying = false;
+    this.chunkQueue = [];
+    this.scheduledEndTime = 0;
+    this.chunksPlayed = 0;
+    
+    // Re-initialize audio context if needed
+    if (!this.audioContext || this.audioContext.state === 'closed') {
+      await this.initialize();
+    }
+    
+    // Add all cached chunks to queue
+    for (const chunk of this.allReceivedChunks) {
+      this.chunkQueue.push(chunk);
+    }
+    
+    // Start playback
+    this.startPlayback();
   }
   
   /**
@@ -175,9 +256,15 @@ export class AudioStreamPlayer {
       return;
     }
     
-    console.log('[AudioStreamPlayer] Starting playback with', this.chunkQueue.length, 'buffered chunks');
+    console.log('[AudioStreamPlayer] Starting playback, chunks buffered:', this.chunkQueue.length);
+    
     this.isPlaying = true;
-    this.scheduledEndTime = this.audioContext.currentTime;
+    
+    // Add a small pre-roll delay (100ms) to ensure the audio context is fully ready
+    // This prevents the first few samples from being cut off
+    const PRE_ROLL_DELAY = 0.1; // 100ms
+    this.scheduledEndTime = this.audioContext.currentTime + PRE_ROLL_DELAY;
+    
     this.onPlaybackStart?.();
     
     this.processQueue();
@@ -255,6 +342,10 @@ export class AudioStreamPlayer {
     
     const source = this.audioContext.createBufferSource();
     source.buffer = buffer;
+    
+    // Apply playback rate (speed)
+    source.playbackRate.value = this.playbackRate;
+    
     source.connect(this.gainNode);
     
     // Calculate when to start this buffer
@@ -264,8 +355,8 @@ export class AudioStreamPlayer {
     // Schedule the buffer
     source.start(startTime);
     
-    // Update scheduled end time
-    this.scheduledEndTime = startTime + buffer.duration;
+    // Update scheduled end time (adjusted for playback rate)
+    this.scheduledEndTime = startTime + (buffer.duration / this.playbackRate);
     
     // Track when playback ends (for the last buffer)
     source.onended = () => {

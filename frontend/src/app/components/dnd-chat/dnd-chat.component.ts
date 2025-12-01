@@ -107,6 +107,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   ttsService = inject(TtsService);
   ttsSettings = inject(TtsSettingsService);
   
+  // Computed signal for TTS state - helps Angular track changes
+  ttsActiveMessageId = computed(() => {
+    const id = this.ttsService.playingMessageId();
+    const active = this.ttsService.isPlaying() || this.ttsService.isSynthesizing() || this.ttsService.isStreaming();
+    return active ? id : null;
+  });
+  
+  ttsIsLoading = computed(() => {
+    return (this.ttsService.isSynthesizing() || this.ttsService.isStreaming()) && !this.ttsService.isPlaying();
+  });
+  
   // Roll visibility service (exposed for template binding)
   rollVisibility = inject(RollVisibilityService);
 
@@ -609,6 +620,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     try {
       window.removeEventListener('beforeunload', this.onBeforeUnload);
     } catch {}
+    // Stop TTS if playing
+    this.ttsService.stop();
     // Disconnect WebSocket
     this.wsService.disconnect();
   }

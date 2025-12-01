@@ -150,12 +150,16 @@
                   pButton
                   type="button"
                   class="p-button-text p-button-rounded speak-btn"
-                  [class.speaking]="ttsService.isPlayingMessage(message.id || '')"
+                  [class.speaking]="ttsActiveMessageId() === (message.id || '')"
                   (click)="speakMessage(message)"
-                  [pTooltip]="ttsService.isPlayingMessage(message.id || '') ? 'Stop' : 'Read aloud'"
+                  [pTooltip]="ttsActiveMessageId() === (message.id || '') ? 'Stop' : 'Read aloud'"
                   tooltipPosition="left"
                 >
-                  <i class="pi" [ngClass]="getTtsIcon(message)"></i>
+                  <i class="pi" [ngClass]="{
+                    'pi-spin pi-spinner': ttsActiveMessageId() === (message.id || '') && ttsIsLoading(),
+                    'pi-stop': ttsActiveMessageId() === (message.id || '') && !ttsIsLoading(),
+                    'pi-volume-up': ttsActiveMessageId() !== (message.id || '')
+                  }"></i>
                 </button>
               }
 
