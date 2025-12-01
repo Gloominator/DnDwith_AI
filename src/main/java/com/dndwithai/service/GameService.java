@@ -804,7 +804,7 @@ public class GameService {
                 sys.append("Existing character relationships summary (input for rewrite):\n").append(relContext).append("\n---\n");
                 sys.append("INSTRUCTIONS:\n");
                 sys.append("- STORY (adventureHistory): Describe ONLY new events from the last chat messages. One concise paragraph. This will be appended to the existing summary. Do NOT restate prior events.\n");
-                sys.append("- CHARACTERS (keyRelationships): Rewrite the full character relationships summary using the existing summary as baseline. Keep relationships unchanged in recent chat history as-is; add new NPCs/relationships if any and update only those affected by the chat messages you see.\n");
+                sys.append("- CHARACTERS (keyRelationships): Write a summary of character relationships and NPC details from ONLY the new chat messages. Focus on new characters introduced, relationship changes, and important NPC details. This chunk will be appended to existing character records.\n");
                 aiInput.add(new ChatMessage("system", sys.toString()));
                 for (ChatMessage m : slice) {
                     String role = m.getRole() == null ? "user" : m.getRole();
@@ -847,10 +847,8 @@ public class GameService {
                         newRel.setId(java.util.UUID.randomUUID().toString());
                         newRel.setTs(System.currentTimeMillis());
                         newRel.setText(relUnitText);
-                        // Replace existing character relationships with a single rewritten unit to avoid duplication
-                        java.util.List<AdventureUnit> relUnits = new java.util.ArrayList<>();
-                        relUnits.add(newRel);
-                        current.setRelationshipsUnits(relUnits);
+                        // Accumulate relationship units (like history units)
+                        current.getRelationshipsUnits().add(newRel);
                     }
 
                     current.setLastSummarizedMessageIndex(nextEnd);
@@ -858,6 +856,11 @@ public class GameService {
                     // Compress history if we have at least 10 units: compress oldest 5 into one unit
                     if (current.getHistoryUnits().size() >= 10) {
                         current = compressOldestFiveIntoOne(sessionId, current);
+                    }
+                    
+                    // Compress relationships if we have at least 10 units: compress oldest 5 into one unit
+                    if (current.getRelationshipsUnits().size() >= 10) {
+                        current = compressRelationshipsOldestFive(sessionId, current);
                     }
 
                     updated = aggregateAndCap(current);
@@ -921,6 +924,59 @@ public class GameService {
             log.error("Error generating summary", e);
             return createSummaryErrorResponse();
         }
+    }
+
+    /**
+     * Update summary units from user edits and re-aggregate the display strings.
+     * Called by the summary editor endpoint.
+     */
+    public AdventureSummary updateSummaryUnits(Long campaignId, List<AdventureUnit> historyUnits, List<AdventureUnit> relationshipsUnits) {
+        Optional<Campaign> campaignOpt = campaignService.getCampaignById(campaignId);
+        if (campaignOpt.isEmpty()) {
+            throw new IllegalArgumentException("Campaign not found: " + campaignId);
+        }
+        Campaign campaign = campaignOpt.get();
+        AdventureSummary current = campaign.getAdventureSummary();
+        if (current == null) {
+            current = AdventureSummary.createEmptyV2();
+        }
+        
+        // Update the units with edited versions (matching by id, updating text and ts)
+        if (historyUnits != null) {
+            for (AdventureUnit editedUnit : historyUnits) {
+                if (editedUnit.getId() == null) continue;
+                for (AdventureUnit existingUnit : current.getHistoryUnits()) {
+                    if (editedUnit.getId().equals(existingUnit.getId())) {
+                        existingUnit.setText(editedUnit.getText());
+                        existingUnit.setTs(System.currentTimeMillis()); // Update timestamp
+                        break;
+                    }
+                }
+            }
+        }
+        
+        if (relationshipsUnits != null) {
+            for (AdventureUnit editedUnit : relationshipsUnits) {
+                if (editedUnit.getId() == null) continue;
+                for (AdventureUnit existingUnit : current.getRelationshipsUnits()) {
+                    if (editedUnit.getId().equals(existingUnit.getId())) {
+                        existingUnit.setText(editedUnit.getText());
+                        existingUnit.setTs(System.currentTimeMillis()); // Update timestamp
+                        break;
+                    }
+                }
+            }
+        }
+        
+        // Re-aggregate the display strings
+        AdventureSummary updated = aggregateAndCap(current);
+        
+        // Persist
+        campaign.setAdventureSummary(updated);
+        campaignService.updateCampaign(campaign);
+        
+        log.info("Summary units updated and re-aggregated for campaign {}", campaignId);
+        return updated;
     }
 
     private AdventureSummary aggregateAndCap(AdventureSummary current) {
@@ -997,6 +1053,50 @@ public class GameService {
             return current;
         } catch (Exception e) {
             
+            return current;
+        }
+    }
+
+    private AdventureSummary compressRelationshipsOldestFive(String sessionId, AdventureSummary current) {
+        try {
+            if (current.getRelationshipsUnits() == null || current.getRelationshipsUnits().size() < 10) return current;
+            // Take first 5 relationship units
+            var oldestFive = new java.util.ArrayList<>(current.getRelationshipsUnits().subList(0, 5));
+            // Build AI input: combine the five unit texts for character relationships
+            java.util.List<ChatMessage> aiInput = new java.util.ArrayList<>();
+            aiInput.add(new ChatMessage("system", "Combine the following five character relationship units into one concise unit. Preserve all characters and their relationships - do NOT remove characters unless they were very episodic/minor. Merge duplicate character entries, keeping the most recent information. Output in JSON {\"summary\":{\"adventureHistory\":\"\",\"keyRelationships\":\"...\"}}"));
+            for (int i = 0; i < oldestFive.size(); i++) {
+                String content = (i+1) + ") " + (oldestFive.get(i).getText() == null ? "" : oldestFive.get(i).getText());
+                aiInput.add(new ChatMessage("user", content));
+            }
+            String aiResp = aiService.callSummarizeAI(sessionId, aiInput);
+            String fixed = attemptJsonFix(aiResp);
+            String summarized = fixed;
+            try { summarized = responseSanitizer.sanitize(fixed, sessionId); } catch (Exception ignored) {}
+            String text = null;
+            try { 
+                var node = objectMapper.readTree(summarized); 
+                var c = node.path("summary").isMissingNode() ? node.path("summery") : node.path("summary"); 
+                text = c.path("keyRelationships").asText(""); 
+            } catch (Exception ignored) {}
+            // If compression failed or produced an error marker/empty text, leave units untouched
+            if (isSummaryErrorText(text) || text == null || text.trim().isEmpty()) {
+                return current;
+            }
+            AdventureUnit merged = new AdventureUnit();
+            merged.setId(java.util.UUID.randomUUID().toString());
+            merged.setTs(System.currentTimeMillis());
+            merged.setText(text);
+
+            // Replace first 5 with merged
+            var rest = new java.util.ArrayList<>(current.getRelationshipsUnits().subList(5, current.getRelationshipsUnits().size()));
+            java.util.List<AdventureUnit> next = new java.util.ArrayList<>();
+            next.add(merged);
+            next.addAll(rest);
+            current.setRelationshipsUnits(next);
+            return current;
+        } catch (Exception e) {
+            log.warn("Failed to compress relationship units for session {}", sessionId, e);
             return current;
         }
     }

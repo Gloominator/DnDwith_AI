@@ -1,14 +1,74 @@
+<p-toast></p-toast>
+
 <form [formGroup]="summaryForm" (ngSubmit)="save()" class="summary-editor-form">
   <p-tabView>
     <p-tabPanel header="Story">
       <ng-template pTemplate="content">
-        <textarea pInputTextarea formControlName="adventureHistory" rows="15" [autoResize]="true"></textarea>
+        <div class="chunks-container" formArrayName="historyUnits">
+          @if (historyChunks.length === 0) {
+            <div class="no-chunks-message">
+              <i class="pi pi-info-circle"></i>
+              <span>No story chunks yet. Play more to generate summary.</span>
+            </div>
+          }
+          @for (chunk of historyChunks; track chunk.id; let i = $index) {
+            <div class="chunk-wrapper">
+              <div class="chunk-header">
+                <span class="chunk-label">Chunk {{ i + 1 }}</span>
+                <span class="chunk-date">{{ chunk.ts | date:'short' }}</span>
+              </div>
+              <textarea 
+                pInputTextarea 
+                [formControlName]="i"
+                rows="6" 
+                [autoResize]="true"
+                class="chunk-textarea"
+              ></textarea>
+            </div>
+            @if (i < historyChunks.length - 1) {
+              <div class="chunk-divider">
+                <span class="divider-line"></span>
+                <span class="divider-icon">✦</span>
+                <span class="divider-line"></span>
+              </div>
+            }
+          }
+        </div>
       </ng-template>
     </p-tabPanel>
 
     <p-tabPanel header="Characters">
       <ng-template pTemplate="content">
-        <textarea pInputTextarea formControlName="keyRelationships" rows="15" [autoResize]="true"></textarea>
+        <div class="chunks-container" formArrayName="relationshipsUnits">
+          @if (relationshipsChunks.length === 0) {
+            <div class="no-chunks-message">
+              <i class="pi pi-info-circle"></i>
+              <span>No character chunks yet. Play more to generate summary.</span>
+            </div>
+          }
+          @for (chunk of relationshipsChunks; track chunk.id; let i = $index) {
+            <div class="chunk-wrapper">
+              <div class="chunk-header">
+                <span class="chunk-label">Chunk {{ i + 1 }}</span>
+                <span class="chunk-date">{{ chunk.ts | date:'short' }}</span>
+              </div>
+              <textarea 
+                pInputTextarea 
+                [formControlName]="i"
+                rows="6" 
+                [autoResize]="true"
+                class="chunk-textarea"
+              ></textarea>
+            </div>
+            @if (i < relationshipsChunks.length - 1) {
+              <div class="chunk-divider">
+                <span class="divider-line"></span>
+                <span class="divider-icon">✦</span>
+                <span class="divider-line"></span>
+              </div>
+            }
+          }
+        </div>
       </ng-template>
     </p-tabPanel>
 
@@ -24,8 +84,19 @@
   </p-tabView>
 </form>
 
+@if (saveError()) {
+  <div class="save-error">
+    <i class="pi pi-exclamation-triangle"></i>
+    {{ saveError() }}
+  </div>
+}
 
 <div class="p-dialog-footer">
-  <button pButton type="button" label="Cancel" class="p-button-text" (click)="close()"></button>
-  <button pButton type="button" label="Save" class="p-button-success" (click)="save()" [disabled]="summaryForm.invalid"></button>
+  <button pButton type="button" label="Cancel" class="p-button-text" (click)="close()" [disabled]="isSaving()"></button>
+  <button pButton type="button" label="Save" class="p-button-success" (click)="save()" [disabled]="summaryForm.invalid || isSaving()">
+    @if (isSaving()) {
+      <i class="pi pi-spin pi-spinner" style="margin-right: 0.5rem;"></i>
+    }
+    Save
+  </button>
 </div>

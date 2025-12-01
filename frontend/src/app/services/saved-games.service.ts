@@ -4,6 +4,7 @@ import { environment } from '../../environment/environment';
 import { SessionStorageService } from './session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 import { ChatMessage } from '../api/chat.service';
+import { AdventureSummary, AdventureUnit } from '../shared/interfaces/sammery';
 import { Observable, of } from 'rxjs';
 import { catchError, tap, switchMap, map } from 'rxjs/operators';
 import { AuthService } from './auth.service';
@@ -180,6 +181,18 @@ export class SavedGamesService {
         );
       })
     );
+  }
+
+  /**
+   * Update summary units (chunks) and re-aggregate on the server.
+   * Returns the updated AdventureSummary with re-aggregated display strings.
+   */
+  updateSummaryUnits(campaignId: string, historyUnits: AdventureUnit[], relationshipsUnits: AdventureUnit[]): Observable<AdventureSummary> {
+    console.log('[Saves] Updating summary units for campaign', campaignId);
+    return this.http.post<AdventureSummary>(`${this.apiUrl}/saves/${campaignId}/summary`, {
+      historyUnits,
+      relationshipsUnits
+    });
   }
 
   private resolveExistingCampaignId(incomingId?: string | null, sessionId?: string, skipLookup?: boolean): Observable<string | null> {

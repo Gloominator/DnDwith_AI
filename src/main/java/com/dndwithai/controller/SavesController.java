@@ -4,11 +4,14 @@ import com.dndwithai.model.Campaign;
 import com.dndwithai.model.ChatMessageEntity;
 import com.dndwithai.model.User;
 import com.dndwithai.model.save.SaveData;
+import com.dndwithai.model.game.AdventureSummary;
+import com.dndwithai.model.game.AdventureUnit;
 import com.dndwithai.model.game.PlayerCard;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import com.dndwithai.service.CampaignService;
+import com.dndwithai.service.GameService;
 import com.dndwithai.repository.PlayerCardRepository;
 import com.dndwithai.repository.ChatMessageRepository;
 import com.dndwithai.service.OnboardingService;
@@ -34,6 +37,7 @@ import java.util.stream.Collectors;
 public class SavesController {
 
     private final CampaignService campaignService;
+    private final GameService gameService;
     private final ObjectMapper objectMapper;
     private final PlayerCardRepository playerCardRepository;
     private final ChatMessageRepository chatMessageRepository;
@@ -273,6 +277,54 @@ public class SavesController {
             log.warn("[Debug] Failed to parse lastLocalEditAt from playerCardJson", e);
             return null;
         }
+    }
+
+    /**
+     * Update summary units (chunks) and re-aggregate the display strings.
+     * Used by the summary editor to save chunk-level edits.
+     */
+    @PostMapping("/saves/{id}/summary")
+    @Transactional
+    public ResponseEntity<AdventureSummary> updateSummaryUnits(
+            Authentication authentication,
+            @PathVariable String id,
+            @RequestBody SummaryUnitsUpdateRequest request) {
+        User user = (User) authentication.getPrincipal();
+        log.info("Updating summary units for campaign {} for user: {}", id, user.getUsername());
+        
+        try {
+            Long campaignId = Long.parseLong(id);
+            Optional<Campaign> campaignOpt = campaignService.getCampaignById(campaignId);
+            
+            if (campaignOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            
+            Campaign campaign = campaignOpt.get();
+            if (!campaign.getUser().getId().equals(user.getId())) {
+                return ResponseEntity.status(403).build();
+            }
+            
+            AdventureSummary updated = gameService.updateSummaryUnits(
+                campaignId, 
+                request.getHistoryUnits(), 
+                request.getRelationshipsUnits()
+            );
+            
+            return ResponseEntity.ok(updated);
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().build();
+        } catch (Exception e) {
+            log.error("Failed to update summary units for campaign {}", id, e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    // Request DTO for summary units update
+    @lombok.Data
+    public static class SummaryUnitsUpdateRequest {
+        private List<AdventureUnit> historyUnits;
+        private List<AdventureUnit> relationshipsUnits;
     }
 
     @DeleteMapping("/saves")

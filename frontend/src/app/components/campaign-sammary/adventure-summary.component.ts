@@ -16,6 +16,7 @@ import { ButtonModule } from 'primeng/button';
 import { AdventureSummary } from '../../shared/interfaces/sammery';
 import { PlayerCardStateService } from '../../services/player-card-state.service';
 import { PlayerStoryNotesService } from '../../services/player-story-notes.service';
+import { SavedGamesService } from '../../services/saved-games.service';
 import { DialogService } from 'primeng/dynamicdialog';
 import { SummaryEditorComponent } from './summary-editor/summary-editor.component';
 
@@ -38,6 +39,7 @@ export class AdventureSummaryComponent implements OnInit {
   private dialogService = inject(DialogService);
   playerCardStateService: PlayerCardStateService = inject(PlayerCardStateService);
   private storyNotesService = inject(PlayerStoryNotesService);
+  private savedGamesService = inject(SavedGamesService);
   readonly summaryData: Signal<AdventureSummary | null> = this.playerCardStateService.campaignSummary$;
   readonly playerStoryNotes = this.storyNotesService.storyNotes$();
   @Output() summaryChange = new EventEmitter<AdventureSummary>();
@@ -66,13 +68,16 @@ export class AdventureSummaryComponent implements OnInit {
   }
 
   openEditModal(): void {
+    const campaignId = this.savedGamesService.activeSaveId();
+    
     const ref = this.dialogService.open(SummaryEditorComponent, {
       header: 'Edit Adventure Summary',
       width: '70vw',
       maximizable: true,
       data: {
         summary: this.summaryData(),
-        storyNotes: this.storyNotesService.getStoryNotes()
+        storyNotes: this.storyNotesService.getStoryNotes(),
+        campaignId: campaignId
       }
     });
 
