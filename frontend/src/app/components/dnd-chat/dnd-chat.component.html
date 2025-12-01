@@ -375,7 +375,7 @@
             class="mic-btn"
             [class.recording]="isRecording()"
             [class.transcribing]="isTranscribing()"
-            [disabled]="isLoading() || isChainInFlight() || isTranscribing()"
+            [disabled]="isTranscribing()"
             (mousedown)="onMicDown($event)"
             (mouseup)="onMicUp($event)"
             (mouseleave)="onMicLeave($event)"
