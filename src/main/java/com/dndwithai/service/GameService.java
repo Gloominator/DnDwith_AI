@@ -21,6 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.dndwithai.service.logging.AppLogService;
 
+import jakarta.annotation.PostConstruct;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -55,6 +57,12 @@ public class GameService {
     private final Map<String, Boolean> sessionZeroCompleted = new ConcurrentHashMap<>();
     
     private final EffectSchemaValidator effectSchemaValidator;
+
+    @PostConstruct
+    public void init() {
+        // Register handler for creator-only retry via WebSocket
+        chatJobService.setCreatorRetryHandler(this::handleCreatorRetry);
+    }
 
     @Transactional
     public String processGameChat(ChatRequest request, String username) {
@@ -368,6 +376,10 @@ public class GameService {
                 } catch (Exception ignore) {}
 
                 boolean hasFurther = further != null && !further.trim().isEmpty() && !"none".equalsIgnoreCase(further.trim());
+                
+                // Push editor result to WebSocket immediately (before creator starts)
+                jobContext.pushEditorResult(baseSanitized);
+                
                 if (!hasFurther) {
                     log.info("[ChatJob] jobId={} sessionId={} editor finished without further edit request", jobContext.jobId(), sessionId);
                     return dumpAndReturn(sessionId, isSessionZero, baseSanitized, "chat");
@@ -376,6 +388,9 @@ public class GameService {
                 String updatedPlayerCardJson = applyDeltaToPlayerCardJson(currentPlayerCard, playerCardNode, playerCardDeltaNode);
                 dumpCreatorRequest(sessionId, username, updatedPlayerCardJson, further);
                 log.info("[ChatJob] jobId={} sessionId={} invoking item creator (ferLen={} chars)", jobContext.jobId(), sessionId, safeLength(further));
+
+                // Save editor state for potential creator-only retry
+                jobContext.saveEditorState(baseSanitized, further, updatedPlayerCardJson, shortContext, isSessionZero);
 
                 ensureJobNotCancelled(jobContext);
                 jobContext.updateStage(ChatJobService.JobStage.ITEMCREATOR);
@@ -399,6 +414,8 @@ public class GameService {
                     String finalCombined = objectMapper.writeValueAsString(merged);
                     String finalSanitized = responseSanitizer.sanitize(finalCombined, sessionId);
                     objectMapper.readTree(finalSanitized);
+                    // Push creator result to WebSocket
+                    jobContext.pushCreatorResult(finalSanitized);
                     return dumpAndReturn(sessionId, isSessionZero, finalSanitized, "chat");
                 } catch (JsonProcessingException e) {
                     ensureJobNotCancelled(jobContext);
@@ -408,9 +425,12 @@ public class GameService {
                         var repairedNode = objectMapper.readTree(repaired);
                         var merged = mergeDeltaOnly(baseResult, repairedNode);
                         String finalCombined = objectMapper.writeValueAsString(merged);
-                        return sanitizeValidateAndDump(sessionId, isSessionZero, finalCombined, "chat");
+                        String finalSanitized = sanitizeValidateAndDump(sessionId, isSessionZero, finalCombined, "chat");
+                        jobContext.pushCreatorResult(finalSanitized);
+                        return finalSanitized;
                     } catch (JsonProcessingException ignore) {
                         String salvaged = trySalvageDeltaAndWarn(narrativeMessage, baseResult, repaired, sessionId);
+                        jobContext.pushStageFailed("creator", "Item creation partially failed", false);
                         return dumpAndReturn(sessionId, isSessionZero, salvaged, "chat");
                     }
                 } catch (IllegalArgumentException schemaEx) {
@@ -422,8 +442,11 @@ public class GameService {
                         var repairedNode = objectMapper.readTree(repaired);
                         var merged = mergeDeltaOnly(baseResult, repairedNode);
                         String finalCombined = objectMapper.writeValueAsString(merged);
-                        return sanitizeValidateAndDump(sessionId, isSessionZero, finalCombined, "chat");
+                        String finalSanitized = sanitizeValidateAndDump(sessionId, isSessionZero, finalCombined, "chat");
+                        jobContext.pushCreatorResult(finalSanitized);
+                        return finalSanitized;
                     } catch (Exception ignore) {
+                        jobContext.pushStageFailed("creator", "Item creation failed after repair", false);
                         return dumpAndReturn(sessionId, isSessionZero, baseSanitized, "chat");
                     }
                 }
@@ -466,6 +489,87 @@ public class GameService {
     private void ensureJobNotCancelled(ChatJobService.JobContext context) {
         if (context != null && context.isCancellationRequested()) {
             throw new CancellationException("cancelled");
+        }
+    }
+
+    /**
+     * Handle creator-only retry when called via WebSocket.
+     * Re-runs just the item creator with saved editor state.
+     */
+    private void handleCreatorRetry(ChatJobService.CreatorRetryContext ctx) {
+        String sessionId = ctx.sessionId();
+        ChatJobService.JobContext jobContext = ctx.jobContext();
+        
+        try {
+            log.info("[ChatJob] Creator retry starting for sessionId={}, jobId={}", sessionId, ctx.jobId());
+            
+            // Parse the saved editor result to get the base result node
+            var editorResultNode = objectMapper.readTree(ctx.editorResultJson());
+            String narrativeMessage = editorResultNode.path("message").asText("");
+            var playerCardNode = editorResultNode.get("playerCard");
+            var playerCardDeltaNode = editorResultNode.get("playerCardDelta");
+            var baseResult = buildResultNode(narrativeMessage, playerCardNode, playerCardDeltaNode);
+            String baseCombined = objectMapper.writeValueAsString(baseResult);
+            
+            ensureJobNotCancelled(jobContext);
+            
+            // Call item creator
+            String creatorJson = aiService.callItemCreatorAI(sessionId, ctx.updatedPlayerCardJson(), ctx.furtherEditRequest(), ctx.shortContext());
+            log.info("[ChatJob] Creator retry response len={} for sessionId={}", safeLength(creatorJson), sessionId);
+            
+            String creatorFixed = attemptJsonFix(creatorJson);
+            try {
+                var creatorNode = objectMapper.readTree(creatorFixed);
+                var creatorDelta = creatorNode.get("playerCardDelta");
+                if (creatorDelta != null && !creatorDelta.isNull()) {
+                    List<String> schemaErrors = effectSchemaValidator.validateDelta(creatorDelta);
+                    if (!schemaErrors.isEmpty()) {
+                        String errorSummary = "Validation failed:\n- " + String.join("\n- ", schemaErrors);
+                        throw new IllegalArgumentException(errorSummary);
+                    }
+                }
+                
+                var creatorPlayer = creatorNode.get("playerCard");
+                var merged = mergeDeltaOnly(baseResult, buildResultNode(null, creatorPlayer, creatorDelta));
+                String finalCombined = objectMapper.writeValueAsString(merged);
+                String finalSanitized = responseSanitizer.sanitize(finalCombined, sessionId);
+                objectMapper.readTree(finalSanitized);
+                
+                // Push creator result and complete
+                jobContext.pushCreatorResult(finalSanitized);
+                jobContext.complete(finalSanitized);
+                dumpAndReturn(sessionId, ctx.isSessionZero(), finalSanitized, "chat");
+                log.info("[ChatJob] Creator retry completed successfully for sessionId={}", sessionId);
+                
+            } catch (JsonProcessingException | IllegalArgumentException ex) {
+                log.warn("[ChatJob] Creator retry validation failed, attempting repair: {}", ex.getMessage());
+                ensureJobNotCancelled(jobContext);
+                
+                String repaired = aiService.callItemCreatorRepair(sessionId, ctx.updatedPlayerCardJson(), 
+                    ctx.furtherEditRequest(), ctx.shortContext(), baseCombined, creatorFixed, ex.getMessage());
+                try {
+                    var repairedNode = objectMapper.readTree(repaired);
+                    var merged = mergeDeltaOnly(baseResult, repairedNode);
+                    String finalCombined = objectMapper.writeValueAsString(merged);
+                    String finalSanitized = responseSanitizer.sanitize(finalCombined, sessionId);
+                    
+                    jobContext.pushCreatorResult(finalSanitized);
+                    jobContext.complete(finalSanitized);
+                    dumpAndReturn(sessionId, ctx.isSessionZero(), finalSanitized, "chat");
+                } catch (Exception repairEx) {
+                    // Fall back to editor result only
+                    log.error("[ChatJob] Creator retry repair failed, using editor result only", repairEx);
+                    jobContext.pushStageFailed("creator", "Item creation failed after repair", false);
+                    jobContext.complete(ctx.editorResultJson());
+                }
+            }
+        } catch (CancellationException cancelEx) {
+            log.info("[ChatJob] Creator retry cancelled for sessionId={}", sessionId);
+            jobContext.cancel("cancelled");
+        } catch (Exception ex) {
+            log.error("[ChatJob] Creator retry failed for sessionId={}", sessionId, ex);
+            jobContext.pushStageFailed("creator", ex.getMessage(), true);
+            jobContext.fail("creator_retry_failed");
         }
     }
 

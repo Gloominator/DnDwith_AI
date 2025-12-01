@@ -59,6 +59,7 @@ import { NavigationStart } from '@angular/router';
 import { TtsService } from '../../services/tts.service';
 import { TtsSettingsService } from '../../services/tts-settings.service';
 import { RollVisibilityService } from '../../services/roll-visibility.service';
+import { ChatWebSocketService, StageFailedEvent } from '../../services/chat-websocket.service';
 
 // Pending roll message interface for rolls queued before sending
 export interface PendingRoll {
@@ -360,6 +361,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private effectDefinitions = inject(EffectDefinitionsService);
   private saves = inject(SavedGamesService);
   private catalogService = inject(CatalogService);
+  private wsService = inject(ChatWebSocketService);
   // Debug switch to control console logging during investigation
   public debug: boolean = false;
   public showTestSummaryButton: boolean = false;
@@ -448,6 +450,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     try {
       window.addEventListener('beforeunload', this.onBeforeUnload);
     } catch {}
+    
+    // Connect WebSocket for real-time updates
+    this.wsService.connect();
+    this.setupWebSocketSubscriptions();
     this.router.events
       .pipe(
         takeUntilDestroyed(this.destroyRef),
@@ -603,6 +609,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     try {
       window.removeEventListener('beforeunload', this.onBeforeUnload);
     } catch {}
+    // Disconnect WebSocket
+    this.wsService.disconnect();
   }
 
   // === Load Character JSON ===
@@ -4509,4 +4517,154 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       this.progressPollSub = null;
     }
   }
+
+  // --- WebSocket Integration ---
+
+  private setupWebSocketSubscriptions(): void {
+    // Editor result - apply immediately when editor finishes
+    this.wsService.editorResult$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ jobId, data }) => {
+        if (this.currentJobId && jobId !== this.currentJobId) {
+          console.debug('[WS] Ignoring editorResult for different job:', jobId);
+          return;
+        }
+        console.log('[WS] Received editorResult for job:', jobId);
+        this.applyWebSocketResult(data, 'editor');
+      });
+
+    // Creator result - merge badges with existing editor badges
+    this.wsService.creatorResult$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ jobId, data }) => {
+        if (this.currentJobId && jobId !== this.currentJobId) {
+          console.debug('[WS] Ignoring creatorResult for different job:', jobId);
+          return;
+        }
+        console.log('[WS] Received creatorResult for job:', jobId);
+        this.applyWebSocketResult(data, 'creator');
+      });
+
+    // Stage failed - show retry dialog
+    this.wsService.stageFailed$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (this.currentJobId && event.jobId !== this.currentJobId) {
+          return;
+        }
+        console.warn('[WS] Stage failed:', event.stage, event.error);
+        this.handleWebSocketStageFailed(event);
+      });
+
+    // Job cancelled
+    this.wsService.jobCancelled$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((jobId) => {
+        if (this.currentJobId && jobId !== this.currentJobId) {
+          return;
+        }
+        console.log('[WS] Job cancelled:', jobId);
+        this.finishChain('cancelled');
+      });
+  }
+
+  /**
+   * Apply result from WebSocket (editor or creator).
+   * Merges badges when receiving creator result after editor.
+   */
+  private applyWebSocketResult(result: AssistantPayload, source: 'editor' | 'creator'): void {
+    // Get existing attachments from last assistant message
+    const lastMsg = this.messages[this.messages.length - 1];
+    const existingAttachments = lastMsg?.role === 'assistant' ? lastMsg.attachments : undefined;
+
+    // Create synthetic turn for processing
+    const syntheticTurn: ChatTurnResponse = {
+      raw: { role: 'assistant', content: result.message ?? '' },
+      payload: result
+    };
+
+    // Apply the result (this updates player card and creates new attachments)
+    this.handleAssistantTurn(syntheticTurn, { pushMessage: false, skipStateUpdate: true });
+
+    // If this is creator result, merge badges with existing editor badges
+    if (source === 'creator' && existingAttachments?.changes && lastMsg?.attachments?.changes) {
+      lastMsg.attachments.changes = this.mergeAttachmentChanges(
+        existingAttachments.changes,
+        lastMsg.attachments.changes
+      );
+    }
+
+    // Update stage display
+    if (source === 'editor') {
+      this.chainProgressStage.set('itemcreator');
+      this.clearWatchdog();
+      this.startWatchdog('itemcreator');
+    } else if (source === 'creator') {
+      // Creator done means chain is complete
+      this.finishChain(null);
+    }
+  }
+
+  /**
+   * Merge attachment changes: append new changes and deduplicate by (kind, op, name).
+   */
+  private mergeAttachmentChanges(
+    existing: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>,
+    incoming: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>
+  ): Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }> {
+    const key = (c: { kind: string; op: string; name: string }) => `${c.kind}__${c.op}__${c.name.toLowerCase()}`;
+    const map = new Map<string, { kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count: number }>();
+
+    // Add existing changes
+    for (const c of existing) {
+      const k = key(c);
+      map.set(k, { ...c, count: c.count ?? 1 });
+    }
+
+    // Merge incoming changes (add counts if duplicate)
+    for (const c of incoming) {
+      const k = key(c);
+      const prev = map.get(k);
+      if (prev) {
+        prev.count += (c.count ?? 1);
+      } else {
+        map.set(k, { ...c, count: c.count ?? 1 });
+      }
+    }
+
+    return Array.from(map.values());
+  }
+
+  /**
+   * Handle stage failure from WebSocket - show retry dialog.
+   */
+  private handleWebSocketStageFailed(event: StageFailedEvent): void {
+    this.clearWatchdog();
+    
+    const isCreator = event.stage === 'creator';
+    const stageLabel = isCreator ? 'Forging items' : 'Editing character sheet';
+    
+    this.chainError.set(`${stageLabel} failed: ${event.error}`);
+    
+    this.confirmationService.confirm({
+      key: 'deleteMessageDialog',
+      header: isCreator ? 'Item creation failed' : 'Editor failed',
+      message: `${stageLabel} encountered an error. ${event.canRetry && isCreator ? 'Would you like to retry just item creation, or retry the whole message?' : 'Would you like to retry?'}`,
+      acceptLabel: event.canRetry && isCreator ? 'Retry Items' : 'Retry All',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        if (event.canRetry && isCreator) {
+          // Retry just creator via WebSocket
+          this.wsService.retryStage(event.jobId, 'creator');
+          this.chainError.set(null);
+          this.startWatchdog('itemcreator');
+        } else {
+          // Retry entire message
+          this.retryCurrentChain();
+        }
+      },
+      reject: () => this.cancelCurrentChain()
+    });
+  }
 }
+
