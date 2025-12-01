@@ -1,12 +1,76 @@
 <div class="dice-roller">
-  <p-splitbutton
-    [label]="selectedDie()"
-    icon="pi pi-dice"
-    [styleClass]="styleClass()"
-    (onClick)="roll()"
-    (contextmenu)="callModeDialog($event)"
+  <!-- Main button: rolls current selection -->
+  <button
+    pButton
+    type="button"
+    class="dice-main-btn"
     [disabled]="disabled()"
-    [model]="menuItems"/>
+    (click)="roll()"
+    (contextmenu)="callModeDialog($event)">
+    {{ selectedDie() }} 🎲
+  </button>
+
+  <!-- Dropdown toggle -->
+  <button
+    pButton
+    type="button"
+    class="dice-dropdown-btn"
+    [disabled]="disabled()"
+    (click)="op.toggle($event)">
+    <i class="pi pi-chevron-down"></i>
+  </button>
+
+  <!-- Dice picker panel -->
+  <p-overlayPanel #op [style]="{ width: '180px' }">
+    <div class="dice-picker">
+      @for (sides of diceTypes; track sides) {
+        <div class="dice-row">
+          <!-- Click die name to quick-roll 1dX -->
+          <button
+            type="button"
+            class="die-name-btn"
+            (click)="quickRoll(sides); op.hide()">
+            d{{ sides }}
+          </button>
+
+          <!-- Number picker -->
+          <div class="count-picker">
+            <button
+              type="button"
+              class="count-btn"
+              (click)="decrement(sides)"
+              [disabled]="dieCounters[sides] <= 1">
+              −
+            </button>
+            <input
+              type="number"
+              class="count-input"
+              [(ngModel)]="dieCounters[sides]"
+              min="1"
+              max="20"
+              (blur)="clampCount(sides)">
+            <button
+              type="button"
+              class="count-btn"
+              (click)="increment(sides)"
+              [disabled]="dieCounters[sides] >= 20">
+              +
+            </button>
+          </div>
+
+          <!-- Set as default -->
+          <button
+            type="button"
+            class="set-btn"
+            (click)="setDie(sides); op.hide()"
+            pTooltip="Set as default"
+            tooltipPosition="right">
+            ✓
+          </button>
+        </div>
+      }
+    </div>
+  </p-overlayPanel>
 
   <p-confirmpopup>
     <ng-template #content let-message>
