@@ -4573,9 +4573,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
    * Merges badges when receiving creator result after editor.
    */
   private applyWebSocketResult(result: AssistantPayload, source: 'editor' | 'creator'): void {
-    // Get existing attachments from last assistant message
+    // Get existing attachments from last assistant message - DEEP CLONE to avoid mutation
     const lastMsg = this.messages[this.messages.length - 1];
-    const existingAttachments = lastMsg?.role === 'assistant' ? lastMsg.attachments : undefined;
+    const existingChanges = (lastMsg?.role === 'assistant' && lastMsg.attachments?.changes)
+      ? JSON.parse(JSON.stringify(lastMsg.attachments.changes))
+      : null;
+
+    console.log(`[WS] applyWebSocketResult source=${source}, existingChanges=`, existingChanges);
 
     // Create synthetic turn for processing
     const syntheticTurn: ChatTurnResponse = {
@@ -4586,12 +4590,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // Apply the result (this updates player card and creates new attachments)
     this.handleAssistantTurn(syntheticTurn, { pushMessage: false, skipStateUpdate: true });
 
+    const newChanges = lastMsg?.attachments?.changes;
+    console.log(`[WS] After handleAssistantTurn, newChanges=`, newChanges);
+
     // If this is creator result, merge badges with existing editor badges
-    if (source === 'creator' && existingAttachments?.changes && lastMsg?.attachments?.changes) {
-      lastMsg.attachments.changes = this.mergeAttachmentChanges(
-        existingAttachments.changes,
-        lastMsg.attachments.changes
-      );
+    if (source === 'creator' && existingChanges && newChanges) {
+      const merged = this.mergeAttachmentChanges(existingChanges, newChanges);
+      console.log(`[WS] Merged changes=`, merged);
+      lastMsg.attachments!.changes = merged;
     }
 
     // Update stage display
