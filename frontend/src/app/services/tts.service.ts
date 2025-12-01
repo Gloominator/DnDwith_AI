@@ -6,6 +6,8 @@ import { environment } from '../../environment/environment';
 import { TtsSettingsService } from './tts-settings.service';
 import { SessionStorageService } from './session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
+import { AudioStreamPlayer, AudioChunk } from './audio-stream-player';
+import { AuthService } from './auth.service';
 
 export interface TtsSynthesizeRequest {
   text: string;
@@ -14,7 +16,14 @@ export interface TtsSynthesizeRequest {
   sessionId?: string;  // For tariff cost tracking
 }
 
-export type TtsStatus = 'idle' | 'synthesizing' | 'playing' | 'error';
+export interface TtsStreamRequest {
+  text: string;
+  voice?: string;
+  prompt?: string;
+  sessionId?: string;
+}
+
+export type TtsStatus = 'idle' | 'synthesizing' | 'streaming' | 'playing' | 'error';
 
 export interface TtsStatusEvent {
   status: TtsStatus;
@@ -22,11 +31,38 @@ export interface TtsStatusEvent {
   message?: string;
 }
 
+// SSE event types from backend
+interface SseStatusEvent {
+  status: string;
+  sessionId: string;
+}
+
+interface SseAudioEvent {
+  sessionId: string;
+  index: number;
+  data: string;
+  bytes: number;
+}
+
+interface SseCompleteEvent {
+  sessionId: string;
+  totalChunks: number;
+  totalBytes: number;
+  cancelled: boolean;
+  durationMs: number;
+}
+
+interface SseErrorEvent {
+  error: string;
+  sessionId: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TtsService {
   private http = inject(HttpClient);
   private ttsSettings = inject(TtsSettingsService);
   private sessionStorage = inject(SessionStorageService);
+  private authService = inject(AuthService);
   private apiUrl = environment.apiUrl;
 
   // Timeout for TTS requests (90 seconds - longer texts may take time)
@@ -35,9 +71,14 @@ export class TtsService {
   // Max text length (must match backend)
   static readonly MAX_TEXT_LENGTH = 5000;
 
-  // Currently playing audio element
+  // Currently playing audio element (for non-streaming)
   private currentAudio: HTMLAudioElement | null = null;
   private currentMessageId: string | null = null;
+  
+  // Streaming TTS state
+  private streamingPlayer: AudioStreamPlayer | null = null;
+  private currentEventSource: EventSource | null = null;
+  private currentStreamSessionId: string | null = null;
   
   // Cache for last generated audio (only keep ONE to save memory)
   private cachedAudio: { messageId: string; blob: Blob; url: string } | null = null;
@@ -45,8 +86,10 @@ export class TtsService {
   // Signals for UI state
   readonly isPlaying = signal(false);
   readonly isSynthesizing = signal(false);
+  readonly isStreaming = signal(false);
   readonly playingMessageId = signal<string | null>(null);
   readonly error = signal<string | null>(null);
+  readonly streamProgress = signal<{ chunks: number; bytes: number } | null>(null);
 
   // Status event emitter for toast notifications
   private readonly statusSubject = new Subject<TtsStatusEvent>();
@@ -131,9 +174,314 @@ export class TtsService {
   }
 
   /**
+   * Stream and play speech using Gemini Live API.
+   * Audio starts playing as chunks arrive instead of waiting for full synthesis.
+   */
+  async speakMessageStreaming(text: string, messageId?: string): Promise<void> {
+    const effectiveMessageId = messageId || crypto.randomUUID();
+    
+    // If already playing this message, stop it
+    if (this.isPlayingMessage(effectiveMessageId)) {
+      this.stop();
+      return;
+    }
+
+    // Stop any current playback first
+    this.stopPlayback();
+
+    if (!text || text.trim().length === 0) {
+      this.emitStatus('error', effectiveMessageId, 'No text to speak');
+      return;
+    }
+
+    // Check text length
+    if (text.length > TtsService.MAX_TEXT_LENGTH) {
+      this.emitStatus('error', effectiveMessageId, `Text too long (max ${TtsService.MAX_TEXT_LENGTH} characters)`);
+      return;
+    }
+
+    // Clear cache (streaming doesn't use cache)
+    this.clearCache();
+    
+    this.error.set(null);
+    this.isStreaming.set(true);
+    this.currentMessageId = effectiveMessageId;
+    this.currentStreamSessionId = effectiveMessageId;
+    this.playingMessageId.set(effectiveMessageId);
+    this.streamProgress.set({ chunks: 0, bytes: 0 });
+    this.emitStatus('streaming', effectiveMessageId, 'Connecting...');
+
+    // Create audio stream player
+    this.streamingPlayer = new AudioStreamPlayer({
+      sampleRate: 24000,
+      bufferThreshold: 2,
+      onPlaybackStart: () => {
+        console.log('[TTS] Streaming playback started');
+        this.isPlaying.set(true);
+        this.emitStatus('playing', effectiveMessageId, 'Playing audio...');
+      },
+      onPlaybackEnd: () => {
+        console.log('[TTS] Streaming playback ended');
+        this.handleStreamingComplete(effectiveMessageId);
+      },
+      onError: (error) => {
+        console.error('[TTS] Streaming playback error:', error);
+        this.handleStreamingError(effectiveMessageId, error.message);
+      }
+    });
+
+    try {
+      // Initialize audio context (requires user gesture)
+      await this.streamingPlayer.initialize();
+    } catch (error) {
+      console.error('[TTS] Failed to initialize audio:', error);
+      this.handleStreamingError(effectiveMessageId, 'Failed to initialize audio');
+      return;
+    }
+
+    // Build request
+    const request: TtsStreamRequest = {
+      text: text.trim(),
+      voice: this.ttsSettings.getVoice(),
+      prompt: this.ttsSettings.getPrompt(),
+      sessionId: effectiveMessageId
+    };
+
+    // Start SSE connection
+    this.startStreamingConnection(request, effectiveMessageId);
+  }
+
+  /**
+   * Start SSE connection for streaming TTS.
+   */
+  private startStreamingConnection(request: TtsStreamRequest, messageId: string): void {
+    const url = `${this.apiUrl}/tts/stream`;
+    
+    console.log('[TTS] Starting streaming connection:', url);
+    
+    // Get auth token for the request
+    const token = this.authService.getAccessToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'Accept': 'text/event-stream'
+    };
+    
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    
+    // Use fetch with POST for SSE (EventSource only supports GET)
+    fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(request)
+    }).then(async response => {
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+      
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error('No response body');
+      }
+      
+      const decoder = new TextDecoder();
+      let buffer = '';
+      
+      while (true) {
+        const { done, value } = await reader.read();
+        
+        if (done) {
+          console.log('[TTS] Stream ended');
+          break;
+        }
+        
+        if (this.currentStreamSessionId !== messageId) {
+          console.log('[TTS] Stream cancelled');
+          reader.cancel();
+          break;
+        }
+        
+        buffer += decoder.decode(value, { stream: true });
+        
+        // Parse SSE events from buffer
+        const events = this.parseSSEBuffer(buffer);
+        buffer = events.remaining;
+        
+        for (const event of events.parsed) {
+          this.handleSSEEvent(event, messageId);
+        }
+      }
+      
+      // Finalize audio playback
+      this.streamingPlayer?.finalize();
+      
+    }).catch(error => {
+      console.error('[TTS] Streaming connection error:', error);
+      this.handleStreamingError(messageId, error.message);
+    });
+  }
+
+  /**
+   * Parse SSE events from buffer.
+   */
+  private parseSSEBuffer(buffer: string): { parsed: Array<{ type: string; data: string }>; remaining: string } {
+    const events: Array<{ type: string; data: string }> = [];
+    const lines = buffer.split('\n');
+    let currentEvent: { type: string; data: string } | null = null;
+    let remaining = '';
+    
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      
+      // Check if this is potentially incomplete (last line without complete event)
+      if (i === lines.length - 1 && line !== '') {
+        remaining = line;
+        continue;
+      }
+      
+      if (line.startsWith('event:')) {
+        currentEvent = { type: line.slice(6).trim(), data: '' };
+      } else if (line.startsWith('data:') && currentEvent) {
+        currentEvent.data = line.slice(5).trim();
+        events.push(currentEvent);
+        currentEvent = null;
+      } else if (line === '' && currentEvent) {
+        // Empty line ends an event
+        events.push(currentEvent);
+        currentEvent = null;
+      }
+    }
+    
+    return { parsed: events, remaining };
+  }
+
+  /**
+   * Handle an SSE event from the stream.
+   */
+  private handleSSEEvent(event: { type: string; data: string }, messageId: string): void {
+    try {
+      const data = JSON.parse(event.data);
+      
+      switch (event.type) {
+        case 'status':
+          const statusEvent = data as SseStatusEvent;
+          console.log('[TTS] Status:', statusEvent.status);
+          this.emitStatus('streaming', messageId, statusEvent.status);
+          break;
+          
+        case 'audio':
+          const audioEvent = data as SseAudioEvent;
+          const chunk: AudioChunk = {
+            index: audioEvent.index,
+            data: audioEvent.data,
+            bytes: audioEvent.bytes
+          };
+          
+          this.streamingPlayer?.addChunk(chunk);
+          
+          // Update progress
+          const currentProgress = this.streamProgress() || { chunks: 0, bytes: 0 };
+          this.streamProgress.set({
+            chunks: currentProgress.chunks + 1,
+            bytes: currentProgress.bytes + audioEvent.bytes
+          });
+          break;
+          
+        case 'complete':
+          const completeEvent = data as SseCompleteEvent;
+          console.log('[TTS] Stream complete:', completeEvent);
+          this.isStreaming.set(false);
+          break;
+          
+        case 'error':
+          const errorEvent = data as SseErrorEvent;
+          console.error('[TTS] Stream error:', errorEvent.error);
+          this.handleStreamingError(messageId, errorEvent.error);
+          break;
+      }
+    } catch (error) {
+      console.error('[TTS] Failed to parse SSE event:', event, error);
+    }
+  }
+
+  /**
+   * Handle streaming completion.
+   */
+  private handleStreamingComplete(messageId: string): void {
+    this.isPlaying.set(false);
+    this.isStreaming.set(false);
+    this.playingMessageId.set(null);
+    this.currentMessageId = null;
+    this.currentStreamSessionId = null;
+    this.streamingPlayer = null;
+    this.emitStatus('idle', null, 'Playback complete');
+    this.playbackEndedSubject.next();
+  }
+
+  /**
+   * Handle streaming error.
+   */
+  private handleStreamingError(messageId: string, errorMessage: string): void {
+    this.isPlaying.set(false);
+    this.isStreaming.set(false);
+    this.playingMessageId.set(null);
+    this.currentMessageId = null;
+    this.currentStreamSessionId = null;
+    this.error.set(errorMessage);
+    this.emitStatus('error', messageId, errorMessage);
+    
+    // Clean up player
+    this.streamingPlayer?.stop();
+    this.streamingPlayer = null;
+  }
+
+  /**
+   * Cancel active streaming session.
+   */
+  async cancelStreaming(): Promise<void> {
+    if (!this.currentStreamSessionId) {
+      return;
+    }
+    
+    const sessionId = this.currentStreamSessionId;
+    console.log('[TTS] Cancelling streaming session:', sessionId);
+    
+    // Stop local playback
+    this.streamingPlayer?.stop();
+    this.streamingPlayer = null;
+    this.currentStreamSessionId = null;
+    
+    // Notify backend
+    try {
+      const token = this.authService.getAccessToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      
+      await fetch(`${this.apiUrl}/tts/stream/cancel`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ sessionId })
+      });
+    } catch (error) {
+      console.warn('[TTS] Failed to cancel on backend:', error);
+    }
+    
+    this.handleStreamingComplete(sessionId);
+  }
+
+  /**
    * Stop current playback (but keep cache for replay).
    */
   stop(): void {
+    // Stop streaming if active
+    if (this.currentStreamSessionId) {
+      this.cancelStreaming();
+      return;
+    }
+    
     this.stopPlayback();
     this.emitStatus('idle', null);
   }
@@ -142,7 +490,7 @@ export class TtsService {
    * Check if currently playing a specific message.
    */
   isPlayingMessage(messageId: string): boolean {
-    return this.playingMessageId() === messageId && (this.isPlaying() || this.isSynthesizing());
+    return this.playingMessageId() === messageId && (this.isPlaying() || this.isSynthesizing() || this.isStreaming());
   }
 
   /**
@@ -213,14 +561,25 @@ export class TtsService {
    * Stop playback without clearing cache.
    */
   private stopPlayback(): void {
+    // Stop non-streaming audio
     if (this.currentAudio) {
       this.currentAudio.pause();
       this.currentAudio = null;
     }
+    
+    // Stop streaming audio
+    if (this.streamingPlayer) {
+      this.streamingPlayer.stop();
+      this.streamingPlayer = null;
+    }
+    
     this.isPlaying.set(false);
     this.isSynthesizing.set(false);
+    this.isStreaming.set(false);
     this.playingMessageId.set(null);
     this.currentMessageId = null;
+    this.currentStreamSessionId = null;
+    this.streamProgress.set(null);
   }
 
   /**

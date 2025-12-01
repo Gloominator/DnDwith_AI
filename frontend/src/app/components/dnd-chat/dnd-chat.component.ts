@@ -2101,7 +2101,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       return;
     }
     
-    this.ttsService.speakMessage(textToSpeak, messageId);
+    // Use streaming TTS for real-time audio
+    this.ttsService.speakMessageStreaming(textToSpeak, messageId).catch(err => {
+      console.error('[TTS] Streaming TTS error:', err);
+      // Fallback to non-streaming TTS if streaming fails
+      console.log('[TTS] Falling back to non-streaming TTS');
+      this.ttsService.speakMessage(textToSpeak, messageId);
+    });
   }
   
   /**
@@ -2109,9 +2115,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
    */
   getTtsIcon(message: ChatMessage): string {
     const messageId = message.id || '';
-    if (this.ttsService.isSynthesizing() && this.ttsService.playingMessageId() === messageId) {
+    const isThisMessage = this.ttsService.playingMessageId() === messageId;
+    
+    // Synthesizing (non-streaming) or streaming connection
+    if (isThisMessage && (this.ttsService.isSynthesizing() || this.ttsService.isStreaming())) {
       return 'pi-spin pi-spinner';
     }
+    // Currently playing (streaming or non-streaming)
     if (this.ttsService.isPlayingMessage(messageId)) {
       return 'pi-stop';
     }
