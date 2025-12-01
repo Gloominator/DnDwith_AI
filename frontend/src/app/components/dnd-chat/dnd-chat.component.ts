@@ -1603,9 +1603,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           }
         });
         
-        return this.toHtmlBreaks(this.escapeHtml(processed).replace(/&lt;span class="roll-hidden-badge".*?&gt;.*?&lt;\/span&gt;/g, (m) => {
-          // Unescape the badge HTML we just inserted
-          return m.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+        return this.toHtmlBreaks(this.escapeHtml(processed).replace(/&lt;span class=&quot;roll-hidden-badge&quot;.*?&gt;.*?&lt;\/span&gt;/g, (m) => {
+          // Unescape the badge HTML we just inserted (including quotes)
+          return m.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
         }));
       }
       
