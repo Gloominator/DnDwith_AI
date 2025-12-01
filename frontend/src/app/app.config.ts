@@ -22,7 +22,7 @@ export const appConfig: ApplicationConfig = {
         {
           preset: Lara,
           options: {
-            darkModeSelector: false
+            darkModeSelector: '.dark-mode'
           }
         }
     })

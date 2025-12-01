@@ -1,19 +1,20 @@
 :host ::ng-deep {
   .inventory-container {
     font-family: Arial, sans-serif;
-    border: 1px solid #ccc;
+    border: 1px solid var(--inventory-border);
     padding: 15px;
     border-radius: 8px;
-    background-color: #f9f9f9;
+    background-color: var(--inventory-bg);
     position: relative;
+    color: var(--app-text);
   }
 
   .inventory-container h2 {
     text-align: center;
-    color: #333;
+    color: var(--app-text);
     margin-top: 0;
     margin-bottom: 20px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--app-border-light);
     padding-bottom: 10px;
   }
 
@@ -24,7 +25,7 @@
 
   .empty-inventory {
     text-align: center;
-    color: #777;
+    color: var(--app-text-muted);
     padding: 20px;
   }
 
@@ -33,10 +34,10 @@
   }
 
   .inventory-section h3 {
-    color: #555;
+    color: var(--app-text-secondary);
     font-size: 1.1em;
     margin-bottom: 10px;
-    border-bottom: 1px dashed #ddd;
+    border-bottom: 1px dashed var(--app-border);
     padding-bottom: 5px;
   }
 
@@ -51,7 +52,7 @@
     align-items: stretch;
     gap: 6px;
     padding: 8px 5px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--app-border-light);
     transition: background-color 0.2s ease-in-out;
   }
 
@@ -60,7 +61,7 @@
   }
 
   .item-entry:hover {
-    background-color: #f0f0f0;
+    background-color: var(--inventory-item-hover);
   }
 
   .item-top-line {
@@ -87,7 +88,7 @@
   }
 
   .item-name {
-    color: #444;
+    color: var(--app-text);
     font-weight: bold;
 
     &.child-entity {
@@ -125,7 +126,7 @@
 
   .item-quantity {
     font-size: 0.9em;
-    color: #777;
+    color: var(--app-text-muted);
     margin-left: 5px;
   }
 

@@ -1,5 +1,204 @@
 @import "primeicons/primeicons.css";
 
+// =============================================================================
+// COMPREHENSIVE THEME SYSTEM
+// Inspired by Dark Reader's approach: maintain high contrast, readable text
+// =============================================================================
+
+:root {
+  // Core backgrounds
+  --app-bg: #ffffff;
+  --app-bg-elevated: #ffffff;
+  --app-surface: #f8f9fa;
+  --app-surface-alt: #f1f3f5;
+  --app-surface-hover: #e9ecef;
+  
+  // Text colors - maintaining WCAG contrast ratios
+  --app-text: #111827;
+  --app-text-secondary: #4b5563;
+  --app-text-muted: #6b7280;
+  --app-text-disabled: #9ca3af;
+  
+  // Borders
+  --app-border: #d1d5db;
+  --app-border-light: #e5e7eb;
+  --app-border-strong: #9ca3af;
+  
+  // Interactive elements
+  --app-input-bg: #ffffff;
+  --app-input-border: #d1d5db;
+  --app-button-bg: #f3f4f6;
+  --app-button-hover: #e5e7eb;
+  
+  // Card/Panel specific
+  --app-card-bg: #ffffff;
+  --app-card-header-bg: #f7f7f7;
+  --app-panel-border: #374151;
+  
+  // Stats/Attributes
+  --stat-button-bg: #f8fafc;
+  --stat-button-border: #d1d5db;
+  --stat-button-text: #111827;
+  --stat-bonus-bg: #ffffff;
+  
+  // HP/Gold boxes
+  --hp-box-border: #111827;
+  --hp-box-bg: transparent;
+  --gold-box-bg: #fffbeb;
+  --gold-box-border: #a7500e;
+  --gold-text: #b45309;
+  
+  // Skills
+  --skill-header-bg: #f9f9f9;
+  --skill-hover-bg: #f0f0f0;
+  --skill-bonus-bg: #ffffff;
+  --skill-bonus-border: #ccc;
+  --skill-mod-text: #555555;
+  
+  // Inventory
+  --inventory-bg: #f9f9f9;
+  --inventory-border: #cccccc;
+  --inventory-item-hover: #f0f0f0;
+  
+  // Dice/Roll tokens
+  --dice-text-color: #1e40af;
+  --dice-bg: rgba(33, 150, 243, 0.1);
+  --dice-border: rgba(33, 150, 243, 0.3);
+  --roll-token-bg: #ffffff;
+  --roll-token-border: #ced4da;
+  
+  // Chips/Badges
+  --pending-chip-bg: #ffffff;
+  --pending-chip-border: #111827;
+  
+  // Dialogs/Overlays
+  --dialog-bg: #ffffff;
+  --dialog-border: #dddddd;
+  --overlay-bg: rgba(0, 0, 0, 0.5);
+  
+  // Proficiency colors (keep vibrant in both modes)
+  --prof-color: #f97316;
+  --double-prof-color: #7e22ce;
+  --proficient-dot: #333333;
+  --double-prof-dot: #dc2626;
+  
+  // Semantic colors
+  --success-bg: #ecfdf5;
+  --success-text: #065f46;
+  --success-border: #10b981;
+  --error-bg: #fef2f2;
+  --error-text: #7f1d1d;
+  --error-border: #ef4444;
+  --warning-bg: #fffbeb;
+  --warning-text: #92400e;
+  --warning-border: #f59e0b;
+  --info-bg: #eff6ff;
+  --info-text: #1e40af;
+  --info-border: #3b82f6;
+}
+
+// =============================================================================
+// DARK MODE - High contrast, readable dark theme
+// =============================================================================
+.dark-mode {
+  // Core backgrounds - deep blue-gray tones
+  --app-bg: #0f172a;
+  --app-bg-elevated: #1e293b;
+  --app-surface: #1e293b;
+  --app-surface-alt: #334155;
+  --app-surface-hover: #475569;
+  
+  // Text colors - bright enough for excellent readability
+  --app-text: #f1f5f9;
+  --app-text-secondary: #cbd5e1;
+  --app-text-muted: #94a3b8;
+  --app-text-disabled: #64748b;
+  
+  // Borders - visible but not harsh
+  --app-border: #475569;
+  --app-border-light: #334155;
+  --app-border-strong: #64748b;
+  
+  // Interactive elements
+  --app-input-bg: #1e293b;
+  --app-input-border: #475569;
+  --app-button-bg: #334155;
+  --app-button-hover: #475569;
+  
+  // Card/Panel specific
+  --app-card-bg: #1e293b;
+  --app-card-header-bg: #334155;
+  --app-panel-border: #475569;
+  
+  // Stats/Attributes
+  --stat-button-bg: #334155;
+  --stat-button-border: #475569;
+  --stat-button-text: #f1f5f9;
+  --stat-bonus-bg: #1e293b;
+  
+  // HP/Gold boxes
+  --hp-box-border: #94a3b8;
+  --hp-box-bg: #1e293b;
+  --gold-box-bg: #422006;
+  --gold-box-border: #d97706;
+  --gold-text: #fbbf24;
+  
+  // Skills
+  --skill-header-bg: #334155;
+  --skill-hover-bg: #475569;
+  --skill-bonus-bg: #1e293b;
+  --skill-bonus-border: #64748b;
+  --skill-mod-text: #94a3b8;
+  
+  // Inventory
+  --inventory-bg: #1e293b;
+  --inventory-border: #475569;
+  --inventory-item-hover: #334155;
+  
+  // Dice/Roll tokens
+  --dice-text-color: #60a5fa;
+  --dice-bg: rgba(96, 165, 250, 0.2);
+  --dice-border: rgba(96, 165, 250, 0.4);
+  --roll-token-bg: #334155;
+  --roll-token-border: #64748b;
+  
+  // Chips/Badges
+  --pending-chip-bg: #1e293b;
+  --pending-chip-border: #94a3b8;
+  
+  // Dialogs/Overlays
+  --dialog-bg: #1e293b;
+  --dialog-border: #475569;
+  --overlay-bg: rgba(0, 0, 0, 0.7);
+  
+  // Proficiency colors (adjusted for dark bg)
+  --prof-color: #fb923c;
+  --double-prof-color: #a855f7;
+  --proficient-dot: #f1f5f9;
+  --double-prof-dot: #f87171;
+  
+  // Semantic colors - adjusted for dark mode
+  --success-bg: #052e16;
+  --success-text: #86efac;
+  --success-border: #22c55e;
+  --error-bg: #450a0a;
+  --error-text: #fca5a5;
+  --error-border: #ef4444;
+  --warning-bg: #422006;
+  --warning-text: #fde047;
+  --warning-border: #eab308;
+  --info-bg: #172554;
+  --info-text: #93c5fd;
+  --info-border: #3b82f6;
+}
+
+// Apply background to body
+body {
+  background-color: var(--app-bg);
+  color: var(--app-text);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
 .sticky-sentinel {
   height: 1px;
 }
@@ -29,13 +228,13 @@
 }
 
 .dice-text {
-  color: #000000;
+  color: var(--dice-text-color);
   font-weight: 600;
   font-family: 'Courier New', monospace;
-  background: rgba(33, 150, 243, 0.1);
+  background: var(--dice-bg);
   padding: 0.15rem 0.3rem;
   border-radius: 3px;
-  border: 1px solid rgba(33, 150, 243, 0.3);
+  border: 1px solid var(--dice-border);
 }
 
 /* Global chip styles for inline roll tokens injected via innerHTML */
@@ -44,9 +243,9 @@
   padding: 0.1rem 0.4rem;
   margin: 0 0.1rem;
   border-radius: 12px;
-  background: #ffffff; /* make it distinct from assistant bubble */
-  color: #212529;
-  border: 1px solid #ced4da;
+  background: var(--roll-token-bg);
+  color: var(--app-text);
+  border: 1px solid var(--roll-token-border);
   cursor: pointer;
   transition: box-shadow 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   user-select: none;
@@ -57,4 +256,216 @@
   color: var(--primary-color-text, #ffffff);
   border-color: transparent;
   box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
+}
+
+// =============================================================================
+// PRIMENG COMPONENT OVERRIDES FOR DARK MODE
+// Ensure all PrimeNG components respect our theme
+// =============================================================================
+
+// Accordion panels
+.dark-mode {
+  .p-accordion {
+    .p-accordion-header {
+      .p-accordion-header-link {
+        background: var(--app-card-header-bg);
+        color: var(--app-text);
+        border-color: var(--app-border);
+      }
+      
+      &:not(.p-disabled).p-highlight .p-accordion-header-link {
+        background: var(--app-surface-alt);
+        color: var(--app-text);
+      }
+    }
+    
+    .p-accordion-content {
+      background: var(--app-card-bg);
+      color: var(--app-text);
+      border-color: var(--app-border);
+    }
+  }
+  
+  // Cards
+  .p-card {
+    background: var(--app-card-bg);
+    color: var(--app-text);
+    
+    .p-card-title {
+      color: var(--app-text);
+    }
+    
+    .p-card-subtitle {
+      color: var(--app-text-secondary);
+    }
+  }
+  
+  // Panels
+  .p-panel {
+    .p-panel-header {
+      background: var(--app-card-header-bg);
+      color: var(--app-text);
+      border-color: var(--app-border);
+    }
+    
+    .p-panel-content {
+      background: var(--app-card-bg);
+      color: var(--app-text);
+      border-color: var(--app-border);
+    }
+  }
+  
+  // Inputs
+  .p-inputtext {
+    background: var(--app-input-bg);
+    color: var(--app-text);
+    border-color: var(--app-input-border);
+    
+    &::placeholder {
+      color: var(--app-text-muted);
+    }
+  }
+  
+  // Textareas
+  textarea.p-inputtextarea {
+    background: var(--app-input-bg);
+    color: var(--app-text);
+    border-color: var(--app-input-border);
+  }
+  
+  // Dropdowns/Selects
+  .p-select {
+    background: var(--app-input-bg);
+    color: var(--app-text);
+    border-color: var(--app-input-border);
+    
+    .p-select-label {
+      color: var(--app-text);
+    }
+  }
+  
+  .p-select-overlay {
+    background: var(--app-bg-elevated);
+    border-color: var(--app-border);
+    
+    .p-select-option {
+      color: var(--app-text);
+      
+      &:hover {
+        background: var(--app-surface-hover);
+      }
+      
+      &.p-highlight {
+        background: var(--app-surface-alt);
+      }
+    }
+  }
+  
+  // Dialogs
+  .p-dialog {
+    background: var(--dialog-bg);
+    color: var(--app-text);
+    
+    .p-dialog-header {
+      background: var(--app-card-header-bg);
+      color: var(--app-text);
+      border-bottom-color: var(--app-border);
+    }
+    
+    .p-dialog-content {
+      background: var(--dialog-bg);
+      color: var(--app-text);
+    }
+    
+    .p-dialog-footer {
+      background: var(--dialog-bg);
+      border-top-color: var(--app-border);
+    }
+  }
+  
+  // Drawers/Sidebars
+  .p-drawer {
+    background: var(--app-bg-elevated);
+    color: var(--app-text);
+    
+    .p-drawer-header {
+      background: var(--app-card-header-bg);
+      border-bottom-color: var(--app-border);
+    }
+    
+    .p-drawer-content {
+      background: var(--app-bg-elevated);
+    }
+  }
+  
+  // Menus
+  .p-menu {
+    background: var(--app-bg-elevated);
+    border-color: var(--app-border);
+    
+    .p-menuitem-link {
+      color: var(--app-text);
+      
+      &:hover {
+        background: var(--app-surface-hover);
+      }
+      
+      .p-menuitem-icon,
+      .p-menuitem-text {
+        color: var(--app-text);
+      }
+    }
+  }
+  
+  // Tooltips
+  .p-tooltip {
+    .p-tooltip-text {
+      background: var(--app-surface-alt);
+      color: var(--app-text);
+    }
+  }
+  
+  // Tables
+  .p-datatable {
+    .p-datatable-header {
+      background: var(--app-card-header-bg);
+      color: var(--app-text);
+      border-color: var(--app-border);
+    }
+    
+    .p-datatable-thead > tr > th {
+      background: var(--app-card-header-bg);
+      color: var(--app-text);
+      border-color: var(--app-border);
+    }
+    
+    .p-datatable-tbody > tr {
+      background: var(--app-card-bg);
+      color: var(--app-text);
+      
+      > td {
+        border-color: var(--app-border-light);
+      }
+      
+      &:hover {
+        background: var(--app-surface-hover);
+      }
+    }
+  }
+  
+  // Buttons - ensure text visibility
+  .p-button.p-button-text,
+  .p-button.p-button-outlined {
+    color: var(--app-text);
+    
+    &:hover {
+      background: var(--app-surface-hover);
+    }
+  }
+  
+  // Speed dial
+  .p-speeddial-action {
+    background: var(--app-surface-alt);
+    color: var(--app-text);
+  }
 }

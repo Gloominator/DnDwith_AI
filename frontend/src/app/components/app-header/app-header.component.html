@@ -218,6 +218,44 @@
   </ng-template>
 </p-dialog>
 
+<!-- Settings Dialog -->
+<p-dialog 
+  [(visible)]="settingsOpen" 
+  [modal]="true" 
+  [style]="{width: '400px'}" 
+  [draggable]="false" 
+  [resizable]="false" 
+  header="Settings"
+  styleClass="settings-dialog">
+  
+  <div class="settings-content">
+    <!-- Appearance Section -->
+    <div class="settings-section">
+      <h4 class="settings-section-title">Appearance</h4>
+      
+      <div class="settings-row">
+        <div class="settings-row-label">
+          <i class="pi pi-moon"></i>
+          <span>Dark Mode</span>
+        </div>
+        <p-inputSwitch [(ngModel)]="isDarkMode"></p-inputSwitch>
+      </div>
+    </div>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="settings-footer">
+      <button 
+        pButton 
+        type="button" 
+        label="Close" 
+        class="p-button-primary"
+        (click)="settingsOpen = false">
+      </button>
+    </div>
+  </ng-template>
+</p-dialog>
+
 <p-drawer
   [(visible)]="isSidebarVisible"
   [closeOnEscape]="true"

@@ -21,6 +21,7 @@ import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerCardStateService } from '../../services/player-card-state.service';
 import { SavedGamesService } from '../../services/saved-games.service';
 import { TtsSettingsService, TtsVoice } from '../../services/tts-settings.service';
+import { ThemeSettingsService } from '../../services/theme-settings.service';
 
 const BACK_BUTTON_ROUTE_PREFIXES = [
   `/${RouteNames.campaign}`,
@@ -46,17 +47,24 @@ export class AppHeaderComponent {
   private playerState = inject(PlayerCardStateService);
   private savedGames = inject(SavedGamesService);
   ttsSettings = inject(TtsSettingsService);
+  themeSettings = inject(ThemeSettingsService);
 
   isSidebarVisible: boolean = false;
   activeSection: WritableSignal<string> = signal('HOME');
   usageOpen: boolean = false;
   persistentOpen: boolean = false;
   ttsSettingsOpen: boolean = false;
+  settingsOpen: boolean = false;
   usage = signal<{ tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; narrative?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }, editor?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; }, summary?: { tokensSentWithoutCache: number; tokensCachedImplicit: number; tokensCachedExplicit: number; modelOutputTokens: number; } } | null>(null);
   meta = signal<{ ttlSeconds: number; inputUsdPerMillion: number; outputUsdPerMillion: number; explicitCacheIngestUsdPerMillion: number; explicitCacheStorageUsdPerMillionPerHour: number; } | null>(null);
   persistent = signal<{ periodKey: string; totals: any; byAgent: Record<string, any>; rates: any; ttlSeconds: number; } | null>(null);
 
   userMenuItems: MenuItem[] = [
+    {
+      label: 'Settings',
+      icon: 'pi pi-cog',
+      command: () => this.openSettings()
+    },
     {
       label: 'TTS Settings',
       icon: 'pi pi-volume-up',
@@ -132,6 +140,18 @@ export class AppHeaderComponent {
     this.ttsVoice = this.ttsSettings.getVoice();
     this.ttsPrompt = this.ttsSettings.getPrompt();
     this.ttsSpeed = this.ttsSettings.getSpeed();
+  }
+
+  openSettings(): void {
+    this.settingsOpen = true;
+  }
+
+  get isDarkMode(): boolean {
+    return this.themeSettings.isDarkMode();
+  }
+
+  set isDarkMode(value: boolean) {
+    this.themeSettings.setMode(value ? 'dark' : 'light');
   }
 
   toggleUsagePanel() {

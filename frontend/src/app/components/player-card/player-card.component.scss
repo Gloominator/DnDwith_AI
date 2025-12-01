@@ -6,6 +6,7 @@
 
   .player-card {
     width: 100%;
+    color: var(--app-text);
 
     .p-card-body {
       padding: 0 !important;
@@ -45,9 +46,9 @@
 
     .bug-thanks {
       margin-left: 6px;
-      background: #d1fae5; /* emerald-100 */
-      color: #065f46; /* emerald-800 */
-      border: 1px solid #10b981; /* emerald-500 */
+      background: var(--success-bg);
+      color: var(--success-text);
+      border: 1px solid var(--success-border);
       border-radius: 9999px;
       padding: 2px 8px;
       font-size: 0.75rem;
@@ -59,6 +60,7 @@
       margin: 0;
       font-weight: 600;
       text-align: center;
+      color: var(--app-text);
     }
 
     .section {
@@ -105,17 +107,19 @@
     }
 
     .muted {
-      color: #9e9e9e;
+      color: var(--app-text-muted);
       font-style: italic;
     }
 
     .notes-input {
       width: 100%;
-      border: 1px solid #ddd;
+      border: 1px solid var(--app-border);
       border-radius: 4px;
       padding: .5rem;
       resize: vertical;
       font-family: inherit;
+      background: var(--app-input-bg);
+      color: var(--app-text);
     }
 
     .attributes-grid {
@@ -153,17 +157,17 @@
       font-size: 0.65rem;
       font-weight: 600;
       letter-spacing: 0.05em;
-      color: #64748b;
+      color: var(--app-text-secondary);
       margin-bottom: 4px;
       text-align: center;
     }
     // Visual cues for saving throw proficiency
     .attribute-name.prof {
-      color: #f97316; // orange for proficiency
+      color: var(--prof-color);
       font-weight: 900;
     }
     .attribute-name.doubleprof {
-      color: #7e22ce; // purple for double proficiency
+      color: var(--double-prof-color);
       font-weight: 1200;
       text-decoration: underline;
     }
@@ -171,8 +175,8 @@
     .stat-button {
       width: 68px;
       height: 68px;
-      border: 2px solid #d1d5db;
-      background: #f8fafc;
+      border: 2px solid var(--stat-button-border);
+      background: var(--stat-button-bg);
       border-radius: 6px;
 
       display: flex;
@@ -181,7 +185,7 @@
 
       font-size: 1.25rem;
       font-weight: 700;
-      color: #111827;
+      color: var(--stat-button-text);
 
       cursor: pointer;
       transition: box-shadow 0.15s ease-in-out;
@@ -213,12 +217,12 @@
       padding: 2px 10px;
       border: 2px solid #ef4444;
       border-radius: 9999px;
-      background: #ffffff;
+      background: var(--stat-bonus-bg);
       z-index: 2;
       font-weight: 700;
       font-size: 0.9rem;
       line-height: 1.2;
-      color: #111827;
+      color: var(--app-text);
     }
 
     .bonus-oval-disabled {
@@ -233,8 +237,9 @@
     row-gap: 1.25rem;
     align-items: start;
     padding: 0.75rem 1rem;
-    border: 1px solid #374151;
+    border: 1px solid var(--app-panel-border);
     border-radius: 6px;
+    background: var(--app-card-bg);
   }
 
   .info-main {
@@ -289,15 +294,17 @@
     align-items: center;
     justify-content: center;
     padding: 0.5rem 0.75rem;
-    border: 2px solid #111827;
+    border: 2px solid var(--hp-box-border);
     border-radius: 6px;
     min-width: 90px;
     flex-shrink: 0;
     position: relative;
+    background: var(--hp-box-bg);
+    color: var(--app-text);
   }
   .gold-box {
-    border-color: #a7500e;
-    background: #fffbeb;
+    border-color: var(--gold-box-border);
+    background: var(--gold-box-bg);
     min-width: 25px;
     padding: 0.01rem 0.01rem;
   }
@@ -305,8 +312,8 @@
     position: absolute;
     top: -10px;
     right: -10px;
-    background: #ffffff;
-    border: 2px solid #111827;
+    background: var(--pending-chip-bg);
+    border: 2px solid var(--pending-chip-border);
     box-shadow: 0 2px 8px rgba(0,0,0,.12);
     border-radius: 6px;
     padding: 4px 8px;
@@ -315,6 +322,7 @@
     align-items: center;
     gap: 6px;
     z-index: 9999; /* ensure on top of interface */
+    color: var(--app-text);
   }
 
   .pending-chip.inline {
@@ -352,18 +360,20 @@
   .chip-btn.accept { color: #16a34a; }
   .chip-btn.reject { color: #ef4444; }
   .gold-value {
-    color: #b45309;
+    color: var(--gold-text);
     font-size: 0.85rem;
   }
   .hp-label {
     font-size: 0.625rem;
     letter-spacing: 0.06em;
     margin-bottom: 2px;
+    color: var(--app-text-secondary);
   }
   .hp-value {
     font-size: 1.25rem;
     font-weight: 700;
     line-height: 1.1;
+    color: var(--app-text);
   }
   .hp-temphp {
     font-weight: 700;
@@ -386,7 +396,7 @@
   }
   .hp-divider {
     margin: 0 2px;
-    color: #9ca3af;
+    color: var(--app-text-muted);
   }
 
   @media (max-width: 1024px) {
@@ -427,7 +437,7 @@
       .p-panel-header {
         font-size: 1.1rem;
         font-weight: 600;
-        background-color: #f7f7f7;
+        background-color: var(--app-card-header-bg);
       }
 
       .p-panel-content {
@@ -483,7 +493,7 @@
       font-weight: 600;
       font-size: 0.8rem;
       text-transform: uppercase;
-      color: #555;
+      color: var(--app-text-secondary);
     }
 
     p-inputNumber {
@@ -506,17 +516,18 @@
 }
 
 .spoiler-guard {
-	border: 1px dashed #f39c12;
+	border: 1px dashed var(--warning-border);
 	padding: 12px;
-	background: #fffaf0;
+	background: var(--warning-bg);
 	border-radius: 6px;
 	display: flex;
 	align-items: center;
 	gap: 12px;
+	color: var(--warning-text);
 }
 
 .spoiler-label {
-	background: #f39c12;
+	background: var(--warning-border);
 	color: #fff;
 	font-weight: 600;
 	padding: 2px 6px;
@@ -537,9 +548,10 @@
 
 // Preferences display container (read-only mode)
 .preferences-display-container {
-  border: 1px solid #ddd;
+  border: 1px solid var(--app-border);
   border-radius: 8px;
   overflow: hidden;
+  background: var(--app-card-bg);
 }
 
 .preferences-header {
@@ -547,8 +559,8 @@
   justify-content: flex-end;
   align-items: center;
   padding: 0.5rem 1rem;
-  background-color: #f7f7f7;
-  border-bottom: 1px solid #ddd;
+  background-color: var(--app-card-header-bg);
+  border-bottom: 1px solid var(--app-border);
 
   .header-actions {
     display: flex;
@@ -559,7 +571,7 @@
 .preferences-text {
   white-space: pre-wrap;
   line-height: 1.6;
-  color: #333;
+  color: var(--app-text);
   max-height: 300px;
   overflow-y: auto;
 }
@@ -574,11 +586,11 @@
     display: flex;
     gap: 1.25rem;
     padding: 0.75rem 1.25rem 0.25rem 1.25rem;
-    border-bottom: 2px solid #e0e0e0;
+    border-bottom: 2px solid var(--app-border);
   }
 
   :host ::ng-deep p-tab {
-    color: #2e7d32;
+    color: var(--success-border);
     cursor: pointer;
     padding-bottom: 0.5rem;
     font-weight: 600;
@@ -586,11 +598,11 @@
   }
 
   :host ::ng-deep p-tab[aria-selected="true"] {
-    border-bottom: 2px solid #2e7d32;
+    border-bottom: 2px solid var(--success-border);
   }
 
   :host ::ng-deep p-tab:hover {
-    color: #1b5e20;
+    color: var(--success-text);
   }
 
   :host ::ng-deep p-tabpanels {
