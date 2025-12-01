@@ -651,6 +651,7 @@ export class TtsService {
 
   /**
    * Cancel active streaming session.
+   * Does NOT cache partial audio - only fully loaded audio is cached.
    */
   async cancelStreaming(): Promise<void> {
     if (!this.currentStreamSessionId) {
@@ -664,23 +665,18 @@ export class TtsService {
     this.currentAbortController?.abort();
     this.currentAbortController = null;
     
-    // Cache the player if it has chunks (for replay even if stopped early)
-    if (this.streamingPlayer && this.streamingPlayer.hasCachedChunks()) {
-      this.clearStreamingCache();
-      this.cachedStreamingPlayer = { 
-        messageId: sessionId, 
-        player: this.streamingPlayer 
-      };
-      this.streamingPlayer.stop(); // Stop playback but keep cache
-      console.log('[TTS] Cached partial streaming for message:', sessionId);
-    } else {
-      this.streamingPlayer?.destroy();
-    }
-    
+    // Don't cache partial audio - destroy the player
+    // Only fully loaded audio (natural completion) gets cached
+    this.streamingPlayer?.destroy();
     this.streamingPlayer = null;
     this.currentStreamSessionId = null;
     
-    // Notify backend
+    // Clear any existing cache for this message since we're cancelling
+    if (this.cachedStreamingPlayer?.messageId === sessionId) {
+      this.clearStreamingCache();
+    }
+    
+    // Notify backend to stop streaming
     try {
       const token = this.authService.getAccessToken();
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -697,7 +693,14 @@ export class TtsService {
       console.warn('[TTS] Failed to cancel on backend:', error);
     }
     
-    this.handleStreamingComplete(sessionId);
+    // Reset UI state (but don't cache)
+    this.isPlaying.set(false);
+    this.isStreaming.set(false);
+    this.playingMessageId.set(null);
+    this.currentMessageId = null;
+    this.streamProgress.set(null);
+    this.emitStatus('idle', null, 'Playback cancelled');
+    this.playbackEndedSubject.next();
   }
 
   /**

@@ -1,6 +1,7 @@
 package com.dndwithai.service.streaming;
 
 import com.dndwithai.config.GeminiConfig;
+import com.dndwithai.service.TariffService;
 import com.dndwithai.service.TextToSpeechService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -11,7 +12,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Service for streaming TTS using Gemini Live API.
@@ -26,6 +26,7 @@ public class StreamingTtsService {
     private final OkHttpClient okHttpClient;
     private final GeminiConfig geminiConfig;
     private final ObjectMapper objectMapper;
+    private final TariffService tariffService;
     
     // Track active streaming sessions for cancellation
     private final Map<String, StreamingSession> activeSessions = new ConcurrentHashMap<>();
@@ -33,10 +34,19 @@ public class StreamingTtsService {
     // SSE timeout (5 minutes max for long texts)
     private static final long SSE_TIMEOUT_MS = 5 * 60 * 1000;
     
-    public StreamingTtsService(OkHttpClient okHttpClient, GeminiConfig geminiConfig, ObjectMapper objectMapper) {
+    // Token estimation constants for Gemini Live API
+    // Input: ~1 token per 4 characters (conservative estimate)
+    private static final double CHARS_PER_INPUT_TOKEN = 4.0;
+    // Output: 24kHz 16-bit mono = 48,000 bytes/sec, ~600 audio tokens/sec
+    // So roughly 80 bytes per audio token
+    private static final double BYTES_PER_OUTPUT_TOKEN = 80.0;
+    
+    public StreamingTtsService(OkHttpClient okHttpClient, GeminiConfig geminiConfig, 
+                                ObjectMapper objectMapper, TariffService tariffService) {
         this.okHttpClient = okHttpClient;
         this.geminiConfig = geminiConfig;
         this.objectMapper = objectMapper;
+        this.tariffService = tariffService;
     }
     
     /**
@@ -46,7 +56,8 @@ public class StreamingTtsService {
         String sessionId,
         SseEmitter emitter,
         GeminiLiveClient client,
-        long startTime
+        long startTime,
+        int textLength  // For token estimation
     ) {}
     
     /**
@@ -91,8 +102,8 @@ public class StreamingTtsService {
         // Create Gemini Live client
         GeminiLiveClient client = new GeminiLiveClient(okHttpClient, geminiConfig, objectMapper);
         
-        // Track session
-        StreamingSession session = new StreamingSession(sessionId, emitter, client, System.currentTimeMillis());
+        // Track session (include text length for tariff calculation)
+        StreamingSession session = new StreamingSession(sessionId, emitter, client, System.currentTimeMillis(), text.length());
         activeSessions.put(sessionId, session);
         
         // Clean up on completion/timeout/error
@@ -132,6 +143,10 @@ public class StreamingTtsService {
             } else {
                 log.info("[StreamingTTS] Streaming complete for session {}: chunks={}, bytes={}, cancelled={}",
                     sessionId, result.totalChunks(), result.totalBytes(), result.cancelled());
+                
+                // Always record tariff cost - the API call was made and Gemini charged for it
+                // regardless of whether user stopped playback early
+                recordTariffCost(sessionId, session.textLength(), result.totalBytes());
                 
                 sendEvent(emitter, EVENT_COMPLETE, Map.of(
                     "sessionId", sessionId,
@@ -245,6 +260,35 @@ public class StreamingTtsService {
                 .data(jsonData));
         } catch (IOException e) {
             log.error("[StreamingTTS] Failed to send SSE event: {}", eventType, e);
+        }
+    }
+    
+    /**
+     * Record TTS cost to user's tariff balance.
+     * Uses estimated token counts based on text length and audio bytes.
+     * 
+     * @param sessionId User's session ID for tariff lookup
+     * @param textLength Length of input text in characters
+     * @param audioBytes Total audio bytes streamed
+     */
+    private void recordTariffCost(String sessionId, int textLength, int audioBytes) {
+        try {
+            // Estimate input tokens from text length (~1 token per 4 chars)
+            int estimatedInputTokens = (int) Math.ceil(textLength / CHARS_PER_INPUT_TOKEN);
+            
+            // Estimate output tokens from audio bytes
+            // 24kHz 16-bit mono = 48KB/sec, Gemini charges ~600 audio tokens/sec
+            int estimatedOutputTokens = (int) Math.ceil(audioBytes / BYTES_PER_OUTPUT_TOKEN);
+            
+            log.info("[StreamingTTS] Recording tariff for session {}: textLen={}, audioBytes={}, " +
+                    "estimatedInputTokens={}, estimatedOutputTokens={}",
+                sessionId, textLength, audioBytes, estimatedInputTokens, estimatedOutputTokens);
+            
+            tariffService.recordTtsCost(sessionId, estimatedInputTokens, estimatedOutputTokens);
+            
+        } catch (Exception e) {
+            log.warn("[StreamingTTS] Failed to record tariff cost for session {}: {}", 
+                sessionId, e.getMessage());
         }
     }
 }
