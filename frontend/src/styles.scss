@@ -468,4 +468,181 @@ body {
     background: var(--app-surface-alt);
     color: var(--app-text);
   }
+  
+  // OrderList (effects list in effect editor)
+  .p-orderlist {
+    .p-orderlist-list {
+      background: var(--app-card-bg);
+      border-color: var(--app-border);
+      
+      .p-orderlist-item {
+        background: var(--app-surface);
+        color: var(--app-text);
+        border-color: var(--app-border-light);
+        
+        &:hover {
+          background: var(--app-surface-hover);
+        }
+        
+        &.p-highlight {
+          background: var(--app-surface-alt);
+          color: var(--app-text);
+        }
+      }
+    }
+  }
+  
+  // ListBox (effect picker)
+  .p-listbox {
+    background: var(--app-card-bg);
+    border-color: var(--app-border);
+    color: var(--app-text);
+    
+    .p-listbox-header {
+      background: var(--app-card-header-bg);
+      border-color: var(--app-border);
+      
+      .p-listbox-filter {
+        background: var(--app-input-bg);
+        color: var(--app-text);
+        border-color: var(--app-input-border);
+      }
+    }
+    
+    .p-listbox-list {
+      .p-listbox-item {
+        color: var(--app-text);
+        
+        &:hover {
+          background: var(--app-surface-hover);
+        }
+        
+        &.p-highlight {
+          background: var(--app-surface-alt);
+          color: var(--app-text);
+        }
+      }
+    }
+  }
+  
+  // ==========================================================================
+  // SELECT CHARACTER PAGE - Fix white buttons with grey text
+  // ==========================================================================
+  .select-character {
+    .char-btn.p-button {
+      background: var(--app-surface) !important;
+      color: var(--app-text) !important;
+      border-color: var(--app-border) !important;
+      
+      &:hover {
+        background: var(--app-surface-hover) !important;
+      }
+      
+      .p-button-label {
+        color: var(--app-text) !important;
+      }
+    }
+    
+    .char-btn.p-button.new {
+      background: var(--app-surface-alt) !important;
+      color: var(--app-text-secondary) !important;
+    }
+    
+    .preview {
+      background: var(--app-surface);
+      color: var(--app-text);
+      border-color: var(--app-border);
+    }
+  }
+  
+  // ==========================================================================
+  // SESSION ZERO QUIZ - Fix white buttons and inputs
+  // ==========================================================================
+  .quiz {
+    color: var(--app-text);
+    
+    .section-title {
+      color: var(--app-text);
+    }
+    
+    label {
+      color: var(--app-text);
+    }
+    
+    .tri {
+      background: var(--app-surface) !important;
+      border-color: var(--app-border) !important;
+      
+      label {
+        color: var(--app-text);
+      }
+      
+      input[type="text"] {
+        background: var(--app-input-bg) !important;
+        color: var(--app-text) !important;
+        border-color: var(--app-input-border) !important;
+      }
+      
+      .choices button {
+        background: var(--app-button-bg) !important;
+        color: var(--app-text) !important;
+        border-color: var(--app-border) !important;
+        
+        &:hover {
+          background: var(--app-button-hover) !important;
+        }
+        
+        &.active {
+          background: var(--app-surface-alt) !important;
+          color: var(--app-text) !important;
+          border-color: var(--app-border-strong) !important;
+        }
+      }
+    }
+    
+    .question {
+      .q-text {
+        color: var(--app-text);
+      }
+      
+      select {
+        background: var(--app-input-bg) !important;
+        color: var(--app-text) !important;
+        border-color: var(--app-input-border) !important;
+      }
+    }
+    
+    .row {
+      label {
+        color: var(--app-text);
+      }
+      
+      .num {
+        background: var(--app-input-bg) !important;
+        color: var(--app-text) !important;
+        border-color: var(--app-input-border) !important;
+      }
+      
+      .val {
+        color: var(--app-text);
+      }
+      
+      select {
+        background: var(--app-input-bg) !important;
+        color: var(--app-text) !important;
+        border-color: var(--app-input-border) !important;
+      }
+    }
+    
+    .footer button,
+    .actions button:not(.primary) {
+      background: var(--app-button-bg) !important;
+      color: var(--app-text) !important;
+      border-color: var(--app-border) !important;
+      
+      &:hover {
+        background: var(--app-button-hover) !important;
+      }
+    }
+  }
 }
