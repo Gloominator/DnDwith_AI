@@ -165,6 +165,14 @@ public class StreamingTtsService {
         
         log.info("[StreamingTTS] Cancelling session {}", sessionId);
         
+        // Cancel the Gemini Live client (stops WebSocket connection to Gemini API)
+        try {
+            session.client().cancel();
+            log.debug("[StreamingTTS] Cancelled GeminiLiveClient for session {}", sessionId);
+        } catch (Exception e) {
+            log.warn("[StreamingTTS] Error cancelling GeminiLiveClient for session {}", sessionId, e);
+        }
+        
         // Complete the SSE emitter
         try {
             sendEvent(session.emitter(), EVENT_STATUS, Map.of(

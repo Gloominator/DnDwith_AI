@@ -52,10 +52,25 @@ public class GeminiLiveClient {
     private final GeminiConfig geminiConfig;
     private final ObjectMapper objectMapper;
     
+    // Track current session for cancellation
+    private volatile StreamingSession currentSession;
+    
     public GeminiLiveClient(OkHttpClient okHttpClient, GeminiConfig geminiConfig, ObjectMapper objectMapper) {
         this.okHttpClient = okHttpClient;
         this.geminiConfig = geminiConfig;
         this.objectMapper = objectMapper;
+    }
+    
+    /**
+     * Cancel the current streaming session if active.
+     * Closes the WebSocket connection to Gemini API.
+     */
+    public void cancel() {
+        StreamingSession session = this.currentSession;
+        if (session != null) {
+            log.info("[GeminiLive] Cancelling streaming session");
+            session.cancel();
+        }
     }
     
     /**
@@ -99,6 +114,9 @@ public class GeminiLiveClient {
             text, voice, prompt, onChunk, future, objectMapper
         );
         
+        // Store for cancellation
+        this.currentSession = session;
+        
         // Connect with shorter timeouts for WebSocket
         OkHttpClient wsClient = okHttpClient.newBuilder()
             .readTimeout(60, TimeUnit.SECONDS)
@@ -106,6 +124,9 @@ public class GeminiLiveClient {
             .build();
         
         wsClient.newWebSocket(request, session);
+        
+        // Clear session reference when done
+        future.whenComplete((result, error) -> this.currentSession = null);
         
         return future;
     }
