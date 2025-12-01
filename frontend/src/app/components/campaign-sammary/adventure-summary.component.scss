@@ -1,6 +1,4 @@
 .summary-container {
-  border: 1px solid #ddd;
-  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -9,12 +7,11 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1.25rem;
-  background-color: #f7f7f7;
-  border-bottom: 1px solid #ddd;
 
   h4 {
     margin: 0;
     font-size: 1.1rem;
+    color: var(--app-text);
   }
 
   .header-actions {
@@ -32,11 +29,11 @@
   display: flex;
   gap: 1.25rem;
   padding: 0.75rem 1.25rem 0.25rem 1.25rem;
-  border-bottom: 2px solid #e0e0e0;
+  border-bottom: none;
 }
 
 :host ::ng-deep p-tab {
-  color: #2e7d32; /* green */
+  color: var(--success-border);
   cursor: pointer;
   padding-bottom: 0.5rem;
   font-weight: 600;
@@ -44,11 +41,11 @@
 }
 
 :host ::ng-deep p-tab[aria-selected="true"] {
-  border-bottom: 2px solid #2e7d32;
+  border-bottom: 2px solid var(--success-border);
 }
 
 :host ::ng-deep p-tab:hover {
-  color: #1b5e20;
+  color: var(--success-text);
 }
 
 :host ::ng-deep p-tabpanels {
@@ -62,15 +59,15 @@ textarea[pInputTextarea] {
 .summary-text {
   white-space: pre-wrap; // Сохраняет переносы строк
   line-height: 1.6;
-  color: #333;
+  color: var(--app-text);
 }
 
 .notes-hint {
   margin-top: 0.75rem;
   padding: 0.5rem 0.75rem;
-  background-color: #e8f5e9;
-  border-left: 3px solid #2e7d32;
+  background-color: var(--success-bg);
+  border-left: 3px solid var(--success-border);
   font-size: 0.85rem;
-  color: #1b5e20;
+  color: var(--success-text);
   border-radius: 0 4px 4px 0;
 }

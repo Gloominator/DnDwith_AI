@@ -109,10 +109,10 @@
 .notes-description {
   margin-bottom: 0.75rem;
   padding: 0.5rem 0.75rem;
-  background-color: rgba(46, 125, 50, 0.15);
-  border-left: 3px solid #2e7d32;
+  background-color: var(--success-bg);
+  border-left: 3px solid var(--success-border);
   font-size: 0.9rem;
-  color: #81c784;
+  color: var(--success-text);
   border-radius: 0 4px 4px 0;
 }
 
@@ -151,7 +151,7 @@
   gap: 0.5rem;
   padding-top: 1rem;
   margin-top: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--app-border);
 }
 
 // Scrollbar styling for the form
