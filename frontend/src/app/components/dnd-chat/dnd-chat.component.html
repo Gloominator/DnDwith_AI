@@ -259,9 +259,13 @@
               <strong class="role-label">You (pending rolls):</strong>
               @for (roll of pendingRolls(); track roll.id) {
                 <div class="pending-roll-item">
-                  <span class="roll-label" (click)="toggleRollSpoiler(roll.id)">
+                  <span class="roll-label" 
+                        [class.disabled]="!rollVisibility.isExpandable()"
+                        (click)="toggleRollSpoiler(roll.id)">
                     {{ roll.label }}
-                    <i class="pi" [ngClass]="expandedRollIds().has(roll.id) ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+                    <i class="pi" 
+                       [ngClass]="expandedRollIds().has(roll.id) ? 'pi-chevron-up' : 'pi-chevron-down'"
+                       [class.chevron-disabled]="!rollVisibility.isExpandable()"></i>
                   </span>
                   @if (expandedRollIds().has(roll.id)) {
                     <div class="roll-description">{{ roll.description }}</div>

@@ -399,6 +399,58 @@
   &:last-child {
     border-bottom: none;
   }
+  
+  &.settings-row-vertical {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    
+    p-select {
+      width: 100%;
+    }
+  }
+  
+  &.settings-row-collapsible {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    
+    .settings-row-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 0;
+      cursor: pointer;
+      user-select: none;
+      
+      &:hover {
+        .settings-row-value {
+          color: var(--primary-color);
+        }
+      }
+    }
+    
+    .settings-row-value {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text-color-secondary);
+      transition: color 0.15s ease;
+      
+      .current-value {
+        font-size: 0.9rem;
+      }
+      
+      i {
+        font-size: 0.8rem;
+      }
+    }
+    
+    .roll-visibility-radios {
+      padding-bottom: 0.75rem;
+    }
+  }
 }
 
 .settings-row-label {
@@ -418,6 +470,56 @@
   display: flex;
   justify-content: flex-end;
   width: 100%;
+}
+
+// Roll visibility radio button styling
+.roll-visibility-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.roll-visibility-radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  
+  &:hover {
+    background: var(--surface-hover);
+    border-color: var(--primary-color);
+  }
+  
+  &.selected {
+    background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+    border-color: var(--primary-color);
+  }
+  
+  input[type="radio"] {
+    margin-top: 0.15rem;
+    accent-color: var(--primary-color);
+  }
+  
+  .radio-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  
+  .radio-label {
+    font-weight: 500;
+    color: var(--text-color);
+  }
+  
+  .radio-desc {
+    font-size: 0.8rem;
+    color: var(--text-color-secondary);
+  }
 }
 
 :host ::ng-deep {

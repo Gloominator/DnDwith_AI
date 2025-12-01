@@ -131,6 +131,20 @@
       color: inherit;
       opacity: 0.7;
     }
+    
+    // Hidden roll badge for full-blind mode
+    .roll-hidden-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.15rem 0.5rem;
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 10px;
+      font-size: 0.85em;
+      color: rgba(255, 255, 255, 0.6);
+      cursor: default;
+      user-select: none;
+    }
   }
 
   &.assistant .message-content {
@@ -562,16 +576,30 @@
     padding: 0.2rem 0.5rem;
     background: rgba(255, 255, 255, 0.2);
     border-radius: 12px;
-    transition: background-color 0.15s ease;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
     user-select: none;
 
-    &:hover {
+    &:hover:not(.disabled) {
       background: rgba(255, 255, 255, 0.35);
+    }
+
+    &.disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+      
+      &:hover {
+        background: rgba(255, 255, 255, 0.2);
+      }
     }
 
     i {
       font-size: 0.7rem;
       opacity: 0.8;
+      
+      &.chevron-disabled {
+        opacity: 0.4;
+        color: rgba(255, 255, 255, 0.5);
+      }
     }
   }
 

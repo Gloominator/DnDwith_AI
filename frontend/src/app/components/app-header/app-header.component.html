@@ -241,6 +241,42 @@
         <p-inputSwitch [(ngModel)]="isDarkMode"></p-inputSwitch>
       </div>
     </div>
+    
+    <!-- Gameplay Section -->
+    <div class="settings-section">
+      <h4 class="settings-section-title">Gameplay</h4>
+      
+      <div class="settings-row settings-row-collapsible">
+        <div class="settings-row-header" (click)="toggleRollVisibilityExpanded()">
+          <div class="settings-row-label">
+            <i class="pi pi-eye"></i>
+            <span>Roll Visibility</span>
+          </div>
+          <div class="settings-row-value">
+            <span class="current-value">{{ rollVisibilityLabel }}</span>
+            <i class="pi" [ngClass]="rollVisibilityExpanded ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+          </div>
+        </div>
+        @if (rollVisibilityExpanded) {
+          <div class="roll-visibility-radios">
+            @for (opt of rollVisibilityOptions; track opt.value) {
+              <label class="roll-visibility-radio" [class.selected]="rollVisibility === opt.value">
+                <input 
+                  type="radio" 
+                  name="rollVisibility" 
+                  [value]="opt.value" 
+                  [(ngModel)]="rollVisibility"
+                />
+                <span class="radio-content">
+                  <span class="radio-label">{{ opt.label }}</span>
+                  <span class="radio-desc">{{ opt.description }}</span>
+                </span>
+              </label>
+            }
+          </div>
+        }
+      </div>
+    </div>
   </div>
 
   <ng-template pTemplate="footer">

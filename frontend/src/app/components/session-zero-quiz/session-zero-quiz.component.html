@@ -175,6 +175,15 @@
       <input type="range" min="1" max="4" [ngModel]="difficulty()" (ngModelChange)="setDifficulty($event)"/>
       <span class="val">{{ difficulty() === 1 ? 'very easy' : (difficulty() === 2 ? 'medium' : (difficulty() === 3 ? 'hard' : 'super brutal')) }}</span>
     </div>
+    <div class="row roll-visibility-row">
+      <label>Roll Visibility:</label>
+      <select [ngModel]="rollVisibility()" (ngModelChange)="setRollVisibility($event)">
+        @for (opt of rollVisibilityOptions; track opt.value) {
+          <option [value]="opt.value">{{ opt.label }}</option>
+        }
+      </select>
+      <span class="roll-visibility-hint">{{ getRollVisibilityDescription() }}</span>
+    </div>
   </div>
 
   <div class="actions">

@@ -58,6 +58,7 @@ import { filter } from 'rxjs/operators';
 import { NavigationStart } from '@angular/router';
 import { TtsService } from '../../services/tts.service';
 import { TtsSettingsService } from '../../services/tts-settings.service';
+import { RollVisibilityService } from '../../services/roll-visibility.service';
 
 // Pending roll message interface for rolls queued before sending
 export interface PendingRoll {
@@ -104,6 +105,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // TTS services (exposed for template binding)
   ttsService = inject(TtsService);
   ttsSettings = inject(TtsSettingsService);
+  
+  // Roll visibility service (exposed for template binding)
+  rollVisibility = inject(RollVisibilityService);
 
   // Expose pending state to template for the latest assistant message controls
   pending = this.pendingStats.pending$;
@@ -1199,6 +1203,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       .replace(/'/g, '&#39;');
   }
 
+  private escapeRegex(str: string): string {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
   private toHtmlBreaks(text: string): string {
     return text.replace(/\\n|\n/g, '<br>').replace(/\t/g, '    ');
   }
@@ -1542,6 +1550,34 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     src = this.normalizeEscapes(src);
 
     if (!isAssistant) {
+      // Handle blind roll markers for user messages
+      const startMarker = RollVisibilityService.BLIND_MARKER_START;
+      const endMarker = RollVisibilityService.BLIND_MARKER_END;
+      
+      if (src.includes(startMarker) && src.includes(endMarker)) {
+        // Process blind markers - either hide or reveal based on current visibility state
+        const shouldHide = this.rollVisibility.shouldHideSentRolls();
+        const markerRegex = new RegExp(
+          this.escapeRegex(startMarker) + '([\\s\\S]*?)' + this.escapeRegex(endMarker),
+          'g'
+        );
+        
+        const processed = src.replace(markerRegex, (_match, innerContent) => {
+          if (shouldHide) {
+            // Render as hidden badge (greyed out)
+            return '<span class="roll-hidden-badge" title="Roll result hidden">🎲 ???</span>';
+          } else {
+            // Reveal the actual content
+            return innerContent;
+          }
+        });
+        
+        return this.toHtmlBreaks(this.escapeHtml(processed).replace(/&lt;span class="roll-hidden-badge".*?&gt;.*?&lt;\/span&gt;/g, (m) => {
+          // Unescape the badge HTML we just inserted
+          return m.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+        }));
+      }
+      
       return this.toHtmlBreaks(this.escapeHtml(src));
     }
 
@@ -2133,7 +2169,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     let messageContent = this.userInput.trim();
     
     if (hasRolls) {
-      const rollsText = rolls.map(r => r.description).join('\n');
+      // For full-blind mode, wrap each roll in markers to hide the result
+      const shouldHide = this.rollVisibility.shouldHideSentRolls();
+      const rollsText = rolls.map(r => {
+        if (shouldHide) {
+          // Store label for display, wrap description in blind markers
+          return `${r.label}: ${this.rollVisibility.wrapInBlindMarkers(r.description)}`;
+        }
+        return r.description;
+      }).join('\n');
       messageContent = messageContent
         ? `${messageContent}\n---\n${rollsText}`
         : rollsText;
@@ -3369,6 +3413,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   toggleRollSpoiler(rollId: string): void {
+    // Only allow expansion if roll visibility is 'show-all'
+    if (!this.rollVisibility.isExpandable()) {
+      return;
+    }
     this.expandedRollIds.update(ids => {
       const newSet = new Set(ids);
       if (newSet.has(rollId)) {

@@ -41,10 +41,10 @@ ROLL BADGES (IMPORTANT):
 - adv=dis → disadvantage
 - omitted or adv=none → no advantage (normal)
 - Do not invent parameters you don't know. If DC is unknown, omit it.
-- Keep the surrounding prose natural, but always mark the roll with [[...]]. Everything inside shows as a rollable badge for the player. 
+- Keep the surrounding prose natural, but always mark the roll with [[]]. Everything inside shows as a rollable badge for the player. 
 - Never use [[ ]] for rolls that NPCs make, roll them yourself. [[ ]] format is only for rolls you want the player to make. 
 - Example: Roll Persuasion to try and seduce the guard! [[Persuasion|dc=15 adv=adv comment=Seduction]]
-- Badges are only in English, no other languages supported
+- Badges should be in ENGLISH LANGUAGE.
 
 
 

@@ -22,6 +22,7 @@ import { PlayerCardStateService } from '../../services/player-card-state.service
 import { SavedGamesService } from '../../services/saved-games.service';
 import { TtsSettingsService, TtsVoice } from '../../services/tts-settings.service';
 import { ThemeSettingsService } from '../../services/theme-settings.service';
+import { RollVisibilityService, RollVisibility, RollVisibilityOption } from '../../services/roll-visibility.service';
 
 const BACK_BUTTON_ROUTE_PREFIXES = [
   `/${RouteNames.campaign}`,
@@ -48,6 +49,7 @@ export class AppHeaderComponent {
   private savedGames = inject(SavedGamesService);
   ttsSettings = inject(TtsSettingsService);
   themeSettings = inject(ThemeSettingsService);
+  rollVisibilityService = inject(RollVisibilityService);
 
   isSidebarVisible: boolean = false;
   activeSection: WritableSignal<string> = signal('HOME');
@@ -152,6 +154,27 @@ export class AppHeaderComponent {
 
   set isDarkMode(value: boolean) {
     this.themeSettings.setMode(value ? 'dark' : 'light');
+  }
+
+  // Roll visibility settings
+  rollVisibilityOptions: RollVisibilityOption[] = this.rollVisibilityService.options;
+  rollVisibilityExpanded = false;
+
+  get rollVisibility(): RollVisibility {
+    return this.rollVisibilityService.getVisibility();
+  }
+
+  set rollVisibility(value: RollVisibility) {
+    this.rollVisibilityService.setVisibility(value);
+  }
+
+  get rollVisibilityLabel(): string {
+    const opt = this.rollVisibilityOptions.find(o => o.value === this.rollVisibility);
+    return opt?.label || 'Select';
+  }
+
+  toggleRollVisibilityExpanded(): void {
+    this.rollVisibilityExpanded = !this.rollVisibilityExpanded;
   }
 
   toggleUsagePanel() {

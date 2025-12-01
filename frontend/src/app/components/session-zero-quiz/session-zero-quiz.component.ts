@@ -9,6 +9,7 @@ import { SavedGamesService } from '../../services/saved-games.service';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { Observable, of } from 'rxjs';
+import { RollVisibilityService, RollVisibility, RollVisibilityOption } from '../../services/roll-visibility.service';
 
 type TriState = 'prefer' | 'okay' | 'avoid';
 type Alignment = 'Lawful Good'|'Neutral Good'|'Chaotic Good'|'Lawful Neutral'|'True Neutral'|'Chaotic Neutral'|'Lawful Evil'|'Neutral Evil'|'Chaotic Evil';
@@ -26,6 +27,7 @@ export class SessionZeroQuizComponent {
   private phaseTracker = inject(PhaseTrackerService);
   private savedGames = inject(SavedGamesService);
   private sessionStorageService = inject(SessionStorageService);
+  private rollVisibilityService = inject(RollVisibilityService);
   private forceNewCampaignOnSubmit = false;
 
   // Budget sliders (must sum to 10)
@@ -55,6 +57,21 @@ export class SessionZeroQuizComponent {
 
   // Difficulty 1..4 → Very Easy, Medium, Hard, Super Brutal
   difficulty: WritableSignal<number> = signal(2);
+
+  // Roll visibility settings
+  rollVisibilityOptions: RollVisibilityOption[] = this.rollVisibilityService.options;
+  rollVisibility: WritableSignal<RollVisibility> = signal(this.rollVisibilityService.getVisibility());
+
+  setRollVisibility(value: RollVisibility): void {
+    this.rollVisibility.set(value);
+    this.rollVisibilityService.setVisibility(value);
+  }
+
+  getRollVisibilityDescription(): string {
+    const current = this.rollVisibility();
+    const option = this.rollVisibilityOptions.find(o => o.value === current);
+    return option?.description || '';
+  }
 
   ngOnInit(): void {
     const init: Record<string, TriState> = {};

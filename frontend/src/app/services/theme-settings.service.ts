@@ -7,7 +7,7 @@ export class ThemeSettingsService {
   private readonly STORAGE_KEY = 'THEME_SETTINGS';
   private readonly DARK_MODE_CLASS = 'dark-mode';
 
-  private modeState = signal<ThemeMode>('light');
+  private modeState = signal<ThemeMode>('dark');
 
   constructor() {
     this.loadFromStorage();
@@ -52,11 +52,8 @@ export class ThemeSettingsService {
       if (stored === 'dark' || stored === 'light') {
         this.modeState.set(stored);
       } else {
-        // Check system preference on first load
-        if (typeof window !== 'undefined' && window.matchMedia) {
-          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          this.modeState.set(prefersDark ? 'dark' : 'light');
-        }
+        // Default to dark mode for new users (they can switch to light if preferred)
+        this.modeState.set('dark');
       }
     } catch (e) {
       console.warn('[ThemeSettings] Failed to load from storage:', e);
