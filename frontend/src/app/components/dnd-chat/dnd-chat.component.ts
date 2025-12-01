@@ -118,6 +118,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return (this.ttsService.isSynthesizing() || this.ttsService.isStreaming()) && !this.ttsService.isPlaying();
   });
   
+  // Effect to force change detection when TTS state changes
+  private ttsChangeEffect = effect(() => {
+    // Read all TTS signals to establish dependencies
+    const activeId = this.ttsActiveMessageId();
+    const loading = this.ttsIsLoading();
+    console.log('[TTS UI] State changed - activeId:', activeId, 'loading:', loading);
+    // Force immediate change detection
+    setTimeout(() => this.cdRef.detectChanges(), 0);
+  });
+  
   // Roll visibility service (exposed for template binding)
   rollVisibility = inject(RollVisibilityService);
 
@@ -2069,7 +2079,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
    * If already speaking this message, stops playback.
    */
   speakMessage(message: ChatMessage): void {
-    const messageId = message.id || '';
+    // Ensure message has an ID for consistent TTS tracking
+    // This ID is used both in the template comparison and service tracking
+    if (!message.id) {
+      message.id = crypto.randomUUID();
+    }
+    const messageId = message.id;
     
     // If already playing this message, stop it
     if (this.ttsService.isPlayingMessage(messageId)) {
@@ -2127,7 +2142,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
    * Get the appropriate icon for the TTS button based on state.
    */
   getTtsIcon(message: ChatMessage): string {
-    const messageId = message.id || '';
+    const messageId = message.id ?? '';
     const isThisMessage = this.ttsService.playingMessageId() === messageId;
     
     // Synthesizing (non-streaming) or streaming connection
