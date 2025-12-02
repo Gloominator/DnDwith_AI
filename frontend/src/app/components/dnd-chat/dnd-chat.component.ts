@@ -3203,6 +3203,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     if (index < 0 || index >= this.messages.length) return;
     this.messages.splice(index, 1);
     this.saveMessageToHistory(JSON.stringify(this.messages));
+    this.autoSaveSnapshot(); // Persist deletion to backend
     queueMicrotask(() => {
       try {
         this.cdRef.detectChanges();
@@ -3231,6 +3232,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // Remove last assistant optimistically
     const removed = this.messages.pop();
     this.saveMessageToHistory(JSON.stringify(this.messages));
+    this.autoSaveSnapshot(); // Persist removal to backend before regenerating
     this.isLoading.set(true);
 
     // Ensure no ambiguity: commit any pending stat changes before serializing state
