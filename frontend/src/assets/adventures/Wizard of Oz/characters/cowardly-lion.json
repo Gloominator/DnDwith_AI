@@ -621,7 +621,7 @@
       "tags": [
         "spell"
       ],
-      "isActive": false,
+      "isActive": true,
       "_effectiveTags": [
         "spell"
       ],
