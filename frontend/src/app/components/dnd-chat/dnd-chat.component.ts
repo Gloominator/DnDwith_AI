@@ -2472,12 +2472,6 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // This prevents infinite "Writing the story..." if any code below throws
     this.isNarrativeStreaming.set(false);
 
-    try {
-      this.pendingStats.acceptAll();
-    } catch (e) {
-      console.warn('[handleAssistantTurn] pendingStats.acceptAll() failed:', e);
-    }
-
     const parsedAnswer = this.ensureAssistantPayload(turn);
     const role = turn?.raw?.role || 'assistant';
     // Prefer narrativeMessage (has proper \n line breaks) over message (flattened text)
@@ -2488,6 +2482,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         : (turn?.raw?.content || ''));
     const shouldPush = options?.pushMessage !== false;
     const shouldUpdateState = options?.skipStateUpdate !== true;
+
+    // Only auto-accept pending changes when processing a NEW assistant turn (pushMessage=true).
+    // Skip when handling incremental WebSocket updates (editor/creator results) to allow
+    // user confirmation of hp/exp/currency changes before they're committed.
+    if (shouldPush) {
+      try {
+        this.pendingStats.acceptAll();
+      } catch (e) {
+        console.warn('[handleAssistantTurn] pendingStats.acceptAll() failed:', e);
+      }
+    }
 
     try {
       if (shouldPush) {
