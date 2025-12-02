@@ -33,9 +33,15 @@ public class GeminiClientAdapter implements LlmClient {
                 // Check if any pro URL is configured
                 String proPrimary = geminiConfig.getUrlPro();
                 String proStable = geminiConfig.getUrlProStable();
-                return (proPrimary != null && !proPrimary.isBlank()) || (proStable != null && !proStable.isBlank());
+                boolean result = (proPrimary != null && !proPrimary.isBlank()) || (proStable != null && !proStable.isBlank());
+                log.debug("[GeminiAdapter] shouldUsePro: session={}, proEverywhere={}, agent={}, result={}", 
+                        sessionId, proEverywhere, agent, result);
+                return result;
             }
-        } catch (Exception ignore) {}
+        } catch (Exception e) {
+            log.warn("[GeminiAdapter] shouldUsePro FAILED for session={}, agent={}, defaulting to false. Error: {}", 
+                    sessionId, agent, e.getMessage());
+        }
         return false;
     }
 
@@ -50,18 +56,25 @@ public class GeminiClientAdapter implements LlmClient {
         }
         try {
             // Only pro-test tariff uses low thinking
-            return tariffService.isProTest(sessionId);
-        } catch (Exception ignore) {}
+            boolean result = tariffService.isProTest(sessionId);
+            log.debug("[GeminiAdapter] shouldUseLowThinking: session={}, agent={}, result={}", sessionId, agent, result);
+            return result;
+        } catch (Exception e) {
+            log.warn("[GeminiAdapter] shouldUseLowThinking FAILED for session={}, defaulting to false. Error: {}", 
+                    sessionId, e.getMessage());
+        }
         return false;
     }
 
     private String apiUrl(com.dndwithai.service.TokenUsageService.Agent agent, String sessionId) {
         // Use Pro endpoint for SUMMARY agent when configured; default to flash otherwise
         String base = geminiConfig.getUrl();
-        if (shouldUsePro(agent, sessionId)) {
+        boolean usePro = shouldUsePro(agent, sessionId);
+        if (usePro) {
             // pro-stable tariff uses Gemini 2.5 Pro (stable), pro-test uses Gemini 3 Pro Preview
             try {
-                if (tariffService.isProStable(sessionId)) {
+                boolean proStable = tariffService.isProStable(sessionId);
+                if (proStable) {
                     String stable = geminiConfig.getUrlProStable();
                     if (stable != null && !stable.isBlank()) {
                         base = stable;
@@ -69,9 +82,15 @@ public class GeminiClientAdapter implements LlmClient {
                 } else {
                     base = geminiConfig.getUrlPro();
                 }
+                log.debug("[GeminiAdapter] apiUrl: session={}, agent={}, proStable={}, selectedUrl={}", 
+                        sessionId, agent, proStable, base);
             } catch (Exception e) {
+                log.warn("[GeminiAdapter] apiUrl isProStable FAILED for session={}, falling back to urlPro. Error: {}", 
+                        sessionId, e.getMessage());
                 base = geminiConfig.getUrlPro();
             }
+        } else {
+            log.debug("[GeminiAdapter] apiUrl: session={}, agent={}, using flash (usePro=false)", sessionId, agent);
         }
         return base + "?key=" + geminiConfig.getKey();
     }

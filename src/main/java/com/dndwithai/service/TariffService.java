@@ -273,6 +273,15 @@ public class TariffService {
     }
 
     /**
+     * Returns the tariff name for the session, or null if user/campaign not found.
+     * Used to distinguish "user not found" (null) from "user on free tier" (e.g., "basic").
+     */
+    public String getTariffName(String sessionId) {
+        User user = resolveUserBySession(sessionId);
+        return user == null ? null : safeLower(user.getTariff());
+    }
+
+    /**
      * Returns true if user is on the pro-stable tariff (Gemini 2.5 Pro with full thinking).
      */
     public boolean isProStable(String sessionId) {

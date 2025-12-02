@@ -972,9 +972,20 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private checkAndTriggerSummaryIfNeeded(): void {
     const count = this.messages.length;
 
+    console.log('[Summary Debug] checkAndTriggerSummaryIfNeeded called', {
+      count,
+      onboardingCompleted: this.onboardingCompleted(),
+      sessionZeroMode: this.sessionZeroMode(),
+      shouldTriggerAt: count > 0 ? `next trigger at ${Math.ceil((count + 1) / 10) * 10}` : 'N/A',
+      wouldTriggerNow: count > 0 && count % 10 === 0
+    });
+
     // Suppress summarize during onboarding and Session 0
     if (!this.onboardingCompleted() || this.sessionZeroMode()) {
-      
+      console.warn('[Summary Debug] BLOCKED - guard failed', {
+        onboardingCompleted: this.onboardingCompleted(),
+        sessionZeroMode: this.sessionZeroMode()
+      });
       return;
     }
 
@@ -982,7 +993,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const shouldTrigger = count > 0 && count % 10 === 0;
 
     if (shouldTrigger) {
-      
+      console.log('[Summary Debug] 🚀 TRIGGERING summarization at count', count);
       const lastMessage = this.messages[this.messages.length - 1];
       if (lastMessage) {
         this.generateSummery(lastMessage).subscribe();

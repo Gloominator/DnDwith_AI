@@ -711,6 +711,7 @@ public class GameService {
         appLogService.logSanitizedResponse(sessionId, kind, json);
     }
     
+    @Transactional
     public String generateSummary(String sessionId, List<ChatMessage> messages) {
         try {
             
@@ -776,20 +777,40 @@ public class GameService {
             if (current.getRelationshipsUnits() == null) current.setRelationshipsUnits(new java.util.ArrayList<>());
             if (current.getLastSummarizedMessageIndex() == null) current.setLastSummarizedMessageIndex(-1);
 
+            // CRITICAL FIX: Use DATABASE messages, not frontend-sent messages!
+            // Frontend only sends last 100 messages, but we need the full history with correct indices.
+            List<ChatMessageEntity> dbMessages = chatMessageRepository.findByCampaignOrderByMessageIndexAsc(campaignToUpdate);
+            
+            // Determine the highest message index in DB (this is the true total)
+            int maxDbIndex = dbMessages.isEmpty() ? -1 : dbMessages.get(dbMessages.size() - 1).getMessageIndex();
+            
             int lastIdx = current.getLastSummarizedMessageIndex() == null ? -1 : current.getLastSummarizedMessageIndex();
-            int total = messages.size();
             int nextStart = lastIdx + 1;
             int nextEnd = nextStart + 9; // 10 messages slice
             if (nextStart < 0) nextStart = 0;
 
-            if (total - 1 < nextEnd) {
-                
+            log.info("[Summary Debug] generateSummary called - sessionId={}, lastIdx={}, maxDbIndex={}, nextStart={}, nextEnd={}, needsMore={}", 
+                sessionId, lastIdx, maxDbIndex, nextStart, nextEnd, (maxDbIndex < nextEnd));
+
+            if (maxDbIndex < nextEnd) {
+                log.info("[Summary Debug] NOT ENOUGH MESSAGES - need index {} but max DB index is {}, skipping AI call", nextEnd, maxDbIndex);
                 updated = aggregateAndCap(current);
             } else {
-                // Build slice messages
-                List<ChatMessage> slice = messages.subList(nextStart, nextEnd + 1);
-
-                // Build context from most recent history aggregated text (last 1000 chars)
+                // Build slice from DB messages by filtering on messageIndex range
+                List<ChatMessage> slice = new java.util.ArrayList<>();
+                for (ChatMessageEntity entity : dbMessages) {
+                    int idx = entity.getMessageIndex();
+                    if (idx >= nextStart && idx <= nextEnd) {
+                        slice.add(new ChatMessage(entity.getRole(), entity.getContent()));
+                    }
+                }
+                
+                // Safety check: if we couldn't find enough messages in the range, skip
+                if (slice.size() < 10) {
+                    log.warn("[Summary Debug] Could only find {} messages in range [{}, {}], need 10. Skipping.", slice.size(), nextStart, nextEnd);
+                    updated = aggregateAndCap(current);
+                } else {
+                    // Build context from most recent history aggregated text (last 1000 chars)
                 String context = current.getAdventureHistory() == null ? "" : current.getAdventureHistory();
                 if (context.length() > 1000) context = context.substring(context.length() - 1000);
                 // Build context for relationships (existing character summary, capped)
@@ -852,6 +873,8 @@ public class GameService {
                     }
 
                     current.setLastSummarizedMessageIndex(nextEnd);
+                    log.info("[Summary Debug] ✅ SUCCESS - summarized messages {}-{}, new lastIdx={}, historyUnits={}, relUnits={}", 
+                        nextStart, nextEnd, nextEnd, current.getHistoryUnits().size(), current.getRelationshipsUnits().size());
 
                     // Compress history if we have at least 10 units: compress oldest 5 into one unit
                     if (current.getHistoryUnits().size() >= 10) {
@@ -864,9 +887,10 @@ public class GameService {
                     }
 
                     updated = aggregateAndCap(current);
-                } else {
-                    // Leave untouched on error; return current aggregated state
-                    updated = aggregateAndCap(current);
+                    } else {
+                        // Leave untouched on error; return current aggregated state
+                        updated = aggregateAndCap(current);
+                    }
                 }
             }
 
