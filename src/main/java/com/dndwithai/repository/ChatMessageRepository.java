@@ -12,5 +12,11 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessageEntity, 
     
     List<ChatMessageEntity> findByCampaignOrderByMessageIndexAsc(Campaign campaign);
     
+    /**
+     * Get the most recent N messages for display (ordered descending, caller should reverse).
+     * Used to cap chat history at 100 messages for performance.
+     */
+    List<ChatMessageEntity> findTop100ByCampaignOrderByMessageIndexDesc(Campaign campaign);
+    
     void deleteByCampaign(Campaign campaign);
 }

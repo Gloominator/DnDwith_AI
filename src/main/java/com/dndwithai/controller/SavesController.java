@@ -359,9 +359,9 @@ public class SavesController {
         log.info("Exporting all campaigns for user: {}", user.getUsername());
         
         try {
-            List<Campaign> campaigns = campaignService.getUserCampaigns(user);
+            List<Campaign> campaigns = campaignService.getUserCampaignsWithDetails(user);
             List<SaveData> saveDataList = campaigns.stream()
-                    .map(this::convertCampaignToSaveData)
+                    .map(this::convertCampaignToSaveDataFull)
                     .collect(Collectors.toList());
             String json = objectMapper.writeValueAsString(saveDataList);
             return ResponseEntity.ok(json);
@@ -475,15 +475,58 @@ public class SavesController {
             log.warn("[SaveData] Campaign {} has NO activePlayerCard set!", campaign.getId());
         }
         
-        // Get chat messages if exists (NOTE: These are database messages, not the display messages)
-        if (campaign.getChatMessages() != null && !campaign.getChatMessages().isEmpty()) {
-            log.info("[SaveData] Campaign {} has {} chat messages in database", campaign.getId(), campaign.getChatMessages().size());
-            List<com.dndwithai.model.ChatMessage> messages = campaign.getChatMessages().stream()
+        // Get chat messages - capped at 100 most recent for performance
+        // Fetch descending (most recent first), then reverse to ascending for display
+        List<ChatMessageEntity> recentMessages = chatMessageRepository.findTop100ByCampaignOrderByMessageIndexDesc(campaign);
+        if (recentMessages != null && !recentMessages.isEmpty()) {
+            java.util.Collections.reverse(recentMessages); // Now oldest-first for display
+            log.info("[SaveData] Campaign {} returning {} chat messages (capped at 100)", campaign.getId(), recentMessages.size());
+            List<com.dndwithai.model.ChatMessage> messages = recentMessages.stream()
                     .map(msg -> new com.dndwithai.model.ChatMessage(msg.getRole(), msg.getContent()))
                     .collect(Collectors.toList());
             data.setMessages(messages);
         } else {
             log.info("[SaveData] Campaign {} has NO chat messages in database", campaign.getId());
+        }
+        
+        return data;
+    }
+
+    /**
+     * Full conversion for exports - includes ALL chat messages (no cap).
+     * Use getUserCampaignsWithDetails() to ensure chatMessages are initialized.
+     */
+    private SaveData convertCampaignToSaveDataFull(Campaign campaign) {
+        SaveData data = new SaveData();
+        data.setId(campaign.getId().toString());
+        data.setSessionId(campaign.getSessionId());
+        data.setName(campaign.getName());
+        data.setAdventureSlug(campaign.getAdventureSlug());
+        data.setCreatedAt(campaign.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
+        data.setLastPlayed(campaign.getLastPlayed().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
+        data.setPreferences(campaign.getPreferences());
+        data.setSynopsis(campaign.getSynopsis());
+        data.setAdventureSummary(campaign.getAdventureSummary());
+        
+        // Get active player card if exists
+        if (campaign.getActivePlayerCard() != null) {
+            try {
+                String playerCardJson = serializePlayerCardSnapshot(campaign.getActivePlayerCard(), campaign);
+                if (playerCardJson != null && !playerCardJson.isBlank()) {
+                    data.setPlayerCardJson(playerCardJson);
+                }
+            } catch (Exception e) {
+                log.warn("[Export] Failed to serialize player card for campaign {}", campaign.getId(), e);
+            }
+        }
+        
+        // Get ALL chat messages for export (no cap)
+        if (campaign.getChatMessages() != null && !campaign.getChatMessages().isEmpty()) {
+            log.info("[Export] Campaign {} exporting {} chat messages (full history)", campaign.getId(), campaign.getChatMessages().size());
+            List<com.dndwithai.model.ChatMessage> messages = campaign.getChatMessages().stream()
+                    .map(msg -> new com.dndwithai.model.ChatMessage(msg.getRole(), msg.getContent()))
+                    .collect(Collectors.toList());
+            data.setMessages(messages);
         }
         
         return data;
