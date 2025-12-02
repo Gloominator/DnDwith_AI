@@ -36,6 +36,7 @@ public class SecurityConfig {
                 .requestMatchers("/auth/**").permitAll()
                 .requestMatchers("/ws/**").permitAll() // WebSocket - auth handled in handler via token param
                 .requestMatchers("/h2-console/**").permitAll() // Для разработки
+                .requestMatchers("/error").permitAll() // Allow error page for async dispatch handling
                 .requestMatchers("/api/db/**").hasRole("ADMIN")
                 .requestMatchers("/api/logs/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
