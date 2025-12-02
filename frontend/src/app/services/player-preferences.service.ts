@@ -5,7 +5,7 @@ import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 @Injectable({ providedIn: 'root' })
 export class PlayerPreferencesService {
 	private readonly STORAGE_KEY = 'PLAYER_PREFERENCES';
-    private readonly MAX_LEN = 20000; // shared cap with synopsis at UI level
+    private readonly MAX_LEN = 30000; // shared cap with synopsis at UI level
 
 	private readonly defaultTemplate = [
 		

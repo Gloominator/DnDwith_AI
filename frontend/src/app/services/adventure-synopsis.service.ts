@@ -3,7 +3,7 @@ import { Injectable, signal, WritableSignal } from '@angular/core';
 @Injectable({ providedIn: 'root' })
 export class AdventureSynopsisService {
   private readonly STORAGE_KEY = 'ADVENTURE_SYNOPSIS';
-  private readonly MAX_LEN = 20000; // shared cap with preferences enforced at UI level
+  private readonly MAX_LEN = 30000; // synopsis cap enforced at UI level
 
   private readonly synopsisState: WritableSignal<string> = signal<string>('');
   private isDirty: boolean = false;

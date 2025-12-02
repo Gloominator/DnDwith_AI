@@ -423,7 +423,7 @@ export class SessionZeroQuizComponent {
     if (headerExists) {
       return current;
     }
-    return (current + (current.endsWith('\n') ? '' : '\n') + '\n' + block).slice(0, 20000);
+    return (current + (current.endsWith('\n') ? '' : '\n') + '\n' + block).slice(0, 30000);
   }
 
   private difficultyLabel(v: number): string {
