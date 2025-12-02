@@ -10,10 +10,27 @@
 
 .card-container { position: relative; }
 
-.keep-character-btn { position: absolute; left: 24px; bottom: 12px; z-index: 2; }
-
-.keep-character-btn.glow {
-  animation: pulse-glow 1.2s ease-in-out infinite;
+.card-header-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+  padding: 0.25rem 0;
+  
+  h4 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--app-text);
+  }
+  
+  .card-header-spacer {
+    flex: 1;
+  }
+  
+  button.glow {
+    animation: pulse-glow 1.2s ease-in-out infinite;
+  }
 }
 
 @keyframes pulse-glow {
@@ -61,9 +78,9 @@
   padding: 1rem;
   margin-bottom: 1rem;
   display: flex;
+  flex-direction: column;
   gap: 1rem;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: stretch;
   color: var(--app-text);
 
   .cta-copy {
@@ -80,6 +97,12 @@
     font-size: 0.8rem;
     white-space: pre-wrap;
     color: var(--app-text);
+  }
+  
+  .start-session0-btn {
+    font-size: 1.25rem;
+    padding: 1rem 2rem;
+    align-self: flex-start;
   }
 }
 

@@ -1072,6 +1072,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   showSessionZeroStartCta(): boolean {
+    // Hide the banner if user has already sent a message
+    if (this.messages && this.messages.length > 0) return false;
     return this.sessionZeroMode() && !!this.sessionZeroIntroBlock && !this.sessionZeroIntroSent;
   }
 

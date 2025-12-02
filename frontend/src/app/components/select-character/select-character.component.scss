@@ -1,4 +1,20 @@
 .select-character {
+  .select-header-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    
+    h3 {
+      margin: 0;
+      color: var(--app-text);
+    }
+    
+    .header-spacer {
+      flex: 1;
+    }
+  }
+
   .layout {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -12,8 +28,8 @@
   }
 
   .section { display: flex; flex-direction: column; gap: .5rem; }
-  .section + .section { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--p-surface-400, #ccc); }
-  .section-title { font-weight: 600; margin-bottom: .25rem; }
+  .section + .section { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--app-border, #ccc); }
+  .section-title { font-weight: 600; margin-bottom: .25rem; color: var(--app-text); }
 
   .char-item {
     display: flex;
@@ -32,41 +48,56 @@
     }
   }
 
-  .char-btn {
+  // Override PrimeNG button styles for character buttons
+  .char-btn.p-button {
     display: flex;
     width: 100%;
     justify-content: flex-start;
     text-align: left;
     padding: 0.75rem 1rem;
-    border: 1px solid var(--p-surface-400, #ccc);
+    border: 1px solid var(--app-border, #ccc) !important;
     border-radius: 8px;
-    background: var(--p-surface-0, #fff);
+    background: var(--app-surface, #1e293b) !important;
+    color: var(--app-text, #f1f5f9) !important;
     cursor: pointer;
 
     &.selected {
-      border-color: var(--p-primary-color, #3b82f6);
+      border-color: var(--p-primary-color, #3b82f6) !important;
       box-shadow: 0 0 0 2px rgba(59,130,246,.15);
     }
 
     &.new {
-      background: var(--p-surface-50, #f8fafc);
+      background: var(--app-surface-alt, #334155) !important;
+      color: var(--app-text-secondary, #cbd5e1) !important;
     }
-    .p-button-label { font-weight: 600; width: 100%; text-align: left; color: inherit; }
+    
+    &:hover {
+      background: var(--app-surface-hover, #475569) !important;
+    }
+
+    ::ng-deep .p-button-label { 
+      font-weight: 600; 
+      width: 100%; 
+      text-align: left; 
+      color: inherit !important; 
+    }
   }
   
   /* Update selected state to apply to the button inside the item when item has class selected */
-  .char-item.selected .char-btn {
-      border-color: var(--p-primary-color, #3b82f6);
+  .char-item.selected .char-btn.p-button {
+      border-color: var(--p-primary-color, #3b82f6) !important;
       box-shadow: 0 0 0 2px rgba(59,130,246,.15);
   }
 
   .preview {
-    border: 1px solid var(--p-surface-400, #ccc);
+    border: 1px solid var(--app-border, #ccc);
     border-radius: 8px;
     padding: 1rem;
+    background: var(--app-surface, #1e293b);
+    color: var(--app-text, #f1f5f9);
 
     .row { display: flex; gap: .5rem; margin-bottom: .25rem; }
-    strong { width: 110px; }
+    strong { width: 110px; color: var(--app-text-secondary); }
 
     .actions { margin-top: 1rem; }
   }

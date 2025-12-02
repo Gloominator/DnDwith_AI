@@ -1,5 +1,15 @@
 <div class="select-character">
-  <h3 *ngIf="adventureSlug">{{ adventureSlug }}</h3>
+  <div class="select-header-row">
+    <h3 *ngIf="adventureSlug">{{ adventureSlug }}</h3>
+    <div class="header-spacer"></div>
+    <button 
+      pButton 
+      class="p-button-success" 
+      [disabled]="!selectedId() || loading()" 
+      (click)="keepCharacter()">
+      Keep character
+    </button>
+  </div>
 
   <div class="layout">
     <div class="list">
@@ -50,9 +60,6 @@
       <div class="row"><strong>Inventory</strong> <span>{{ p.inventory.join(', ') || '-' }}</span></div>
       <div class="row"><strong>Spells</strong> <span>{{ p.spells.join(', ') || '-' }}</span></div>
 
-      <div class="actions">
-        <button pButton class="p-button-success" [disabled]="!selectedId() || loading()" (click)="keepCharacter()">Keep character</button>
-      </div>
     </div>
   </div>
 </div>
