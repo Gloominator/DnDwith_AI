@@ -290,8 +290,8 @@
             </ng-template>
           </p-accordion-tab>
 
-          <p-accordion-tab [disabled]="!(spellsForDisplay()?.length)">
-            <ng-template pTemplate="header">Spellbook</ng-template>
+          <p-accordion-tab>
+            <ng-template pTemplate="header">Spells&Abilities</ng-template>
             <ng-template pTemplate="content">
               <app-spellbook-display
                 [spells]="spellsForDisplay()"
@@ -302,7 +302,7 @@
             </ng-template>
           </p-accordion-tab>
 
-          <p-accordion-tab [disabled]="!campaignSummary()">
+          <p-accordion-tab>
             <ng-template pTemplate="header">Adventure summary</ng-template>
             <ng-template pTemplate="content">
               <app-adventure-summary/>

@@ -20,7 +20,7 @@ export class PreferencesEditorComponent implements OnInit {
   preferencesForm: FormGroup;
   initialPreferences: string = '';
   initialSynopsis: string = '';
-  readonly COMBINED_MAX = 60000;
+  readonly COMBINED_MAX = 20000;
 
   private fb = inject(FormBuilder);
   public dialogRef = inject(DynamicDialogRef);

@@ -1122,12 +1122,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private buildSessionZeroPayload(): any {
     const payload: any = {};
-    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 60000).trim();
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 20000).trim();
     if (preferences) {
       payload.preferencesUpdated = true;
       payload.preferences = preferences;
     }
-    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 60000).trim();
+    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 20000).trim();
     if (synopsis) {
       payload.synopsisUpdated = true;
       payload.synopsis = synopsis;
@@ -1148,8 +1148,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
     const initialSystem = '';
 
-    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 60000).trim();
-    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 60000).trim();
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 20000).trim();
+    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 20000).trim();
     const storyNotes = (this.storyNotesService.getStoryNotes() || '').slice(0, 2000).trim();
 
     const userPrompt = `
@@ -2364,8 +2364,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const messages: ChatMessage[] = [{ role: 'user', content: userPrompt }];
 
     // On first normal turn, always send preferences, synopsis, and storyNotes if available
-    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 60000).trim();
-    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 60000).trim();
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 20000).trim();
+    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 20000).trim();
     const storyNotes = (this.storyNotesService.getStoryNotes() || '').slice(0, 2000).trim();
     const payload: any = { preferencesUpdated: true, preferences };
     if (synopsis) { payload.synopsisUpdated = true; payload.synopsis = synopsis; }
