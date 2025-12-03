@@ -1,0 +1,64 @@
+// =============================================================================
+// SPACING TOKENS - UI Kit Design System
+// 8px base unit system
+// =============================================================================
+
+:root {
+  // ===== BASE SPACING SCALE =====
+  --ui-space-0: 0;
+  --ui-space-1: 0.25rem;   // 4px
+  --ui-space-2: 0.5rem;    // 8px  - base unit
+  --ui-space-3: 0.75rem;   // 12px
+  --ui-space-4: 1rem;      // 16px
+  --ui-space-5: 1.25rem;   // 20px
+  --ui-space-6: 1.5rem;    // 24px
+  --ui-space-8: 2rem;      // 32px
+  --ui-space-10: 2.5rem;   // 40px
+  --ui-space-12: 3rem;     // 48px
+  --ui-space-16: 4rem;     // 64px
+  --ui-space-20: 5rem;     // 80px
+  --ui-space-24: 6rem;     // 96px
+
+  // ===== COMPONENT-SPECIFIC SPACING =====
+  --ui-input-padding-y: var(--ui-space-2);
+  --ui-input-padding-x: var(--ui-space-4);
+
+  --ui-button-padding-y: var(--ui-space-2);
+  --ui-button-padding-x: var(--ui-space-6);
+
+  --ui-card-padding: var(--ui-space-6);
+  --ui-card-gap: var(--ui-space-4);
+
+  --ui-modal-padding: var(--ui-space-8);
+
+  // ===== BORDER RADIUS =====
+  --ui-radius-none: 0;
+  --ui-radius-sm: 0.25rem;    // 4px
+  --ui-radius-base: 0.5rem;   // 8px
+  --ui-radius-md: 0.75rem;    // 12px
+  --ui-radius-lg: 1rem;       // 16px
+  --ui-radius-xl: 1.5rem;     // 24px
+  --ui-radius-full: 9999px;   // Pills/circles
+
+  // ===== SHADOWS / ELEVATION =====
+  --ui-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+  --ui-shadow-base: 0 2px 4px 0 rgba(0, 0, 0, 0.4);
+  --ui-shadow-md: 0 4px 8px 0 rgba(0, 0, 0, 0.5);
+  --ui-shadow-lg: 0 8px 16px 0 rgba(0, 0, 0, 0.6);
+  --ui-shadow-xl: 0 12px 24px 0 rgba(0, 0, 0, 0.7);
+
+  // Glow effects
+  --ui-glow-primary: 0 0 12px rgba(78, 205, 196, 0.4);
+  --ui-glow-strong: 0 0 20px rgba(78, 205, 196, 0.6);
+
+  // ===== TRANSITIONS =====
+  --ui-transition-fast: 150ms ease;
+  --ui-transition-base: 200ms ease;
+  --ui-transition-slow: 300ms ease;
+  --ui-transition-slower: 500ms ease;
+
+  // Easing curves
+  --ui-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ui-ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ui-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}

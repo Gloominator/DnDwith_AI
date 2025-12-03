@@ -1,0 +1,34 @@
+<div class="ui-kit-root ui-kit-showcase">
+  <!-- Sidebar Navigation -->
+  <aside class="ui-sidebar">
+    <div class="sidebar-header">
+      <h1 class="sidebar-title">UI KIT</h1>
+    </div>
+
+    <nav class="sidebar-nav">
+      @for (section of sections; track section.title) {
+        <div class="nav-section">
+          <h2 class="nav-section-title">{{ section.title }}</h2>
+          <ul class="nav-items">
+            @for (item of section.items; track item.route) {
+              <li>
+                <a
+                  [routerLink]="item.route"
+                  routerLinkActive="active"
+                  class="nav-item"
+                >
+                  {{ item.label }}
+                </a>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </nav>
+  </aside>
+
+  <!-- Main Content Area -->
+  <main class="ui-main">
+    <router-outlet></router-outlet>
+  </main>
+</div>

@@ -88,5 +88,22 @@ export const routes: Routes = [
       .then(m => m.LoggingUserLogsComponent),
     canActivate: [authGuard]
   },
+  {
+    path: 'ui-kit',
+    loadComponent: () => import('./ui-kit/showcase/ui-kit-showcase.component')
+      .then(m => m.UiKitShowcaseComponent),
+    children: [
+      {
+        path: '',
+        redirectTo: 'colors',
+        pathMatch: 'full'
+      },
+      {
+        path: 'colors',
+        loadComponent: () => import('./ui-kit/showcase/pages/colors/colors-page.component')
+          .then(m => m.ColorsPageComponent)
+      }
+    ]
+  },
   { path: '**', redirectTo: RouteNames.startJourney }
 ];

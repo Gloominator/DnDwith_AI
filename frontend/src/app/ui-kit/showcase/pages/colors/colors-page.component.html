@@ -1,0 +1,89 @@
+<div class="showcase-page">
+  <header class="page-header">
+    <h1 class="page-title">Colors</h1>
+    <p class="page-description">
+      Color palette and tokens for the UI Kit design system.
+      Click on any color to copy the CSS variable to clipboard.
+    </p>
+  </header>
+
+  <!-- Brand Colors -->
+  <section class="color-section">
+    <h2 class="section-title">Brand Colors</h2>
+    <div class="color-grid">
+      @for (color of brandColors; track color.variable) {
+        <div class="color-card" (click)="copyToClipboard(color.variable)">
+          <div class="color-swatch" [style.background-color]="color.value"></div>
+          <div class="color-info">
+            <div class="color-name">{{ color.name }}</div>
+            <code class="color-variable">{{ color.variable }}</code>
+            <div class="color-value">{{ color.value }}</div>
+            @if (color.description) {
+              <div class="color-description">{{ color.description }}</div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Background Colors -->
+  <section class="color-section">
+    <h2 class="section-title">Backgrounds</h2>
+    <div class="color-grid">
+      @for (color of backgroundColors; track color.variable) {
+        <div class="color-card" (click)="copyToClipboard(color.variable)">
+          <div class="color-swatch" [style.background-color]="color.value"></div>
+          <div class="color-info">
+            <div class="color-name">{{ color.name }}</div>
+            <code class="color-variable">{{ color.variable }}</code>
+            <div class="color-value">{{ color.value }}</div>
+            @if (color.description) {
+              <div class="color-description">{{ color.description }}</div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Text Colors -->
+  <section class="color-section">
+    <h2 class="section-title">Text Colors</h2>
+    <div class="color-grid">
+      @for (color of textColors; track color.variable) {
+        <div class="color-card" (click)="copyToClipboard(color.variable)">
+          <div class="color-swatch" [style.background-color]="color.value"></div>
+          <div class="color-info">
+            <div class="color-name">{{ color.name }}</div>
+            <code class="color-variable">{{ color.variable }}</code>
+            <div class="color-value">{{ color.value }}</div>
+            @if (color.description) {
+              <div class="color-description">{{ color.description }}</div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Status Colors -->
+  <section class="color-section">
+    <h2 class="section-title">Status Colors</h2>
+    <div class="color-grid">
+      @for (color of statusColors; track color.variable) {
+        <div class="color-card" (click)="copyToClipboard(color.variable)">
+          <div class="color-swatch" [style.background-color]="color.value"></div>
+          <div class="color-info">
+            <div class="color-name">{{ color.name }}</div>
+            <code class="color-variable">{{ color.variable }}</code>
+            <div class="color-value">{{ color.value }}</div>
+            @if (color.description) {
+              <div class="color-description">{{ color.description }}</div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+</div>

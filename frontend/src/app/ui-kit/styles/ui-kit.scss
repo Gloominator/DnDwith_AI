@@ -1,0 +1,47 @@
+// =============================================================================
+// UI KIT MAIN STYLES
+// Import all tokens and base styles
+// =============================================================================
+
+// Import tokens
+@import 'tokens/colors';
+@import 'tokens/typography';
+@import 'tokens/spacing';
+
+// =============================================================================
+// GLOBAL UI KIT RESETS & BASE STYLES
+// =============================================================================
+
+// Override body styles when in UI Kit
+body:has(.ui-kit-root) {
+  background-color: #15191B !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.ui-kit-root {
+  font-family: 'Lato', sans-serif;
+  font-size: 14px;
+  background-color: #15191B;
+  color: #8D9A9D;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+}
+
+// Smooth scrolling
+.ui-kit-root * {
+  box-sizing: border-box;
+}
+
+// Selection styling
+.ui-kit-root ::selection {
+  background-color: var(--ui-primary);
+  color: var(--ui-text-inverse);
+}
+
+// Focus visible (accessibility)
+.ui-kit-root *:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
