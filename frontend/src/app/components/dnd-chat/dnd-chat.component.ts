@@ -2620,7 +2620,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
       // Apply delta-based updates for loot and spells if provided
       // Prepare change summary accumulators BEFORE applying delta
-      const changesRaw: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string }> = [];
+      const changesRaw: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; oldQty?: number; newQty?: number }> = [];
       if (hasDelta) {
         const ensureArray = <T>(arr: T[] | undefined | null): T[] => Array.isArray(arr) ? arr : [];
         finalUpdatedCard.loot = ensureArray((finalUpdatedCard as any).loot) as any;
@@ -2761,15 +2761,26 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             if (this.isChargesOnlyItemUpsert(raw)) {
               const merged = this.applyChargesOnlyToExistingItem(nextLoot[idx], raw);
               nextLoot[idx] = merged as any;
+            } else if (this.isQuantityOnlyItemUpsert(raw)) {
+              // Quantity-only update
+              const { updated, oldQty } = this.applyQuantityOnlyToExistingItem(nextLoot[idx], raw);
+              const newQty = typeof raw.quantity === 'number' ? raw.quantity : oldQty;
+              nextLoot[idx] = updated as any;
+              // Track quantity change for badge
+              if (oldQty !== newQty) {
+                const name = String(nextLoot[idx]?.name || incomingId).trim();
+                changesRaw.push({ kind: 'item', op: 'quantity', name, oldQty, newQty });
+              }
             } else {
               const preserved = this.preserveLootClientState(nextLoot[idx], incoming);
               nextLoot[idx] = preserved as any;
             }
           } else {
             nextLoot = [...nextLoot, incoming as any];
-            // Added item: use provided name, fallback to id
+            // Added item: use provided name, fallback to id; include quantity if > 1
             const name = String((incoming as any)?.name || (incoming as any)?.item_id_suggestion || '').trim();
-            if (name) changesRaw.push({ kind: 'item', op: 'add', name });
+            const qty = typeof (incoming as any)?.quantity === 'number' ? (incoming as any).quantity : 1;
+            if (name) changesRaw.push({ kind: 'item', op: 'add', name, newQty: qty > 1 ? qty : undefined });
           }
           finalUpdatedCard.loot = nextLoot as any;
         }
@@ -2972,11 +2983,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           // Summarize changes: collapse duplicates by (kind, op, name)
           if (changesRaw.length) {
             const key = (c: any) => `${c.kind}__${c.op}__${c.name}`;
-            const map = new Map<string, { kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count: number }>();
+            const map = new Map<string, { kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count: number; oldQty?: number; newQty?: number }>();
             for (const c of changesRaw) {
               const k = key(c);
               const prev = map.get(k);
-              if (prev) prev.count += 1; else map.set(k, { ...c, count: 1 });
+              if (prev) {
+                prev.count += 1;
+              } else {
+                map.set(k, { ...c, count: 1 });
+              }
             }
             attachments.changes = Array.from(map.values());
           }
@@ -3102,6 +3117,22 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     });
     const nextProps = { ...(existing.properties || {}), effects: nextEffects };
     return { ...existing, properties: nextProps };
+  }
+
+  /** Check if upsert is quantity-only: { item_id_suggestion, quantity } */
+  private isQuantityOnlyItemUpsert(raw: any): boolean {
+    if (!raw || typeof raw !== 'object') return false;
+    const keys = Object.keys(raw);
+    if (!keys.includes('item_id_suggestion') || !keys.includes('quantity')) return false;
+    const allowedTop = new Set(['item_id_suggestion', 'quantity']);
+    return keys.every(k => allowedTop.has(k)) && typeof raw.quantity === 'number';
+  }
+
+  /** Apply quantity-only update to existing item, returns { updated, oldQty } */
+  private applyQuantityOnlyToExistingItem(existing: any, partial: any): { updated: any; oldQty: number } {
+    const oldQty = typeof existing?.quantity === 'number' ? existing.quantity : 1;
+    const newQty = typeof partial?.quantity === 'number' ? partial.quantity : oldQty;
+    return { updated: { ...existing, quantity: newQty }, oldQty };
   }
 
   private preserveLootClientState(oldItem: any, newItem: any): any {
@@ -4673,11 +4704,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
    * Merge attachment changes: append new changes and deduplicate by (kind, op, name).
    */
   private mergeAttachmentChanges(
-    existing: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>,
-    incoming: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>
-  ): Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }> {
+    existing: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count?: number; oldQty?: number; newQty?: number }>,
+    incoming: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count?: number; oldQty?: number; newQty?: number }>
+  ): Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count?: number; oldQty?: number; newQty?: number }> {
     const key = (c: { kind: string; op: string; name: string }) => `${c.kind}__${c.op}__${c.name.toLowerCase()}`;
-    const map = new Map<string, { kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count: number }>();
+    const map = new Map<string, { kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count: number; oldQty?: number; newQty?: number }>();
 
     // Add existing changes
     for (const c of existing) {

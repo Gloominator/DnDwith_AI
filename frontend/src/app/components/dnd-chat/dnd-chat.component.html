@@ -183,10 +183,16 @@
                 <div class="chat-attachments">
                   @if (message.attachments?.changes && message.attachments?.changes.length) {
                     @for (chg of message.attachments?.changes; track $index) {
-                      <span class="pending-chip inline" [ngClass]="{ 'chip-add': chg.op === 'add', 'chip-del': chg.op === 'delete' }">
-                        {{ chg.op === 'add' ? 'Added' : 'Deleted' }} {{ chg.name }}
-                        @if (chg.count && chg.count > 1) {
-                          (x{{ chg.count }})
+                      <span class="pending-chip inline" [ngClass]="{ 'chip-add': chg.op === 'add', 'chip-del': chg.op === 'delete', 'chip-qty': chg.op === 'quantity' }">
+                        @if (chg.op === 'quantity') {
+                          {{ chg.name }} x{{ chg.oldQty }}→x{{ chg.newQty }}
+                        } @else {
+                          {{ chg.op === 'add' ? 'Added' : 'Deleted' }} {{ chg.name }}
+                          @if (chg.newQty && chg.newQty > 1) {
+                            x{{ chg.newQty }}
+                          } @else if (chg.count && chg.count > 1) {
+                            (x{{ chg.count }})
+                          }
                         }
                       </span>
                     }
