@@ -2620,9 +2620,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
       // Apply delta-based updates for loot and spells if provided
       // Prepare change summary accumulators BEFORE applying delta
-      const changesRaw: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; oldQty?: number; newQty?: number }> = [];
+      const changesRaw: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; oldQty?: number; newQty?: number; description?: string }> = [];
       // Pending quantity changes (not applied immediately - user must accept)
-      const pendingQuantityChanges: Array<{ itemId: string; name: string; oldQty: number; newQty: number }> = [];
+      const pendingQuantityChanges: Array<{ itemId: string; name: string; oldQty: number; newQty: number; description?: string }> = [];
       if (hasDelta) {
         const ensureArray = <T>(arr: T[] | undefined | null): T[] => Array.isArray(arr) ? arr : [];
         finalUpdatedCard.loot = ensureArray((finalUpdatedCard as any).loot) as any;
@@ -2728,7 +2728,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             const k = fold(rawId);
             const ref = prevLootById.get(k);
             const name = String(ref?.name || rawId).trim();
-            changesRaw.push({ kind: 'item', op: 'delete', name });
+            const description = ref?.description ? String(ref.description).trim() : undefined;
+            changesRaw.push({ kind: 'item', op: 'delete', name, description });
           }
           finalUpdatedCard.loot = (finalUpdatedCard.loot || []).filter((item: any) => {
             const id = (item?.item_id_suggestion || item?.id_suggestion || '').toString();
@@ -2744,7 +2745,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             const k = fold(rawId);
             const ref = prevSpellsById.get(k);
             const name = String(ref?.name || rawId).trim();
-            changesRaw.push({ kind: 'spell', op: 'delete', name });
+            const description = ref?.description ? String(ref.description).trim() : undefined;
+            changesRaw.push({ kind: 'spell', op: 'delete', name, description });
           }
           finalUpdatedCard.spells = (finalUpdatedCard.spells || []).filter((s: any) => !delSet.has(fold((s?.id_suggestion || '').toString())));
         }
@@ -2770,7 +2772,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
               const newQty = typeof raw.quantity === 'number' ? raw.quantity : oldQty;
               if (oldQty !== newQty) {
                 const name = String(existingItem?.name || incomingId).trim();
-                pendingQuantityChanges.push({ itemId: incomingId, name, oldQty, newQty });
+                const description = existingItem?.description ? String(existingItem.description).trim() : undefined;
+                pendingQuantityChanges.push({ itemId: incomingId, name, oldQty, newQty, description });
                 // Note: not added to changesRaw - shown via pending.quantity chip instead
               }
               // Don't update nextLoot[idx] here - will be applied when user accepts
@@ -2783,7 +2786,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             // Added item: use provided name, fallback to id; include quantity if > 1
             const name = String((incoming as any)?.name || (incoming as any)?.item_id_suggestion || '').trim();
             const qty = typeof (incoming as any)?.quantity === 'number' ? (incoming as any).quantity : 1;
-            if (name) changesRaw.push({ kind: 'item', op: 'add', name, newQty: qty > 1 ? qty : undefined });
+            const description = (incoming as any)?.description ? String((incoming as any).description).trim() : undefined;
+            if (name) changesRaw.push({ kind: 'item', op: 'add', name, newQty: qty > 1 ? qty : undefined, description });
           }
           finalUpdatedCard.loot = nextLoot as any;
         }
@@ -2809,7 +2813,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             nextSpells = [...nextSpells, incoming as any];
             // Added spell
             const name = String((incoming as any)?.name || (incoming as any)?.id_suggestion || '').trim();
-            if (name) changesRaw.push({ kind: 'spell', op: 'add', name });
+            const description = (incoming as any)?.description ? String((incoming as any).description).trim() : undefined;
+            if (name) changesRaw.push({ kind: 'spell', op: 'add', name, description });
           }
           finalUpdatedCard.spells = nextSpells as any;
         }
@@ -2992,7 +2997,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           // Summarize changes: collapse duplicates by (kind, op, name)
           if (changesRaw.length) {
             const key = (c: any) => `${c.kind}__${c.op}__${c.name}`;
-            const map = new Map<string, { kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count: number; oldQty?: number; newQty?: number }>();
+            const map = new Map<string, { kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count: number; oldQty?: number; newQty?: number; description?: string }>();
             for (const c of changesRaw) {
               const k = key(c);
               const prev = map.get(k);

@@ -20,11 +20,11 @@ export interface ChatMessage {
       hp?: { old: { current: number; maximum: number; tempHP?: number }; next: { current: number; maximum: number; tempHP?: number }; logLine?: string };
       exp?: { old: number; next: number; logLine?: string };
       currency?: { old: number; next: number; logLine?: string };
-      quantity?: Array<{ itemId: string; name: string; oldQty: number; newQty: number }>;
+      quantity?: Array<{ itemId: string; name: string; oldQty: number; newQty: number; description?: string }>;
     };
     logs?: string[]; // informational lines like latest charges/consumables entries
     // Summarized entity changes from editor/itemcreator agents
-    changes?: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count?: number; oldQty?: number; newQty?: number }>;
+    changes?: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count?: number; oldQty?: number; newQty?: number; description?: string }>;
   };
 }
 
