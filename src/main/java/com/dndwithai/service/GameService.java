@@ -783,19 +783,33 @@ public class GameService {
             
             // Determine the highest message index in DB (this is the true total)
             int maxDbIndex = dbMessages.isEmpty() ? -1 : dbMessages.get(dbMessages.size() - 1).getMessageIndex();
+            int dbMessageCount = dbMessages.size();
+            int frontendSentCount = messages != null ? messages.size() : 0;
             
             int lastIdx = current.getLastSummarizedMessageIndex() == null ? -1 : current.getLastSummarizedMessageIndex();
             int nextStart = lastIdx + 1;
             int nextEnd = nextStart + 9; // 10 messages slice
             if (nextStart < 0) nextStart = 0;
 
-            log.info("[Summary Debug] generateSummary called - sessionId={}, lastIdx={}, maxDbIndex={}, nextStart={}, nextEnd={}, needsMore={}", 
-                sessionId, lastIdx, maxDbIndex, nextStart, nextEnd, (maxDbIndex < nextEnd));
+            log.info("[Summary Debug] ========== SUMMARY REQUEST ==========");
+            log.info("[Summary Debug] sessionId={}", sessionId);
+            log.info("[Summary Debug] Frontend sent {} messages", frontendSentCount);
+            log.info("[Summary Debug] Database has {} messages (maxIndex={})", dbMessageCount, maxDbIndex);
+            log.info("[Summary Debug] lastSummarizedMessageIndex={}", lastIdx);
+            log.info("[Summary Debug] Next slice to summarize: [{} - {}]", nextStart, nextEnd);
+            log.info("[Summary Debug] Discrepancy check: frontendCount={} vs dbCount={} vs lastSummarizedIdx+1={}", 
+                frontendSentCount, dbMessageCount, lastIdx + 1);
+            
+            boolean hasEnoughMessages = maxDbIndex >= nextEnd;
+            log.info("[Summary Debug] Has enough messages for next slice? {} (need index {}, have {})", 
+                hasEnoughMessages, nextEnd, maxDbIndex);
 
-            if (maxDbIndex < nextEnd) {
-                log.info("[Summary Debug] NOT ENOUGH MESSAGES - need index {} but max DB index is {}, skipping AI call", nextEnd, maxDbIndex);
+            if (!hasEnoughMessages) {
+                log.info("[Summary Debug] ❌ NOT ENOUGH MESSAGES - need index {} but max DB index is {}, skipping AI call", nextEnd, maxDbIndex);
+                log.info("[Summary Debug] This means: {} more messages needed before next summary", nextEnd - maxDbIndex);
                 updated = aggregateAndCap(current);
             } else {
+                log.info("[Summary Debug] ✅ ENOUGH MESSAGES - proceeding with AI summarization");
                 // Build slice from DB messages by filtering on messageIndex range
                 List<ChatMessage> slice = new java.util.ArrayList<>();
                 for (ChatMessageEntity entity : dbMessages) {
@@ -804,10 +818,11 @@ public class GameService {
                         slice.add(new ChatMessage(entity.getRole(), entity.getContent()));
                     }
                 }
+                log.info("[Summary Debug] Built slice with {} messages from range [{}, {}]", slice.size(), nextStart, nextEnd);
                 
                 // Safety check: if we couldn't find enough messages in the range, skip
                 if (slice.size() < 10) {
-                    log.warn("[Summary Debug] Could only find {} messages in range [{}, {}], need 10. Skipping.", slice.size(), nextStart, nextEnd);
+                    log.warn("[Summary Debug] ⚠️ Could only find {} messages in range [{}, {}], need 10. Skipping.", slice.size(), nextStart, nextEnd);
                     updated = aggregateAndCap(current);
                 } else {
                     // Build context from most recent history aggregated text (last 1000 chars)
@@ -933,12 +948,17 @@ public class GameService {
             }
             sNode.set("historyUnits", hu);
             sNode.set("relationshipsUnits", ru);
-            sNode.put("lastSummarizedMessageIndex", updated.getLastSummarizedMessageIndex() == null ? -1 : updated.getLastSummarizedMessageIndex());
+            int finalLastIdx = updated.getLastSummarizedMessageIndex() == null ? -1 : updated.getLastSummarizedMessageIndex();
+            sNode.put("lastSummarizedMessageIndex", finalLastIdx);
             // Emit canonical key 'summary' and legacy alias 'summery' for backward compatibility
             root.set("summary", sNode);
             root.set("summery", sNode.deepCopy());
             String jsonOut = objectMapper.writeValueAsString(root);
             String sanitized = responseSanitizer.sanitize(jsonOut, sessionId);
+            log.info("[Summary Debug] ========== SUMMARY RESPONSE ==========");
+            log.info("[Summary Debug] Returning lastSummarizedMessageIndex={}, historyUnits={}, relUnits={}", 
+                finalLastIdx, updated.getHistoryUnits().size(), updated.getRelationshipsUnits().size());
+            log.info("[Summary Debug] Response length: {} chars", sanitized.length());
             return dumpAndReturn(sessionId, false, sanitized, "summary");
             
         } catch (JsonProcessingException e) {

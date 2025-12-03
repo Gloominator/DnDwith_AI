@@ -478,9 +478,28 @@ public class SavesController {
         // Get chat messages - capped at 100 most recent for performance
         // Fetch descending (most recent first), then reverse to ascending for display
         List<ChatMessageEntity> recentMessages = chatMessageRepository.findTop100ByCampaignOrderByMessageIndexDesc(campaign);
+        
+        // Debug: Get total message count and compare with lastSummarizedMessageIndex
+        long totalMessageCount = chatMessageRepository.countByCampaign(campaign);
+        int lastSummarizedIdx = (campaign.getAdventureSummary() != null && campaign.getAdventureSummary().getLastSummarizedMessageIndex() != null) 
+            ? campaign.getAdventureSummary().getLastSummarizedMessageIndex() 
+            : -1;
+        log.info("[Summary Debug] SAVE DATA LOAD - Campaign {}: totalDbMessages={}, lastSummarizedIdx={}, returningMessages={}", 
+            campaign.getId(), totalMessageCount, lastSummarizedIdx, 
+            recentMessages != null ? recentMessages.size() : 0);
+        
+        if (totalMessageCount > 100) {
+            log.warn("[Summary Debug] ⚠️ POTENTIAL DISCREPANCY: Campaign {} has {} total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!", 
+                campaign.getId(), totalMessageCount);
+        }
+        
         if (recentMessages != null && !recentMessages.isEmpty()) {
             java.util.Collections.reverse(recentMessages); // Now oldest-first for display
-            log.info("[SaveData] Campaign {} returning {} chat messages (capped at 100)", campaign.getId(), recentMessages.size());
+            // Log the index range of messages being returned
+            int firstIdx = recentMessages.get(0).getMessageIndex();
+            int lastIdx = recentMessages.get(recentMessages.size() - 1).getMessageIndex();
+            log.info("[Summary Debug] Messages being returned: indices [{} - {}], count={}", firstIdx, lastIdx, recentMessages.size());
+            
             List<com.dndwithai.model.ChatMessage> messages = recentMessages.stream()
                     .map(msg -> new com.dndwithai.model.ChatMessage(msg.getRole(), msg.getContent()))
                     .collect(Collectors.toList());

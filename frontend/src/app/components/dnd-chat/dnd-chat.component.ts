@@ -386,6 +386,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // Debug switch to control console logging during investigation
   public debug: boolean = false;
   public showTestSummaryButton: boolean = false;
+  // Summary debounce: track last trigger time and in-flight status to prevent spam
+  private summaryInFlight = false;
+  private lastSummaryTriggerTime = 0;
+  private lastSummaryTriggerIdx = -1; // Track the lastSummarizedIdx when we triggered
+  private readonly SUMMARY_DEBOUNCE_MS = 5000; // 5 seconds between retries on same batch
 
   // Onboarding state cache
   private onboardingCompleteState: WritableSignal<boolean> = signal(true);
@@ -971,13 +976,28 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private checkAndTriggerSummaryIfNeeded(): void {
     const count = this.messages.length;
+    const summary = this.campaignSummary();
+    const lastSummarizedIdx = summary?.lastSummarizedMessageIndex ?? -1;
+    
+    // Calculate what the backend expects vs what frontend sees
+    // Frontend message indices are 0-based, so max index = count - 1
+    const maxMessageIndex = count - 1;
+    const backendNextStart = lastSummarizedIdx + 1;
+    const backendNextEnd = backendNextStart + 9; // 10 messages per batch
+    
+    // BACKEND IS SOURCE OF TRUTH: Trigger if backend has at least 10 unsummarized messages
+    // This means: maxMessageIndex >= backendNextEnd (we have enough for a full batch)
+    const backendHasFullBatch = count > 0 && maxMessageIndex >= backendNextEnd;
 
     console.log('[Summary Debug] checkAndTriggerSummaryIfNeeded called', {
-      count,
+      frontendMessageCount: count,
+      maxMessageIndex,
+      backendLastSummarizedIdx: lastSummarizedIdx,
+      backendExpectsNextSlice: `[${backendNextStart} - ${backendNextEnd}]`,
+      backendHasFullBatch,
+      unsummarizedMessages: maxMessageIndex - lastSummarizedIdx,
       onboardingCompleted: this.onboardingCompleted(),
-      sessionZeroMode: this.sessionZeroMode(),
-      shouldTriggerAt: count > 0 ? `next trigger at ${Math.ceil((count + 1) / 10) * 10}` : 'N/A',
-      wouldTriggerNow: count > 0 && count % 10 === 0
+      sessionZeroMode: this.sessionZeroMode()
     });
 
     // Suppress summarize during onboarding and Session 0
@@ -989,15 +1009,47 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       return;
     }
 
-    // Trigger every 10 total messages (player + DM)
-    const shouldTrigger = count > 0 && count % 10 === 0;
-
-    if (shouldTrigger) {
-      console.log('[Summary Debug] 🚀 TRIGGERING summarization at count', count);
+    // BACKEND IS SOURCE OF TRUTH: Trigger if there's a full batch of unsummarized messages
+    if (backendHasFullBatch) {
+      // Debounce: prevent spamming if a request is in flight
+      if (this.summaryInFlight) {
+        console.log('[Summary Debug] ⏳ SKIPPED - summary request already in flight');
+        return;
+      }
+      
+      // Apply debounce only if we're retrying the same batch (backend didn't advance)
+      const now = Date.now();
+      const timeSinceLastTrigger = now - this.lastSummaryTriggerTime;
+      const sameBackendState = lastSummarizedIdx === this.lastSummaryTriggerIdx;
+      
+      if (sameBackendState && timeSinceLastTrigger < this.SUMMARY_DEBOUNCE_MS) {
+        console.log('[Summary Debug] ⏳ SKIPPED - debounce active (backend stuck at idx %d), %dms until retry', 
+          lastSummarizedIdx, this.SUMMARY_DEBOUNCE_MS - timeSinceLastTrigger);
+        return;
+      }
+      
+      console.log('[Summary Debug] 🚀 TRIGGERING summarization - backend has full batch to process');
+      console.log('[Summary Debug] Backend will summarize slice [%d - %d], unsummarized count: %d', 
+        backendNextStart, backendNextEnd, maxMessageIndex - lastSummarizedIdx);
+      
+      this.summaryInFlight = true;
+      this.lastSummaryTriggerTime = now;
+      this.lastSummaryTriggerIdx = lastSummarizedIdx;
+      
       const lastMessage = this.messages[this.messages.length - 1];
       if (lastMessage) {
-        this.generateSummery(lastMessage).subscribe();
+        this.generateSummery(lastMessage).subscribe({
+          complete: () => { this.summaryInFlight = false; },
+          error: () => { this.summaryInFlight = false; }
+        });
+      } else {
+        this.summaryInFlight = false;
       }
+    } else {
+      // Log why we're NOT triggering
+      const messagesNeeded = backendNextEnd - maxMessageIndex;
+      console.log('[Summary Debug] NOT triggering - need %d more messages for backend to have full batch [%d - %d]', 
+        messagesNeeded, backendNextStart, backendNextEnd);
     }
   }
 
@@ -3398,17 +3450,39 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private generateSummery(message: ChatMessage): Observable<ChatMessage> {
     
     const existingSummary = this.campaignSummary();
+    const lastSummarizedIdx = existingSummary?.lastSummarizedMessageIndex ?? -1;
     this.isLoading.set(false);
 
     // Send sanitized message list without client-only ids to satisfy backend ChatMessage schema
     const outboundMessages = this.wipeMessagesIds();
+    
+    console.log('[Summary Debug] generateSummery called', {
+      frontendMessageCount: this.messages.length,
+      outboundMessageCount: outboundMessages.length,
+      existingSummaryLastIdx: lastSummarizedIdx,
+      backendWillProcessSlice: `[${lastSummarizedIdx + 1} - ${lastSummarizedIdx + 10}]`,
+      summaryVersion: existingSummary?.version,
+      historyUnitsCount: existingSummary?.historyUnits?.length ?? 0
+    });
+    
     // Server will compute next slice using lastSummarizedMessageIndex
     return this.chatService.getSummarize(outboundMessages)
       .pipe(
         delay(1000),
         take(1),
         tap(result => {
+          console.log('[Summary Debug] Summary API response received', {
+            contentLength: result.content?.length,
+            contentPreview: result.content?.substring(0, 200)
+          });
           this.playerCardStateService.parseAndSaveSummary(result.content);
+          
+          // Log the updated summary after parsing
+          const updatedSummary = this.campaignSummary();
+          console.log('[Summary Debug] After parsing summary response', {
+            newLastSummarizedIdx: updatedSummary?.lastSummarizedMessageIndex ?? -1,
+            newHistoryUnitsCount: updatedSummary?.historyUnits?.length ?? 0
+          });
         }),
         catchError(error => {
           console.error('[Summary Debug] Summary API call failed:', error);
@@ -4358,6 +4432,28 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       } catch {}
       const localCount = Array.isArray(localMessages) ? localMessages.length : 0;
       const serverCount = serverMessages.length;
+      
+      // Extract summary info from save to check for discrepancy
+      let saveSummaryLastIdx = -1;
+      try {
+        if (save.adventureSummary) {
+          const summaryObj = typeof save.adventureSummary === 'string' 
+            ? JSON.parse(save.adventureSummary) 
+            : save.adventureSummary;
+          saveSummaryLastIdx = summaryObj?.lastSummarizedMessageIndex ?? -1;
+        }
+      } catch {}
+      
+      console.log('[Summary Debug] hydrateFromSave - MESSAGE COUNT ANALYSIS', {
+        localCount,
+        serverCount,
+        serverSummaryLastSummarizedIdx: saveSummaryLastIdx,
+        discrepancy: serverCount - 1 !== saveSummaryLastIdx 
+          ? `⚠️ Server has ${serverCount} messages but lastSummarizedIdx is ${saveSummaryLastIdx}` 
+          : '✅ In sync',
+        willUseCount: localCount > serverCount ? localCount : serverCount,
+        source: localCount > serverCount ? 'local' : 'server'
+      });
       console.log('[DELETE_DEBUG] hydrateFromSave comparison - localCount:', localCount, 'serverCount:', serverCount);
       if (localCount > serverCount) {
         console.log('[DELETE_DEBUG] ✅ Local wins (local > server) - keeping local messages');

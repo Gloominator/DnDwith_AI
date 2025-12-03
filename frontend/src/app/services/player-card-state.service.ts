@@ -515,6 +515,14 @@ export class PlayerCardStateService {
       const parsed = JSON.parse(newSummary);
       const summary = parsed?.summary ?? parsed?.summery;
       
+      console.log('[Summary Debug] parseAndSaveSummary received:', {
+        hasLastSummarizedMessageIndex: summary?.lastSummarizedMessageIndex !== undefined,
+        lastSummarizedMessageIndex: summary?.lastSummarizedMessageIndex ?? 'NOT_PRESENT',
+        historyUnitsCount: summary?.historyUnits?.length ?? 0,
+        relUnitsCount: summary?.relationshipsUnits?.length ?? 0,
+        version: summary?.version
+      });
+      
       // Ignore known error/fallback responses and empty summaries
       const ah = String(summary?.adventureHistory || '').trim().toLowerCase();
       const kr = String(summary?.keyRelationships || '').trim().toLowerCase();
@@ -522,13 +530,25 @@ export class PlayerCardStateService {
         || kr.includes('summary unavailable') || kr.includes('unable to generate summary') || kr.includes('dm unavailable');
       const bothEmpty = !ah && !kr;
       if (hasErrorMarker || bothEmpty) {
-        console.warn('[Summary Debug] Ignoring error/empty summary response');
+        console.warn('[Summary Debug] Ignoring error/empty summary response - hasErrorMarker:', hasErrorMarker, 'bothEmpty:', bothEmpty);
         return;
       }
+
+      // Log the previous state before updating
+      const previousSummary = this.campaignSummaryState();
+      console.log('[Summary Debug] Previous summary state:', {
+        previousLastSummarizedIdx: previousSummary?.lastSummarizedMessageIndex ?? -1,
+        previousHistoryUnitsCount: previousSummary?.historyUnits?.length ?? 0
+      });
 
       // Store whole object to preserve units and indices if present
       this.campaignSummaryState.set(summary as AdventureSummary);
       this.persistSummaryForActiveContext(summary as AdventureSummary);
+      
+      console.log('[Summary Debug] Summary state UPDATED:', {
+        newLastSummarizedIdx: summary?.lastSummarizedMessageIndex ?? -1,
+        newHistoryUnitsCount: summary?.historyUnits?.length ?? 0
+      });
       
     } catch (error) {
       console.error('[Summary Debug] Failed to parse and save summary:', error, 'Raw response:', newSummary);
