@@ -23,7 +23,7 @@ export interface ChatMessage {
     };
     logs?: string[]; // informational lines like latest charges/consumables entries
     // Summarized entity changes from editor/itemcreator agents
-    changes?: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>;
+    changes?: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count?: number; oldQty?: number; newQty?: number }>;
   };
 }
 
@@ -76,7 +76,7 @@ export class ChatService {
   public readonly localUiMessage$ = this.localUiMessageSubject.asObservable();
 
   // Emit a local assistant message with attachments.changes (no pending/accept)
-  emitLocalInventoryChanges(changes: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>, label?: string): void {
+  emitLocalInventoryChanges(changes: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count?: number; oldQty?: number; newQty?: number }>, label?: string): void {
     try {
       const safeChanges = Array.isArray(changes) ? changes.filter(c => !!c && !!c.name && !!c.kind && !!c.op) : [];
       if (!safeChanges.length) return;
