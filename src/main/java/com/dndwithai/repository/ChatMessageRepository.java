@@ -19,4 +19,19 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessageEntity, 
     List<ChatMessageEntity> findTop100ByCampaignOrderByMessageIndexDesc(Campaign campaign);
     
     void deleteByCampaign(Campaign campaign);
+    
+    /**
+     * Find a specific message by campaign and index.
+     */
+    java.util.Optional<ChatMessageEntity> findByCampaignAndMessageIndex(Campaign campaign, Integer messageIndex);
+    
+    /**
+     * Find all messages with index greater than the specified value (for re-indexing after delete).
+     */
+    List<ChatMessageEntity> findByCampaignAndMessageIndexGreaterThanOrderByMessageIndexAsc(Campaign campaign, Integer messageIndex);
+    
+    /**
+     * Count messages for a campaign.
+     */
+    long countByCampaign(Campaign campaign);
 }

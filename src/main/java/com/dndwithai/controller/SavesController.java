@@ -687,6 +687,114 @@ public class SavesController {
         private java.util.Map<String, Object> properties;
         private Boolean equipped;
     }
+
+    /**
+     * Delete a specific chat message by campaign ID and message index.
+     * After deletion, re-indexes remaining messages to maintain contiguous indices.
+     */
+    @DeleteMapping("/saves/{campaignId}/messages/{messageIndex}")
+    @Transactional
+    public ResponseEntity<?> deleteMessage(
+            Authentication authentication,
+            @PathVariable Long campaignId,
+            @PathVariable Integer messageIndex) {
+        User user = (User) authentication.getPrincipal();
+        log.info("[DeleteMessage] User {} deleting message at index {} from campaign {}", 
+                user.getUsername(), messageIndex, campaignId);
+        
+        try {
+            Optional<Campaign> campaignOpt = campaignService.getCampaignById(campaignId);
+            
+            if (campaignOpt.isEmpty()) {
+                log.warn("[DeleteMessage] Campaign {} not found", campaignId);
+                return ResponseEntity.notFound().build();
+            }
+            
+            Campaign campaign = campaignOpt.get();
+            if (!campaign.getUser().getId().equals(user.getId())) {
+                log.warn("[DeleteMessage] User {} not authorized for campaign {}", user.getUsername(), campaignId);
+                return ResponseEntity.status(403).build();
+            }
+            
+            // Find the message to delete
+            Optional<ChatMessageEntity> messageOpt = chatMessageRepository.findByCampaignAndMessageIndex(campaign, messageIndex);
+            if (messageOpt.isEmpty()) {
+                log.warn("[DeleteMessage] Message at index {} not found in campaign {}", messageIndex, campaignId);
+                return ResponseEntity.notFound().build();
+            }
+            
+            // Delete the message
+            chatMessageRepository.delete(messageOpt.get());
+            log.info("[DeleteMessage] Deleted message id={} at index {} from campaign {}", 
+                    messageOpt.get().getId(), messageIndex, campaignId);
+            
+            // Re-index remaining messages (decrement indices > deleted index)
+            List<ChatMessageEntity> toReindex = chatMessageRepository
+                    .findByCampaignAndMessageIndexGreaterThanOrderByMessageIndexAsc(campaign, messageIndex);
+            for (ChatMessageEntity msg : toReindex) {
+                msg.setMessageIndex(msg.getMessageIndex() - 1);
+                chatMessageRepository.save(msg);
+            }
+            log.info("[DeleteMessage] Re-indexed {} messages after deletion", toReindex.size());
+            
+            long remaining = chatMessageRepository.countByCampaign(campaign);
+            return ResponseEntity.ok(Map.of(
+                "success", true, 
+                "deletedIndex", messageIndex,
+                "remainingCount", remaining
+            ));
+        } catch (Exception e) {
+            log.error("[DeleteMessage] Failed to delete message", e);
+            return ResponseEntity.internalServerError().body(Map.of("success", false, "error", e.getMessage()));
+        }
+    }
+
+    /**
+     * Bulk delete messages from a specific index onwards (for regeneration - removes last N messages).
+     * Useful when regenerating: delete from the user's message index to the end.
+     */
+    @DeleteMapping("/saves/{campaignId}/messages")
+    @Transactional
+    public ResponseEntity<?> deleteMessagesFromIndex(
+            Authentication authentication,
+            @PathVariable Long campaignId,
+            @RequestParam Integer fromIndex) {
+        User user = (User) authentication.getPrincipal();
+        log.info("[DeleteMessages] User {} deleting messages from index {} in campaign {}", 
+                user.getUsername(), fromIndex, campaignId);
+        
+        try {
+            Optional<Campaign> campaignOpt = campaignService.getCampaignById(campaignId);
+            
+            if (campaignOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            
+            Campaign campaign = campaignOpt.get();
+            if (!campaign.getUser().getId().equals(user.getId())) {
+                return ResponseEntity.status(403).build();
+            }
+            
+            // Find and delete all messages from the specified index onwards
+            List<ChatMessageEntity> toDelete = chatMessageRepository
+                    .findByCampaignAndMessageIndexGreaterThanOrderByMessageIndexAsc(campaign, fromIndex - 1);
+            
+            int deletedCount = toDelete.size();
+            chatMessageRepository.deleteAll(toDelete);
+            log.info("[DeleteMessages] Deleted {} messages from index {} onwards in campaign {}", 
+                    deletedCount, fromIndex, campaignId);
+            
+            long remaining = chatMessageRepository.countByCampaign(campaign);
+            return ResponseEntity.ok(Map.of(
+                "success", true, 
+                "deletedCount", deletedCount,
+                "remainingCount", remaining
+            ));
+        } catch (Exception e) {
+            log.error("[DeleteMessages] Failed to delete messages", e);
+            return ResponseEntity.internalServerError().body(Map.of("success", false, "error", e.getMessage()));
+        }
+    }
 }
 
 

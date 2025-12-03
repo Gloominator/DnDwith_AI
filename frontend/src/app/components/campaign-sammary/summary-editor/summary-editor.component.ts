@@ -161,7 +161,7 @@ export class SummaryEditorComponent implements OnInit {
         .join('\n\n');
       
       const updatedSummary: AdventureSummary = {
-        ...this.initialData,
+        ...(this.initialData ?? ({} as AdventureSummary)),
         adventureHistory,
         keyRelationships,
         historyUnits: updatedHistoryUnits,

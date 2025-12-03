@@ -164,6 +164,12 @@ export class SavedGamesService {
               try {
                 const returnedId: string | undefined = res?.id ? String(res.id) : undefined;
                 const returnedSessionId: string | undefined = res?.sessionId ? String(res.sessionId) : undefined;
+                const sentMsgCount = Array.isArray(body?.messages) ? body.messages.length : 0;
+                const returnedMsgCount = Array.isArray(res?.messages) ? res.messages.length : 0;
+                console.log('[DELETE_DEBUG] Upsert comparison - SENT messages:', sentMsgCount, 'RETURNED messages:', returnedMsgCount);
+                if (sentMsgCount !== returnedMsgCount) {
+                  console.warn('[DELETE_DEBUG] ⚠️ MESSAGE COUNT MISMATCH! Backend did NOT persist messages. This is the bug.');
+                }
                 if (returnedId) {
                   this.syncFromRoute(returnedId, returnedSessionId ?? sessionId);
                 } else if (returnedSessionId) {

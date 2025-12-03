@@ -436,4 +436,41 @@ export class ChatService {
       })
     );
   }
+
+  /**
+   * Delete a specific chat message from the backend database.
+   * @param campaignId The campaign ID
+   * @param messageIndex The 0-based index of the message to delete
+   */
+  deleteMessage(campaignId: string, messageIndex: number): Observable<{ success: boolean; deletedIndex: number; remainingCount: number }> {
+    console.log('[ChatService] Deleting message at index', messageIndex, 'from campaign', campaignId);
+    return this.http.delete<{ success: boolean; deletedIndex: number; remainingCount: number }>(
+      `${this.apiUrl}/saves/${campaignId}/messages/${messageIndex}`
+    ).pipe(
+      tap(res => console.log('[ChatService] Delete message response:', res)),
+      catchError((error) => {
+        console.error('[ChatService] Delete message error:', error);
+        throw error;
+      })
+    );
+  }
+
+  /**
+   * Delete all messages from a specific index onwards (for regeneration).
+   * @param campaignId The campaign ID
+   * @param fromIndex The starting index (inclusive) to delete from
+   */
+  deleteMessagesFromIndex(campaignId: string, fromIndex: number): Observable<{ success: boolean; deletedCount: number; remainingCount: number }> {
+    console.log('[ChatService] Deleting messages from index', fromIndex, 'in campaign', campaignId);
+    return this.http.delete<{ success: boolean; deletedCount: number; remainingCount: number }>(
+      `${this.apiUrl}/saves/${campaignId}/messages`,
+      { params: { fromIndex: fromIndex.toString() } }
+    ).pipe(
+      tap(res => console.log('[ChatService] Delete messages response:', res)),
+      catchError((error) => {
+        console.error('[ChatService] Delete messages error:', error);
+        throw error;
+      })
+    );
+  }
 }

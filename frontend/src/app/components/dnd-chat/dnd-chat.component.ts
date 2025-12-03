@@ -3257,9 +3257,33 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   deleteMessage(index: number): void {
     if (index < 0 || index >= this.messages.length) return;
+    const deletedContent = this.messages[index]?.content?.substring(0, 50);
+    console.log('[DELETE_DEBUG] Deleting message at index', index, 'content preview:', deletedContent);
+    console.log('[DELETE_DEBUG] Messages BEFORE delete:', this.messages.length);
+    
+    // Remove from local state immediately for UI responsiveness
     this.messages.splice(index, 1);
+    console.log('[DELETE_DEBUG] Messages AFTER delete:', this.messages.length);
     this.saveMessageToHistory(JSON.stringify(this.messages));
-    this.autoSaveSnapshot(); // Persist deletion to backend
+    
+    // Persist deletion to backend via dedicated endpoint
+    const campaignId = this.saves.activeSaveId();
+    if (campaignId) {
+      console.log('[DELETE_DEBUG] Calling backend delete endpoint for campaign', campaignId, 'messageIndex', index);
+      this.chatService.deleteMessage(campaignId, index).subscribe({
+        next: (res) => {
+          console.log('[DELETE_DEBUG] ✅ Backend delete SUCCESS - remaining:', res.remainingCount);
+        },
+        error: (err) => {
+          console.error('[DELETE_DEBUG] ❌ Backend delete FAILED:', err);
+          // Message is already removed from UI; backend will catch up on next full save
+        }
+      });
+    } else {
+      console.warn('[DELETE_DEBUG] No campaign ID, falling back to autoSaveSnapshot');
+      this.autoSaveSnapshot();
+    }
+    
     queueMicrotask(() => {
       try {
         this.cdRef.detectChanges();
@@ -3288,7 +3312,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // Remove last assistant optimistically
     const removed = this.messages.pop();
     this.saveMessageToHistory(JSON.stringify(this.messages));
-    this.autoSaveSnapshot(); // Persist removal to backend before regenerating
+    
+    // Persist removal to backend via dedicated endpoint
+    const campaignId = this.saves.activeSaveId();
+    if (campaignId) {
+      console.log('[Regenerate] Deleting assistant message at index', lastIndex, 'from backend');
+      this.chatService.deleteMessage(campaignId, lastIndex).subscribe({
+        next: (res) => console.log('[Regenerate] Backend delete OK, remaining:', res.remainingCount),
+        error: (err) => console.error('[Regenerate] Backend delete failed:', err)
+      });
+    } else {
+      this.autoSaveSnapshot(); // Fallback if no campaign ID
+    }
     this.isLoading.set(true);
 
     // Ensure no ambiguity: commit any pending stat changes before serializing state
@@ -4017,7 +4052,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private autoSaveSnapshot(): void {
+    console.log('[DELETE_DEBUG] autoSaveSnapshot called');
     let id = this.saves.activeSaveId();
+    console.log('[DELETE_DEBUG] Initial activeSaveId:', id);
     if (!id) {
       id = this.resolveExistingSaveIdForContext();
       if (id) {
@@ -4028,6 +4065,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         try {
           this.saves.refresh();
         } catch {}
+        console.warn('[DELETE_DEBUG] ⚠️ NO SAVE ID - AUTOSAVE SKIPPED! This is likely the bug.');
         console.warn('[AutoSave] No active save id and no matching save found. Skipping autosave.');
         this.logSaveDebug('autosave_no_id', {});
         return;
@@ -4037,11 +4075,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const name = this.buildSaveName();
     const slug = this.currentAdventureSlug();
     const snap = this.snapshotState();
+    console.log('[DELETE_DEBUG] Sending to backend - messages count:', snap.messages?.length);
     console.log('[AutoSave] Upserting save', { id, name, slug, messages: snap.messages?.length, pcLen: snap.playerCardJson?.length, prefsLen: snap.preferences?.length, synopsisLen: snap.synopsis?.length });
     this.saves.createOrUpdate({ id, name, adventureSlug: slug, lastPlayed: now, ...snap }).subscribe({ next: () => {
+      console.log('[DELETE_DEBUG] ✅ Backend save SUCCESS - messages persisted');
       console.log('[AutoSave] Upsert OK, refreshing list');
       this.saves.refresh();
     }, error: (e) => {
+      console.error('[DELETE_DEBUG] ❌ Backend save FAILED:', e);
       console.error('[AutoSave] Upsert failed:', e);
       this._initialSaveAttempted = false;
     } });
@@ -4312,12 +4353,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       } catch {}
       const localCount = Array.isArray(localMessages) ? localMessages.length : 0;
       const serverCount = serverMessages.length;
+      console.log('[DELETE_DEBUG] hydrateFromSave comparison - localCount:', localCount, 'serverCount:', serverCount);
       if (localCount > serverCount) {
+        console.log('[DELETE_DEBUG] ✅ Local wins (local > server) - keeping local messages');
         console.log(`${source} Keeping local history (local > server). local=`, localCount, 'server=', serverCount);
         this.messages = localMessages as any;
         this.saveMessageToHistory(JSON.stringify(this.messages));
         this.autoSaveSnapshot();
       } else {
+        console.log('[DELETE_DEBUG] ⚠️ Server wins (local <= server) - using server messages. If you deleted a message, it will come back!');
         this.messages = serverMessages;
         console.log(`${source} Restored messages:`, this.messages.length);
         this.saveMessageToHistory(JSON.stringify(this.messages));
