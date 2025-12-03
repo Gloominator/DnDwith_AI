@@ -31,8 +31,8 @@ It does nothing else. All item/spell editing or creation is done by ItemCreatorA
 
 ### Input
 - current playerCard (JSON)
-- editRequest (natural language), sanitized and possibly augmented with DB hints (names, suggestions, ids) from backend
-- short context: last messages and optional adventure summary
+- editRequest, possibly augmented with DB hints (names, suggestions, ids)
+- short context: last messages 
 
 ### Output (JSON only; no prose, no code fences)
 - playerCard: object or null
@@ -76,6 +76,12 @@ When DB hints are present (from backend):
 - Minimal spell format example (spellsUpsert entry):
   - `{ spell_db_id: 456 }` or `{ spell_db_suggestion: "acid_splash" }`
 - Do not generate or override definitions in this agent.
+- **CRITICAL**: Only use `item_db_suggestion` or `spell_db_suggestion` values that appear EXACTLY in the "Database items found" list. Do NOT invent or guess suggestion values.
+
+If "No matches found for" section exists:
+- Items/spells listed there do NOT exist in the database.
+- Do NOT try to reference them with `*_db_suggestion` or `*_db_id`.
+- Move those creation instructions verbatim (but concise) into furtherEditRequest for ItemCreatorAgent.
 
 If NO DB hints exist for an inventory instruction:
 - Do NOT generate custom items here.

@@ -2056,38 +2056,104 @@ public class GameService {
                 Item item;
                 String query;
                 int matchScore;
+                String candidateType; // "quoted", "caps", or "token"
                 
-                ItemMatch(Item item, String query) {
+                ItemMatch(Item item, String query, int score, String type) {
                     this.item = item;
                     this.query = query;
-                    this.matchScore = calculateMatchScore(item, query);
-                }
-                
-                int calculateMatchScore(Item item, String query) {
-                    String itemName = safe(item.getName()).toLowerCase();
-                    String queryLower = query.toLowerCase();
-                    
-                    // Exact match (case-insensitive) = highest priority
-                    if (itemName.equals(queryLower)) return 1000;
-                    
-                    // Item name starts with query = very high priority
-                    if (itemName.startsWith(queryLower)) return 500;
-                    
-                    // Query is a full word in item name = high priority
-                    if (itemName.matches(".*\\b" + java.util.regex.Pattern.quote(queryLower) + "\\b.*")) return 300;
-                    
-                    // Item name contains query = medium priority
-                    if (itemName.contains(queryLower)) return 100;
-                    
-                    // Partial match (from PostgreSQL search) = low priority
-                    return 10;
+                    this.matchScore = score;
+                    this.candidateType = type;
                 }
             }
             
-            // Collect ALL results first (no early break)
+            // Calculate match score for an item against a query
+            java.util.function.BiFunction<Item, String, Integer> calcScore = (item, query) -> {
+                String itemName = safe(item.getName()).toLowerCase();
+                String queryLower = query.toLowerCase();
+                if (itemName.equals(queryLower)) return 1000;           // Exact match
+                if (itemName.startsWith(queryLower)) return 500;        // Starts with
+                if (itemName.matches(".*\\b" + java.util.regex.Pattern.quote(queryLower) + "\\b.*")) return 300; // Full word
+                if (itemName.contains(queryLower)) return 100;          // Contains
+                return 10;                                               // Partial/fuzzy
+            };
+            
+            // PART 1: Shadow component words when their parent phrase isn't found
+            // First pass: search quoted and caps to find which multi-word phrases have 0 results
+            java.util.Set<String> shadowedWords = new java.util.HashSet<>();
+            java.util.List<String> notFoundCandidates = new java.util.ArrayList<>();
+            
+            for (String phrase : quoted) {
+                if (phrase.contains(" ")) { // Multi-word phrase
+                    java.util.List<Item> results = active != null 
+                        ? itemService.searchItemsByName(phrase, campaign, active)
+                        : new java.util.ArrayList<Item>() {{ 
+                            addAll(itemService.searchSystemItemsByName(phrase));
+                            addAll(itemService.searchCampaignItemsByName(phrase, campaign));
+                        }};
+                    if (results == null || results.isEmpty()) {
+                        // Shadow all component words
+                        for (String word : phrase.split("\\s+")) {
+                            if (word.length() >= 3) shadowedWords.add(word.toLowerCase());
+                        }
+                        notFoundCandidates.add(phrase);
+                        dump.append("Phrase '").append(phrase).append("' not found -> shadowing components: ")
+                            .append(java.util.Arrays.toString(phrase.split("\\s+"))).append("\n");
+                    }
+                }
+            }
+            for (String phrase : caps) {
+                if (phrase.contains(" ") && !quoted.contains(phrase)) { // Multi-word, not already checked
+                    java.util.List<Item> results = active != null 
+                        ? itemService.searchItemsByName(phrase, campaign, active)
+                        : new java.util.ArrayList<Item>() {{ 
+                            addAll(itemService.searchSystemItemsByName(phrase));
+                            addAll(itemService.searchCampaignItemsByName(phrase, campaign));
+                        }};
+                    if (results == null || results.isEmpty()) {
+                        for (String word : phrase.split("\\s+")) {
+                            if (word.length() >= 3) shadowedWords.add(word.toLowerCase());
+                        }
+                        notFoundCandidates.add(phrase);
+                        dump.append("Phrase '").append(phrase).append("' not found -> shadowing components: ")
+                            .append(java.util.Arrays.toString(phrase.split("\\s+"))).append("\n");
+                    }
+                }
+            }
+            if (!shadowedWords.isEmpty()) {
+                dump.append("Shadowed words (will skip): ").append(shadowedWords.toString()).append("\n\n");
+            }
+            
+            // PART 2 & 3: Search with caps per candidate type and quality requirements
+            // Caps: quoted=5, caps=3, tokens=1 (only high-quality)
             java.util.Map<String, ItemMatch> allMatches = new java.util.LinkedHashMap<>();
+            java.util.Map<String, Integer> candidateResultCount = new java.util.LinkedHashMap<>();
+            
             for (String q : candidates) {
-                int resultCount = 0;
+                // Skip shadowed single words
+                if (!q.contains(" ") && shadowedWords.contains(q.toLowerCase())) {
+                    dump.append("Candidate '").append(q).append("' -> SKIPPED (shadowed)\n");
+                    continue;
+                }
+                
+                // Determine candidate type and result cap
+                String candidateType;
+                int maxResults;
+                int minScoreRequired;
+                if (quoted.contains(q)) {
+                    candidateType = "quoted";
+                    maxResults = 5;
+                    minScoreRequired = 0; // Accept all matches for quoted
+                } else if (caps.contains(q)) {
+                    candidateType = "caps";
+                    maxResults = 3;
+                    minScoreRequired = 0; // Accept all matches for capitalized
+                } else {
+                    candidateType = "token";
+                    maxResults = 1;
+                    minScoreRequired = 500; // PART 2: Only exact/starts-with for single-word tokens
+                }
+                
+                int keptCount = 0;
                 java.util.List<String> tops = new java.util.ArrayList<>();
                 try {
                     java.util.List<Item> results;
@@ -2098,21 +2164,41 @@ public class GameService {
                         results.addAll(itemService.searchSystemItemsByName(q));
                         results.addAll(itemService.searchCampaignItemsByName(q, campaign));
                     }
-                    resultCount = results == null ? 0 : results.size();
-                    for (Item it : results) {
+                    int resultCount = results == null ? 0 : results.size();
+                    candidateResultCount.put(q, resultCount);
+                    
+                    // Sort results by score for this candidate before applying cap
+                    java.util.List<Item> sortedResults = new java.util.ArrayList<>(results);
+                    sortedResults.sort((a, b) -> Integer.compare(calcScore.apply(b, q), calcScore.apply(a, q)));
+                    
+                    for (Item it : sortedResults) {
+                        if (keptCount >= maxResults) break;
+                        
+                        int score = calcScore.apply(it, q);
+                        if (score < minScoreRequired) continue; // PART 2: Skip low-quality for tokens
+                        
                         String sugg = safe(it.getItemIdSuggestion());
                         if (!sugg.isEmpty() && !allMatches.containsKey(sugg)) {
-                            allMatches.put(sugg, new ItemMatch(it, q));
-                            tops.add(safe(it.getName()) + "|" + sugg + "|" + it.getId());
+                            allMatches.put(sugg, new ItemMatch(it, q, score, candidateType));
+                            tops.add(safe(it.getName()) + "|" + sugg + "|" + it.getId() + "|score=" + score);
+                            keptCount++;
                         }
+                    }
+                    
+                    // Track single-word quoted/caps with zero results (not already in notFoundCandidates)
+                    if (resultCount == 0 && !q.contains(" ") && (quoted.contains(q) || caps.contains(q))) {
+                        if (!notFoundCandidates.contains(q)) notFoundCandidates.add(q);
                     }
                 } catch (Exception ex) {
                     dump.append("Search error for candidate '").append(q).append("': ")
                         .append(ex.getClass().getSimpleName()).append(" -> ")
                         .append(String.valueOf(ex.getMessage())).append("\n");
                 }
-                dump.append("Candidate '").append(q).append("' -> results=").append(resultCount)
-                    .append(", kept=").append(tops.size()).append(" top=[").append(String.join(", ", tops)).append("]\n");
+                dump.append("Candidate '").append(q).append("' [").append(candidateType).append("] -> results=")
+                    .append(candidateResultCount.getOrDefault(q, 0))
+                    .append(", kept=").append(keptCount).append("/").append(maxResults)
+                    .append(minScoreRequired > 0 ? " (minScore=" + minScoreRequired + ")" : "")
+                    .append(" top=[").append(String.join(", ", tops)).append("]\n");
             }
             
             // Sort all matches by relevance score (descending) and take top 15
@@ -2138,23 +2224,36 @@ public class GameService {
             }
             dump.append("\n");
 
-            boolean appended = !foundBySuggestion.isEmpty();
-            if (!appended) {
-                dump.append("Reason: zero resolved suggestions. hints_appended=false\n");
+            // Check if we have anything to append (found items OR not-found warnings)
+            boolean hasFoundItems = !foundBySuggestion.isEmpty();
+            boolean hasNotFound = !notFoundCandidates.isEmpty();
+            if (!hasFoundItems && !hasNotFound) {
+                dump.append("Reason: zero resolved suggestions and no not-found candidates. hints_appended=false\n");
                 appLogService.logSanitizedResponse(sessionId, "db_hints", dump.toString());
                 return editRequestText;
             }
 
             StringBuilder hints = new StringBuilder();
-            hints.append("\n\nDatabase items found:\n");
-            for (Item it : foundBySuggestion.values()) {
-                hints.append("- ")
-                    .append(safe(it.getName()))
-                    .append(" | suggestion=")
-                    .append(safe(it.getItemIdSuggestion()))
-                    .append(" | id=")
-                    .append(String.valueOf(it.getId()))
-                    .append("\n");
+            if (hasFoundItems) {
+                hints.append("\n\nDatabase items found:\n");
+                for (Item it : foundBySuggestion.values()) {
+                    hints.append("- ")
+                        .append(safe(it.getName()))
+                        .append(" | suggestion=")
+                        .append(safe(it.getItemIdSuggestion()))
+                        .append(" | id=")
+                        .append(String.valueOf(it.getId()))
+                        .append("\n");
+                }
+            }
+            // Append "not found" warnings for likely entity names that had zero DB matches
+            if (hasNotFound) {
+                hints.append("\nNo matches found for:");
+                for (String nf : notFoundCandidates) {
+                    hints.append("\n- \"").append(nf).append("\" (use furtherEditRequest to create)");
+                }
+                hints.append("\n");
+                dump.append("Not found candidates: ").append(notFoundCandidates.toString()).append("\n");
             }
             String editRequestWithHints = (editRequestText + hints.toString()).trim();
             dump.append("hints_appended=true\n");
