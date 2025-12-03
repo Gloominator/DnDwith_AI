@@ -106,7 +106,7 @@ Disallowed top-of-card keys (must not be present in ItemCreator output):
 - Weapon template format: "{{name}}: {{d20_roll}}+{{proficiency}}+{{attack_stat}} to hit. {{weapon_damage}}+{{attack_stat}} dmg". Include a PROFICIENCY effect (presence-only) when proficient.
 - "To Hit" math is displayed as: 1d20 + Ability Modifier (ATTACK_STAT) + Proficiency Bonus (if PROFICIENCY present) + Magic Bonus (MAGIC_BONUS). UI renders; do not decide hit/miss.
 - Effect IDs must match placeholders in the template exactly.
-- Chip types that render as chips: D20_ROLL, PROFICIENCY, ATTACK_STAT, DAMAGE, SAVE_THROW, DEFENSE. Others render inline.
+- Chip types that render as chips: D20_ROLL, PROFICIENCY, ATTACK_STAT, DAMAGE, DEFENSE. Others render inline.
 - Armor Class selection:
   - Collect all ARMOR_CLASS with isMainArmor=true from equipped items and passive spells.
   - Validate with noArmorOnly/shieldAllowed; compute bases using acValue and ability caps (maxDexBonus/maxConBonus/maxWisBonus).
@@ -126,7 +126,7 @@ Disallowed top-of-card keys (must not be present in ItemCreator output):
 ### Additional guidelines
 - Spells generally produce text; system effects on passive spells can affect mechanics (e.g., AC via ARMOR_CLASS).
 - Attack-roll spells always roll d20 and damage and print both; do not decide hit/miss.
-- Save-throw spells use SAVE_THROW with a fixed numeric DC and a target ability; no DC formulas.
+- Save-throw spells: just add save DC as text to template and description, no effect for that
 - Bonuses aren’t automatic; include explicit effects such as MAGIC_BONUS.
 - Spell slots are chosen at cast time; slotScaling affects only effects that declare it.
 - Scaling is embedded per DAMAGE/HEALING via slotScaling and levelScaling.
