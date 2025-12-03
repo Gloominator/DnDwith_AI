@@ -331,8 +331,8 @@ export class SessionZeroQuizComponent {
 
   private navigateToSessionZeroRoute(campaignId?: string | null): void {
     if (campaignId) {
-      console.log('[SessionZeroQuiz] Navigating to session-zero route with id', campaignId);
-      void this.router.navigate(['/session-zero', campaignId]);
+      console.log('[SessionZeroQuiz] Navigating to session-zero/play route with id', campaignId);
+      void this.router.navigate(['/session-zero/play', campaignId]);
       return;
     }
     console.log('[SessionZeroQuiz] Navigating to legacy session-zero/chat route');

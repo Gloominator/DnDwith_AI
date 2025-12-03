@@ -29,7 +29,7 @@ const BACK_BUTTON_ROUTE_PREFIXES = [
   `/${RouteNames.selectCharacter}`,
   `/${RouteNames.sessionZeroQuiz}`,
   `/${RouteNames.sessionZeroChat}`,
-  '/session-zero', // covers /session-zero/:campaignId
+  '/session-zero', // covers /session-zero/play/:campaignId
   `/${RouteNames.newCharacter}`
 ];
 

@@ -46,7 +46,7 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
-    path: 'session-zero/:campaignId',
+    path: 'session-zero/play/:campaignId',
     loadComponent: () => import('./components/dnd-chat/dnd-chat.component')
       .then(m => m.DndChatComponent),
     canActivate: [authGuard],

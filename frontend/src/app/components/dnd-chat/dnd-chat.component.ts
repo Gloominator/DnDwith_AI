@@ -4411,7 +4411,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private navigateToSessionZeroRoute(replaceUrl: boolean = false): void {
     const activeId = this.saves.activeSaveId();
-    const commands = activeId ? ['/session-zero', activeId] : [RouteNames.sessionZeroChat];
+    const commands = activeId ? ['/session-zero/play', activeId] : [RouteNames.sessionZeroChat];
     try {
       void this.router.navigate(commands, { replaceUrl });
     } catch (err) {
