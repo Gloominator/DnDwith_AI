@@ -1634,6 +1634,9 @@ public class GameService {
                         } else if ("item_id_suggestion".equals(idField) && isChargesOnlyItemUpsert(upObj)) {
                             applyChargesOnlyToExistingItem(existingObj, upObj);
                             applied = true;
+                        } else if ("item_id_suggestion".equals(idField) && isQuantityOnlyItemUpsert(upObj)) {
+                            applyQuantityOnlyToExistingItem(existingObj, upObj);
+                            applied = true;
                         }
                         if (applied) {
                             arr.set(idx, existingObj);
@@ -1677,6 +1680,24 @@ public class GameService {
         while (pit.hasNext()) pkeys.add(pit.next());
         if (!(pkeys.size() == 1 && pkeys.contains("effects"))) return false;
         return isChargesOnlyEffectsArray(props.get("effects"));
+    }
+
+    private boolean isQuantityOnlyItemUpsert(com.fasterxml.jackson.databind.node.ObjectNode up) {
+        // Allowed top-level keys: item_id_suggestion, quantity
+        java.util.Iterator<String> it = up.fieldNames();
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        while (it.hasNext()) keys.add(it.next());
+        if (!keys.contains("item_id_suggestion") || !keys.contains("quantity")) return false;
+        if (!keys.stream().allMatch(k -> k.equals("item_id_suggestion") || k.equals("quantity"))) return false;
+        com.fasterxml.jackson.databind.JsonNode qty = up.get("quantity");
+        return qty != null && qty.canConvertToInt();
+    }
+
+    private void applyQuantityOnlyToExistingItem(com.fasterxml.jackson.databind.node.ObjectNode existing, com.fasterxml.jackson.databind.node.ObjectNode up) {
+        com.fasterxml.jackson.databind.JsonNode qty = up.get("quantity");
+        if (qty != null && qty.canConvertToInt()) {
+            existing.put("quantity", qty.asInt());
+        }
     }
 
     private boolean isChargesOnlyEffectsArray(com.fasterxml.jackson.databind.JsonNode node) {
