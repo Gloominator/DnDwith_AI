@@ -134,11 +134,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // Expose pending state to template for the latest assistant message controls
   pending = this.pendingStats.pending$;
 
-  acceptPending = (key: 'hp' | 'exp' | 'currency') => {
+  acceptPending = (key: 'hp' | 'exp' | 'currency' | 'quantity') => {
     this.pendingStats.accept(key);
     // Keep attachment chip as info-only; buttons auto-hide because pending state is cleared
   };
-  rejectPending = (key: 'hp' | 'exp' | 'currency') => {
+  rejectPending = (key: 'hp' | 'exp' | 'currency' | 'quantity') => {
     this.pendingStats.reject(key);
     // Also remove the chip from the latest assistant message attachments
     try {
@@ -2621,6 +2621,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       // Apply delta-based updates for loot and spells if provided
       // Prepare change summary accumulators BEFORE applying delta
       const changesRaw: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; oldQty?: number; newQty?: number }> = [];
+      // Pending quantity changes (not applied immediately - user must accept)
+      const pendingQuantityChanges: Array<{ itemId: string; name: string; oldQty: number; newQty: number }> = [];
       if (hasDelta) {
         const ensureArray = <T>(arr: T[] | undefined | null): T[] => Array.isArray(arr) ? arr : [];
         finalUpdatedCard.loot = ensureArray((finalUpdatedCard as any).loot) as any;
@@ -2762,15 +2764,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
               const merged = this.applyChargesOnlyToExistingItem(nextLoot[idx], raw);
               nextLoot[idx] = merged as any;
             } else if (this.isQuantityOnlyItemUpsert(raw)) {
-              // Quantity-only update
-              const { updated, oldQty } = this.applyQuantityOnlyToExistingItem(nextLoot[idx], raw);
+              // Quantity-only update - collect as pending, don't apply immediately
+              const existingItem = nextLoot[idx];
+              const oldQty = typeof existingItem?.quantity === 'number' ? existingItem.quantity : 1;
               const newQty = typeof raw.quantity === 'number' ? raw.quantity : oldQty;
-              nextLoot[idx] = updated as any;
-              // Track quantity change for badge
               if (oldQty !== newQty) {
-                const name = String(nextLoot[idx]?.name || incomingId).trim();
-                changesRaw.push({ kind: 'item', op: 'quantity', name, oldQty, newQty });
+                const name = String(existingItem?.name || incomingId).trim();
+                pendingQuantityChanges.push({ itemId: incomingId, name, oldQty, newQty });
+                // Note: not added to changesRaw - shown via pending.quantity chip instead
               }
+              // Don't update nextLoot[idx] here - will be applied when user accepts
             } else {
               const preserved = this.preserveLootClientState(nextLoot[idx], incoming);
               nextLoot[idx] = preserved as any;
@@ -2962,7 +2965,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         } catch {}
       });
 
-      if (pending.hp || pending.exp || pending.currency) {
+      // Add pending quantity changes if any
+      if (pendingQuantityChanges.length > 0) {
+        pending.quantity = pendingQuantityChanges;
+      }
+
+      if (pending.hp || pending.exp || pending.currency || pending.quantity) {
         this.pendingStats.propose(pending);
       }
 
@@ -2976,7 +2984,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           if (pending.exp) pend.exp = { ...pending.exp };
           if (pending.currency) pend.currency = { ...pending.currency };
           if (pending.hp) pend.hp = { ...pending.hp };
-          if (pend.exp || pend.currency || pend.hp) {
+          if (pending.quantity && pending.quantity.length > 0) pend.quantity = [...pending.quantity];
+          if (pend.exp || pend.currency || pend.hp || pend.quantity) {
             attachments.pending = pend;
           }
 

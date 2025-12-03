@@ -77,7 +77,7 @@ This mirrors the current editor response shape but excludes top-of-card fields a
         "name": "string",                      // required
         "type": "SPELL|ABILITY",               // required
         "level": 0,                             // optional (for SPELL)
-        "isPassive": false,                     // optional
+        "isPassive": false,                     // required!
         "castType": "string",                  // optional
         "description": "string",               // optional
         "template": "string",                  // optional

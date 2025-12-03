@@ -2,7 +2,7 @@ import { Injectable, WritableSignal, computed, signal } from '@angular/core';
 import { PlayerCard } from '../shared/interfaces/player-card.interface';
 import { PlayerCardStateService } from './player-card-state.service';
 
-export type PendingKey = 'hp' | 'exp' | 'currency';
+export type PendingKey = 'hp' | 'exp' | 'currency' | 'quantity';
 
 export interface PendingNumberChange { old: number; next: number; logLine?: string; }
 export interface PendingHpChange {
@@ -10,11 +10,18 @@ export interface PendingHpChange {
   next: { current: number; maximum: number; tempHP?: number };
   logLine?: string;
 }
+export interface PendingQuantityChange {
+  itemId: string;
+  name: string;
+  oldQty: number;
+  newQty: number;
+}
 
 export interface PendingChangesState {
   hp?: PendingHpChange;
   exp?: PendingNumberChange;
   currency?: PendingNumberChange;
+  quantity?: PendingQuantityChange[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -23,7 +30,7 @@ export class PendingStatsService {
   public readonly pending$ = this.pendingState.asReadonly();
   public readonly hasPending$ = computed(() => {
     const p = this.pendingState();
-    return !!(p.hp || p.exp || p.currency);
+    return !!(p.hp || p.exp || p.currency || (p.quantity && p.quantity.length > 0));
   });
 
   constructor(private playerState: PlayerCardStateService) {}
@@ -85,6 +92,29 @@ export class PendingStatsService {
         const nextLines = [logLine, ...existing].slice(0, 5);
         updated = { ...updated, currencyLog: nextLines.join('\n') } as PlayerCard;
       }
+    } else if (key === 'quantity') {
+      const changes = entry as PendingQuantityChange[];
+      if (changes && changes.length > 0) {
+        const loot = Array.isArray((updated as any).loot) ? [...(updated as any).loot] : [];
+        const logLines: string[] = [];
+        for (const chg of changes) {
+          const idx = loot.findIndex((it: any) => {
+            const id = (it?.item_id_suggestion || it?.id_suggestion || '').toString().toLowerCase();
+            return id === chg.itemId.toLowerCase();
+          });
+          if (idx >= 0) {
+            loot[idx] = { ...loot[idx], quantity: chg.newQty };
+            logLines.push(`${chg.oldQty}->${chg.newQty}; ${chg.name}`);
+          }
+        }
+        updated = { ...updated, loot } as any;
+        // Update consumablesLog
+        if (logLines.length > 0) {
+          const existing = ((updated as any).consumablesLog || '').split('\n').filter(Boolean);
+          const nextLines = [...logLines, ...existing].slice(0, 10);
+          (updated as any).consumablesLog = nextLines.join('\n');
+        }
+      }
     }
 
     this.playerState.updatePlayerCard(updated);
@@ -97,5 +127,6 @@ export class PendingStatsService {
     if (p.hp) this.accept('hp');
     if (p.exp) this.accept('exp');
     if (p.currency) this.accept('currency');
+    if (p.quantity && p.quantity.length > 0) this.accept('quantity');
   }
 } 

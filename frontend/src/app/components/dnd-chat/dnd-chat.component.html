@@ -183,19 +183,29 @@
                 <div class="chat-attachments">
                   @if (message.attachments?.changes && message.attachments?.changes.length) {
                     @for (chg of message.attachments?.changes; track $index) {
-                      <span class="pending-chip inline" [ngClass]="{ 'chip-add': chg.op === 'add', 'chip-del': chg.op === 'delete', 'chip-qty': chg.op === 'quantity' }">
-                        @if (chg.op === 'quantity') {
-                          {{ chg.name }} x{{ chg.oldQty }}→x{{ chg.newQty }}
-                        } @else {
-                          {{ chg.op === 'add' ? 'Added' : 'Deleted' }} {{ chg.name }}
-                          @if (chg.newQty && chg.newQty > 1) {
-                            x{{ chg.newQty }}
-                          } @else if (chg.count && chg.count > 1) {
-                            (x{{ chg.count }})
-                          }
+                      <span class="pending-chip inline" [ngClass]="{ 'chip-add': chg.op === 'add', 'chip-del': chg.op === 'delete' }">
+                        {{ chg.op === 'add' ? 'Added' : 'Deleted' }} {{ chg.name }}
+                        @if (chg.newQty && chg.newQty > 1) {
+                          x{{ chg.newQty }}
+                        } @else if (chg.count && chg.count > 1) {
+                          (x{{ chg.count }})
                         }
                       </span>
                     }
+                  }
+                  @if (message.attachments?.pending?.quantity && message.attachments?.pending?.quantity.length) {
+                    <span class="pending-chip inline chip-qty glow-loop">
+                      @for (qc of message.attachments?.pending?.quantity; track $index) {
+                        <span>{{ qc.name }} x{{ qc.oldQty }}→x{{ qc.newQty }}</span>
+                        @if ($index < (message.attachments?.pending?.quantity?.length || 0) - 1) {
+                          <span>, </span>
+                        }
+                      }
+                      @if ($index === messages.length - 1 && message.role === 'assistant' && pending()?.quantity) {
+                        <button type="button" class="chip-btn accept" (click)="acceptPending('quantity')"><i class="pi pi-check"></i></button>
+                        <button type="button" class="chip-btn reject" (click)="rejectPending('quantity')"><i class="pi pi-times"></i></button>
+                      }
+                    </span>
                   }
                   @if (message.attachments?.pending?.exp) {
                     <span class="pending-chip inline glow-loop">
