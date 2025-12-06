@@ -354,8 +354,110 @@ export class ChatService {
   }
 
   // Get campaign by session ID to retrieve active player card ID
-  getCampaignBySessionId(sessionId: string): Observable<{ id: number; sessionId?: string; activePlayerCardId?: number }> {
-    return this.http.get<{ id: number; sessionId?: string; activePlayerCardId?: number }>(`${this.apiUrl}/campaigns/by-session/${sessionId}`);
+  getCampaignBySessionId(sessionId: string): Observable<{ id: number; sessionId?: string; activePlayerCardId?: number; preferences?: string; synopsis?: string; playerNotes?: string; storyNotes?: string }> {
+    return this.http.get<{ id: number; sessionId?: string; activePlayerCardId?: number; preferences?: string; synopsis?: string; playerNotes?: string; storyNotes?: string }>(`${this.apiUrl}/campaigns/by-session/${sessionId}`);
+  }
+
+  // ==== Campaign Settings API (backend-authoritative) ====
+
+  // Update preferences for the current session's campaign
+  updatePreferences(preferences: string): Observable<{ success: boolean; preferences?: string; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    console.log('[PREFS_DEBUG] ChatService.updatePreferences - sessionId:', sessionId, 'prefsLen:', preferences?.length);
+    if (!sessionId) {
+      console.warn('[PREFS_DEBUG] ❌ updatePreferences called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    const url = `${this.apiUrl}/campaigns/by-session/${sessionId}/preferences`;
+    console.log('[PREFS_DEBUG] 🌐 PATCH', url);
+    return this.http.patch<{ success: boolean; preferences?: string; error?: string }>(
+      url,
+      { preferences }
+    ).pipe(
+      tap(res => console.log('[PREFS_DEBUG] ✅ HTTP response:', res)),
+      catchError((error) => {
+        console.error('[PREFS_DEBUG] ❌ HTTP error:', error?.status, error?.statusText, error?.error);
+        return of({ success: false, error: error?.error?.error || error?.message || 'Failed to update preferences' });
+      })
+    );
+  }
+
+  // Update synopsis for the current session's campaign
+  updateSynopsis(synopsis: string): Observable<{ success: boolean; synopsis?: string; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sessionId) {
+      console.warn('[ChatService] updateSynopsis called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    return this.http.patch<{ success: boolean; synopsis?: string; error?: string }>(
+      `${this.apiUrl}/campaigns/by-session/${sessionId}/synopsis`,
+      { synopsis }
+    ).pipe(
+      tap(res => console.log('[ChatService] updateSynopsis response:', res)),
+      catchError((error) => {
+        console.error('[ChatService] updateSynopsis error:', error);
+        return of({ success: false, error: error?.message || 'Failed to update synopsis' });
+      })
+    );
+  }
+
+  // Update player notes for the current session's campaign
+  updatePlayerNotes(playerNotes: string): Observable<{ success: boolean; playerNotes?: string; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sessionId) {
+      console.warn('[ChatService] updatePlayerNotes called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    return this.http.patch<{ success: boolean; playerNotes?: string; error?: string }>(
+      `${this.apiUrl}/campaigns/by-session/${sessionId}/player-notes`,
+      { playerNotes }
+    ).pipe(
+      tap(res => console.log('[ChatService] updatePlayerNotes response:', res)),
+      catchError((error) => {
+        console.error('[ChatService] updatePlayerNotes error:', error);
+        return of({ success: false, error: error?.message || 'Failed to update player notes' });
+      })
+    );
+  }
+
+  // Update story notes for the current session's campaign
+  updateStoryNotes(storyNotes: string): Observable<{ success: boolean; storyNotes?: string; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sessionId) {
+      console.warn('[ChatService] updateStoryNotes called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    return this.http.patch<{ success: boolean; storyNotes?: string; error?: string }>(
+      `${this.apiUrl}/campaigns/by-session/${sessionId}/story-notes`,
+      { storyNotes }
+    ).pipe(
+      tap(res => console.log('[ChatService] updateStoryNotes response:', res)),
+      catchError((error) => {
+        console.error('[ChatService] updateStoryNotes error:', error);
+        return of({ success: false, error: error?.message || 'Failed to update story notes' });
+      })
+    );
+  }
+
+  // Fetch campaign settings (preferences, synopsis, notes) from backend
+  fetchCampaignSettings(sessionId?: string): Observable<{ preferences?: string; synopsis?: string; playerNotes?: string; storyNotes?: string } | null> {
+    const sid = sessionId || this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sid) {
+      console.warn('[ChatService] fetchCampaignSettings called without session ID');
+      return of(null);
+    }
+    return this.getCampaignBySessionId(sid).pipe(
+      map(campaign => ({
+        preferences: campaign.preferences,
+        synopsis: campaign.synopsis,
+        playerNotes: campaign.playerNotes,
+        storyNotes: campaign.storyNotes
+      })),
+      catchError((error) => {
+        console.warn('[ChatService] fetchCampaignSettings error:', error);
+        return of(null);
+      })
+    );
   }
 
   private handleError(error: HttpErrorResponse | TimeoutError | Error): Observable<ChatTurnResponse> {

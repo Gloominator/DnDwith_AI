@@ -4488,15 +4488,20 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: save.adventureSummary }));
         } catch {}
       }
+      // Hydrate settings from backend (these are now backend-authoritative)
       if (typeof save.preferences === 'string') {
+        console.log('[PREFS_DEBUG] hydrateFromSave - save.preferences exists, len:', save.preferences?.length);
         const parsed = this.stripPhaseMetadata(save.preferences);
+        console.log('[PREFS_DEBUG] hydrateFromSave - parsed phase:', parsed.phase, 'valueLen:', parsed.value?.length);
         if (parsed.phase) {
           this.phaseTracker.setPhase(parsed.phase);
         }
-        try { (this as any).preferencesService.setPreferences(parsed.value); } catch {}
+        try { this.preferencesService.hydrateFromBackend(parsed.value); } catch (e) { console.error('[PREFS_DEBUG] hydrateFromBackend threw:', e); }
+      } else {
+        console.log('[PREFS_DEBUG] hydrateFromSave - NO preferences in save data!');
       }
       if (typeof save.synopsis === 'string') {
-        try { (this as any).synopsisService.setSynopsis(save.synopsis); } catch {}
+        try { this.synopsisService.setSynopsis(save.synopsis); } catch {}
       }
       if (typeof save.playerNotes === 'string') {
         try { this.playerNotesService.setNotes(save.playerNotes); } catch {}
