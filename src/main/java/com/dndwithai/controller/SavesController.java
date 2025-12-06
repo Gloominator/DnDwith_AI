@@ -445,6 +445,8 @@ public class SavesController {
         data.setLastPlayed(campaign.getLastPlayed().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
         data.setPreferences(campaign.getPreferences());
         data.setSynopsis(campaign.getSynopsis());
+        data.setPlayerNotes(campaign.getPlayerNotes());
+        data.setStoryNotes(campaign.getStoryNotes());
         data.setAdventureSummary(campaign.getAdventureSummary());
         
         // Get active player card if exists
@@ -525,6 +527,8 @@ public class SavesController {
         data.setLastPlayed(campaign.getLastPlayed().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
         data.setPreferences(campaign.getPreferences());
         data.setSynopsis(campaign.getSynopsis());
+        data.setPlayerNotes(campaign.getPlayerNotes());
+        data.setStoryNotes(campaign.getStoryNotes());
         data.setAdventureSummary(campaign.getAdventureSummary());
         
         // Get active player card if exists
@@ -556,6 +560,8 @@ public class SavesController {
         if (data.getAdventureSlug() != null) campaign.setAdventureSlug(data.getAdventureSlug());
         if (data.getPreferences() != null) campaign.setPreferences(data.getPreferences());
         if (data.getSynopsis() != null) campaign.setSynopsis(data.getSynopsis());
+        if (data.getPlayerNotes() != null) campaign.setPlayerNotes(data.getPlayerNotes());
+        if (data.getStoryNotes() != null) campaign.setStoryNotes(data.getStoryNotes());
         if (data.getAdventureSummary() != null) campaign.setAdventureSummary(data.getAdventureSummary());
         
         // Note: playerCardJson and messages are handled separately through other services

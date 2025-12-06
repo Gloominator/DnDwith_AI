@@ -4501,13 +4501,22 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         console.log('[PREFS_DEBUG] hydrateFromSave - NO preferences in save data!');
       }
       if (typeof save.synopsis === 'string') {
-        try { this.synopsisService.setSynopsis(save.synopsis); } catch {}
+        console.log('[SYNOPSIS_DEBUG] hydrateFromSave - save.synopsis exists, len:', save.synopsis?.length);
+        try { this.synopsisService.hydrateFromBackend(save.synopsis); } catch (e) { console.error('[SYNOPSIS_DEBUG] hydrateFromBackend threw:', e); }
+      } else {
+        console.log('[SYNOPSIS_DEBUG] hydrateFromSave - NO synopsis in save data');
       }
       if (typeof save.playerNotes === 'string') {
-        try { this.playerNotesService.setNotes(save.playerNotes); } catch {}
+        console.log('[NOTES_DEBUG] hydrateFromSave - save.playerNotes exists, len:', save.playerNotes?.length);
+        try { this.playerNotesService.hydrateFromBackend(save.playerNotes); } catch (e) { console.error('[NOTES_DEBUG] hydrateFromBackend threw:', e); }
+      } else {
+        console.log('[NOTES_DEBUG] hydrateFromSave - NO playerNotes in save data');
       }
       if (typeof save.storyNotes === 'string') {
-        try { this.storyNotesService.setStoryNotes(save.storyNotes); } catch {}
+        console.log('[STORYNOTES_DEBUG] hydrateFromSave - save.storyNotes exists, len:', save.storyNotes?.length);
+        try { this.storyNotesService.hydrateFromBackend(save.storyNotes); } catch (e) { console.error('[STORYNOTES_DEBUG] hydrateFromBackend threw:', e); }
+      } else {
+        console.log('[STORYNOTES_DEBUG] hydrateFromSave - NO storyNotes in save data');
       }
 
       const phase = this.phaseTracker.getPhase();

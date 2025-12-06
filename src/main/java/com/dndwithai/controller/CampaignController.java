@@ -516,6 +516,8 @@ public class CampaignController {
         response.setLastPlayed(campaign.getLastPlayed());
         response.setPreferences(campaign.getPreferences());
         response.setSynopsis(campaign.getSynopsis());
+        response.setPlayerNotes(campaign.getPlayerNotes());
+        response.setStoryNotes(campaign.getStoryNotes());
         response.setSessionZeroCompleted(campaign.getSessionZeroCompleted());
         response.setOnboardingCompleted(campaign.getOnboardingCompleted());
         response.setAdventureSummary(campaign.getAdventureSummary());
