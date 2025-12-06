@@ -484,6 +484,32 @@ export class ChatService {
     );
   }
 
+  // Update player card for the current session's campaign (backend-authoritative)
+  updatePlayerCard(playerCardJson: string): Observable<{ success: boolean; playerCardId?: number; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    console.log('[PLAYER_CARD_DEBUG] ChatService.updatePlayerCard - sessionId:', sessionId, 'jsonLen:', playerCardJson?.length);
+    if (!sessionId) {
+      console.warn('[PLAYER_CARD_DEBUG] ❌ updatePlayerCard called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    if (!playerCardJson || playerCardJson.trim() === '') {
+      console.warn('[PLAYER_CARD_DEBUG] ❌ updatePlayerCard called with empty playerCardJson');
+      return of({ success: false, error: 'playerCardJson is required' });
+    }
+    const url = `${this.apiUrl}/campaigns/by-session/${sessionId}/player-card`;
+    console.log('[PLAYER_CARD_DEBUG] 🌐 PATCH', url);
+    return this.http.patch<{ success: boolean; playerCardId?: number; error?: string }>(
+      url,
+      { playerCardJson }
+    ).pipe(
+      tap(res => console.log('[PLAYER_CARD_DEBUG] ✅ HTTP response:', res)),
+      catchError((error) => {
+        console.error('[PLAYER_CARD_DEBUG] ❌ HTTP error:', error?.status, error?.statusText, error?.error);
+        return of({ success: false, error: error?.error?.error || error?.message || 'Failed to update player card' });
+      })
+    );
+  }
+
   private handleError(error: HttpErrorResponse | TimeoutError | Error): Observable<ChatTurnResponse> {
     let errorMessage = 'An unknown error occurred!';
     

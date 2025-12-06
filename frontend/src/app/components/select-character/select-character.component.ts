@@ -264,6 +264,8 @@ export class SelectCharacterComponent implements OnInit {
       // Clear any active save to avoid restore
       this.savedGames.setActiveSaveId(null);
       this.playerState.clearSummaryForNewSession();
+      // Clear player card state for new campaign (resets hydration state)
+      this.playerState.clearForNewCampaign();
       // Clear histories and Session 0 artifacts
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);

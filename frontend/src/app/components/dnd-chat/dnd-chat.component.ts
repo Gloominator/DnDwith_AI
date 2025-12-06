@@ -4435,13 +4435,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
       if (typeof save.playerCardJson === 'string' && save.playerCardJson.length > 0) {
         try {
-          this.playerCardStateService.reconcileWithServerSnapshot(save.playerCardJson);
+          // Backend-authoritative: use hydrateFromBackend (backend ALWAYS wins)
+          console.log('[PLAYER_CARD_DEBUG] hydrateFromSave - using backend playerCardJson as source of truth, len:', save.playerCardJson?.length);
+          this.playerCardStateService.hydrateFromBackend(save.playerCardJson);
         } catch (e) {
-          console.error('[INVENTORY_DEBUG] Failed to reconcile player card:', e);
+          console.error('[PLAYER_CARD_DEBUG] Failed to hydrate player card from backend:', e);
           this.loadFromSessionAndSaveToDatabase();
         }
       } else {
-        console.warn('[INVENTORY_DEBUG] No playerCardJson in save data, using session storage');
+        console.warn('[PLAYER_CARD_DEBUG] No playerCardJson in save data, using session storage fallback');
         this.loadFromSessionAndSaveToDatabase();
       }
       if (typeof save.adventureSummary === 'string' && save.adventureSummary.length > 0) {

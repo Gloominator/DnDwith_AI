@@ -5,7 +5,9 @@ import com.dndwithai.model.ChatMessage;
 import com.dndwithai.model.User;
 import com.dndwithai.model.dto.CampaignCreateRequest;
 import com.dndwithai.model.dto.CampaignResponse;
+import com.dndwithai.model.game.PlayerCard;
 import com.dndwithai.service.CampaignService;
+import com.dndwithai.service.OnboardingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +29,7 @@ import java.util.Optional;
 public class CampaignController {
 
     private final CampaignService campaignService;
+    private final OnboardingService onboardingService;
 
     @GetMapping
     public ResponseEntity<List<CampaignResponse>> getUserCampaigns(Authentication authentication) {
@@ -245,6 +248,52 @@ public class CampaignController {
             ));
         } catch (Exception e) {
             log.error("[ChatMessages] Failed to update chat messages for sessionId={}", sessionId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("success", false, "error", e.getMessage()));
+        }
+    }
+
+    @PatchMapping("/by-session/{sessionId}/player-card")
+    public ResponseEntity<Map<String, Object>> updatePlayerCard(
+            @PathVariable String sessionId,
+            @RequestBody Map<String, String> payload,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        String playerCardJson = payload.get("playerCardJson");
+        log.info("[PlayerCard] PATCH request for sessionId={}, jsonLen={}, user={}",
+                sessionId, playerCardJson != null ? playerCardJson.length() : "null", user.getUsername());
+
+        // Validate ownership
+        Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionIdAndUser(sessionId, user);
+        if (campaignOpt.isEmpty()) {
+            log.warn("[PlayerCard] Campaign not found or not owned: sessionId={}, user={}", sessionId, user.getUsername());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "error", "Campaign not found"));
+        }
+
+        if (playerCardJson == null || playerCardJson.isBlank()) {
+            log.warn("[PlayerCard] Empty playerCardJson received for sessionId={}", sessionId);
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "error", "playerCardJson is required"));
+        }
+
+        try {
+            // Use OnboardingService to create/update the player card
+            Optional<PlayerCard> updated = onboardingService.ensureActivePlayerCardFromJson(user, sessionId, playerCardJson);
+            if (updated.isPresent()) {
+                log.info("[PlayerCard] Successfully updated player card for sessionId={}, playerCardId={}",
+                        sessionId, updated.get().getId());
+                return ResponseEntity.ok(Map.of(
+                        "success", true,
+                        "playerCardId", updated.get().getId()
+                ));
+            } else {
+                log.warn("[PlayerCard] Failed to update player card for sessionId={}", sessionId);
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .body(Map.of("success", false, "error", "Failed to update player card"));
+            }
+        } catch (Exception e) {
+            log.error("[PlayerCard] Exception updating player card for sessionId={}", sessionId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("success", false, "error", e.getMessage()));
         }

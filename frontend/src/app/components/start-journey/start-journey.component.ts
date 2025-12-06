@@ -184,6 +184,8 @@ export class StartJourneyComponent implements OnInit {
       // Clear active save so no restore happens on chat screen
       this.savedGames.setActiveSaveId(null);
       this.playerState.clearSummaryForNewSession();
+      // Clear player card state for new campaign (resets hydration state)
+      this.playerState.clearForNewCampaign();
       // Clear histories and session 0 quiz block
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
