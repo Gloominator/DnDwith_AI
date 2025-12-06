@@ -245,15 +245,19 @@ export class StartJourneyComponent implements OnInit {
     const path = encodeURI(`assets/adventures/${slug}/synopsis.md`);
     this.http.get(path, { responseType: 'text' }).subscribe({
       next: (text: string) => {
-        // Preserve spoiler guard: we only preload text
-        this.synopsis.setSynopsis((text || '').trim());
+        // Set synopsis as initial/pre-campaign data (fromBackend=true skips backend save)
+        // Campaign doesn't exist yet, so we can't save to backend - synopsis will be
+        // persisted when the campaign is actually created via quiz completion
+        console.log('[StartJourney] Setting initial synopsis from markdown, len:', text?.length);
+        this.synopsis.setSynopsis((text || '').trim(), true);
         this.loading.set(false);
         // Proceed to character selection step
         void this.router.navigate([RouteNames.selectCharacter], { queryParams: { adventure: slug } });
       },
       error: () => {
         // Even if loading fails, proceed with empty synopsis
-        this.synopsis.setSynopsis('');
+        console.log('[StartJourney] Synopsis markdown load failed, setting empty');
+        this.synopsis.setSynopsis('', true);
         this.loading.set(false);
         void this.router.navigate([RouteNames.selectCharacter], { queryParams: { adventure: slug } });
       }

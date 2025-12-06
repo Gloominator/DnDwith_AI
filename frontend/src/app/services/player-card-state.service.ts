@@ -247,7 +247,13 @@ export class PlayerCardStateService {
           const result = await chatService.updatePlayerCard(playerCardJson).toPromise();
           console.log('[PLAYER_CARD_DEBUG] Backend save result:', result);
           return result;
-        } catch (e) {
+        } catch (e: any) {
+          // Handle 404 specifically - this means campaign doesn't exist yet (expected during new campaign flow)
+          const status = e?.status || e?.error?.status;
+          if (status === 404) {
+            console.warn('[PLAYER_CARD_DEBUG] ⚠️ Backend save got 404 - campaign does not exist yet (this is normal during new campaign creation)');
+            return { success: false, error: 'Campaign not yet created', is404: true };
+          }
           console.error('[PLAYER_CARD_DEBUG] ❌ Failed to save player card to backend:', e);
           return null;
         }
@@ -255,10 +261,11 @@ export class PlayerCardStateService {
     ).subscribe({
       next: (result) => {
         if (result?.success) {
-          console.log('[PLAYER_CARD_DEBUG] ✅ Player card saved to backend successfully, playerCardId:', result.playerCardId);
-        } else if (result) {
+          console.log('[PLAYER_CARD_DEBUG] ✅ Player card saved to backend successfully, playerCardId:', (result as any).playerCardId);
+        } else if (result && !(result as any).is404) {
           console.warn('[PLAYER_CARD_DEBUG] ⚠️ Backend save returned non-success:', result);
         }
+        // Note: is404 case is already logged in the switchMap catch block
       },
       error: (err) => console.error('[PLAYER_CARD_DEBUG] ❌ Backend sync subscription error:', err)
     });

@@ -61,7 +61,13 @@ export class AdventureSynopsisService {
           const result = await chatService.updateSynopsis(synopsis).toPromise();
           console.log('[SYNOPSIS_DEBUG] Backend save result:', result);
           return result;
-        } catch (e) {
+        } catch (e: any) {
+          // Handle 404 specifically - this means campaign doesn't exist yet (expected during new campaign flow)
+          const status = e?.status || e?.error?.status;
+          if (status === 404) {
+            console.warn('[SYNOPSIS_DEBUG] ⚠️ Backend save got 404 - campaign does not exist yet (this is normal during new campaign creation)');
+            return { success: false, error: 'Campaign not yet created', is404: true };
+          }
           console.error('[SYNOPSIS_DEBUG] ❌ Failed to save synopsis to backend:', e);
           return null;
         }

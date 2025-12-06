@@ -262,6 +262,8 @@ export class SessionZeroQuizComponent {
     const slug = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ADVENTURE_SLUG) || '';
     const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
     
+    console.log('[SessionZeroQuiz] persistQuizToBackend starting - sessionId from storage:', sessionId);
+    
     if (!sessionId) {
       console.warn('[SessionZeroQuiz] No session ID available');
       return of(null);
@@ -296,6 +298,7 @@ export class SessionZeroQuizComponent {
         
         const payload = {
           id: idForPayload,
+          sessionId: sessionId,  // CRITICAL: Include session ID so backend creates NEW campaign for this session
           name: this.buildPendingSaveName(slug),
           adventureSlug: slug,
           createdAt: now,
@@ -305,7 +308,7 @@ export class SessionZeroQuizComponent {
           messages: []
         };
         
-        console.log('[SessionZeroQuiz] persistQuizToBackend payload', payload);
+        console.log('[SessionZeroQuiz] persistQuizToBackend payload', { ...payload, sessionId, isNewCampaign });
         return this.savedGames.createOrUpdate(payload);
       })
     );
@@ -333,10 +336,30 @@ export class SessionZeroQuizComponent {
     const campaignId = this.extractCampaignId(save);
     
     if (campaignId) {
-      const sessionId = save?.sessionId ? String(save.sessionId) : 
-        this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || undefined;
+      // IMPORTANT: For new campaigns, prefer the session ID we sent over what backend returns.
+      // This prevents the bug where backend returns an old campaign with its old session ID.
+      const currentSessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || undefined;
+      const responseSessionId = save?.sessionId ? String(save.sessionId) : undefined;
       
-      console.log('[SessionZeroQuiz] Syncing route and updating CampaignBindingService', { campaignId, sessionId, wasNewCampaign });
+      // Use current session ID for new campaigns, or response session ID for existing campaigns
+      const sessionId = wasNewCampaign ? (currentSessionId || responseSessionId) : (responseSessionId || currentSessionId);
+      
+      console.log('[SessionZeroQuiz] Syncing route and updating CampaignBindingService', { 
+        campaignId, 
+        sessionId, 
+        wasNewCampaign,
+        currentSessionId,
+        responseSessionId
+      });
+      
+      // Sanity check: if backend returned a different session ID for a NEW campaign, log a warning
+      if (wasNewCampaign && responseSessionId && currentSessionId && responseSessionId !== currentSessionId) {
+        console.warn('[SessionZeroQuiz] ⚠️ Backend returned different sessionId than what we sent!', {
+          sent: currentSessionId,
+          returned: responseSessionId,
+          campaignId
+        });
+      }
       
       // Update SavedGamesService (for backward compatibility)
       this.savedGames.syncFromRoute(campaignId, sessionId);

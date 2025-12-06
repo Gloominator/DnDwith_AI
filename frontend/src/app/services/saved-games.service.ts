@@ -180,9 +180,12 @@ export class SavedGamesService {
         const cleanId = effectiveId && /^\d+$/.test(effectiveId) ? effectiveId : '';
         const uniqueName = cleanId ? payload.name : `${payload.name || 'Unnamed Character'} — ${new Date().toISOString().slice(0,10)}`;
         const body = { ...payload, id: cleanId, name: uniqueName } as any;
-        if (sessionId) {
-          body.sessionId = sessionId;
+        // Prefer sessionId from payload over sessionStorage (payload is more authoritative)
+        const effectiveSessionId = (payload as any).sessionId || sessionId;
+        if (effectiveSessionId) {
+          body.sessionId = effectiveSessionId;
         }
+        console.log('[Saves] Upsert body - id:', cleanId, 'sessionId:', effectiveSessionId, 'payloadSessionId:', (payload as any).sessionId, 'storageSessionId:', sessionId);
         return this.http.post<any>(`${this.apiUrl}/saves/upsert`, body).pipe(
           tap({
             next: (res) => {

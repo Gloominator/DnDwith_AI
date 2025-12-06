@@ -17,7 +17,7 @@ export class PlayerNotesService {
 	
 	// Backend sync
 	private injector = inject(Injector);
-	private saveSubject = new Subject<string>();
+	private saveSubject = new Subject<{ notes: string; sessionId: string }>();
 	private isHydrated = false;
 
 	constructor(private session: SessionStorageService) {
@@ -42,24 +42,36 @@ export class PlayerNotesService {
 	private setupBackendSync(): void {
 		this.saveSubject.pipe(
 			debounceTime(this.DEBOUNCE_MS),
-			filter(() => {
-				const hasSession = this.hasValidSession();
-				const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-				console.log('[NOTES_DEBUG] Backend sync filter - hasValidSession:', hasSession, 'sessionId:', sessionId);
-				if (!hasSession) {
-					console.warn('[NOTES_DEBUG] ⚠️ Skipping backend save - no valid session');
+			filter(({ sessionId }) => {
+				const currentSessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+				const isValid = !!sessionId && sessionId.length > 0;
+				const isSameSession = sessionId === currentSessionId;
+				console.log('[NOTES_DEBUG] Backend sync filter - capturedSessionId:', sessionId, 'currentSessionId:', currentSessionId, 'isSameSession:', isSameSession);
+				if (!isValid) {
+					console.warn('[NOTES_DEBUG] ⚠️ Skipping backend save - no valid session captured');
+					return false;
 				}
-				return hasSession;
+				if (!isSameSession) {
+					console.warn('[NOTES_DEBUG] ⚠️ Skipping backend save - session changed (would save to wrong campaign)');
+					return false;
+				}
+				return true;
 			}),
-			switchMap(async (playerNotes) => {
-				console.log('[NOTES_DEBUG] 🔄 Attempting backend save, notesLen:', playerNotes?.length);
+			switchMap(async ({ notes, sessionId }) => {
+				console.log('[NOTES_DEBUG] 🔄 Attempting backend save, notesLen:', notes?.length, 'sessionId:', sessionId);
 				try {
 					const { ChatService } = await import('../api/chat.service');
 					const chatService = this.injector.get(ChatService);
-					const result = await chatService.updatePlayerNotes(playerNotes).toPromise();
+					const result = await chatService.updatePlayerNotesForSession(notes, sessionId).toPromise();
 					console.log('[NOTES_DEBUG] Backend save result:', result);
 					return result;
-				} catch (e) {
+				} catch (e: any) {
+					// Handle 404 specifically - this means campaign doesn't exist yet (expected during new campaign flow)
+					const status = e?.status || e?.error?.status;
+					if (status === 404) {
+						console.warn('[NOTES_DEBUG] ⚠️ Backend save got 404 - campaign does not exist yet (this is normal during new campaign creation)');
+						return { success: false, error: 'Campaign not yet created', is404: true };
+					}
 					console.error('[NOTES_DEBUG] ❌ Failed to save player notes to backend:', e);
 					return null;
 				}
@@ -101,7 +113,8 @@ export class PlayerNotesService {
 	setNotes(next: string, fromBackend: boolean = false): void {
 		const clamped = this.clamp(next || '');
 		const changed = clamped !== this.notesState();
-		console.log('[NOTES_DEBUG] setNotes called - fromBackend:', fromBackend, 'changed:', changed, 'len:', clamped?.length);
+		const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
+		console.log('[NOTES_DEBUG] setNotes called - fromBackend:', fromBackend, 'changed:', changed, 'len:', clamped?.length, 'sessionId:', sessionId);
 		
 		if (changed) {
 			this.notesState.set(clamped);
@@ -109,8 +122,8 @@ export class PlayerNotesService {
 			
 			if (!fromBackend) {
 				this.isDirty = true;
-				console.log('[NOTES_DEBUG] 📤 Queueing backend save (user edit)');
-				this.saveSubject.next(clamped);
+				console.log('[NOTES_DEBUG] 📤 Queueing backend save (user edit) with captured sessionId:', sessionId);
+				this.saveSubject.next({ notes: clamped, sessionId });
 			} else {
 				console.log('[NOTES_DEBUG] ⏭️ Skipping backend save (fromBackend=true)');
 			}
@@ -169,10 +182,11 @@ export class PlayerNotesService {
 	}
 
 	clear(): void {
+		const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
 		this.notesState.set('');
 		this.persistLocal();
 		this.isDirty = true;
-		this.saveSubject.next('');
+		this.saveSubject.next({ notes: '', sessionId });
 	}
 
 	private clamp(text: string): string {

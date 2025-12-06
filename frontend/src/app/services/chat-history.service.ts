@@ -80,7 +80,13 @@ export class ChatHistoryService {
 					const result = await chatService.updateChatHistory(messages).toPromise();
 					console.log('[CHAT_HISTORY_DEBUG] Backend save result:', result);
 					return result;
-				} catch (e) {
+				} catch (e: any) {
+					// Handle 404 specifically - this means campaign doesn't exist yet (expected during new campaign flow)
+					const status = e?.status || e?.error?.status;
+					if (status === 404) {
+						console.warn('[CHAT_HISTORY_DEBUG] ⚠️ Backend save got 404 - campaign does not exist yet (this is normal during new campaign creation)');
+						return { success: false, error: 'Campaign not yet created', is404: true };
+					}
 					console.error('[CHAT_HISTORY_DEBUG] ❌ Failed to save chat history to backend:', e);
 					return null;
 				}

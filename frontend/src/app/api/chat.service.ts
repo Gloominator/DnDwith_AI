@@ -408,13 +408,23 @@ export class ChatService {
       console.warn('[ChatService] updatePlayerNotes called without session ID');
       return of({ success: false, error: 'No session ID' });
     }
+    return this.updatePlayerNotesForSession(playerNotes, sessionId);
+  }
+
+  // Update player notes for a specific session (used to prevent cross-campaign spillover)
+  updatePlayerNotesForSession(playerNotes: string, sessionId: string): Observable<{ success: boolean; playerNotes?: string; error?: string }> {
+    if (!sessionId) {
+      console.warn('[ChatService] updatePlayerNotesForSession called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    console.log('[ChatService] updatePlayerNotesForSession - sessionId:', sessionId, 'notesLen:', playerNotes?.length);
     return this.http.patch<{ success: boolean; playerNotes?: string; error?: string }>(
       `${this.apiUrl}/campaigns/by-session/${sessionId}/player-notes`,
       { playerNotes }
     ).pipe(
-      tap(res => console.log('[ChatService] updatePlayerNotes response:', res)),
+      tap(res => console.log('[ChatService] updatePlayerNotesForSession response:', res)),
       catchError((error) => {
-        console.error('[ChatService] updatePlayerNotes error:', error);
+        console.error('[ChatService] updatePlayerNotesForSession error:', error);
         return of({ success: false, error: error?.message || 'Failed to update player notes' });
       })
     );
@@ -427,6 +437,16 @@ export class ChatService {
       console.warn('[ChatService] updateStoryNotes called without session ID');
       return of({ success: false, error: 'No session ID' });
     }
+    return this.updateStoryNotesForSession(storyNotes, sessionId);
+  }
+
+  // Update story notes for a specific session (used to prevent cross-campaign spillover)
+  updateStoryNotesForSession(storyNotes: string, sessionId: string): Observable<{ success: boolean; storyNotes?: string; error?: string }> {
+    if (!sessionId) {
+      console.warn('[ChatService] updateStoryNotesForSession called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    console.log('[ChatService] updateStoryNotesForSession - sessionId:', sessionId, 'notesLen:', storyNotes?.length);
     return this.http.patch<{ success: boolean; storyNotes?: string; error?: string }>(
       `${this.apiUrl}/campaigns/by-session/${sessionId}/story-notes`,
       { storyNotes }

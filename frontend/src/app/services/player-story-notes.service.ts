@@ -17,7 +17,7 @@ export class PlayerStoryNotesService {
 	
 	// Backend sync
 	private injector = inject(Injector);
-	private saveSubject = new Subject<string>();
+	private saveSubject = new Subject<{ notes: string; sessionId: string }>();
 	private isHydrated = false;
 
 	constructor(private session: SessionStorageService) {
@@ -43,24 +43,36 @@ export class PlayerStoryNotesService {
 	private setupBackendSync(): void {
 		this.saveSubject.pipe(
 			debounceTime(this.DEBOUNCE_MS),
-			filter(() => {
-				const hasSession = this.hasValidSession();
-				const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-				console.log('[STORYNOTES_DEBUG] Backend sync filter - hasValidSession:', hasSession, 'sessionId:', sessionId);
-				if (!hasSession) {
-					console.warn('[STORYNOTES_DEBUG] ⚠️ Skipping backend save - no valid session');
+			filter(({ sessionId }) => {
+				const currentSessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+				const isValid = !!sessionId && sessionId.length > 0;
+				const isSameSession = sessionId === currentSessionId;
+				console.log('[STORYNOTES_DEBUG] Backend sync filter - capturedSessionId:', sessionId, 'currentSessionId:', currentSessionId, 'isSameSession:', isSameSession);
+				if (!isValid) {
+					console.warn('[STORYNOTES_DEBUG] ⚠️ Skipping backend save - no valid session captured');
+					return false;
 				}
-				return hasSession;
+				if (!isSameSession) {
+					console.warn('[STORYNOTES_DEBUG] ⚠️ Skipping backend save - session changed (would save to wrong campaign)');
+					return false;
+				}
+				return true;
 			}),
-			switchMap(async (storyNotes) => {
-				console.log('[STORYNOTES_DEBUG] 🔄 Attempting backend save, storyNotesLen:', storyNotes?.length);
+			switchMap(async ({ notes, sessionId }) => {
+				console.log('[STORYNOTES_DEBUG] 🔄 Attempting backend save, storyNotesLen:', notes?.length, 'sessionId:', sessionId);
 				try {
 					const { ChatService } = await import('../api/chat.service');
 					const chatService = this.injector.get(ChatService);
-					const result = await chatService.updateStoryNotes(storyNotes).toPromise();
+					const result = await chatService.updateStoryNotesForSession(notes, sessionId).toPromise();
 					console.log('[STORYNOTES_DEBUG] Backend save result:', result);
 					return result;
-				} catch (e) {
+				} catch (e: any) {
+					// Handle 404 specifically - this means campaign doesn't exist yet (expected during new campaign flow)
+					const status = e?.status || e?.error?.status;
+					if (status === 404) {
+						console.warn('[STORYNOTES_DEBUG] ⚠️ Backend save got 404 - campaign does not exist yet (this is normal during new campaign creation)');
+						return { success: false, error: 'Campaign not yet created', is404: true };
+					}
 					console.error('[STORYNOTES_DEBUG] ❌ Failed to save story notes to backend:', e);
 					return null;
 				}
@@ -102,7 +114,8 @@ export class PlayerStoryNotesService {
 	setStoryNotes(next: string, fromBackend: boolean = false): void {
 		const clamped = this.clamp(next || '');
 		const changed = clamped !== this.storyNotesState();
-		console.log('[STORYNOTES_DEBUG] setStoryNotes called - fromBackend:', fromBackend, 'changed:', changed, 'len:', clamped?.length);
+		const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
+		console.log('[STORYNOTES_DEBUG] setStoryNotes called - fromBackend:', fromBackend, 'changed:', changed, 'len:', clamped?.length, 'sessionId:', sessionId);
 		
 		if (changed) {
 			this.storyNotesState.set(clamped);
@@ -110,8 +123,8 @@ export class PlayerStoryNotesService {
 			
 			if (!fromBackend) {
 				this.isDirty = true;
-				console.log('[STORYNOTES_DEBUG] 📤 Queueing backend save (user edit)');
-				this.saveSubject.next(clamped);
+				console.log('[STORYNOTES_DEBUG] 📤 Queueing backend save (user edit) with captured sessionId:', sessionId);
+				this.saveSubject.next({ notes: clamped, sessionId });
 			} else {
 				console.log('[STORYNOTES_DEBUG] ⏭️ Skipping backend save (fromBackend=true)');
 			}
@@ -170,10 +183,11 @@ export class PlayerStoryNotesService {
 	}
 
 	clear(): void {
+		const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
 		this.storyNotesState.set('');
 		this.persistLocal();
 		this.isDirty = true;
-		this.saveSubject.next('');
+		this.saveSubject.next({ notes: '', sessionId });
 	}
 
 	private clamp(text: string): string {
