@@ -12,6 +12,9 @@ import { PlayerPreferencesService } from '../../services/player-preferences.serv
 import { PlayerCardStateService } from '../../services/player-card-state.service';
 import { SessionIdService } from '../../services/session-id.service';
 import { CampaignBindingService } from '../../services/campaign-binding.service';
+import { PlayerNotesService } from '../../services/player-notes.service';
+import { PlayerStoryNotesService } from '../../services/player-story-notes.service';
+import { ChatHistoryService } from '../../services/chat-history.service';
 
 type NewCampaignContext = {
   sessionId: string;
@@ -38,6 +41,9 @@ export class StartJourneyComponent implements OnInit {
   private readonly playerState = inject(PlayerCardStateService);
   private readonly sessionIdService = inject(SessionIdService);
   private readonly campaignBindingService = inject(CampaignBindingService);
+  private readonly playerNotes = inject(PlayerNotesService);
+  private readonly storyNotes = inject(PlayerStoryNotesService);
+  private readonly chatHistory = inject(ChatHistoryService);
   private readonly defaultCharacterName = 'nameless wanderer';
 
   // UI state: 'saves' (Saved games) | 'new' (Choose premade)
@@ -186,9 +192,17 @@ export class StartJourneyComponent implements OnInit {
       // Clear active save so no restore happens on chat screen
       this.savedGames.setActiveSaveId(null);
       this.playerState.clearSummaryForNewSession();
-      // Clear player card state for new campaign (resets hydration state)
+      // Clear ALL service states for new campaign (resets in-memory state and hydration flags)
+      // This is CRITICAL to prevent data from previous campaigns spilling over
       this.playerState.clearForNewCampaign();
-      // Clear histories and session 0 quiz block
+      this.prefs.clearForNewCampaign();
+      this.synopsis.clearForNewCampaign();
+      this.playerNotes.clearForNewCampaign();
+      this.storyNotes.clearForNewCampaign();
+      this.chatHistory.clearForNewCampaign();
+      console.log('[StartJourney] Cleared all service states for new campaign');
+      
+      // Clear histories and session 0 quiz block from storage
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_QUIZ_BLOCK as any);
@@ -204,7 +218,7 @@ export class StartJourneyComponent implements OnInit {
         localStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
         localStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
       }
-    } catch {}
+    } catch (e) { console.error('[StartJourney] Error clearing state for new campaign:', e); }
 
     // Generate a fresh session ID from backend (backend-authoritative)
     let newSessionId: string;

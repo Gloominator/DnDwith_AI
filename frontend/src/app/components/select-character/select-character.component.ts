@@ -12,6 +12,11 @@ import { PhaseTrackerService } from '../../services/phase-tracker.service';
 import { SavedGamesService } from '../../services/saved-games.service';
 import { SessionIdService } from '../../services/session-id.service';
 import { CampaignBindingService } from '../../services/campaign-binding.service';
+import { PlayerPreferencesService } from '../../services/player-preferences.service';
+import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
+import { PlayerNotesService } from '../../services/player-notes.service';
+import { PlayerStoryNotesService } from '../../services/player-story-notes.service';
+import { ChatHistoryService } from '../../services/chat-history.service';
 
 type CharacterMeta = { id: string; name: string; cls: string; lvl: number; updatedAt: string; campaignId?: string };
 
@@ -32,6 +37,11 @@ export class SelectCharacterComponent implements OnInit {
   private savedGames = inject(SavedGamesService);
   private sessionIdService = inject(SessionIdService);
   private campaignBindingService = inject(CampaignBindingService);
+  private prefs = inject(PlayerPreferencesService);
+  private synopsis = inject(AdventureSynopsisService);
+  private playerNotes = inject(PlayerNotesService);
+  private storyNotes = inject(PlayerStoryNotesService);
+  private chatHistory = inject(ChatHistoryService);
 
   loading: WritableSignal<boolean> = signal(false);
   items: WritableSignal<CharacterMeta[]> = signal([]);
@@ -165,14 +175,23 @@ export class SelectCharacterComponent implements OnInit {
       void this.router.navigate([RouteNames.sessionZeroQuiz]);
     };
 
-    // Clean up previous session data
+    // Clean up previous session data - clear ALL service states for new campaign
+    // This is CRITICAL to prevent data from previous campaigns spilling over
     try {
       this.savedGames.setActiveSaveId(null);
       this.playerState.clearSummaryForNewSession();
+      this.playerState.clearForNewCampaign();
+      this.prefs.clearForNewCampaign();
+      this.synopsis.clearForNewCampaign();
+      this.playerNotes.clearForNewCampaign();
+      this.storyNotes.clearForNewCampaign();
+      this.chatHistory.clearForNewCampaign();
+      console.log('[SelectCharacter] Cleared all service states for new campaign (keepCharacter)');
+      
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
-    } catch {}
+    } catch (e) { console.error('[SelectCharacter] Error clearing state for new campaign:', e); }
 
     if (id.startsWith('premade:')) {
       const card = (window as any).__premadeCard;
@@ -258,20 +277,23 @@ export class SelectCharacterComponent implements OnInit {
   }
 
   async createNew(): Promise<void> {
-    this.playerState.updatePlayerCard({
-      name: '', race: '', class: '', background: '', level: 1, exp: 0,
-      hp: { current: 8, maximum: 8 }, hpLog: '', currency: 0, currencyLog: '', chargesLog: '', consumablesLog: '',
-      abilities: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 },
-      skills: {}, loot: [], spells: [], expLog: '', isUpdated: false
-    } as any);
     // Begin New Game hygiene and request kickoff on chat screen
+    // Clear ALL service states for new campaign FIRST before setting new values
+    // This is CRITICAL to prevent data from previous campaigns spilling over
     try {
       // Clear any active save to avoid restore
       this.savedGames.setActiveSaveId(null);
       this.playerState.clearSummaryForNewSession();
-      // Clear player card state for new campaign (resets hydration state)
+      // Clear ALL service states for new campaign (resets in-memory state and hydration flags)
       this.playerState.clearForNewCampaign();
-      // Clear histories and Session 0 artifacts
+      this.prefs.clearForNewCampaign();
+      this.synopsis.clearForNewCampaign();
+      this.playerNotes.clearForNewCampaign();
+      this.storyNotes.clearForNewCampaign();
+      this.chatHistory.clearForNewCampaign();
+      console.log('[SelectCharacter] Cleared all service states for new campaign (createNew)');
+      
+      // Clear histories and Session 0 artifacts from storage
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_QUIZ_BLOCK as any);
@@ -287,7 +309,15 @@ export class SelectCharacterComponent implements OnInit {
         localStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
         localStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
       }
-    } catch {}
+    } catch (e) { console.error('[SelectCharacter] Error clearing state for new campaign:', e); }
+
+    // Now set up the blank player card for new character creation
+    this.playerState.updatePlayerCard({
+      name: '', race: '', class: '', background: '', level: 1, exp: 0,
+      hp: { current: 8, maximum: 8 }, hpLog: '', currency: 0, currencyLog: '', chargesLog: '', consumablesLog: '',
+      abilities: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 },
+      skills: {}, loot: [], spells: [], expLog: '', isUpdated: false
+    } as any);
 
     // Generate a fresh session ID from backend (backend-authoritative)
     try {
