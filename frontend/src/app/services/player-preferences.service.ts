@@ -37,7 +37,7 @@ export class PlayerPreferencesService {
 	
 	// Backend sync
 	private injector = inject(Injector);
-	private saveSubject = new Subject<string>();
+	private saveSubject = new Subject<{ preferences: string; sessionId: string }>();
 	private isHydrated = false;
 
 	constructor(private session: SessionStorageService) {
@@ -63,22 +63,28 @@ export class PlayerPreferencesService {
 	private setupBackendSync(): void {
 		this.saveSubject.pipe(
 			debounceTime(this.DEBOUNCE_MS),
-			filter(() => {
-				const hasSession = this.hasValidSession();
-				const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-				console.log('[PREFS_DEBUG] Backend sync filter - hasValidSession:', hasSession, 'sessionId:', sessionId);
-				if (!hasSession) {
-					console.warn('[PREFS_DEBUG] ⚠️ Skipping backend save - no valid session');
+			filter(({ sessionId }) => {
+				const currentSessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+				const isValid = !!sessionId && sessionId.length > 0;
+				const isSameSession = sessionId === currentSessionId;
+				console.log('[PREFS_DEBUG] Backend sync filter - capturedSessionId:', sessionId, 'currentSessionId:', currentSessionId, 'isSameSession:', isSameSession);
+				if (!isValid) {
+					console.warn('[PREFS_DEBUG] ⚠️ Skipping backend save - no valid session captured');
+					return false;
 				}
-				return hasSession;
+				if (!isSameSession) {
+					console.warn('[PREFS_DEBUG] ⚠️ Skipping backend save - session changed (would save to wrong campaign)');
+					return false;
+				}
+				return true;
 			}),
-			switchMap(async (preferences) => {
-				console.log('[PREFS_DEBUG] 🔄 Attempting backend save, prefsLen:', preferences?.length);
+			switchMap(async ({ preferences, sessionId }) => {
+				console.log('[PREFS_DEBUG] 🔄 Attempting backend save, prefsLen:', preferences?.length, 'sessionId:', sessionId);
 				try {
 					// Lazy-load ChatService to avoid circular dependency
 					const { ChatService } = await import('../api/chat.service');
 					const chatService = this.injector.get(ChatService);
-					const result = await chatService.updatePreferences(preferences).toPromise();
+					const result = await chatService.updatePreferencesForSession(preferences, sessionId).toPromise();
 					console.log('[PREFS_DEBUG] Backend save result:', result);
 					return result;
 				} catch (e: any) {
@@ -129,7 +135,8 @@ export class PlayerPreferencesService {
 	setPreferences(next: string, fromBackend: boolean = false): void {
 		const clamped = this.clamp(next || '');
 		const changed = clamped !== this.preferencesState();
-		console.log('[PREFS_DEBUG] setPreferences called - fromBackend:', fromBackend, 'changed:', changed, 'len:', clamped?.length);
+		const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
+		console.log('[PREFS_DEBUG] setPreferences called - fromBackend:', fromBackend, 'changed:', changed, 'len:', clamped?.length, 'sessionId:', sessionId);
 		
 		// Only process when the value actually changes
 		if (changed) {
@@ -139,8 +146,8 @@ export class PlayerPreferencesService {
 			if (!fromBackend) {
 				// User edit - mark dirty for legacy piggyback and trigger backend save
 				this.isDirty = true;
-				console.log('[PREFS_DEBUG] 📤 Queueing backend save (user edit)');
-				this.saveSubject.next(clamped);
+				console.log('[PREFS_DEBUG] 📤 Queueing backend save (user edit) with captured sessionId:', sessionId);
+				this.saveSubject.next({ preferences: clamped, sessionId });
 			} else {
 				console.log('[PREFS_DEBUG] ⏭️ Skipping backend save (fromBackend=true)');
 			}
@@ -235,11 +242,12 @@ export class PlayerPreferencesService {
 
 	// Reset preferences to default template for current session namespace
 	resetToDefault(): void {
+		const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
 		const clamped = this.clamp(this.defaultTemplate);
 		this.preferencesState.set(clamped);
 		this.persistLocal();
 		this.isDirty = true;
-		this.saveSubject.next(clamped);
+		this.saveSubject.next({ preferences: clamped, sessionId });
 	}
 
 	getDefaultTemplate(): string {

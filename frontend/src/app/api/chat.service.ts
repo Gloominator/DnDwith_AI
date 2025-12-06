@@ -363,13 +363,21 @@ export class ChatService {
   // Update preferences for the current session's campaign
   updatePreferences(preferences: string): Observable<{ success: boolean; preferences?: string; error?: string }> {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    console.log('[PREFS_DEBUG] ChatService.updatePreferences - sessionId:', sessionId, 'prefsLen:', preferences?.length);
     if (!sessionId) {
       console.warn('[PREFS_DEBUG] ❌ updatePreferences called without session ID');
       return of({ success: false, error: 'No session ID' });
     }
+    return this.updatePreferencesForSession(preferences, sessionId);
+  }
+
+  // Update preferences for a specific session (used to prevent cross-campaign spillover)
+  updatePreferencesForSession(preferences: string, sessionId: string): Observable<{ success: boolean; preferences?: string; error?: string }> {
+    if (!sessionId) {
+      console.warn('[PREFS_DEBUG] ❌ updatePreferencesForSession called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
     const url = `${this.apiUrl}/campaigns/by-session/${sessionId}/preferences`;
-    console.log('[PREFS_DEBUG] 🌐 PATCH', url);
+    console.log('[PREFS_DEBUG] 🌐 PATCH', url, 'prefsLen:', preferences?.length);
     return this.http.patch<{ success: boolean; preferences?: string; error?: string }>(
       url,
       { preferences }
@@ -389,13 +397,23 @@ export class ChatService {
       console.warn('[ChatService] updateSynopsis called without session ID');
       return of({ success: false, error: 'No session ID' });
     }
+    return this.updateSynopsisForSession(synopsis, sessionId);
+  }
+
+  // Update synopsis for a specific session (used to prevent cross-campaign spillover)
+  updateSynopsisForSession(synopsis: string, sessionId: string): Observable<{ success: boolean; synopsis?: string; error?: string }> {
+    if (!sessionId) {
+      console.warn('[ChatService] updateSynopsisForSession called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    console.log('[ChatService] updateSynopsisForSession - sessionId:', sessionId, 'synopsisLen:', synopsis?.length);
     return this.http.patch<{ success: boolean; synopsis?: string; error?: string }>(
       `${this.apiUrl}/campaigns/by-session/${sessionId}/synopsis`,
       { synopsis }
     ).pipe(
-      tap(res => console.log('[ChatService] updateSynopsis response:', res)),
+      tap(res => console.log('[ChatService] updateSynopsisForSession response:', res)),
       catchError((error) => {
-        console.error('[ChatService] updateSynopsis error:', error);
+        console.error('[ChatService] updateSynopsisForSession error:', error);
         return of({ success: false, error: error?.message || 'Failed to update synopsis' });
       })
     );
@@ -488,10 +506,19 @@ export class ChatService {
       console.warn('[CHAT_HISTORY_DEBUG] ❌ updateChatHistory called without session ID');
       return of({ success: false, error: 'No session ID' });
     }
+    return this.updateChatHistoryForSession(messages, sessionId);
+  }
+
+  // Update chat history for a specific session (used to prevent cross-campaign spillover)
+  updateChatHistoryForSession(messages: ChatMessage[], sessionId: string): Observable<{ success: boolean; messageCount?: number; error?: string }> {
+    if (!sessionId) {
+      console.warn('[CHAT_HISTORY_DEBUG] ❌ updateChatHistoryForSession called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
     // Normalize messages to only include role and content
     const normalized = (messages || []).map(m => ({ role: m.role, content: m.content }));
     const url = `${this.apiUrl}/campaigns/by-session/${sessionId}/messages`;
-    console.log('[CHAT_HISTORY_DEBUG] 🌐 PATCH', url, 'with', normalized.length, 'messages');
+    console.log('[CHAT_HISTORY_DEBUG] 🌐 PATCH', url, 'with', normalized.length, 'messages for sessionId:', sessionId);
     return this.http.patch<{ success: boolean; messageCount?: number; error?: string }>(
       url,
       { messages: normalized }

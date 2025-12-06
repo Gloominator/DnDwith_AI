@@ -18,7 +18,7 @@ export class AdventureSynopsisService {
   // Backend sync
   private injector = inject(Injector);
   private session = inject(SessionStorageService);
-  private saveSubject = new Subject<string>();
+  private saveSubject = new Subject<{ synopsis: string; sessionId: string }>();
   private isHydrated = false;
 
   constructor() {
@@ -44,21 +44,27 @@ export class AdventureSynopsisService {
   private setupBackendSync(): void {
     this.saveSubject.pipe(
       debounceTime(this.DEBOUNCE_MS),
-      filter(() => {
-        const hasSession = this.hasValidSession();
-        const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-        console.log('[SYNOPSIS_DEBUG] Backend sync filter - hasValidSession:', hasSession, 'sessionId:', sessionId);
-        if (!hasSession) {
-          console.warn('[SYNOPSIS_DEBUG] ⚠️ Skipping backend save - no valid session');
+      filter(({ sessionId }) => {
+        const currentSessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+        const isValid = !!sessionId && sessionId.length > 0;
+        const isSameSession = sessionId === currentSessionId;
+        console.log('[SYNOPSIS_DEBUG] Backend sync filter - capturedSessionId:', sessionId, 'currentSessionId:', currentSessionId, 'isSameSession:', isSameSession);
+        if (!isValid) {
+          console.warn('[SYNOPSIS_DEBUG] ⚠️ Skipping backend save - no valid session captured');
+          return false;
         }
-        return hasSession;
+        if (!isSameSession) {
+          console.warn('[SYNOPSIS_DEBUG] ⚠️ Skipping backend save - session changed (would save to wrong campaign)');
+          return false;
+        }
+        return true;
       }),
-      switchMap(async (synopsis) => {
-        console.log('[SYNOPSIS_DEBUG] 🔄 Attempting backend save, synopsisLen:', synopsis?.length);
+      switchMap(async ({ synopsis, sessionId }) => {
+        console.log('[SYNOPSIS_DEBUG] 🔄 Attempting backend save, synopsisLen:', synopsis?.length, 'sessionId:', sessionId);
         try {
           const { ChatService } = await import('../api/chat.service');
           const chatService = this.injector.get(ChatService);
-          const result = await chatService.updateSynopsis(synopsis).toPromise();
+          const result = await chatService.updateSynopsisForSession(synopsis, sessionId).toPromise();
           console.log('[SYNOPSIS_DEBUG] Backend save result:', result);
           return result;
         } catch (e: any) {
@@ -109,7 +115,8 @@ export class AdventureSynopsisService {
   setSynopsis(next: string, fromBackend: boolean = false): void {
     const clamped = this.clamp(next || '');
     const changed = clamped !== this.synopsisState();
-    console.log('[SYNOPSIS_DEBUG] setSynopsis called - fromBackend:', fromBackend, 'changed:', changed, 'len:', clamped?.length);
+    const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
+    console.log('[SYNOPSIS_DEBUG] setSynopsis called - fromBackend:', fromBackend, 'changed:', changed, 'len:', clamped?.length, 'sessionId:', sessionId);
     
     if (changed) {
       this.synopsisState.set(clamped);
@@ -117,8 +124,8 @@ export class AdventureSynopsisService {
       
       if (!fromBackend) {
         this.isDirty = true;
-        console.log('[SYNOPSIS_DEBUG] 📤 Queueing backend save (user edit)');
-        this.saveSubject.next(clamped);
+        console.log('[SYNOPSIS_DEBUG] 📤 Queueing backend save (user edit) with captured sessionId:', sessionId);
+        this.saveSubject.next({ synopsis: clamped, sessionId });
       } else {
         console.log('[SYNOPSIS_DEBUG] ⏭️ Skipping backend save (fromBackend=true)');
       }

@@ -28,7 +28,7 @@ export class ChatHistoryService {
 	
 	// Backend sync
 	private injector = inject(Injector);
-	private saveSubject = new Subject<ChatMessage[]>();
+	private saveSubject = new Subject<{ messages: ChatMessage[]; sessionId: string }>();
 	private isHydrated = false;
 	private isHydrating = false; // Prevents saves during hydration
 
@@ -59,25 +59,31 @@ export class ChatHistoryService {
 	private setupBackendSync(): void {
 		this.saveSubject.pipe(
 			debounceTime(this.DEBOUNCE_MS),
-			filter(() => {
+			filter(({ sessionId }) => {
 				if (this.isHydrating) {
 					console.log('[CHAT_HISTORY_DEBUG] ⏭️ Skipping backend save - currently hydrating');
 					return false;
 				}
-				const hasSession = this.hasValidSession();
-				const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-				console.log('[CHAT_HISTORY_DEBUG] Backend sync filter - hasValidSession:', hasSession, 'sessionId:', sessionId);
-				if (!hasSession) {
-					console.warn('[CHAT_HISTORY_DEBUG] ⚠️ Skipping backend save - no valid session');
+				const currentSessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+				const isValid = !!sessionId && sessionId.length > 0;
+				const isSameSession = sessionId === currentSessionId;
+				console.log('[CHAT_HISTORY_DEBUG] Backend sync filter - capturedSessionId:', sessionId, 'currentSessionId:', currentSessionId, 'isSameSession:', isSameSession);
+				if (!isValid) {
+					console.warn('[CHAT_HISTORY_DEBUG] ⚠️ Skipping backend save - no valid session captured');
+					return false;
 				}
-				return hasSession;
+				if (!isSameSession) {
+					console.warn('[CHAT_HISTORY_DEBUG] ⚠️ Skipping backend save - session changed (would save to wrong campaign)');
+					return false;
+				}
+				return true;
 			}),
-			switchMap(async (messages) => {
-				console.log('[CHAT_HISTORY_DEBUG] 🔄 Attempting backend save, messageCount:', messages?.length);
+			switchMap(async ({ messages, sessionId }) => {
+				console.log('[CHAT_HISTORY_DEBUG] 🔄 Attempting backend save, messageCount:', messages?.length, 'sessionId:', sessionId);
 				try {
 					const { ChatService } = await import('../api/chat.service');
 					const chatService = this.injector.get(ChatService);
-					const result = await chatService.updateChatHistory(messages).toPromise();
+					const result = await chatService.updateChatHistoryForSession(messages, sessionId).toPromise();
 					console.log('[CHAT_HISTORY_DEBUG] Backend save result:', result);
 					return result;
 				} catch (e: any) {
@@ -161,15 +167,16 @@ export class ChatHistoryService {
 	setMessages(messages: ChatMessage[], fromBackend: boolean = false): void {
 		// Normalize messages to only include role and content
 		const normalized = (messages || []).map(m => ({ role: m.role, content: m.content }));
+		const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
 		
-		console.log('[CHAT_HISTORY_DEBUG] setMessages called - fromBackend:', fromBackend, 'count:', normalized.length);
+		console.log('[CHAT_HISTORY_DEBUG] setMessages called - fromBackend:', fromBackend, 'count:', normalized.length, 'sessionId:', sessionId);
 		
 		this.messagesState.set(normalized);
 		this.persistToLocalCache(normalized);
 		
 		if (!fromBackend && !this.isHydrating) {
-			console.log('[CHAT_HISTORY_DEBUG] 📤 Queueing backend save (user/app edit)');
-			this.saveSubject.next(normalized);
+			console.log('[CHAT_HISTORY_DEBUG] 📤 Queueing backend save (user/app edit) with captured sessionId:', sessionId);
+			this.saveSubject.next({ messages: normalized, sessionId });
 		} else {
 			console.log('[CHAT_HISTORY_DEBUG] ⏭️ Skipping backend save (fromBackend=true or isHydrating)');
 		}
