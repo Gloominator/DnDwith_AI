@@ -30,6 +30,7 @@ public interface CampaignService {
     Campaign updateSynopsis(String sessionId, String synopsis);
     Campaign updatePlayerNotes(String sessionId, String playerNotes);
     Campaign updateStoryNotes(String sessionId, String storyNotes);
+    Campaign updateChatMessages(String sessionId, java.util.List<com.dndwithai.model.ChatMessage> messages);
     Campaign markSessionZeroCompleted(String sessionId);
     Campaign markOnboardingCompleted(String sessionId);
 

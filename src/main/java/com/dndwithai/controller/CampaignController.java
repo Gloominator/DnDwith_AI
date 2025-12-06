@@ -1,6 +1,7 @@
 package com.dndwithai.controller;
 
 import com.dndwithai.model.Campaign;
+import com.dndwithai.model.ChatMessage;
 import com.dndwithai.model.User;
 import com.dndwithai.model.dto.CampaignCreateRequest;
 import com.dndwithai.model.dto.CampaignResponse;
@@ -13,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -197,6 +199,52 @@ public class CampaignController {
             ));
         } catch (Exception e) {
             log.error("[StoryNotes] Failed to update story notes for sessionId={}", sessionId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("success", false, "error", e.getMessage()));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    @PatchMapping("/by-session/{sessionId}/messages")
+    public ResponseEntity<Map<String, Object>> updateChatMessages(
+            @PathVariable String sessionId,
+            @RequestBody Map<String, Object> payload,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        List<Map<String, String>> messagesRaw = (List<Map<String, String>>) payload.get("messages");
+        int messageCount = messagesRaw != null ? messagesRaw.size() : 0;
+        log.info("[ChatMessages] PATCH request for sessionId={}, messageCount={}, user={}",
+                sessionId, messageCount, user.getUsername());
+
+        // Validate ownership
+        Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionIdAndUser(sessionId, user);
+        if (campaignOpt.isEmpty()) {
+            log.warn("[ChatMessages] Campaign not found or not owned: sessionId={}, user={}", sessionId, user.getUsername());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "error", "Campaign not found"));
+        }
+
+        try {
+            // Convert raw maps to ChatMessage objects
+            List<ChatMessage> messages = new ArrayList<>();
+            if (messagesRaw != null) {
+                for (Map<String, String> msgMap : messagesRaw) {
+                    String role = msgMap.get("role");
+                    String content = msgMap.get("content");
+                    if (role != null && content != null) {
+                        messages.add(new ChatMessage(role, content));
+                    }
+                }
+            }
+
+            Campaign updated = campaignService.updateChatMessages(sessionId, messages);
+            log.info("[ChatMessages] Successfully updated {} messages for sessionId={}", messages.size(), sessionId);
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "messageCount", messages.size()
+            ));
+        } catch (Exception e) {
+            log.error("[ChatMessages] Failed to update chat messages for sessionId={}", sessionId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("success", false, "error", e.getMessage()));
         }

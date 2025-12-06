@@ -1,9 +1,12 @@
 package com.dndwithai.service;
 
 import com.dndwithai.model.Campaign;
+import com.dndwithai.model.ChatMessage;
+import com.dndwithai.model.ChatMessageEntity;
 import com.dndwithai.model.User;
 import com.dndwithai.model.game.*;
 import com.dndwithai.repository.CampaignRepository;
+import com.dndwithai.repository.ChatMessageRepository;
 import com.dndwithai.repository.InventorySlotRepository;
 import com.dndwithai.repository.PlayerCardRepository;
 import com.dndwithai.repository.SpellSlotRepository;
@@ -29,6 +32,7 @@ public class CampaignServiceImpl implements CampaignService {
     private final PlayerCardRepository playerCardRepository;
     private final InventorySlotRepository inventorySlotRepository;
     private final SpellSlotRepository spellSlotRepository;
+    private final ChatMessageRepository chatMessageRepository;
     private final ItemService itemService;
 
     @Override
@@ -275,6 +279,35 @@ public class CampaignServiceImpl implements CampaignService {
             return campaignRepository.save(campaign);
         }
         return null;
+    }
+
+    @Override
+    public Campaign updateChatMessages(String sessionId, List<ChatMessage> messages) {
+        log.info("[ChatMessages] Updating chat messages for sessionId={}, count={}", sessionId, messages != null ? messages.size() : 0);
+        Optional<Campaign> campaignOpt = getCampaignBySessionId(sessionId);
+        if (campaignOpt.isEmpty()) {
+            log.warn("[ChatMessages] Campaign not found for sessionId={}", sessionId);
+            return null;
+        }
+        
+        Campaign campaign = campaignOpt.get();
+        
+        // Delete existing messages for this campaign
+        chatMessageRepository.deleteByCampaign(campaign);
+        log.debug("[ChatMessages] Deleted existing messages for campaign={}", campaign.getId());
+        
+        // Insert new messages with indices
+        if (messages != null && !messages.isEmpty()) {
+            for (int i = 0; i < messages.size(); i++) {
+                ChatMessage msg = messages.get(i);
+                ChatMessageEntity entity = ChatMessageEntity.fromDto(msg, campaign, i);
+                chatMessageRepository.save(entity);
+            }
+            log.info("[ChatMessages] Saved {} messages for campaign={}", messages.size(), campaign.getId());
+        }
+        
+        campaign.updateLastPlayed();
+        return campaignRepository.save(campaign);
     }
 
     @Override

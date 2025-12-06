@@ -36,6 +36,7 @@ import { CatalogService } from '../../services/catalog.service';
 import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
 import { PlayerNotesService } from '../../services/player-notes.service';
 import { PlayerStoryNotesService } from '../../services/player-story-notes.service';
+import { ChatHistoryService } from '../../services/chat-history.service';
 import { ConfirmPopup, ConfirmPopupModule } from 'primeng/confirmpopup';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -376,6 +377,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private synopsisService = inject(AdventureSynopsisService);
   private playerNotesService = inject(PlayerNotesService);
   private storyNotesService = inject(PlayerStoryNotesService);
+  private chatHistoryService = inject(ChatHistoryService);
   private confirmationService = inject(ConfirmationService);
   private rollBus = inject(RollRequestBusService);
   // Item/Spell rendering support
@@ -494,13 +496,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const routePath = this.route.snapshot.routeConfig?.path || this.route.routeConfig?.path || '';
     if (routePath?.startsWith('session-zero')) {
       this.sessionZeroMode.set(true);
+      this.chatHistoryService.setSessionZeroMode(true);
     } else if (routePath?.startsWith(RouteNames.campaign)) {
       this.sessionZeroMode.set(false);
+      this.chatHistoryService.setSessionZeroMode(false);
     } else {
       try {
         const pathname = (window && window.location && typeof window.location.pathname === 'string') ? window.location.pathname : '';
         if (pathname.includes('/session-zero')) {
           this.sessionZeroMode.set(true);
+          this.chatHistoryService.setSessionZeroMode(true);
         }
       } catch {}
     }
@@ -1089,24 +1094,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private checkCampaignHistory(): void {
     this.isLoading.set(true);
-    // One-time migration from sessionStorage to localStorage to persist across reloads
-    try {
-      const key = this.sessionZeroMode() ? sessionStorageKeys.SESSION0_HISTORY : sessionStorageKeys.MESSAGES_HISTORY;
-      if (typeof localStorage !== 'undefined') {
-        const ls = localStorage.getItem(key);
-        if (!ls || ls.length === 0) {
-          const ss = this.sessionStorageService.getItemFromSessionStorage(key);
-          if (ss && ss.length > 0) {
-            localStorage.setItem(key, ss);
-          }
-        }
-      }
-    } catch {}
-    const messagesHistory = this.getCampaignMessages();
-    this.isNewCampaign.set(!messagesHistory?.length);
-    if(messagesHistory?.length) {
-      this.messages = JSON.parse(messagesHistory) ?? [];
+    
+    // Sync session-zero mode with ChatHistoryService
+    this.chatHistoryService.setSessionZeroMode(this.sessionZeroMode());
+    
+    // Get messages from ChatHistoryService (which loads from localStorage cache initially)
+    const cachedMessages = this.chatHistoryService.getMessages();
+    this.isNewCampaign.set(!cachedMessages?.length);
+    if (cachedMessages?.length) {
+      this.messages = cachedMessages;
     }
+    
     this.isLoading.set(false);
   }
 
@@ -1250,33 +1248,31 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   /**
-   * Save messages to session storage
+   * Save messages to backend via ChatHistoryService (backend-authoritative).
+   * The service handles debouncing, localStorage cache, and backend sync.
    */
   private saveMessageToHistory(messages: string): void {
-    const key = this.sessionZeroMode() ? sessionStorageKeys.SESSION0_HISTORY : sessionStorageKeys.MESSAGES_HISTORY;
     try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(key, messages);
+      const parsed = JSON.parse(messages);
+      if (Array.isArray(parsed)) {
+        // Update ChatHistoryService which will handle backend sync with debouncing
+        this.chatHistoryService.setMessages(parsed, false);
         if (this.debug) {
-          try {
-            console.log('[History] Saved messages to', key, 'count=', JSON.parse(messages)?.length);
-          } catch {}
+          console.log('[CHAT_HISTORY_DEBUG] Queued messages for backend save, count=', parsed.length);
         }
-        return;
       }
-    } catch {}
-    this.sessionStorageService.saveItemToSessionStorage(key, messages);
+    } catch (e) {
+      console.warn('[CHAT_HISTORY_DEBUG] Failed to parse messages for save:', e);
+    }
   }
 
   private getCampaignMessages(): string | null {
-    const key = this.sessionZeroMode() ? sessionStorageKeys.SESSION0_HISTORY : sessionStorageKeys.MESSAGES_HISTORY;
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const ls = localStorage.getItem(key);
-        if (ls && ls.length > 0) return ls;
-      }
-    } catch {}
-    return this.sessionStorageService.getItemFromSessionStorage(key);
+    // Use ChatHistoryService as the source - it maintains localStorage cache
+    const messages = this.chatHistoryService.getMessages();
+    if (messages && messages.length > 0) {
+      return JSON.stringify(messages);
+    }
+    return null;
   }
 
   private processMarkdown(text: string): string {
@@ -3998,6 +3994,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           this.onboardingCompleteState.set(true);
           // Switch to normal campaign mode (Narrative + Editor agents)
           this.sessionZeroMode.set(false);
+          this.chatHistoryService.setSessionZeroMode(false);
           this.phaseTracker.setPhase('play');
 
           // Persist current transcript into campaign history without erasing Session 0 history
@@ -4423,50 +4420,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         console.log(`${source} Applied adventureSlug from save:`, save.adventureSlug);
       }
 
-      const msgs = Array.isArray(save.messages) ? save.messages : [];
-      const serverMessages = msgs.map((m: any) => ({ role: m.role, content: m.content }));
-      let localMessages: any[] = [];
-      try {
-        const localStr = this.getCampaignMessages();
-        localMessages = localStr ? JSON.parse(localStr) : [];
-      } catch {}
-      const localCount = Array.isArray(localMessages) ? localMessages.length : 0;
-      const serverCount = serverMessages.length;
+      // BACKEND-AUTHORITATIVE: Always use server messages as source of truth
+      const serverMessages = Array.isArray(save.messages) 
+        ? save.messages.map((m: any) => ({ role: m.role, content: m.content }))
+        : [];
       
-      // Extract summary info from save to check for discrepancy
-      let saveSummaryLastIdx = -1;
-      try {
-        if (save.adventureSummary) {
-          const summaryObj = typeof save.adventureSummary === 'string' 
-            ? JSON.parse(save.adventureSummary) 
-            : save.adventureSummary;
-          saveSummaryLastIdx = summaryObj?.lastSummarizedMessageIndex ?? -1;
-        }
-      } catch {}
+      console.log('[CHAT_HISTORY_DEBUG] hydrateFromSave - using backend messages as source of truth');
+      console.log('[CHAT_HISTORY_DEBUG] Server message count:', serverMessages.length);
       
-      console.log('[Summary Debug] hydrateFromSave - MESSAGE COUNT ANALYSIS', {
-        localCount,
-        serverCount,
-        serverSummaryLastSummarizedIdx: saveSummaryLastIdx,
-        discrepancy: serverCount - 1 !== saveSummaryLastIdx 
-          ? `⚠️ Server has ${serverCount} messages but lastSummarizedIdx is ${saveSummaryLastIdx}` 
-          : '✅ In sync',
-        willUseCount: localCount > serverCount ? localCount : serverCount,
-        source: localCount > serverCount ? 'local' : 'server'
-      });
-      console.log('[DELETE_DEBUG] hydrateFromSave comparison - localCount:', localCount, 'serverCount:', serverCount);
-      if (localCount > serverCount) {
-        console.log('[DELETE_DEBUG] ✅ Local wins (local > server) - keeping local messages');
-        console.log(`${source} Keeping local history (local > server). local=`, localCount, 'server=', serverCount);
-        this.messages = localMessages as any;
-        this.saveMessageToHistory(JSON.stringify(this.messages));
-        this.autoSaveSnapshot();
-      } else {
-        console.log('[DELETE_DEBUG] ⚠️ Server wins (local <= server) - using server messages. If you deleted a message, it will come back!');
-        this.messages = serverMessages;
-        console.log(`${source} Restored messages:`, this.messages.length);
-        this.saveMessageToHistory(JSON.stringify(this.messages));
-      }
+      // Hydrate ChatHistoryService from backend (this sets local state + cache, without triggering save)
+      this.chatHistoryService.hydrateFromBackend(serverMessages);
+      this.messages = serverMessages;
+      console.log(`${source} Restored messages from backend:`, this.messages.length);
 
       if (typeof save.playerCardJson === 'string' && save.playerCardJson.length > 0) {
         try {
@@ -4522,12 +4487,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       const phase = this.phaseTracker.getPhase();
       if (phase === 'session0') {
         this.sessionZeroMode.set(true);
+        this.chatHistoryService.setSessionZeroMode(true);
         this.onboardingCompleteState.set(true);
       } else if (phase === 'quiz' || phase === 'create') {
         this.sessionZeroMode.set(false);
+        this.chatHistoryService.setSessionZeroMode(false);
         this.onboardingCompleteState.set(false);
       } else {
         this.sessionZeroMode.set(false);
+        this.chatHistoryService.setSessionZeroMode(false);
         this.onboardingCompleteState.set(true);
       }
       this.restoredFromSave = true;

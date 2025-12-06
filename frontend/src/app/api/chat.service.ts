@@ -460,6 +460,30 @@ export class ChatService {
     );
   }
 
+  // Update chat history for the current session's campaign (backend-authoritative)
+  updateChatHistory(messages: ChatMessage[]): Observable<{ success: boolean; messageCount?: number; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    console.log('[CHAT_HISTORY_DEBUG] ChatService.updateChatHistory - sessionId:', sessionId, 'messageCount:', messages?.length);
+    if (!sessionId) {
+      console.warn('[CHAT_HISTORY_DEBUG] ❌ updateChatHistory called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    // Normalize messages to only include role and content
+    const normalized = (messages || []).map(m => ({ role: m.role, content: m.content }));
+    const url = `${this.apiUrl}/campaigns/by-session/${sessionId}/messages`;
+    console.log('[CHAT_HISTORY_DEBUG] 🌐 PATCH', url, 'with', normalized.length, 'messages');
+    return this.http.patch<{ success: boolean; messageCount?: number; error?: string }>(
+      url,
+      { messages: normalized }
+    ).pipe(
+      tap(res => console.log('[CHAT_HISTORY_DEBUG] ✅ HTTP response:', res)),
+      catchError((error) => {
+        console.error('[CHAT_HISTORY_DEBUG] ❌ HTTP error:', error?.status, error?.statusText, error?.error);
+        return of({ success: false, error: error?.error?.error || error?.message || 'Failed to update chat history' });
+      })
+    );
+  }
+
   private handleError(error: HttpErrorResponse | TimeoutError | Error): Observable<ChatTurnResponse> {
     let errorMessage = 'An unknown error occurred!';
     
