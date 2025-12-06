@@ -1,14 +1,15 @@
-import { Injectable, inject, signal, WritableSignal } from '@angular/core';
+import { Injectable, inject, signal, WritableSignal, Injector } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environment/environment';
 import { SessionStorageService } from './session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
 import { ChatMessage } from '../api/chat.service';
 import { AdventureSummary, AdventureUnit } from '../shared/interfaces/sammery';
-import { Observable, of } from 'rxjs';
+import { Observable, of, from } from 'rxjs';
 import { catchError, tap, switchMap, map } from 'rxjs/operators';
 import { AuthService } from './auth.service';
 import { CampaignPhase } from './phase-tracker.service';
+import { CampaignBindingService } from './campaign-binding.service';
 
 export interface SavedGame {
   id: string;
@@ -26,13 +27,24 @@ export class SavedGamesService {
   private apiUrl = environment.apiUrl;
   private session = inject(SessionStorageService);
   private auth = inject(AuthService);
+  private injector = inject(Injector);
 
   private readonly STORAGE_KEY = 'SAVED_GAMES'; // legacy localseed for first run
   private readonly LAST_CAMPAIGN_CACHE_KEY = 'LAST_CAMPAIGN_ID';
   private readonly LAST_SESSION_CACHE_KEY = 'LAST_SESSION_ID';
+  /** @deprecated Use CampaignBindingService instead */
   private readonly SESSION_BINDINGS_KEY = 'SESSION_CAMPAIGN_BINDINGS';
   private readonly gamesState: WritableSignal<SavedGame[]> = signal<SavedGame[]>([]);
   private readonly activeSaveIdState: WritableSignal<string | null> = signal<string | null>(null);
+
+  // Lazy-loaded to avoid circular dependency
+  private _campaignBinding: CampaignBindingService | null = null;
+  private get campaignBinding(): CampaignBindingService {
+    if (!this._campaignBinding) {
+      this._campaignBinding = this.injector.get(CampaignBindingService);
+    }
+    return this._campaignBinding;
+  }
 
   constructor() {
     this.seedIfEmpty();
@@ -100,6 +112,10 @@ export class SavedGamesService {
     } catch {}
   }
 
+  /**
+   * Sync campaign binding from route parameters.
+   * Uses backend-authoritative CampaignBindingService for binding management.
+   */
   syncFromRoute(campaignId: string | null, sessionId?: string | null): void {
     this.setActiveSaveId(campaignId);
     try {
@@ -115,7 +131,16 @@ export class SavedGamesService {
           localStorage.removeItem(this.LAST_SESSION_CACHE_KEY);
         }
       }
-      this.rememberSessionBinding(sessionId, campaignId);
+      
+      // Update CampaignBindingService (backend-authoritative)
+      if (campaignId && sessionId) {
+        this.campaignBinding.setBinding({
+          campaignId,
+          sessionId
+        });
+      } else if (!campaignId) {
+        this.campaignBinding.clearBinding();
+      }
     } catch {}
   }
 
@@ -201,33 +226,41 @@ export class SavedGamesService {
     });
   }
 
+  /**
+   * Resolve existing campaign ID using backend-authoritative CampaignBindingService.
+   * 
+   * Priority order:
+   * 1. Incoming ID (if already a valid campaign ID)
+   * 2. Backend lookup via CampaignBindingService (session ID -> campaign ID)
+   * 
+   * NOTE: No heuristic fallback (slug + playerCardId) - backend is the ONLY source of truth.
+   */
   private resolveExistingCampaignId(incomingId?: string | null, sessionId?: string, skipLookup?: boolean): Observable<string | null> {
+    // If we already have a valid campaign ID, use it
     if (incomingId && /^\d+$/.test(incomingId)) {
       console.log('[Saves] resolveExistingCampaignId using incoming id', incomingId);
       return of(incomingId);
     }
+
     if (!sessionId) {
       console.log('[Saves] resolveExistingCampaignId no sessionId available');
       return of(null);
     }
-    const mapped = this.lookupSessionBinding(sessionId);
-    if (mapped) {
-      console.log('[Saves] resolveExistingCampaignId hit local binding', { sessionId, mapped });
-      return of(mapped);
-    }
+
     if (skipLookup) {
       console.log('[Saves] resolveExistingCampaignId skip backend lookup (no binding yet)', { sessionId });
       return of(null);
     }
-    console.log('[Saves] resolveExistingCampaignId querying backend for session', sessionId);
-    return this.http.get<{ id: number }>(`${this.apiUrl}/campaigns/by-session/${sessionId}`).pipe(
-      map(res => {
-        const id = res?.id ? String(res.id) : null;
+
+    // Use backend-authoritative CampaignBindingService
+    console.log('[Saves] resolveExistingCampaignId using CampaignBindingService for session', sessionId);
+    return this.campaignBinding.resolveCampaignBinding$(sessionId).pipe(
+      map(binding => {
+        const id = binding?.campaignId ?? null;
         if (id) {
-          console.log('[Saves] resolveExistingCampaignId backend hit', { sessionId, id });
-          this.rememberSessionBinding(sessionId, id);
+          console.log('[Saves] resolveExistingCampaignId backend hit via CampaignBindingService', { sessionId, id });
         } else {
-          console.log('[Saves] resolveExistingCampaignId backend returned no id', { sessionId });
+          console.log('[Saves] resolveExistingCampaignId no campaign found for session', { sessionId });
         }
         return id;
       }),
@@ -238,7 +271,17 @@ export class SavedGamesService {
     );
   }
 
+  /**
+   * @deprecated Use CampaignBindingService.resolveCampaignBinding() instead.
+   * Kept for legacy migration - will be removed in future.
+   */
   private lookupSessionBinding(sessionId: string): string | null {
+    // Delegate to CampaignBindingService
+    const binding = this.campaignBinding.getBinding();
+    if (binding?.sessionId === sessionId) {
+      return binding.campaignId;
+    }
+    // Legacy fallback - check old local storage
     try {
       const map = this.getSessionBindings();
       return map[sessionId] ?? null;
@@ -247,8 +290,19 @@ export class SavedGamesService {
     }
   }
 
+  /**
+   * @deprecated Use CampaignBindingService.setBinding() instead.
+   * Kept for legacy migration - will be removed in future.
+   */
   private rememberSessionBinding(sessionId?: string | null, campaignId?: string | null): void {
     if (!sessionId) return;
+    
+    // Delegate to CampaignBindingService (primary)
+    if (campaignId) {
+      this.campaignBinding.setBinding({ campaignId, sessionId });
+    }
+    
+    // Legacy: also update old local storage for backward compatibility
     try {
       const map = this.getSessionBindings();
       if (campaignId) {
@@ -256,7 +310,7 @@ export class SavedGamesService {
       } else {
         delete map[sessionId];
       }
-      console.log('[Saves] rememberSessionBinding', { sessionId, campaignId });
+      console.log('[Saves] rememberSessionBinding (legacy)', { sessionId, campaignId });
       const serialized = JSON.stringify(map);
       this.session.saveItemToSessionStorage(this.SESSION_BINDINGS_KEY, serialized);
       if (typeof localStorage !== 'undefined') {
@@ -265,6 +319,9 @@ export class SavedGamesService {
     } catch {}
   }
 
+  /**
+   * @deprecated Legacy binding cache - use CampaignBindingService instead.
+   */
   private getSessionBindings(): Record<string, string> {
     const raw = this.session.getItemFromSessionStorage(this.SESSION_BINDINGS_KEY)
       || (typeof localStorage !== 'undefined' ? localStorage.getItem(this.SESSION_BINDINGS_KEY) : null);

@@ -10,6 +10,8 @@ import { PlayerCardStateService } from '../../services/player-card-state.service
 import { RouteNames } from '../../shared/const/route-names';
 import { PhaseTrackerService } from '../../services/phase-tracker.service';
 import { SavedGamesService } from '../../services/saved-games.service';
+import { SessionIdService } from '../../services/session-id.service';
+import { CampaignBindingService } from '../../services/campaign-binding.service';
 
 type CharacterMeta = { id: string; name: string; cls: string; lvl: number; updatedAt: string; campaignId?: string };
 
@@ -28,6 +30,8 @@ export class SelectCharacterComponent implements OnInit {
   private playerState = inject(PlayerCardStateService);
   private phaseTracker = inject(PhaseTrackerService);
   private savedGames = inject(SavedGamesService);
+  private sessionIdService = inject(SessionIdService);
+  private campaignBindingService = inject(CampaignBindingService);
 
   loading: WritableSignal<boolean> = signal(false);
   items: WritableSignal<CharacterMeta[]> = signal([]);
@@ -40,17 +44,17 @@ export class SelectCharacterComponent implements OnInit {
   adventureSlug: string | null = null;
 
   ngOnInit(): void {
-    // Ensure session id
-    let sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    if (!sessionId) {
-      sessionId = Date.now().toString(36);
-      this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, sessionId);
-    }
-    this.route.queryParamMap.subscribe(params => {
-      this.adventureSlug = (params.get('adventure') || '').trim() || null;
-      try { if (this.adventureSlug) this.session.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, this.adventureSlug); } catch {}
-      this.load(sessionId);
-      this.loadPremades();
+    // Ensure session ID exists (backend-authoritative)
+    this.sessionIdService.ensureSessionId().then(sessionId => {
+      console.log('[SelectCharacter] Session ID ensured:', sessionId);
+      this.route.queryParamMap.subscribe(params => {
+        this.adventureSlug = (params.get('adventure') || '').trim() || null;
+        try { if (this.adventureSlug) this.session.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, this.adventureSlug); } catch {}
+        this.load(sessionId);
+        this.loadPremades();
+      });
+    }).catch(err => {
+      console.error('[SelectCharacter] Failed to ensure session ID:', err);
     });
   }
 
@@ -151,7 +155,7 @@ export class SelectCharacterComponent implements OnInit {
     };
   }
 
-  keepCharacter(): void {
+  async keepCharacter(): Promise<void> {
     const id = this.selectedId();
     if (!id) return;
 
@@ -195,7 +199,8 @@ export class SelectCharacterComponent implements OnInit {
     if (isNaN(shadowId)) return;
 
     this.loading.set(true);
-    const currentSessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || Date.now().toString(36);
+    // Get current session ID (backend-authoritative)
+    const currentSessionId = await this.sessionIdService.ensureSessionId();
 
     const hydrateShadowCardAndStartQuiz = (activeCardId?: string | null) => {
       if (!activeCardId) {
@@ -252,7 +257,7 @@ export class SelectCharacterComponent implements OnInit {
     });
   }
 
-  createNew(): void {
+  async createNew(): Promise<void> {
     this.playerState.updatePlayerCard({
       name: '', race: '', class: '', background: '', level: 1, exp: 0,
       hp: { current: 8, maximum: 8 }, hpLog: '', currency: 0, currencyLog: '', chargesLog: '', consumablesLog: '',
@@ -281,32 +286,37 @@ export class SelectCharacterComponent implements OnInit {
         localStorage.removeItem(sessionStorageKeys.HERO as any);
         localStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
         localStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
-     
       }
-      // Generate a fresh session id
-      const newSessionId = Date.now().toString(36);
-      this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, newSessionId);
+    } catch {}
+
+    // Generate a fresh session ID from backend (backend-authoritative)
+    try {
+      const newSessionId = await this.sessionIdService.createNewSessionId();
+      console.log('[SelectCharacter] Created new session ID for createNew:', newSessionId);
       // Flag the chat screen to auto-kickoff the conversation
       sessionStorage.setItem('NEW_CAMPAIGN_KICKOFF', '1');
-    } catch {}
+    } catch (err) {
+      console.error('[SelectCharacter] Failed to create session ID:', err);
+    }
+
     this.phaseTracker.setPhase('create');
     void this.router.navigate([RouteNames.newCharacter]);
   }
 
+  /**
+   * @deprecated No longer needed - CampaignBindingService is backend-authoritative.
+   * A new session ID with no campaign binding is the signal to create a new campaign.
+   * Kept for backward compatibility during migration.
+   */
   private ensureNewCampaignContext(): void {
+    // Clear campaign binding to ensure a new campaign will be created
+    // CampaignBindingService will return null for the new session until a campaign is created
+    this.campaignBindingService.clearBinding();
+    console.log('[SelectCharacter] Cleared campaign binding for new campaign intent');
+    
+    // Clean up legacy storage if present
     try {
-      const slug = this.adventureSlug;
-      const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-      if (!slug || !sessionId) {
-        return;
-      }
-      const context = {
-        sessionId,
-        adventureSlug: slug,
-        createdAt: Date.now()
-      };
-      console.log('[NewCampaignContext] select-character storing context', context);
-      this.session.saveItemToSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT, JSON.stringify(context));
+      this.session.removeItem(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
     } catch {}
   }
 }

@@ -61,6 +61,8 @@ import { TtsService } from '../../services/tts.service';
 import { TtsSettingsService } from '../../services/tts-settings.service';
 import { RollVisibilityService } from '../../services/roll-visibility.service';
 import { ChatWebSocketService, StageFailedEvent } from '../../services/chat-websocket.service';
+import { SessionIdService } from '../../services/session-id.service';
+import { CampaignBindingService } from '../../services/campaign-binding.service';
 
 // Pending roll message interface for rolls queued before sending
 export interface PendingRoll {
@@ -97,6 +99,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private destroyRef = inject(DestroyRef);
   private zone: NgZone = inject(NgZone);
   private sessionStorageService = inject(SessionStorageService);
+  private sessionIdService = inject(SessionIdService);
+  private campaignBindingService = inject(CampaignBindingService);
   private pendingStats = inject(PendingStatsService);
   private cdRef: ChangeDetectorRef = inject(ChangeDetectorRef);
   private router = inject(Router);
@@ -525,12 +529,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       }
     } catch {}
     // Ensure a session id exists for backend calls when arriving directly from adventure selection
-    try {
-      const existing = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-      if (!existing) {
-        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, this.makeCompactId());
-      }
-    } catch {}
+    // Uses backend-authoritative session ID service
+    this.sessionIdService.ensureSessionId()
+      .then(sessionId => console.log('[DndChat] Session ID ensured:', sessionId))
+      .catch(err => console.warn('[DndChat] Failed to ensure session ID:', err));
     // Fetch onboarding status
     try {
       this.chatService.getOnboardingStatus()
@@ -3490,12 +3492,22 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       )
   }
 
-  prepareInstructions(): void {
-    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, this.makeCompactId());
+  async prepareInstructions(): Promise<void> {
+    // Generate new session ID from backend (backend-authoritative)
+    try {
+      const newSessionId = await this.sessionIdService.createNewSessionId();
+      console.log('[DndChat] prepareInstructions created new session ID:', newSessionId);
+    } catch (err) {
+      console.error('[DndChat] Failed to create session ID in prepareInstructions:', err);
+    }
     this.isNewCampaign.set(false);
     this.sendInstructionsAndStart();
   }
 
+  /**
+   * @deprecated Use SessionIdService.createNewSessionId() instead.
+   * Kept for fallback compatibility.
+   */
   makeCompactId(date = new Date()): string {
     return date.getTime().toString(36);
   }
@@ -3776,52 +3788,49 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // === Session 0 helpers ===
   sessionZeroActive(): boolean { return this.sessionZeroMode(); }
 
-  private tryBindSaveIdForSessionZero(reason: string = 'manual', ensureRefresh: boolean = false): void {
+  /**
+   * Try to bind save ID for Session Zero using backend-authoritative CampaignBindingService.
+   * 
+   * NOTE: No longer uses heuristic fallback (slug + playerCardId).
+   * Session ID is the ONLY key for campaign binding - backend is authoritative.
+   */
+  private async tryBindSaveIdForSessionZero(reason: string = 'manual', ensureRefresh: boolean = false): Promise<void> {
     const active = this.saves.activeSaveId();
     if (active) {
       try { console.log('[Session0] Save id already present, skip bind', { reason, active }); } catch {}
       this.logSaveDebug('session0_bind_skip', { reason, active });
       return;
     }
-    if (ensureRefresh) {
-      try { console.log('[Session0] Refreshing saves list before binding'); } catch {}
-      this.saves.refresh();
-    }
+
     const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    const playerCardId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
-    const list = this.saves.list();
-    const listCount = Array.isArray(list) ? list.length : 'n/a';
-    const blockSlugFallback = this.shouldBlockSlugFallback(sessionId);
-    try { console.log('[Session0] Bind attempt', { reason, sessionId, playerCardId, listCount, blockSlugFallback }); } catch {}
-    this.logSaveDebug('session0_bind_attempt', { reason, sessionId, playerCardId, listCount, ensureRefresh, blockSlugFallback });
-    const matched = Array.isArray(list)
-      ? list.find((g: any) => {
-          const matchesSession = sessionId && g?.sessionId === sessionId;
-          if (matchesSession) {
-            return true;
-          }
-          if (blockSlugFallback) {
-            this.logSaveDebug('session0_bind_blocked_slug', { reason, sessionId, adventureSlug: this.currentAdventureSlug() });
-            return false;
-          }
-          const matchesSlug = this.currentAdventureSlug() && g?.adventureSlug === this.currentAdventureSlug();
-          const matchesCard = playerCardId && String(g?.playerCardId) === playerCardId;
-          return !!(matchesSlug && matchesCard);
-        })
-      : null;
-    if (matched?.id) {
-      try { console.log('[Session0] Rebinding save id from list', matched.id); } catch {}
-      this.saves.setActiveSaveId(matched.id);
-      this.logSaveDebug('session0_bind_success', { reason, matchedId: matched.id });
+    if (!sessionId) {
+      console.warn('[Session0] No session ID available for binding');
+      this.logSaveDebug('session0_bind_no_session', { reason });
       return;
     }
-    if (!ensureRefresh) {
-      try { console.log('[Session0] No match yet; requesting refresh for next attempt'); } catch {}
-      this.logSaveDebug('session0_bind_retry', { reason, sessionId, playerCardId });
-      this.saves.refresh();
-      setTimeout(() => this.tryBindSaveIdForSessionZero(`${reason}/retry`, true), 350);
-    } else {
-      this.logSaveDebug('session0_bind_no_match', { reason, sessionId, playerCardId, listCount });
+
+    try { 
+      console.log('[Session0] Bind attempt using CampaignBindingService', { reason, sessionId }); 
+    } catch {}
+    this.logSaveDebug('session0_bind_attempt', { reason, sessionId, method: 'backend-authoritative' });
+
+    // Use backend-authoritative CampaignBindingService
+    try {
+      const binding = await this.campaignBindingService.resolveCampaignBinding(sessionId, ensureRefresh);
+      
+      if (binding?.campaignId) {
+        console.log('[Session0] Backend binding found:', binding.campaignId);
+        this.saves.setActiveSaveId(binding.campaignId);
+        this.logSaveDebug('session0_bind_success', { reason, campaignId: binding.campaignId });
+        return;
+      }
+      
+      // No binding found - this is expected for new campaigns
+      console.log('[Session0] No campaign found for session (expected for new campaigns):', sessionId);
+      this.logSaveDebug('session0_bind_no_match', { reason, sessionId });
+    } catch (err) {
+      console.warn('[Session0] Backend binding lookup failed:', err);
+      this.logSaveDebug('session0_bind_error', { reason, sessionId, error: String(err) });
     }
   }
 
@@ -4024,24 +4033,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     try { return sessionStorage.getItem(sessionStorageKeys.ADVENTURE_SLUG as any) || ''; } catch { return ''; }
   }
 
+  /**
+   * @deprecated No longer needed - heuristic slug fallback has been removed.
+   * Campaign binding now uses backend-authoritative CampaignBindingService
+   * with session ID as the only key.
+   */
   private shouldBlockSlugFallback(sessionId?: string | null): boolean {
-    if (!sessionId) {
-      return false;
-    }
-    try {
-      const raw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
-      if (!raw) {
-        return false;
-      }
-      const parsed = JSON.parse(raw);
-      const shouldBlock = parsed && typeof parsed === 'object' && parsed.sessionId === sessionId;
-      if (shouldBlock) {
-        console.log('[NewCampaignContext] Session-zero blocking slug fallback', { parsed, sessionId });
-      }
-      return shouldBlock;
-    } catch {
-      return false;
-    }
+    // No longer needed - keeping for backward compatibility during transition
+    return false;
   }
 
   private buildSaveName(): string {
@@ -4164,25 +4163,30 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     } });
   }
 
+  /**
+   * Resolve existing save/campaign ID for the current context.
+   * Uses backend-authoritative CampaignBindingService - no heuristic fallback.
+   * 
+   * NOTE: This is now a synchronous check of cached binding only.
+   * For async resolution, use campaignBindingService.resolveCampaignBinding() directly.
+   */
   private resolveExistingSaveIdForContext(): string | null {
     const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    const playerCardId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
-    const slug = this.currentAdventureSlug();
-    const list = this.saves.list();
-    if (!Array.isArray(list)) {
-      try { console.warn('[SaveIdResolve] No saves list available'); } catch {}
-      this.logSaveDebug('saveid_list_missing', { sessionId, playerCardId, slug });
-      return null;
+    
+    // Use CampaignBindingService (backend-authoritative)
+    const binding = this.campaignBindingService.getBinding();
+    
+    // Only return if binding matches current session
+    if (binding && binding.sessionId === sessionId) {
+      console.log('[SaveIdResolve] Using CampaignBindingService:', { sessionId, campaignId: binding.campaignId });
+      this.logSaveDebug('saveid_resolve_binding', { sessionId, campaignId: binding.campaignId });
+      return binding.campaignId;
     }
-    const match = list.find((g: any) => {
-      const sameSession = sessionId && g?.sessionId === sessionId;
-      const sameSlug = slug && g?.adventureSlug === slug;
-      const sameCard = playerCardId && String(g?.playerCardId) === playerCardId;
-      return sameSession || (sameSlug && sameCard);
-    });
-    try { console.log('[SaveIdResolve] Result', { sessionId, playerCardId, slug, matchId: match?.id }); } catch {}
-    this.logSaveDebug('saveid_resolve', { sessionId, playerCardId, slug, matchId: match?.id });
-    return match?.id ? String(match.id) : null;
+    
+    // No cached binding - caller should trigger async resolution if needed
+    console.log('[SaveIdResolve] No cached binding for session:', sessionId);
+    this.logSaveDebug('saveid_resolve_none', { sessionId });
+    return null;
   }
 
   private _initialSaveAttempted = false;

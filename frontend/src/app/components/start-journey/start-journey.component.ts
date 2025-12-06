@@ -10,6 +10,8 @@ import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
 import { PlayerPreferencesService } from '../../services/player-preferences.service';
 import { PlayerCardStateService } from '../../services/player-card-state.service';
+import { SessionIdService } from '../../services/session-id.service';
+import { CampaignBindingService } from '../../services/campaign-binding.service';
 
 type NewCampaignContext = {
   sessionId: string;
@@ -34,6 +36,8 @@ export class StartJourneyComponent implements OnInit {
   private readonly session = inject(SessionStorageService);
   private readonly prefs = inject(PlayerPreferencesService);
   private readonly playerState = inject(PlayerCardStateService);
+  private readonly sessionIdService = inject(SessionIdService);
+  private readonly campaignBindingService = inject(CampaignBindingService);
   private readonly defaultCharacterName = 'nameless wanderer';
 
   // UI state: 'saves' (Saved games) | 'new' (Choose premade)
@@ -140,13 +144,10 @@ export class StartJourneyComponent implements OnInit {
 
   ngOnInit(): void {
     // Ensure a session id exists on the start screen to avoid backend calls with sessionId=null
-    try {
-      let sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-      if (!sessionId) {
-        sessionId = Date.now().toString(36);
-        this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, sessionId);
-      }
-    } catch {}
+    // Uses backend-authoritative session ID service
+    this.sessionIdService.ensureSessionId()
+      .then(sessionId => console.log('[StartJourney] Session ID ensured:', sessionId))
+      .catch(err => console.warn('[StartJourney] Failed to ensure session ID:', err));
 
     // Refresh list when landing on this screen
     try { this.savedGames.refresh(); } catch {}
@@ -176,10 +177,11 @@ export class StartJourneyComponent implements OnInit {
     });
   }
 
-  startPremade(slug: string): void {
+  async startPremade(slug: string): Promise<void> {
     if (this.loading()) return;
     this.loading.set(true);
-    // Begin New Game hygiene: clear any active save and prior run state, and create a new session id
+    
+    // Begin New Game hygiene: clear any active save and prior run state
     try {
       // Clear active save so no restore happens on chat screen
       this.savedGames.setActiveSaveId(null);
@@ -202,12 +204,29 @@ export class StartJourneyComponent implements OnInit {
         localStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
         localStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
       }
-      // Generate a fresh session id
-      const newSessionId = Date.now().toString(36);
-      this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, newSessionId);
-      this.session.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, slug);
-      this.saveNewCampaignContext({ sessionId: newSessionId, adventureSlug: slug, createdAt: Date.now() });
     } catch {}
+
+    // Generate a fresh session ID from backend (backend-authoritative)
+    let newSessionId: string;
+    try {
+      newSessionId = await this.sessionIdService.createNewSessionId();
+      console.log('[StartJourney] Created new session ID from backend:', newSessionId);
+    } catch (err) {
+      console.error('[StartJourney] Failed to create session ID:', err);
+      this.loading.set(false);
+      return;
+    }
+
+    // Store adventure slug
+    try {
+      this.session.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, slug);
+    } catch {}
+    
+    // Clear campaign binding (new session = no campaign yet, backend-authoritative)
+    // CampaignBindingService will return null for this session until a campaign is created
+    this.campaignBindingService.clearBinding();
+    console.log('[StartJourney] Cleared campaign binding for new session:', newSessionId);
+
     // Load markdown from assets and set as synopsis, then navigate
     const path = encodeURI(`assets/adventures/${slug}/synopsis.md`);
     this.http.get(path, { responseType: 'text' }).subscribe({
@@ -286,10 +305,15 @@ export class StartJourneyComponent implements OnInit {
     } catch {}
   }
 
+  /**
+   * @deprecated No longer needed - CampaignBindingService is backend-authoritative.
+   * A new session ID with no campaign binding is the signal to create a new campaign.
+   */
   private saveNewCampaignContext(ctx: NewCampaignContext): void {
+    // No longer used - keeping for backward compatibility during migration
+    // Clear legacy storage if present
     try {
-      console.log('[NewCampaignContext] start-journey storing context', ctx);
-      this.session.saveItemToSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT, JSON.stringify(ctx));
+      this.session.removeItem(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
     } catch {}
   }
 }
