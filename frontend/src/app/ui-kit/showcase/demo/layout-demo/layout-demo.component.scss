@@ -1,0 +1,462 @@
+// =============================================================================
+// LAYOUT DEMO - SIDEBAR + BACKGROUND IMAGE PATTERN
+// =============================================================================
+
+.layout-container {
+  display: flex;
+  min-height: 100vh;
+  background: var(--ui-bg-primary);
+}
+
+// =============================================================================
+// SIDEBAR
+// =============================================================================
+
+.sidebar {
+  width: 60px;
+  background: var(--ui-bg-primary);
+  border-right: 2px solid #0E0E0E;
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sidebar-logo {
+  width: 40px;
+  height: auto;
+}
+
+// =============================================================================
+// MAIN CONTENT
+// =============================================================================
+
+.main-content {
+  flex: 1;
+  position: relative;
+  min-height: 100vh;
+  background: var(--ui-bg-primary);
+}
+
+.page-bg-image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: url('/assets/images/fantasy_dungeon.png');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background:
+      linear-gradient(to bottom, rgba(21, 25, 27, 1) 0%, rgba(21, 25, 27, 0) 20%),
+      linear-gradient(to top, rgba(21, 25, 27, 1) 0%, rgba(21, 25, 27, 0) 20%),
+      linear-gradient(to right, rgba(21, 25, 27, 1) 0%, rgba(21, 25, 27, 0) 20%),
+      linear-gradient(to left, rgba(21, 25, 27, 1) 0%, rgba(21, 25, 27, 0) 20%),
+      radial-gradient(
+        ellipse at center,
+        rgba(21, 25, 27, 0.7) 0%,
+        rgba(21, 25, 27, 0.8) 80%,
+        rgba(21, 25, 27, 1) 100%
+      );
+  }
+}
+
+.content-layout {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 100vh;
+}
+
+.chat-column {
+  width: 768px; // 640px content + 64px left + 64px right padding
+  height: 100vh;
+  position: relative;
+  padding: 0 64px; // Left and right padding
+  box-sizing: border-box;
+  overflow-y: auto; // Make entire chat column scrollable including padding areas
+  overflow-x: visible; // allow shadows to be visible
+}
+
+.messages-area {
+  min-height: 100vh; // Allow content to be at least full height
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 0 138px 0; // top and bottom padding only
+
+  // Push messages to bottom using ::before trick
+  // This allows scroll to work properly unlike justify-content: flex-end
+  &::before {
+    content: '';
+    flex-grow: 1;
+    min-height: 0;
+  }
+}
+
+.info-column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: rgba(23, 29, 32, 0.8); // #171D20 80% - фон на всю высоту
+}
+
+// =============================================================================
+// CHARACTER INFO BLOCKS
+// =============================================================================
+
+.character-header {
+  height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 20px;
+  padding: 18px 0 0 32px; // Reduced from 44px to move content up 26px total
+}
+
+.character-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px; // Reduced from 12px to bring details closer to name
+}
+
+.character-name {
+  font-family: 'Libre Bodoni', serif;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 28px;
+  letter-spacing: 0.02em;
+  color: #C2D0D4;
+}
+
+.character-details {
+  display: flex;
+  gap: 8px;
+  font-family: 'Lato', sans-serif;
+  font-style: normal;
+  font-weight: 300;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  color: #577379;
+
+  .detail-item:nth-child(2) {
+    margin-left: 8px; // Additional 8px to make 16px total between race and class
+  }
+}
+
+.tabs-bar {
+  height: 54px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 2px;
+  padding-left: 24px;
+}
+
+// =============================================================================
+// STATS BAR (Prof. bonus, Speed, Initiative)
+// =============================================================================
+
+.stats-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 32px;
+  padding: 32px 32px 0 32px; // top right bottom left - no bottom padding
+  flex-shrink: 0; // Don't shrink
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat-label {
+  font-family: 'Lato', sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: #577379;
+  text-transform: uppercase;
+}
+
+.stat-value {
+  font-family: 'Lato', sans-serif;
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: #8D9A9D; // Primary text color
+  line-height: 1;
+}
+
+.content-area {
+  flex: 1;
+  background: rgba(21, 25, 27, 0.8); // #15191B 80%
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+}
+
+// =============================================================================
+// TABS
+// =============================================================================
+
+.tab {
+  width: 52px;
+  height: 48px;
+  background: #111619;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+  padding: 0;
+
+  svg {
+    width: 24px;
+    height: 24px;
+    fill: #587482;
+    transition: all 0.2s ease;
+  }
+
+  &.active {
+    width: 54px;
+    height: 54px;
+    background: rgba(21, 25, 27, 0.8); // #15191B 80%
+
+    svg {
+      fill: #B4CFDB;
+      margin-top: 6px;
+    }
+  }
+
+  &:hover:not(.active) {
+    background: #1a1f22;
+  }
+}
+
+// Temporary labels for visualization
+.temp-label {
+  font-family: 'Lato', sans-serif;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.5);
+  text-align: center;
+}
+
+// =============================================================================
+// SKILLS TAB
+// =============================================================================
+
+.skills-content {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.skills-grid {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  row-gap: 32px;
+  column-gap: 24px;
+  flex: 1;
+  justify-content: start; // Align grid to the left, don't stretch
+  padding: 32px;
+}
+
+// Column 1: Stats
+.stats-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 76px; // Exact width of stat-block
+}
+
+// Column 2: Skills
+.skills-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-right: 16px; // Additional 16px to make 40px total gap to saves column (24 + 16)
+}
+
+.skill-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: #1A2025;
+  padding: 8px;
+  width: 208px;
+  margin-left: 16px;
+}
+
+// Column 3: Saving Throws & Proficiencies
+.saves-column {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 280px;
+}
+
+.saves-section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.proficiency-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.section-title {
+  font-family: 'Lato', sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: #577379;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+}
+
+.proficiency-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.proficiency-block-title {
+  font-family: 'Lato', sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #0DDF9D;
+}
+
+.proficiency-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.proficiency-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.proficiency-item-text {
+  font-family: 'Lato', sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+  letter-spacing: 0.01em;
+  color: #688993;
+  line-height: 150%;
+}
+
+// =============================================================================
+// CHAT MESSAGES
+// =============================================================================
+
+.message {
+  width: 100%;
+}
+
+// DM (Dungeon Master) message
+.message-dm {
+  width: 100%;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 100%), rgba(88, 97, 99, 0.9);
+  border-radius: 24px;
+  padding: 40px 102px 40px 78px; // top, right, bottom, left (shifted 12px to left)
+  filter: drop-shadow(0px 4px 12px rgba(0, 0, 0, 0.45));
+
+  .message-text {
+    max-width: 460px;
+    font-family: 'Lato', sans-serif;
+    font-size: 16px;
+    font-weight: 300;
+    line-height: 150%;
+    letter-spacing: 0.01em;
+    color: #D3E2E5;
+  }
+}
+
+// Player message
+.message-player {
+  width: 100%;
+  background: rgba(20, 25, 27, 0.9);
+  border-radius: 24px;
+  padding: 40px 102px 40px 78px; // top, right, bottom, left (shifted 12px to left)
+  filter: drop-shadow(0px 4px 12px rgba(0, 0, 0, 0.45));
+
+  .message-text {
+    max-width: 460px;
+    font-family: 'Lato', sans-serif;
+    font-size: 16px;
+    font-weight: 300;
+    line-height: 150%;
+    letter-spacing: 0.01em;
+    color: #688993;
+  }
+}
+
+// =============================================================================
+// INPUT CONTAINER
+// =============================================================================
+
+.input-container {
+  position: fixed;
+  bottom: 0;
+  width: 640px;
+  height: 122px;
+  background: #1C2930;
+  border-radius: 24px 24px 0px 0px;
+  display: flex;
+  align-items: flex-start; // Changed from center to flex-start
+  gap: 8px;
+  padding: 30px 50px 0 78px; // Added 30px top padding, reduced right padding: 82 - 32 = 50px
+}
+
+ui-recording-button {
+  margin-top: 0;
+}
+
+ui-icon-button {
+  margin-top: 0;
+}
+
+.message-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: 'Lato', sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+  line-height: 150%;
+  letter-spacing: 0.01em;
+  color: #D3E2E5;
+  resize: none;
+  max-height: 80px;
+  overflow-y: auto;
+
+  &::placeholder {
+    color: #586C72;
+  }
+}

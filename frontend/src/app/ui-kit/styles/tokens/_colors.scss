@@ -6,19 +6,20 @@
 :root {
   // ===== BRAND COLORS =====
   --ui-primary: #0DDF9D;           // Teal/Cyan accent
-  --ui-primary-hover: #1de9a7;
+  --ui-primary-hover: #00FF66;
   --ui-primary-active: #0bc589;
 
   // ===== BACKGROUNDS =====
   --ui-bg-primary: #15191B;        // Main background (from Figma)
-  --ui-bg-secondary: #1a1d23;      // Cards/elevated surfaces
+  --ui-bg-secondary: #1A2025;      // Cards/elevated surfaces
   --ui-bg-tertiary: #2a2d35;       // Hover states, nested cards
   --ui-bg-overlay: rgba(42, 45, 53, 0.9); // Modals, tooltips with blur
 
   // ===== TEXT COLORS =====
-  --ui-text-primary: #e8e6e0;      // Main text (light beige)
-  --ui-text-secondary: #a8a6a0;    // Secondary text (gray-beige)
-  --ui-text-tertiary: #6b6962;     // Muted text, placeholders
+  --ui-text-primary: #8D9A9D;      // Main text
+  --ui-text-secondary: #688993;    // Secondary text
+  --ui-text-tertiary: #577379;     // Muted text, placeholders
+  --ui-text-quaternary: #36444D;   // Very muted text
   --ui-text-disabled: #4a4842;     // Disabled state
   --ui-text-inverse: #15191B;      // Text on light backgrounds
 

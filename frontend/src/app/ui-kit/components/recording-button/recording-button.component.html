@@ -1,0 +1,10 @@
+<div class="recording-controls">
+  <ui-icon-button
+    type="secondary"
+    icon="mic"
+    [recording]="recording"
+    title="Record audio"
+    (clicked)="onClick()">
+  </ui-icon-button>
+  <div class="recording-timer" [class.active]="recording">{{ formattedTime }}</div>
+</div>

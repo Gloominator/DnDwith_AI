@@ -13,11 +13,11 @@
     <div class="color-grid">
       @for (color of brandColors; track color.variable) {
         <div class="color-card" (click)="copyToClipboard(color.variable)">
-          <div class="color-swatch" [style.background-color]="color.value"></div>
+          <div class="color-swatch" [style.background-color]="'var(' + color.variable + ')'"></div>
           <div class="color-info">
             <div class="color-name">{{ color.name }}</div>
             <code class="color-variable">{{ color.variable }}</code>
-            <div class="color-value">{{ color.value }}</div>
+            <div class="color-value">{{ getComputedColor(color.variable) }}</div>
             @if (color.description) {
               <div class="color-description">{{ color.description }}</div>
             }
@@ -33,11 +33,11 @@
     <div class="color-grid">
       @for (color of backgroundColors; track color.variable) {
         <div class="color-card" (click)="copyToClipboard(color.variable)">
-          <div class="color-swatch" [style.background-color]="color.value"></div>
+          <div class="color-swatch" [style.background-color]="'var(' + color.variable + ')'"></div>
           <div class="color-info">
             <div class="color-name">{{ color.name }}</div>
             <code class="color-variable">{{ color.variable }}</code>
-            <div class="color-value">{{ color.value }}</div>
+            <div class="color-value">{{ getComputedColor(color.variable) }}</div>
             @if (color.description) {
               <div class="color-description">{{ color.description }}</div>
             }
@@ -53,11 +53,11 @@
     <div class="color-grid">
       @for (color of textColors; track color.variable) {
         <div class="color-card" (click)="copyToClipboard(color.variable)">
-          <div class="color-swatch" [style.background-color]="color.value"></div>
+          <div class="color-swatch" [style.background-color]="'var(' + color.variable + ')'"></div>
           <div class="color-info">
             <div class="color-name">{{ color.name }}</div>
             <code class="color-variable">{{ color.variable }}</code>
-            <div class="color-value">{{ color.value }}</div>
+            <div class="color-value">{{ getComputedColor(color.variable) }}</div>
             @if (color.description) {
               <div class="color-description">{{ color.description }}</div>
             }
@@ -73,11 +73,11 @@
     <div class="color-grid">
       @for (color of statusColors; track color.variable) {
         <div class="color-card" (click)="copyToClipboard(color.variable)">
-          <div class="color-swatch" [style.background-color]="color.value"></div>
+          <div class="color-swatch" [style.background-color]="'var(' + color.variable + ')'"></div>
           <div class="color-info">
             <div class="color-name">{{ color.name }}</div>
             <code class="color-variable">{{ color.variable }}</code>
-            <div class="color-value">{{ color.value }}</div>
+            <div class="color-value">{{ getComputedColor(color.variable) }}</div>
             @if (color.description) {
               <div class="color-description">{{ color.description }}</div>
             }

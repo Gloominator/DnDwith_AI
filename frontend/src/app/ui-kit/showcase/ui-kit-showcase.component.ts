@@ -46,6 +46,7 @@ export class UiKitShowcaseComponent implements OnInit, OnDestroy {
         { label: 'Typography', route: '/ui-kit/typography' },
         { label: 'Spacing', route: '/ui-kit/spacing' },
         { label: 'Icons', route: '/ui-kit/icons' },
+        { label: 'Layout', route: '/ui-kit/layout' },
       ]
     },
     {

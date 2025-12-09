@@ -102,6 +102,31 @@ export const routes: Routes = [
         path: 'colors',
         loadComponent: () => import('./ui-kit/showcase/pages/colors/colors-page.component')
           .then(m => m.ColorsPageComponent)
+      },
+      {
+        path: 'inputs',
+        loadComponent: () => import('./ui-kit/showcase/pages/inputs/inputs.component')
+          .then(m => m.InputsComponent)
+      },
+      {
+        path: 'layout',
+        loadComponent: () => import('./ui-kit/showcase/pages/layout/layout.component')
+          .then(m => m.LayoutComponent)
+      },
+      {
+        path: 'buttons',
+        loadComponent: () => import('./ui-kit/showcase/pages/buttons/buttons.component')
+          .then(m => m.ButtonsComponent)
+      }
+    ]
+  },
+  {
+    path: 'ui-kit-demo',
+    children: [
+      {
+        path: 'layout',
+        loadComponent: () => import('./ui-kit/showcase/demo/layout-demo/layout-demo.component')
+          .then(m => m.LayoutDemoComponent)
       }
     ]
   },
