@@ -1,4 +1,4 @@
-import { Injectable, signal, WritableSignal, computed, inject, effect } from '@angular/core';
+import { Injectable, signal, WritableSignal, computed, inject, effect, Injector } from '@angular/core';
 import { PlayerCard } from '../shared/interfaces/player-card.interface';
 import { ChatService } from '../api/chat.service';
 import { SessionStorageService } from './session-storage.service';
@@ -10,7 +10,8 @@ import { CatalogService } from './catalog.service';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environment/environment';
 import { AuthService } from './auth.service';
-import { take } from 'rxjs/operators';
+import { take, debounceTime, switchMap, filter } from 'rxjs/operators';
+import { Subject } from 'rxjs';
 import { SavedGamesService } from './saved-games.service';
 import { effectiveItemTags, effectiveSpellTags } from '../shared/utils/tags.util';
 import { ChargesService } from './charges.service';
@@ -191,12 +192,19 @@ export class PlayerCardStateService {
   private auth = inject(AuthService);
   private chargesService = inject(ChargesService);
   private chat = inject(ChatService);
+  private injector = inject(Injector);
   
+  // Backend-authoritative sync
+  private readonly DEBOUNCE_MS = 1500;
+  private saveSubject = new Subject<PlayerCard>();
   private isHydrating = true; // Suppress autosave during initial load
+  private isHydrated = false; // Track if we've received backend data
+  
   // Hint to decide whether to run an immediate backend save: 'manual' for user edits, 'ai' for agent-driven edits
   private _immediateSaveHint: 'none' | 'manual' | 'ai' = 'none';
   constructor(private sessionStorageService: SessionStorageService) {
     this.loadFromSession();
+    this.setupBackendSync();
     try {
       const activeSaveSignal = this.saves.activeSaveId$();
       effect(() => {
@@ -206,82 +214,148 @@ export class PlayerCardStateService {
       });
     } catch {}
   }
+
   /**
-   * Reconcile an incoming server snapshot against session HERO using lastLocalEditAt, then apply the newer one.
-   * If session wins and user is authenticated, schedule an autosave to push it to backend.
+   * Setup debounced backend sync for player card changes.
+   * This ensures player card changes are persisted to backend with debouncing.
    */
-  reconcileWithServerSnapshot(serverJson: string | null | undefined): void {
-    try {
-
-      const serverCard = (serverJson && typeof serverJson === 'string' && serverJson.trim()) ? JSON.parse(serverJson) : null;
-      const sessionRaw = this.getHeroRawFromSessionStorage();
-      const sessionCard = sessionRaw ? (() => { try { return JSON.parse(sessionRaw); } catch { return null; } })() : null;
-      const localRawLS = this.getHeroRawFromLocalStorage();
-      const localCardLS = localRawLS ? (() => { try { return JSON.parse(localRawLS!); } catch { return null; } })() : null;
-      const serverTs = Number((serverCard as any)?.lastLocalEditAt || 0) || 0;
-      const sessionTs = Number((sessionCard as any)?.lastLocalEditAt || 0) || 0;
-      const localLsTs = Number((localCardLS as any)?.lastLocalEditAt || 0) || 0;
-      const localTs = Math.max(sessionTs, localLsTs);
-      let preferLocal = localTs > serverTs;
-
-      // Heuristic: if server is only slightly newer (< 5s) but snapshot is thinner than local (fewer loot/spells), still prefer local
-      try {
-        if (!preferLocal && serverCard) {
-          const serverLootLen = Array.isArray((serverCard as any)?.loot) ? (serverCard as any).loot.length : 0;
-          const serverSpellsLen = Array.isArray((serverCard as any)?.spells) ? (serverCard as any).spells.length : 0;
-          const sessLootLen = Array.isArray((sessionCard as any)?.loot) ? (sessionCard as any).loot.length : 0;
-          const sessSpellsLen = Array.isArray((sessionCard as any)?.spells) ? (sessionCard as any).spells.length : 0;
-          const lsLootLen = Array.isArray((localCardLS as any)?.loot) ? (localCardLS as any).loot.length : 0;
-          const lsSpellsLen = Array.isArray((localCardLS as any)?.spells) ? (localCardLS as any).spells.length : 0;
-          const bestLocalLoot = Math.max(sessLootLen, lsLootLen);
-          const bestLocalSpells = Math.max(sessSpellsLen, lsSpellsLen);
-          const tsDelta = serverTs - localTs;
-          const serverThinner = (serverLootLen < bestLocalLoot) || (serverSpellsLen < bestLocalSpells);
-          if (tsDelta > 0 && tsDelta < 5000 && serverThinner) {
-            preferLocal = true;
+  private setupBackendSync(): void {
+    this.saveSubject.pipe(
+      debounceTime(this.DEBOUNCE_MS),
+      filter(() => {
+        if (this.isHydrating) {
+          console.log('[PLAYER_CARD_DEBUG] ⏭️ Skipping backend save - currently hydrating');
+          return false;
+        }
+        const hasSession = this.hasValidSession();
+        const isAuth = this.auth.isAuthenticated();
+        console.log('[PLAYER_CARD_DEBUG] Backend sync filter - hasValidSession:', hasSession, 'isAuthenticated:', isAuth);
+        if (!hasSession || !isAuth) {
+          console.warn('[PLAYER_CARD_DEBUG] ⚠️ Skipping backend save - no valid session or not authenticated');
+          return false;
+        }
+        return true;
+      }),
+      switchMap(async (card) => {
+        console.log('[PLAYER_CARD_DEBUG] 🔄 Attempting backend save');
+        try {
+          const sanitized = this.sanitizePlayerCardForBackend(card);
+          const playerCardJson = JSON.stringify(sanitized);
+          // Lazy-load ChatService to avoid circular dependency
+          const { ChatService } = await import('../api/chat.service');
+          const chatService = this.injector.get(ChatService);
+          const result = await chatService.updatePlayerCard(playerCardJson).toPromise();
+          console.log('[PLAYER_CARD_DEBUG] Backend save result:', result);
+          return result;
+        } catch (e: any) {
+          // Handle 404 specifically - this means campaign doesn't exist yet (expected during new campaign flow)
+          const status = e?.status || e?.error?.status;
+          if (status === 404) {
+            console.warn('[PLAYER_CARD_DEBUG] ⚠️ Backend save got 404 - campaign does not exist yet (this is normal during new campaign creation)');
+            return { success: false, error: 'Campaign not yet created', is404: true };
           }
+          console.error('[PLAYER_CARD_DEBUG] ❌ Failed to save player card to backend:', e);
+          return null;
+        }
+      })
+    ).subscribe({
+      next: (result) => {
+        if (result?.success) {
+          console.log('[PLAYER_CARD_DEBUG] ✅ Player card saved to backend successfully, playerCardId:', (result as any).playerCardId);
+        } else if (result && !(result as any).is404) {
+          console.warn('[PLAYER_CARD_DEBUG] ⚠️ Backend save returned non-success:', result);
+        }
+        // Note: is404 case is already logged in the switchMap catch block
+      },
+      error: (err) => console.error('[PLAYER_CARD_DEBUG] ❌ Backend sync subscription error:', err)
+    });
+  }
+
+  private hasValidSession(): boolean {
+    try {
+      const sid = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+      return !!sid && sid.length > 0;
+    } catch {
+      return false;
+    }
+  }
+  /**
+   * Hydrate player card from backend campaign data.
+   * Called when loading a campaign - backend is ALWAYS the source of truth.
+   * This prevents save-on-load loops by setting isHydrating flag.
+   */
+  hydrateFromBackend(serverJson: string | null | undefined): void {
+    console.log('[PLAYER_CARD_DEBUG] 📥 hydrateFromBackend called - jsonLen:', serverJson?.length ?? 'null/undefined');
+    
+    this.isHydrating = true;
+    
+    try {
+      if (!serverJson || typeof serverJson !== 'string' || !serverJson.trim()) {
+        console.log('[PLAYER_CARD_DEBUG] No server data provided, keeping current state');
+        this.isHydrating = false;
+        this.isHydrated = true;
+        return;
+      }
+
+      const serverCard = JSON.parse(serverJson);
+      if (!serverCard) {
+        console.log('[PLAYER_CARD_DEBUG] Failed to parse server JSON');
+        this.isHydrating = false;
+        this.isHydrated = true;
+        return;
+      }
+
+      // Ensure tempHP default
+      if (typeof (serverCard as any)?.tempHP !== 'number') (serverCard as any).tempHP = 0;
+
+      // Persist id from server snapshot if present
+      try {
+        const parsedId = (serverCard as any)?.id;
+        if (typeof parsedId === 'number' && Number.isFinite(parsedId)) {
+          this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.PLAYER_CARD_ID, String(parsedId));
         }
       } catch {}
 
-      try {
-        const summarizeEffects = (host: any): Array<{ id?: string; type?: string }> => {
-          try {
-            const effs = Array.isArray(host?.effects) ? host.effects : (Array.isArray(host?.properties?.effects) ? host.properties.effects : []);
-            return (effs || []).map((e: any) => ({ id: e?.id, type: e?.type })).slice(0, 10);
-          } catch { return []; }
-        };
-        const serverLootSig = Array.isArray((serverCard as any)?.loot) ? (serverCard as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
-        const sessionLootSig = Array.isArray((sessionCard as any)?.loot) ? (sessionCard as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
-        const serverMeta = { len: (serverJson || '').length, loot: serverLootSig.length, spells: Array.isArray((serverCard as any)?.spells) ? (serverCard as any).spells.length : 0 };
-        const sessionMeta = { len: (sessionRaw || '').length, loot: sessionLootSig.length, spells: Array.isArray((sessionCard as any)?.spells) ? (sessionCard as any).spells.length : 0 };
-        console.log('[Reconcile] Compare', { serverTs, localTs, preferLocal, serverMeta, sessionMeta, serverLootSig, sessionLootSig });
-      } catch {}
+      // Backend is ALWAYS the source of truth - apply the server card
+      console.log('[PLAYER_CARD_DEBUG] Applying backend player card:', {
+        loot: Array.isArray((serverCard as any)?.loot) ? (serverCard as any).loot.length : 0,
+        spells: Array.isArray((serverCard as any)?.spells) ? (serverCard as any).spells.length : 0
+      });
 
-      const bestLocalCard = ((): any | null => {
-        if (sessionTs >= localLsTs) return sessionCard;
-        return localCardLS;
-      })();
-      const chosenSource = (() => {
-        if (preferLocal && bestLocalCard) return localLsTs >= sessionTs ? 'localStorage' : 'session';
-        if (!preferLocal && serverCard) return 'server';
-        if (!serverCard && bestLocalCard) return localLsTs >= sessionTs ? 'localStorage_fallback' : 'session_fallback';
-        if (!bestLocalCard && serverCard) return 'server_fallback';
-        return 'none';
-      })();
-      const chosen = preferLocal && bestLocalCard ? bestLocalCard : (serverCard || bestLocalCard);
-      if (!chosen) return;
-      try {
-        console.log('[Reconcile] Chosen source =', chosenSource, {
-          chosenTs: Number((chosen as any)?.lastLocalEditAt || 0) || 0,
-          loot: Array.isArray((chosen as any)?.loot) ? (chosen as any).loot.length : 0,
-          spells: Array.isArray((chosen as any)?.spells) ? (chosen as any).spells.length : 0
-        });
-      } catch {}
-      this.updatePlayerCard(chosen as any);
-      if (preferLocal) {
-        try { this.scheduleAutosave(chosen as any); } catch {}
-      }
-    } catch {}
+      this.updatePlayerCard(serverCard);
+      
+      this.isHydrated = true;
+      this.isHydrating = false;
+      console.log('[PLAYER_CARD_DEBUG] ✅ Hydration complete');
+    } catch (e) {
+      console.error('[PLAYER_CARD_DEBUG] ❌ Hydration error:', e);
+      this.isHydrating = false;
+      this.isHydrated = true;
+    }
+  }
+
+  /**
+   * Check if player card has been hydrated from backend.
+   */
+  hasHydrated(): boolean {
+    return this.isHydrated;
+  }
+
+  /**
+   * Reset hydration state (call when starting a new campaign).
+   */
+  resetHydration(): void {
+    this.isHydrated = false;
+    this.isHydrating = false;
+  }
+
+  /**
+   * @deprecated Use hydrateFromBackend instead. This method is kept for backward compatibility
+   * but now simply delegates to hydrateFromBackend (backend always wins).
+   */
+  reconcileWithServerSnapshot(serverJson: string | null | undefined): void {
+    console.log('[PLAYER_CARD_DEBUG] reconcileWithServerSnapshot called - delegating to hydrateFromBackend');
+    this.hydrateFromBackend(serverJson);
   }
 
 
@@ -390,114 +464,84 @@ export class PlayerCardStateService {
       // Don't autosave on initial load - only save on session 0 complete or user edits
     }
 
-    // If a backend save exists, hydrate from it; else fallback to active player card id
+    // If a backend save exists, hydrate from it using backend-authoritative pattern
     try {
       const activeSaveId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ACTIVE_SAVE_ID);
-      try { console.log('[Hydrate] ACTIVE_SAVE_ID=', activeSaveId || 'none'); } catch {}
+      try { console.log('[PLAYER_CARD_DEBUG] ACTIVE_SAVE_ID=', activeSaveId || 'none'); } catch {}
       if (activeSaveId && this.auth.isAuthenticated()) {
-        // Pull latest save from backend and hydrate HERO
+        // Pull latest save from backend and hydrate HERO - backend is ALWAYS the source of truth
         const savesService = (this as any).saves as SavedGamesService;
         if (savesService && typeof savesService.read === 'function') {
           savesService.read(activeSaveId).subscribe({
             next: (res: any) => {
               try {
                 const pcJson = res?.playerCardJson;
-                try { console.log('[Hydrate] saves/read returned playerCardJson len=', pcJson ? pcJson.length : 'null'); } catch {}
+                console.log('[PLAYER_CARD_DEBUG] saves/read returned playerCardJson len=', pcJson ? pcJson.length : 'null');
                 if (pcJson && typeof pcJson === 'string' && pcJson.trim()) {
-                  const serverCard = JSON.parse(pcJson);
-                try {
-                  const toggles = Array.isArray((serverCard as any)?.spells)
-                    ? (serverCard as any).spells
-                        .filter((sp: any) => Array.isArray(sp?.effects) && sp.effects.some((e: any) => String(e?.type) === 'TOGGLEABLE'))
-                        .map((sp: any) => ({
-                          id: (sp as any)?.id_suggestion,
-                          isActive: (sp as any)?.isActive,
-                          defaultOn: (() => {
-                            try { return (sp.effects.find((e: any) => String(e?.type) === 'TOGGLEABLE') as any)?.properties?.defaultOn; } catch { return undefined; }
-                          })()
-                        }))
-                    : [];
-                  console.log('[TogglePersist] Hydrate from backend snapshot toggles', toggles);
-                } catch {}
-                  if (typeof (serverCard as any)?.tempHP !== 'number') (serverCard as any).tempHP = 0;
-                  const sessionRaw = this.getHeroRawFromAnyStorage();
-                  const sessionCard = sessionRaw ? (() => { try { return JSON.parse(sessionRaw); } catch { return null; } })() : null;
-                  const serverTs = Number((serverCard as any)?.lastLocalEditAt || 0) || 0;
-                  const localTs = Number((sessionCard as any)?.lastLocalEditAt || 0) || 0;
-      const serverId = Number((serverCard as any)?.id);
-      const sessionId = Number((sessionCard as any)?.id);
-      const preferLocal = (sessionId === serverId && localTs > serverTs);
-                  try {
-                    const serverLootSig = Array.isArray((serverCard as any)?.loot) ? (serverCard as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
-                    const sessionLootSig = Array.isArray((sessionCard as any)?.loot) ? (sessionCard as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsSig: summarizeEffects(it) })) : [];
-                    console.log('[Hydrate] Compare timestamps', { serverTs, localTs, preferLocal, serverLootSig, sessionLootSig });
-                  } catch {}
-      const chosen = preferLocal && sessionCard && sessionId === serverId ? sessionCard : serverCard;
-                  // Persist id from chosen snapshot if present
-                  try {
-                    const parsedId = (chosen as any)?.id;
-                    if (typeof parsedId === 'number' && Number.isFinite(parsedId)) {
-                      this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.PLAYER_CARD_ID, String(parsedId));
-                    }
-                  } catch {}
-                  this.updatePlayerCard(chosen);
-                  // If we preferred local over server, push it up immediately to avoid reversion
-                  if (preferLocal) {
-                    try { this.scheduleAutosave(chosen); } catch {}
-                  }
-                  try { console.log('[Hydrate] Hydration complete, enabling autosave'); } catch {}
-                  this.isHydrating = false; // Enable autosave after successful hydration
+                  // Backend-authoritative: use hydrateFromBackend (backend ALWAYS wins)
+                  this.hydrateFromBackend(pcJson);
                 } else {
                   // Fallback to active player card id stored in session
                   const playerCardIdStr = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
-                  try { console.warn('[Hydrate] No playerCardJson in save; PLAYER_CARD_ID=', playerCardIdStr || 'none'); } catch {}
+                  console.warn('[PLAYER_CARD_DEBUG] No playerCardJson in save; PLAYER_CARD_ID=', playerCardIdStr || 'none');
                   const playerCardId = playerCardIdStr ? Number(playerCardIdStr) : NaN;
                   if (Number.isFinite(playerCardId)) {
                     this.http.get<{ id: string; playerCard: string }>(`${environment.apiUrl}/characters/read`, { params: { id: String(playerCardId) } }).subscribe({
                       next: (resp: any) => {
                         try {
-                          const parsed = resp && typeof resp.playerCard === 'string' ? JSON.parse(resp.playerCard) : null;
+                          const parsed = resp && typeof resp.playerCard === 'string' ? resp.playerCard : null;
                           if (parsed) {
-                            try { console.log('[Hydrate] Fallback readCharacter parsed loot=', Array.isArray(parsed?.loot) ? parsed.loot.length : 'n/a', 'spells=', Array.isArray(parsed?.spells) ? parsed.spells.length : 'n/a'); } catch {}
-                            this.updatePlayerCard(parsed);
-                            try { console.log('[Hydrate] Fallback hydration complete, enabling autosave'); } catch {}
-                            this.isHydrating = false;
+                            // Backend-authoritative: use hydrateFromBackend
+                            this.hydrateFromBackend(parsed);
                           } else {
-                            console.warn('[Hydrate] Fallback readCharacter returned empty');
-                            this.isHydrating = false; // Enable autosave even if fallback failed
+                            console.warn('[PLAYER_CARD_DEBUG] Fallback readCharacter returned empty');
+                            this.isHydrating = false;
+                            this.isHydrated = true;
                           }
                         } catch (e) { 
-                          console.warn('[Hydrate] Fallback readCharacter parse error', e);
+                          console.warn('[PLAYER_CARD_DEBUG] Fallback readCharacter parse error', e);
                           this.isHydrating = false;
+                          this.isHydrated = true;
                         }
                       },
                       error: (e: any) => {
-                        try { console.warn('[Hydrate] Fallback readCharacter failed', e); } catch {}
-                        this.isHydrating = false; // Enable autosave even if fallback failed
+                        console.warn('[PLAYER_CARD_DEBUG] Fallback readCharacter failed', e);
+                        this.isHydrating = false;
+                        this.isHydrated = true;
                       }
                     });
                   } else {
                     // No backend data available, enable autosave
                     this.isHydrating = false;
+                    this.isHydrated = true;
                   }
                 }
-              } catch {}
+              } catch (e) {
+                console.error('[PLAYER_CARD_DEBUG] Error processing save read response', e);
+                this.isHydrating = false;
+                this.isHydrated = true;
+              }
             },
-            error: () => {
+            error: (e: any) => {
               // Backend read failed, enable autosave
+              console.warn('[PLAYER_CARD_DEBUG] Backend read failed', e);
               this.isHydrating = false;
+              this.isHydrated = true;
             }
           });
         } else {
           // No saves service, enable autosave
           this.isHydrating = false;
+          this.isHydrated = true;
         }
       } else {
         // Not authenticated or no active save, enable autosave
         this.isHydrating = false;
+        this.isHydrated = true;
       }
     } catch {
       this.isHydrating = false;
+      this.isHydrated = true;
     }
 
     // Read from new key, fallback to legacy key for migration
@@ -846,59 +890,19 @@ export class PlayerCardStateService {
     try { this.refreshServerMechanics(normalized.level, (normalized as any).abilities || {}); } catch {}
     // Fire and forget: upgrade derived placeholders from DB when possible
     queueMicrotask(() => this.upgradeDerivedFromDb());
-    // Immediate backend save on manual edits (non-hydration) to avoid losing changes on tab close
-    try {
-      if (!this.isHydrating && this.auth.isAuthenticated() && this._immediateSaveHint !== 'none') {
-        const activeSaveId = this.saves.activeSaveId();
-        const prevTs = Number((prevState as any)?.lastLocalEditAt || 0) || 0;
-        const newTs = Number((normalized as any)?.lastLocalEditAt || 0) || 0;
-        const increased = newTs > prevTs;
-
-        if (!increased) {
-        } else {
-          const sanitized = this.sanitizePlayerCardForBackend(normalized);
-          const payload = {
-            // Allow create when active id is not numeric; backend will clean id and return a proper numeric id
-            id: activeSaveId || '',
-            name: (sanitized as any)?.name || 'Unnamed Character',
-            lastPlayed: Date.now(),
-            playerCardJson: JSON.stringify(sanitized)
-          } as any;
-          try {
-            const lootSig = Array.isArray((normalized as any)?.loot) ? (normalized as any).loot.map((it: any) => ({ id: (it?.item_id_suggestion || it?.id_suggestion), effectsLen: Array.isArray(it?.properties?.effects) ? it.properties.effects.length : 0 })).slice(0, 8) : [];
-          } catch {}
-          this.saves.createOrUpdate(payload).subscribe({
-            next: () => {
-              try {
-                // Ensure session snapshot matches what we just persisted
-                this.persistHeroJson(JSON.stringify(this.sanitizePlayerCardForBackend(normalized)));
-              } catch {}
-            },
-            error: (e: any) => {
-              try {
-                console.error('[INVENTORY_DEBUG] IMMEDIATE SAVE FAILED', e, {
-                  saveId: payload.id,
-                  lootCount: Array.isArray((normalized as any)?.loot) ? (normalized as any).loot.length : 0,
-                  spellsCount: Array.isArray((normalized as any)?.spells) ? (normalized as any).spells.length : 0
-                });
-              } catch {}
-            }
-          });
-        }
-        // Keep hint until after autosave scheduling below
-      } else {
-      }
-    } catch { try { console.warn('[INVENTORY_DEBUG] Exception while attempting immediate save'); } catch {} }
-  // Debounced persist to backend save so state survives restarts — only for manual/AI edits
-  try {
-    if (this._immediateSaveHint === 'manual' || this._immediateSaveHint === 'ai') {
-      this.scheduleAutosave(normalized);
+    
+    // Backend-authoritative: trigger debounced save via saveSubject for user edits (not during hydration)
+    if (!this.isHydrating && (this._immediateSaveHint === 'manual' || this._immediateSaveHint === 'ai')) {
+      console.log('[PLAYER_CARD_DEBUG] 📤 Queueing backend save (user/AI edit)');
+      this.saveSubject.next(normalized);
+    } else if (this.isHydrating) {
+      console.log('[PLAYER_CARD_DEBUG] ⏭️ Skipping backend save (hydrating)');
     } else {
-      console.log('[Autosave] skip: no manual/AI hint');
+      console.log('[PLAYER_CARD_DEBUG] ⏭️ Skipping backend save (no manual/AI hint)');
     }
-  } catch { this.scheduleAutosave(normalized); }
-  // Now reset hint
-  this._immediateSaveHint = 'none';
+    
+    // Reset hint
+    this._immediateSaveHint = 'none';
   }
 
   private ensureSkillsAndSaves(card: PlayerCard): PlayerCard {
@@ -1751,46 +1755,65 @@ export class PlayerCardStateService {
     });
   }
 
-  // ===== Autosave (debounced) =====
+  /**
+   * Clear player card state for a new campaign (resets hydration state too).
+   */
+  clearForNewCampaign(): void {
+    const def = this.createDefaultPlayerCard();
+    const normalizedDefault = this.applyDerivedEntities(def);
+    this.playerCardState.set(normalizedDefault);
+    this.persistHeroJson(JSON.stringify(normalizedDefault));
+    this.isHydrated = false;
+    this.isHydrating = false;
+    console.log('[PLAYER_CARD_DEBUG] Cleared for new campaign');
+  }
+
+  /**
+   * Force an immediate save to backend (bypasses debounce).
+   * Useful for explicit "save" button clicks or before navigation.
+   */
+  async forceSaveToBackend(): Promise<boolean> {
+    if (!this.hasValidSession()) {
+      console.warn('[PLAYER_CARD_DEBUG] Cannot force save - no valid session');
+      return false;
+    }
+    if (!this.auth.isAuthenticated()) {
+      console.warn('[PLAYER_CARD_DEBUG] Cannot force save - not authenticated');
+      return false;
+    }
+    try {
+      const card = this.playerCardState();
+      if (!card) {
+        console.warn('[PLAYER_CARD_DEBUG] Cannot force save - no player card');
+        return false;
+      }
+      const sanitized = this.sanitizePlayerCardForBackend(card);
+      const playerCardJson = JSON.stringify(sanitized);
+      const { ChatService } = await import('../api/chat.service');
+      const chatService = this.injector.get(ChatService);
+      const result = await chatService.updatePlayerCard(playerCardJson).toPromise();
+      if (result?.success) {
+        console.log('[PLAYER_CARD_DEBUG] Force save successful, playerCardId:', result.playerCardId);
+        return true;
+      }
+      console.warn('[PLAYER_CARD_DEBUG] Force save failed:', result?.error);
+      return false;
+    } catch (e) {
+      console.error('[PLAYER_CARD_DEBUG] Force save error:', e);
+      return false;
+    }
+  }
+
+  // ===== Legacy Autosave (deprecated - kept for backward compatibility) =====
   private _autosaveTimer: any = null;
+  /**
+   * @deprecated Use saveSubject for backend-authoritative sync instead.
+   * This method is kept for backward compatibility during transition.
+   */
   private scheduleAutosave(card: PlayerCard): void {
-    try { if (this._autosaveTimer) clearTimeout(this._autosaveTimer); } catch {}
-    this._autosaveTimer = setTimeout(() => {
-      try {
-        if (this.isHydrating) {
-          try { console.log('[Autosave] skip: still hydrating from backend'); } catch {}
-          return;
-        }
-        if (!this.auth.isAuthenticated()) {
-          try { console.log('[Autosave] skip: not authenticated'); } catch {}
-          return;
-        }
-        const activeSaveId = this.saves.activeSaveId();
-        try { console.log('[Autosave] firing. activeSaveId=', activeSaveId || 'none'); } catch {}
-        const payload = {
-          id: activeSaveId || (typeof crypto !== 'undefined' && (crypto as any).randomUUID ? (crypto as any).randomUUID() : ('id-' + Math.random().toString(36).slice(2) + Date.now().toString(36))),
-          name: (card as any)?.name || 'Unnamed Character',
-          lastPlayed: Date.now(),
-          playerCardJson: JSON.stringify(this.sanitizePlayerCardForBackend(card))
-        } as any;
-        if (!activeSaveId) {
-          this.saves.setActiveSaveId(payload.id);
-        }
-        this.saves.createOrUpdate(payload).subscribe({
-          next: () => {},
-          error: (err: any) => {
-            // If 403, the campaign was likely deleted; clear stale ACTIVE_SAVE_ID
-            if (err?.status === 403) {
-              try {
-                console.warn('[Autosave] 403 error, clearing stale ACTIVE_SAVE_ID');
-                sessionStorage.removeItem(sessionStorageKeys.ACTIVE_SAVE_ID as any);
-                this.saves.setActiveSaveId(null);
-              } catch {}
-            }
-          }
-        });
-      } catch {}
-    }, 750);
+    // Delegate to the new backend-authoritative pattern
+    console.log('[PLAYER_CARD_DEBUG] scheduleAutosave called - delegating to saveSubject');
+    this.saveSubject.next(card);
   }
 
   /** Remove editor-only fields (like effect.description) before sending snapshots to backend. */
@@ -2435,3 +2458,4 @@ export class PlayerCardStateService {
     }
   }
 }
+

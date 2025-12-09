@@ -36,6 +36,7 @@ import { CatalogService } from '../../services/catalog.service';
 import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
 import { PlayerNotesService } from '../../services/player-notes.service';
 import { PlayerStoryNotesService } from '../../services/player-story-notes.service';
+import { ChatHistoryService } from '../../services/chat-history.service';
 import { ConfirmPopup, ConfirmPopupModule } from 'primeng/confirmpopup';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -60,6 +61,8 @@ import { TtsService } from '../../services/tts.service';
 import { TtsSettingsService } from '../../services/tts-settings.service';
 import { RollVisibilityService } from '../../services/roll-visibility.service';
 import { ChatWebSocketService, StageFailedEvent } from '../../services/chat-websocket.service';
+import { SessionIdService } from '../../services/session-id.service';
+import { CampaignBindingService } from '../../services/campaign-binding.service';
 
 // Pending roll message interface for rolls queued before sending
 export interface PendingRoll {
@@ -96,6 +99,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private destroyRef = inject(DestroyRef);
   private zone: NgZone = inject(NgZone);
   private sessionStorageService = inject(SessionStorageService);
+  private sessionIdService = inject(SessionIdService);
+  private campaignBindingService = inject(CampaignBindingService);
   private pendingStats = inject(PendingStatsService);
   private cdRef: ChangeDetectorRef = inject(ChangeDetectorRef);
   private router = inject(Router);
@@ -376,6 +381,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private synopsisService = inject(AdventureSynopsisService);
   private playerNotesService = inject(PlayerNotesService);
   private storyNotesService = inject(PlayerStoryNotesService);
+  private chatHistoryService = inject(ChatHistoryService);
   private confirmationService = inject(ConfirmationService);
   private rollBus = inject(RollRequestBusService);
   // Item/Spell rendering support
@@ -494,13 +500,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const routePath = this.route.snapshot.routeConfig?.path || this.route.routeConfig?.path || '';
     if (routePath?.startsWith('session-zero')) {
       this.sessionZeroMode.set(true);
+      this.chatHistoryService.setSessionZeroMode(true);
     } else if (routePath?.startsWith(RouteNames.campaign)) {
       this.sessionZeroMode.set(false);
+      this.chatHistoryService.setSessionZeroMode(false);
     } else {
       try {
         const pathname = (window && window.location && typeof window.location.pathname === 'string') ? window.location.pathname : '';
         if (pathname.includes('/session-zero')) {
           this.sessionZeroMode.set(true);
+          this.chatHistoryService.setSessionZeroMode(true);
         }
       } catch {}
     }
@@ -520,12 +529,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       }
     } catch {}
     // Ensure a session id exists for backend calls when arriving directly from adventure selection
-    try {
-      const existing = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-      if (!existing) {
-        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, this.makeCompactId());
-      }
-    } catch {}
+    // Uses backend-authoritative session ID service
+    this.sessionIdService.ensureSessionId()
+      .then(sessionId => console.log('[DndChat] Session ID ensured:', sessionId))
+      .catch(err => console.warn('[DndChat] Failed to ensure session ID:', err));
     // Fetch onboarding status
     try {
       this.chatService.getOnboardingStatus()
@@ -1089,24 +1096,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private checkCampaignHistory(): void {
     this.isLoading.set(true);
-    // One-time migration from sessionStorage to localStorage to persist across reloads
-    try {
-      const key = this.sessionZeroMode() ? sessionStorageKeys.SESSION0_HISTORY : sessionStorageKeys.MESSAGES_HISTORY;
-      if (typeof localStorage !== 'undefined') {
-        const ls = localStorage.getItem(key);
-        if (!ls || ls.length === 0) {
-          const ss = this.sessionStorageService.getItemFromSessionStorage(key);
-          if (ss && ss.length > 0) {
-            localStorage.setItem(key, ss);
-          }
-        }
-      }
-    } catch {}
-    const messagesHistory = this.getCampaignMessages();
-    this.isNewCampaign.set(!messagesHistory?.length);
-    if(messagesHistory?.length) {
-      this.messages = JSON.parse(messagesHistory) ?? [];
+    
+    // Sync session-zero mode with ChatHistoryService
+    this.chatHistoryService.setSessionZeroMode(this.sessionZeroMode());
+    
+    // Get messages from ChatHistoryService (which loads from localStorage cache initially)
+    const cachedMessages = this.chatHistoryService.getMessages();
+    this.isNewCampaign.set(!cachedMessages?.length);
+    if (cachedMessages?.length) {
+      this.messages = cachedMessages;
     }
+    
     this.isLoading.set(false);
   }
 
@@ -1250,33 +1250,31 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   /**
-   * Save messages to session storage
+   * Save messages to backend via ChatHistoryService (backend-authoritative).
+   * The service handles debouncing, localStorage cache, and backend sync.
    */
   private saveMessageToHistory(messages: string): void {
-    const key = this.sessionZeroMode() ? sessionStorageKeys.SESSION0_HISTORY : sessionStorageKeys.MESSAGES_HISTORY;
     try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(key, messages);
+      const parsed = JSON.parse(messages);
+      if (Array.isArray(parsed)) {
+        // Update ChatHistoryService which will handle backend sync with debouncing
+        this.chatHistoryService.setMessages(parsed, false);
         if (this.debug) {
-          try {
-            console.log('[History] Saved messages to', key, 'count=', JSON.parse(messages)?.length);
-          } catch {}
+          console.log('[CHAT_HISTORY_DEBUG] Queued messages for backend save, count=', parsed.length);
         }
-        return;
       }
-    } catch {}
-    this.sessionStorageService.saveItemToSessionStorage(key, messages);
+    } catch (e) {
+      console.warn('[CHAT_HISTORY_DEBUG] Failed to parse messages for save:', e);
+    }
   }
 
   private getCampaignMessages(): string | null {
-    const key = this.sessionZeroMode() ? sessionStorageKeys.SESSION0_HISTORY : sessionStorageKeys.MESSAGES_HISTORY;
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const ls = localStorage.getItem(key);
-        if (ls && ls.length > 0) return ls;
-      }
-    } catch {}
-    return this.sessionStorageService.getItemFromSessionStorage(key);
+    // Use ChatHistoryService as the source - it maintains localStorage cache
+    const messages = this.chatHistoryService.getMessages();
+    if (messages && messages.length > 0) {
+      return JSON.stringify(messages);
+    }
+    return null;
   }
 
   private processMarkdown(text: string): string {
@@ -3494,12 +3492,22 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       )
   }
 
-  prepareInstructions(): void {
-    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, this.makeCompactId());
+  async prepareInstructions(): Promise<void> {
+    // Generate new session ID from backend (backend-authoritative)
+    try {
+      const newSessionId = await this.sessionIdService.createNewSessionId();
+      console.log('[DndChat] prepareInstructions created new session ID:', newSessionId);
+    } catch (err) {
+      console.error('[DndChat] Failed to create session ID in prepareInstructions:', err);
+    }
     this.isNewCampaign.set(false);
     this.sendInstructionsAndStart();
   }
 
+  /**
+   * @deprecated Use SessionIdService.createNewSessionId() instead.
+   * Kept for fallback compatibility.
+   */
   makeCompactId(date = new Date()): string {
     return date.getTime().toString(36);
   }
@@ -3780,52 +3788,49 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // === Session 0 helpers ===
   sessionZeroActive(): boolean { return this.sessionZeroMode(); }
 
-  private tryBindSaveIdForSessionZero(reason: string = 'manual', ensureRefresh: boolean = false): void {
+  /**
+   * Try to bind save ID for Session Zero using backend-authoritative CampaignBindingService.
+   * 
+   * NOTE: No longer uses heuristic fallback (slug + playerCardId).
+   * Session ID is the ONLY key for campaign binding - backend is authoritative.
+   */
+  private async tryBindSaveIdForSessionZero(reason: string = 'manual', ensureRefresh: boolean = false): Promise<void> {
     const active = this.saves.activeSaveId();
     if (active) {
       try { console.log('[Session0] Save id already present, skip bind', { reason, active }); } catch {}
       this.logSaveDebug('session0_bind_skip', { reason, active });
       return;
     }
-    if (ensureRefresh) {
-      try { console.log('[Session0] Refreshing saves list before binding'); } catch {}
-      this.saves.refresh();
-    }
+
     const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    const playerCardId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
-    const list = this.saves.list();
-    const listCount = Array.isArray(list) ? list.length : 'n/a';
-    const blockSlugFallback = this.shouldBlockSlugFallback(sessionId);
-    try { console.log('[Session0] Bind attempt', { reason, sessionId, playerCardId, listCount, blockSlugFallback }); } catch {}
-    this.logSaveDebug('session0_bind_attempt', { reason, sessionId, playerCardId, listCount, ensureRefresh, blockSlugFallback });
-    const matched = Array.isArray(list)
-      ? list.find((g: any) => {
-          const matchesSession = sessionId && g?.sessionId === sessionId;
-          if (matchesSession) {
-            return true;
-          }
-          if (blockSlugFallback) {
-            this.logSaveDebug('session0_bind_blocked_slug', { reason, sessionId, adventureSlug: this.currentAdventureSlug() });
-            return false;
-          }
-          const matchesSlug = this.currentAdventureSlug() && g?.adventureSlug === this.currentAdventureSlug();
-          const matchesCard = playerCardId && String(g?.playerCardId) === playerCardId;
-          return !!(matchesSlug && matchesCard);
-        })
-      : null;
-    if (matched?.id) {
-      try { console.log('[Session0] Rebinding save id from list', matched.id); } catch {}
-      this.saves.setActiveSaveId(matched.id);
-      this.logSaveDebug('session0_bind_success', { reason, matchedId: matched.id });
+    if (!sessionId) {
+      console.warn('[Session0] No session ID available for binding');
+      this.logSaveDebug('session0_bind_no_session', { reason });
       return;
     }
-    if (!ensureRefresh) {
-      try { console.log('[Session0] No match yet; requesting refresh for next attempt'); } catch {}
-      this.logSaveDebug('session0_bind_retry', { reason, sessionId, playerCardId });
-      this.saves.refresh();
-      setTimeout(() => this.tryBindSaveIdForSessionZero(`${reason}/retry`, true), 350);
-    } else {
-      this.logSaveDebug('session0_bind_no_match', { reason, sessionId, playerCardId, listCount });
+
+    try { 
+      console.log('[Session0] Bind attempt using CampaignBindingService', { reason, sessionId }); 
+    } catch {}
+    this.logSaveDebug('session0_bind_attempt', { reason, sessionId, method: 'backend-authoritative' });
+
+    // Use backend-authoritative CampaignBindingService
+    try {
+      const binding = await this.campaignBindingService.resolveCampaignBinding(sessionId, ensureRefresh);
+      
+      if (binding?.campaignId) {
+        console.log('[Session0] Backend binding found:', binding.campaignId);
+        this.saves.setActiveSaveId(binding.campaignId);
+        this.logSaveDebug('session0_bind_success', { reason, campaignId: binding.campaignId });
+        return;
+      }
+      
+      // No binding found - this is expected for new campaigns
+      console.log('[Session0] No campaign found for session (expected for new campaigns):', sessionId);
+      this.logSaveDebug('session0_bind_no_match', { reason, sessionId });
+    } catch (err) {
+      console.warn('[Session0] Backend binding lookup failed:', err);
+      this.logSaveDebug('session0_bind_error', { reason, sessionId, error: String(err) });
     }
   }
 
@@ -3998,6 +4003,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           this.onboardingCompleteState.set(true);
           // Switch to normal campaign mode (Narrative + Editor agents)
           this.sessionZeroMode.set(false);
+          this.chatHistoryService.setSessionZeroMode(false);
           this.phaseTracker.setPhase('play');
 
           // Persist current transcript into campaign history without erasing Session 0 history
@@ -4027,24 +4033,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     try { return sessionStorage.getItem(sessionStorageKeys.ADVENTURE_SLUG as any) || ''; } catch { return ''; }
   }
 
+  /**
+   * @deprecated No longer needed - heuristic slug fallback has been removed.
+   * Campaign binding now uses backend-authoritative CampaignBindingService
+   * with session ID as the only key.
+   */
   private shouldBlockSlugFallback(sessionId?: string | null): boolean {
-    if (!sessionId) {
-      return false;
-    }
-    try {
-      const raw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
-      if (!raw) {
-        return false;
-      }
-      const parsed = JSON.parse(raw);
-      const shouldBlock = parsed && typeof parsed === 'object' && parsed.sessionId === sessionId;
-      if (shouldBlock) {
-        console.log('[NewCampaignContext] Session-zero blocking slug fallback', { parsed, sessionId });
-      }
-      return shouldBlock;
-    } catch {
-      return false;
-    }
+    // No longer needed - keeping for backward compatibility during transition
+    return false;
   }
 
   private buildSaveName(): string {
@@ -4167,25 +4163,30 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     } });
   }
 
+  /**
+   * Resolve existing save/campaign ID for the current context.
+   * Uses backend-authoritative CampaignBindingService - no heuristic fallback.
+   * 
+   * NOTE: This is now a synchronous check of cached binding only.
+   * For async resolution, use campaignBindingService.resolveCampaignBinding() directly.
+   */
   private resolveExistingSaveIdForContext(): string | null {
     const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    const playerCardId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
-    const slug = this.currentAdventureSlug();
-    const list = this.saves.list();
-    if (!Array.isArray(list)) {
-      try { console.warn('[SaveIdResolve] No saves list available'); } catch {}
-      this.logSaveDebug('saveid_list_missing', { sessionId, playerCardId, slug });
-      return null;
+    
+    // Use CampaignBindingService (backend-authoritative)
+    const binding = this.campaignBindingService.getBinding();
+    
+    // Only return if binding matches current session
+    if (binding && binding.sessionId === sessionId) {
+      console.log('[SaveIdResolve] Using CampaignBindingService:', { sessionId, campaignId: binding.campaignId });
+      this.logSaveDebug('saveid_resolve_binding', { sessionId, campaignId: binding.campaignId });
+      return binding.campaignId;
     }
-    const match = list.find((g: any) => {
-      const sameSession = sessionId && g?.sessionId === sessionId;
-      const sameSlug = slug && g?.adventureSlug === slug;
-      const sameCard = playerCardId && String(g?.playerCardId) === playerCardId;
-      return sameSession || (sameSlug && sameCard);
-    });
-    try { console.log('[SaveIdResolve] Result', { sessionId, playerCardId, slug, matchId: match?.id }); } catch {}
-    this.logSaveDebug('saveid_resolve', { sessionId, playerCardId, slug, matchId: match?.id });
-    return match?.id ? String(match.id) : null;
+    
+    // No cached binding - caller should trigger async resolution if needed
+    console.log('[SaveIdResolve] No cached binding for session:', sessionId);
+    this.logSaveDebug('saveid_resolve_none', { sessionId });
+    return null;
   }
 
   private _initialSaveAttempted = false;
@@ -4423,60 +4424,30 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         console.log(`${source} Applied adventureSlug from save:`, save.adventureSlug);
       }
 
-      const msgs = Array.isArray(save.messages) ? save.messages : [];
-      const serverMessages = msgs.map((m: any) => ({ role: m.role, content: m.content }));
-      let localMessages: any[] = [];
-      try {
-        const localStr = this.getCampaignMessages();
-        localMessages = localStr ? JSON.parse(localStr) : [];
-      } catch {}
-      const localCount = Array.isArray(localMessages) ? localMessages.length : 0;
-      const serverCount = serverMessages.length;
+      // BACKEND-AUTHORITATIVE: Always use server messages as source of truth
+      const serverMessages = Array.isArray(save.messages) 
+        ? save.messages.map((m: any) => ({ role: m.role, content: m.content }))
+        : [];
       
-      // Extract summary info from save to check for discrepancy
-      let saveSummaryLastIdx = -1;
-      try {
-        if (save.adventureSummary) {
-          const summaryObj = typeof save.adventureSummary === 'string' 
-            ? JSON.parse(save.adventureSummary) 
-            : save.adventureSummary;
-          saveSummaryLastIdx = summaryObj?.lastSummarizedMessageIndex ?? -1;
-        }
-      } catch {}
+      console.log('[CHAT_HISTORY_DEBUG] hydrateFromSave - using backend messages as source of truth');
+      console.log('[CHAT_HISTORY_DEBUG] Server message count:', serverMessages.length);
       
-      console.log('[Summary Debug] hydrateFromSave - MESSAGE COUNT ANALYSIS', {
-        localCount,
-        serverCount,
-        serverSummaryLastSummarizedIdx: saveSummaryLastIdx,
-        discrepancy: serverCount - 1 !== saveSummaryLastIdx 
-          ? `⚠️ Server has ${serverCount} messages but lastSummarizedIdx is ${saveSummaryLastIdx}` 
-          : '✅ In sync',
-        willUseCount: localCount > serverCount ? localCount : serverCount,
-        source: localCount > serverCount ? 'local' : 'server'
-      });
-      console.log('[DELETE_DEBUG] hydrateFromSave comparison - localCount:', localCount, 'serverCount:', serverCount);
-      if (localCount > serverCount) {
-        console.log('[DELETE_DEBUG] ✅ Local wins (local > server) - keeping local messages');
-        console.log(`${source} Keeping local history (local > server). local=`, localCount, 'server=', serverCount);
-        this.messages = localMessages as any;
-        this.saveMessageToHistory(JSON.stringify(this.messages));
-        this.autoSaveSnapshot();
-      } else {
-        console.log('[DELETE_DEBUG] ⚠️ Server wins (local <= server) - using server messages. If you deleted a message, it will come back!');
-        this.messages = serverMessages;
-        console.log(`${source} Restored messages:`, this.messages.length);
-        this.saveMessageToHistory(JSON.stringify(this.messages));
-      }
+      // Hydrate ChatHistoryService from backend (this sets local state + cache, without triggering save)
+      this.chatHistoryService.hydrateFromBackend(serverMessages);
+      this.messages = serverMessages;
+      console.log(`${source} Restored messages from backend:`, this.messages.length);
 
       if (typeof save.playerCardJson === 'string' && save.playerCardJson.length > 0) {
         try {
-          this.playerCardStateService.reconcileWithServerSnapshot(save.playerCardJson);
+          // Backend-authoritative: use hydrateFromBackend (backend ALWAYS wins)
+          console.log('[PLAYER_CARD_DEBUG] hydrateFromSave - using backend playerCardJson as source of truth, len:', save.playerCardJson?.length);
+          this.playerCardStateService.hydrateFromBackend(save.playerCardJson);
         } catch (e) {
-          console.error('[INVENTORY_DEBUG] Failed to reconcile player card:', e);
+          console.error('[PLAYER_CARD_DEBUG] Failed to hydrate player card from backend:', e);
           this.loadFromSessionAndSaveToDatabase();
         }
       } else {
-        console.warn('[INVENTORY_DEBUG] No playerCardJson in save data, using session storage');
+        console.warn('[PLAYER_CARD_DEBUG] No playerCardJson in save data, using session storage fallback');
         this.loadFromSessionAndSaveToDatabase();
       }
       if (typeof save.adventureSummary === 'string' && save.adventureSummary.length > 0) {
@@ -4488,32 +4459,49 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: save.adventureSummary }));
         } catch {}
       }
+      // Hydrate settings from backend (these are now backend-authoritative)
       if (typeof save.preferences === 'string') {
+        console.log('[PREFS_DEBUG] hydrateFromSave - save.preferences exists, len:', save.preferences?.length);
         const parsed = this.stripPhaseMetadata(save.preferences);
+        console.log('[PREFS_DEBUG] hydrateFromSave - parsed phase:', parsed.phase, 'valueLen:', parsed.value?.length);
         if (parsed.phase) {
           this.phaseTracker.setPhase(parsed.phase);
         }
-        try { (this as any).preferencesService.setPreferences(parsed.value); } catch {}
+        try { this.preferencesService.hydrateFromBackend(parsed.value); } catch (e) { console.error('[PREFS_DEBUG] hydrateFromBackend threw:', e); }
+      } else {
+        console.log('[PREFS_DEBUG] hydrateFromSave - NO preferences in save data!');
       }
       if (typeof save.synopsis === 'string') {
-        try { (this as any).synopsisService.setSynopsis(save.synopsis); } catch {}
+        console.log('[SYNOPSIS_DEBUG] hydrateFromSave - save.synopsis exists, len:', save.synopsis?.length);
+        try { this.synopsisService.hydrateFromBackend(save.synopsis); } catch (e) { console.error('[SYNOPSIS_DEBUG] hydrateFromBackend threw:', e); }
+      } else {
+        console.log('[SYNOPSIS_DEBUG] hydrateFromSave - NO synopsis in save data');
       }
       if (typeof save.playerNotes === 'string') {
-        try { this.playerNotesService.setNotes(save.playerNotes); } catch {}
+        console.log('[NOTES_DEBUG] hydrateFromSave - save.playerNotes exists, len:', save.playerNotes?.length);
+        try { this.playerNotesService.hydrateFromBackend(save.playerNotes); } catch (e) { console.error('[NOTES_DEBUG] hydrateFromBackend threw:', e); }
+      } else {
+        console.log('[NOTES_DEBUG] hydrateFromSave - NO playerNotes in save data');
       }
       if (typeof save.storyNotes === 'string') {
-        try { this.storyNotesService.setStoryNotes(save.storyNotes); } catch {}
+        console.log('[STORYNOTES_DEBUG] hydrateFromSave - save.storyNotes exists, len:', save.storyNotes?.length);
+        try { this.storyNotesService.hydrateFromBackend(save.storyNotes); } catch (e) { console.error('[STORYNOTES_DEBUG] hydrateFromBackend threw:', e); }
+      } else {
+        console.log('[STORYNOTES_DEBUG] hydrateFromSave - NO storyNotes in save data');
       }
 
       const phase = this.phaseTracker.getPhase();
       if (phase === 'session0') {
         this.sessionZeroMode.set(true);
+        this.chatHistoryService.setSessionZeroMode(true);
         this.onboardingCompleteState.set(true);
       } else if (phase === 'quiz' || phase === 'create') {
         this.sessionZeroMode.set(false);
+        this.chatHistoryService.setSessionZeroMode(false);
         this.onboardingCompleteState.set(false);
       } else {
         this.sessionZeroMode.set(false);
+        this.chatHistoryService.setSessionZeroMode(false);
         this.onboardingCompleteState.set(true);
       }
       this.restoredFromSave = true;
