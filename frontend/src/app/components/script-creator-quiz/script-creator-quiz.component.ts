@@ -206,6 +206,7 @@ export class ScriptCreatorQuizComponent {
   
   // Build quiz answers object for generation
   // Custom text takes priority over selection if provided
+  // Cleaned up for AI consumption - no redundant fields
   buildQuizAnswers(): Record<string, any> {
     const customSettingVal = this.customSetting().trim();
     const customMagicVal = this.customMagicLevel().trim();
@@ -215,42 +216,31 @@ export class ScriptCreatorQuizComponent {
     const customThemeVal = this.customThemeText().trim();
     const customTwistVal = this.customTwistText().trim();
     
+    // Build themes array - include custom theme if provided
+    const themes = [...this.selectedThemes()];
+    if (customThemeVal) themes.push(customThemeVal);
+    
+    // Build twists array - include custom twist if provided
+    const twists = [...this.selectedTwists()];
+    if (customTwistVal) twists.push(customTwistVal);
+    
     return {
-      // Setting: custom text if provided, otherwise selection label
+      // Core settings - custom text takes priority over selection label
       setting: customSettingVal || this.settingOptions.find(o => o.value === this.setting())?.label || '',
-      settingIsCustom: customSettingVal.length > 0,
-      
-      // Magic Level: custom text if provided, otherwise selection label
       magicLevel: customMagicVal || this.magicLevelOptions.find(o => o.value === this.magicLevel())?.label || '',
-      magicLevelIsCustom: customMagicVal.length > 0,
-      
-      // Conflict: custom text if provided, otherwise selection label
       conflictType: customConflictVal || this.conflictOptions.find(o => o.value === this.conflictType())?.label || '',
-      conflictIsCustom: customConflictVal.length > 0,
-      
-      // Stakes: custom text if provided, otherwise selection label
       stakesScale: customStakesVal || this.stakesOptions.find(o => o.value === this.stakesScale())?.label || '',
-      stakesIsCustom: customStakesVal.length > 0,
-      
-      // Antagonist: custom text if provided, otherwise selection label
       antagonistType: customAntagonistVal || this.antagonistOptions.find(o => o.value === this.antagonistType())?.label || '',
-      antagonistIsCustom: customAntagonistVal.length > 0,
       
-      // Moral complexity (no custom option)
-      moralComplexity: this.moralComplexity(),
-      moralComplexityLabel: this.getMoralComplexityLabel(),
+      // Moral complexity as descriptive text, not a number
+      moralComplexity: this.getMoralComplexityLabel(),
       
-      // Adventure length (no custom option)
-      adventureLength: this.adventureLength(),
-      lengthLabel: this.lengthOptions.find(o => o.value === this.adventureLength())?.label || '',
+      // Adventure length as label
+      adventureLength: this.lengthOptions.find(o => o.value === this.adventureLength())?.label || '',
       
-      // Themes: selected chips + custom text
-      themes: this.selectedThemes(),
-      customTheme: customThemeVal,
-      
-      // Twists: selected chips + custom text
-      twists: this.selectedTwists(),
-      customTwist: customTwistVal,
+      // Themes and twists as simple arrays (custom already merged in)
+      themes,
+      twists,
       
       // General custom wishes
       customWishes: this.customWishes().trim()
