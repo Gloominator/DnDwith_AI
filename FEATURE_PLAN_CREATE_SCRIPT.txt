@@ -1,0 +1,204 @@
+================================================================================
+FEATURE: CREATE NEW ADVENTURE SCRIPT
+================================================================================
+
+A mode that allows users to create custom adventure scripts (synopses) using AI
+generation. Generated scripts function like premade adventures but are stored
+as user-created custom scripts.
+
+================================================================================
+USER FLOW
+================================================================================
+
+Start Journey -> New ->
+  |-- Premade Adventures
+  |     |-- Wizard of Oz
+  |     |-- Pinocchio (future)
+  |
+  |-- Your Scripts
+  |     |-- Custom Script 1
+  |     |-- Custom Script 2
+  |     |-- ...
+  |
+  |-- [Create New Script] --> Script Creator Quiz --> Generate --> Preview --> Save
+
+================================================================================
+IMPLEMENTATION PHASES
+================================================================================
+
+[X] PHASE 1: Menu Structure (COMPLETED)
+    - Added section headers (Premade Adventures / Your Scripts)
+    - Added "Create New Script" button (placeholder)
+    - Added custom scripts list display
+    - Styled new sections
+
+[X] PHASE 2: Custom Scripts Storage (COMPLETED)
+    - Created CustomScriptsService (frontend)
+    - Created CustomScript entity (backend)
+    - Created CustomScriptRepository (backend)
+    - Created CustomScriptController (backend REST API)
+    - Integrated service into start-journey component
+
+[X] PHASE 3: Script Creator Quiz (COMPLETED)
+    - New route: /create-script
+    - New component: script-creator-quiz
+    - Quiz questions (see QUIZ STRUCTURE below)
+    - "I have my own script" paste option
+    - Navigate from "Create New Script" button
+
+[ ] PHASE 4: Script Writer Agent (Backend)
+    - New prompt file: promptsforscriptwriteragent.md
+    - AIService.callScriptWriterAI() method
+    - Script skeleton template
+    - POST /api/scripts/generate endpoint
+
+[ ] PHASE 5: Script Preview & Save
+    - New component: script-preview
+    - Split view: generated script (left) + actions (right)
+    - Regenerate button
+    - Save button with name prompt
+    - Navigate back to start-journey after save
+
+[ ] PHASE 6: Integration & Polish
+    - Custom scripts playable like premades
+    - Synopsis loading from custom storage
+    - No premade characters for custom scripts (direct to creator)
+    - Error handling and edge cases
+
+================================================================================
+QUIZ STRUCTURE (from chathistory.txt reference)
+================================================================================
+
+CORE QUESTIONS:
+
+1. Setting/Environment (select one)
+   - Urban (city, politics, factions)
+   - Wilderness (journey, survival, exploration)
+   - Dungeon/Underground (classic crawl)
+   - Coastal/Nautical (ships, islands, pirates)
+   - Harsh Environment (arctic, desert, swamp)
+   - Otherworldly (Feywild, Shadowfell, planes)
+   - Fallen Civilization (ruins, lost kingdoms)
+
+2. Magic Level (select one)
+   - Low Magic: Magic is rare/feared. Monsters are legends.
+   - Standard D&D: Wizards are uncommon but known. Temples heal people.
+   - High Magic: Flying cities, shops selling magic items, everyone knows a cantrip.
+
+3. Core Conflict Type (select one)
+   - Stop the Threat: Villain is executing a plan; stop them
+   - Solve the Mystery: Something is wrong; find out why
+   - Retrieve/Discover: Find the artifact, location, or person
+   - Escape/Survive: Get out alive against overwhelming odds
+   - Choose a Side: Factions in conflict; your choice matters
+   - Heist/Infiltration: Plan and execute a complex operation
+   - Slay the Monster: A legendary creature terrorizes the land
+
+4. Stakes/Scale (select one)
+   - Personal (party members' backstories, loved ones)
+   - Local (a village, a guild, a neighborhood)
+   - Regional (a kingdom, a major city)
+   - World-Threatening (apocalyptic, cataclysmic)
+   - Cosmic/Planar (gods, planes, reality itself)
+
+5. Antagonist Type (select one)
+   - Mastermind (cunning humanoid: cult leader, corrupt noble, archmage)
+   - Monster (dragon, beholder, lich - a legendary creature)
+   - Organization (thieves' guild, cult, evil empire)
+   - Cosmic Entity (aberration, demon lord, eldritch power)
+   - Nature/Environment (the land itself, a curse, a plague)
+   - Sympathetic Villain (understandable motives, morally grey)
+   - Hidden/Unknown (revealed through play)
+
+6. Moral Complexity (slider)
+   Clear Good vs Evil <-------> Morally Grey/Complex
+
+7. Adventure Length (select one)
+   - One-Shot
+   - Short Arc
+   - Campaign Arc
+
+OPTIONAL FLAVOR (pick 1-3):
+
+Themes to Explore:
+   - Betrayal & Trust
+   - Family & Legacy
+   - Death & Resurrection
+   - Revenge
+   - Greed & Corruption
+   - Redemption
+   - Unlikely Alliances
+   - Forbidden Knowledge
+   - Time (prophecy, countdown, time travel)
+   - Power & Its Cost
+
+Spice/Twists (optional):
+   - A major NPC is not what they seem
+   - There's a time limit
+   - The villain has a personal connection to a PC
+   - A beloved NPC will die
+   - The "enemy" may become an ally
+   - It's a trap/setup from the beginning
+
+FREE TEXT:
+   - Custom wishes/requirements textarea
+
+ALTERNATIVE PATH:
+   - "I have my own script" button -> paste custom script textarea
+
+================================================================================
+FILE CHANGES SUMMARY
+================================================================================
+
+FRONTEND (Completed):
+  [X] start-journey.component.ts - menu structure, service integration
+  [X] start-journey.component.html - sections, custom scripts list, create button
+  [X] start-journey.component.scss - styling for new sections
+  [X] custom-scripts.service.ts - CRUD for scripts with localStorage + backend sync
+
+FRONTEND (Completed - Phase 3):
+  [X] route-names.ts - add createScript route
+  [X] app.routes.ts - add route for script-creator-quiz
+  [X] script-creator-quiz/ - new component folder (ts, html, scss)
+
+FRONTEND (Pending):
+  [ ] script-preview/ - new component folder
+
+BACKEND (Completed):
+  [X] CustomScript.java - JPA entity
+  [X] CustomScriptRepository.java - Spring Data repository
+  [X] CustomScriptController.java - REST endpoints
+
+BACKEND (Pending):
+  [ ] promptsforscriptwriteragent.md - script writer agent prompts
+  [ ] AIService.java - add callScriptWriterAI method
+  [ ] PromptLoader.java - load script writer prompts
+  [ ] ScriptController.java - add /scripts/generate endpoint (or extend existing)
+
+================================================================================
+API ENDPOINTS
+================================================================================
+
+COMPLETED:
+  GET  /scripts              - List all scripts for user
+  GET  /scripts/{id}         - Get script by ID
+  GET  /scripts/by-slug/{slug} - Get script by slug
+  POST /scripts              - Create or update script
+  DELETE /scripts/{id}       - Delete script
+
+PENDING:
+  POST /scripts/generate     - Generate script from quiz answers
+
+================================================================================
+NOTES
+================================================================================
+
+- Custom scripts have no premade characters
+- Custom scripts DO NOT skip character creation - it's just that premade char section is empty - there can still be saved user characters 
+- Max 5 scripts per user (backend enforced)
+- Scripts stored in localStorage for offline-first, synced to backend
+- Script writer agent uses a skeleton template based on existing format - create a document with its scripts, including the skeleton template - but DO NOT generate skeleton template yet. It will be put in there manually.
+- Quiz UI should be similar to session-zero-quiz component style
+
+================================================================================
+

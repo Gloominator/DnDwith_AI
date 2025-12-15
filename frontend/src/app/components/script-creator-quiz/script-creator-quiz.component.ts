@@ -1,0 +1,245 @@
+import { Component, inject, signal, WritableSignal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { RouteNames } from '../../shared/const/route-names';
+
+// Types for quiz options
+type SettingType = 'urban' | 'wilderness' | 'dungeon' | 'coastal' | 'harsh' | 'otherworldly' | 'fallen';
+type MagicLevel = 'low' | 'standard' | 'high';
+type ConflictType = 'threat' | 'mystery' | 'retrieve' | 'escape' | 'factions' | 'heist' | 'monster';
+type StakesScale = 'personal' | 'local' | 'regional' | 'world' | 'cosmic';
+type AntagonistType = 'mastermind' | 'monster' | 'organization' | 'cosmic' | 'nature' | 'sympathetic' | 'hidden';
+type AdventureLength = 'oneshot' | 'short' | 'campaign';
+
+interface QuizOption<T> {
+  value: T;
+  label: string;
+  description: string;
+}
+
+@Component({
+  selector: 'app-script-creator-quiz',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './script-creator-quiz.component.html',
+  styleUrls: ['./script-creator-quiz.component.scss']
+})
+export class ScriptCreatorQuizComponent {
+  private router = inject(Router);
+  
+  // View mode: 'quiz' or 'paste'
+  viewMode: WritableSignal<'quiz' | 'paste'> = signal('quiz');
+  
+  // Paste mode content
+  pastedScript: WritableSignal<string> = signal('');
+  
+  // Quiz selections
+  setting: WritableSignal<SettingType | null> = signal(null);
+  magicLevel: WritableSignal<MagicLevel> = signal('standard');
+  conflictType: WritableSignal<ConflictType | null> = signal(null);
+  stakesScale: WritableSignal<StakesScale> = signal('local');
+  antagonistType: WritableSignal<AntagonistType | null> = signal(null);
+  moralComplexity: WritableSignal<number> = signal(5); // 1-10 slider
+  adventureLength: WritableSignal<AdventureLength> = signal('short');
+  
+  // Optional themes (multi-select, max 3)
+  selectedThemes: WritableSignal<string[]> = signal([]);
+  
+  // Optional twists (multi-select)
+  selectedTwists: WritableSignal<string[]> = signal([]);
+  
+  // Custom wishes
+  customWishes: WritableSignal<string> = signal('');
+  
+  // Options data
+  readonly settingOptions: QuizOption<SettingType>[] = [
+    { value: 'urban', label: 'Urban', description: 'City, politics, factions' },
+    { value: 'wilderness', label: 'Wilderness', description: 'Journey, survival, exploration' },
+    { value: 'dungeon', label: 'Dungeon/Underground', description: 'Classic crawl' },
+    { value: 'coastal', label: 'Coastal/Nautical', description: 'Ships, islands, pirates' },
+    { value: 'harsh', label: 'Harsh Environment', description: 'Arctic, desert, swamp' },
+    { value: 'otherworldly', label: 'Otherworldly', description: 'Feywild, Shadowfell, planes' },
+    { value: 'fallen', label: 'Fallen Civilization', description: 'Ruins, lost kingdoms' }
+  ];
+  
+  readonly magicLevelOptions: QuizOption<MagicLevel>[] = [
+    { value: 'low', label: 'Low Magic', description: 'Magic is rare/feared. Monsters are legends.' },
+    { value: 'standard', label: 'Standard D&D', description: 'Wizards are uncommon but known. Temples heal people.' },
+    { value: 'high', label: 'High Magic', description: 'Flying cities, magic shops, everyone knows a cantrip.' }
+  ];
+  
+  readonly conflictOptions: QuizOption<ConflictType>[] = [
+    { value: 'threat', label: 'Stop the Threat', description: 'Villain is executing a plan; stop them' },
+    { value: 'mystery', label: 'Solve the Mystery', description: 'Something is wrong; find out why' },
+    { value: 'retrieve', label: 'Retrieve/Discover', description: 'Find the artifact, location, or person' },
+    { value: 'escape', label: 'Escape/Survive', description: 'Get out alive against overwhelming odds' },
+    { value: 'factions', label: 'Choose a Side', description: 'Factions in conflict; your choice matters' },
+    { value: 'heist', label: 'Heist/Infiltration', description: 'Plan and execute a complex operation' },
+    { value: 'monster', label: 'Slay the Monster', description: 'A legendary creature terrorizes the land' }
+  ];
+  
+  readonly stakesOptions: QuizOption<StakesScale>[] = [
+    { value: 'personal', label: 'Personal', description: "Party members' backstories, loved ones" },
+    { value: 'local', label: 'Local', description: 'A village, a guild, a neighborhood' },
+    { value: 'regional', label: 'Regional', description: 'A kingdom, a major city' },
+    { value: 'world', label: 'World-Threatening', description: 'Apocalyptic, cataclysmic' },
+    { value: 'cosmic', label: 'Cosmic/Planar', description: 'Gods, planes, reality itself' }
+  ];
+  
+  readonly antagonistOptions: QuizOption<AntagonistType>[] = [
+    { value: 'mastermind', label: 'Mastermind', description: 'Cunning humanoid: cult leader, corrupt noble, archmage' },
+    { value: 'monster', label: 'Monster', description: 'Dragon, beholder, lich - a legendary creature' },
+    { value: 'organization', label: 'Organization', description: "Thieves' guild, cult, evil empire" },
+    { value: 'cosmic', label: 'Cosmic Entity', description: 'Aberration, demon lord, eldritch power' },
+    { value: 'nature', label: 'Nature/Environment', description: 'The land itself, a curse, a plague' },
+    { value: 'sympathetic', label: 'Sympathetic Villain', description: 'Understandable motives, morally grey' },
+    { value: 'hidden', label: 'Hidden/Unknown', description: 'Revealed through play' }
+  ];
+  
+  readonly lengthOptions: QuizOption<AdventureLength>[] = [
+    { value: 'oneshot', label: 'One-Shot', description: 'Single session adventure' },
+    { value: 'short', label: 'Short Arc', description: '3-5 sessions' },
+    { value: 'campaign', label: 'Campaign Arc', description: 'Extended multi-session story' }
+  ];
+  
+  readonly themeOptions: string[] = [
+    'Betrayal & Trust',
+    'Family & Legacy',
+    'Death & Resurrection',
+    'Revenge',
+    'Greed & Corruption',
+    'Redemption',
+    'Unlikely Alliances',
+    'Forbidden Knowledge',
+    'Time (prophecy, countdown, time travel)',
+    'Power & Its Cost'
+  ];
+  
+  readonly twistOptions: string[] = [
+    'A major NPC is not what they seem',
+    "There's a time limit",
+    'The villain has a personal connection to a PC',
+    'A beloved NPC will die',
+    'The "enemy" may become an ally',
+    "It's a trap/setup from the beginning"
+  ];
+  
+  // Toggle theme selection (max 3)
+  toggleTheme(theme: string): void {
+    const current = this.selectedThemes();
+    if (current.includes(theme)) {
+      this.selectedThemes.set(current.filter(t => t !== theme));
+    } else if (current.length < 3) {
+      this.selectedThemes.set([...current, theme]);
+    }
+  }
+  
+  isThemeSelected(theme: string): boolean {
+    return this.selectedThemes().includes(theme);
+  }
+  
+  // Toggle twist selection
+  toggleTwist(twist: string): void {
+    const current = this.selectedTwists();
+    if (current.includes(twist)) {
+      this.selectedTwists.set(current.filter(t => t !== twist));
+    } else {
+      this.selectedTwists.set([...current, twist]);
+    }
+  }
+  
+  isTwistSelected(twist: string): boolean {
+    return this.selectedTwists().includes(twist);
+  }
+  
+  // Switch to paste mode
+  switchToPasteMode(): void {
+    this.viewMode.set('paste');
+  }
+  
+  // Switch back to quiz mode
+  switchToQuizMode(): void {
+    this.viewMode.set('quiz');
+  }
+  
+  // Get moral complexity label
+  getMoralComplexityLabel(): string {
+    const val = this.moralComplexity();
+    if (val <= 3) return 'Clear Good vs Evil';
+    if (val <= 7) return 'Some moral ambiguity';
+    return 'Morally Grey/Complex';
+  }
+  
+  // Check if quiz is valid for submission
+  isQuizValid(): boolean {
+    return this.setting() !== null && 
+           this.conflictType() !== null && 
+           this.antagonistType() !== null;
+  }
+  
+  // Check if paste is valid
+  isPasteValid(): boolean {
+    return this.pastedScript().trim().length >= 100; // Minimum 100 chars
+  }
+  
+  // Build quiz answers object for generation
+  buildQuizAnswers(): Record<string, any> {
+    return {
+      setting: this.setting(),
+      settingLabel: this.settingOptions.find(o => o.value === this.setting())?.label || '',
+      magicLevel: this.magicLevel(),
+      magicLevelLabel: this.magicLevelOptions.find(o => o.value === this.magicLevel())?.label || '',
+      conflictType: this.conflictType(),
+      conflictLabel: this.conflictOptions.find(o => o.value === this.conflictType())?.label || '',
+      stakesScale: this.stakesScale(),
+      stakesLabel: this.stakesOptions.find(o => o.value === this.stakesScale())?.label || '',
+      antagonistType: this.antagonistType(),
+      antagonistLabel: this.antagonistOptions.find(o => o.value === this.antagonistType())?.label || '',
+      moralComplexity: this.moralComplexity(),
+      adventureLength: this.adventureLength(),
+      lengthLabel: this.lengthOptions.find(o => o.value === this.adventureLength())?.label || '',
+      themes: this.selectedThemes(),
+      twists: this.selectedTwists(),
+      customWishes: this.customWishes().trim()
+    };
+  }
+  
+  // Submit quiz and generate script
+  submitQuiz(): void {
+    if (!this.isQuizValid()) return;
+    
+    const answers = this.buildQuizAnswers();
+    console.log('[ScriptCreatorQuiz] Submitting quiz answers:', answers);
+    
+    // TODO: Phase 4 - Call backend to generate script
+    // For now, store in sessionStorage and show message
+    try {
+      sessionStorage.setItem('SCRIPT_QUIZ_ANSWERS', JSON.stringify(answers));
+    } catch {}
+    
+    alert('Script generation coming in Phase 4! Your answers have been captured.\n\n' + 
+          JSON.stringify(answers, null, 2));
+  }
+  
+  // Submit pasted script
+  submitPastedScript(): void {
+    if (!this.isPasteValid()) return;
+    
+    const script = this.pastedScript().trim();
+    console.log('[ScriptCreatorQuiz] Submitting pasted script, length:', script.length);
+    
+    // TODO: Phase 5 - Go to preview with pasted script
+    try {
+      sessionStorage.setItem('SCRIPT_PASTED_CONTENT', script);
+    } catch {}
+    
+    alert('Script preview coming in Phase 5! Your script has been captured.');
+  }
+  
+  // Go back to start journey
+  goBack(): void {
+    void this.router.navigate([RouteNames.startJourney]);
+  }
+}
+

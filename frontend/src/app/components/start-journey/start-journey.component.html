@@ -40,7 +40,6 @@
     <!-- Premade Adventures Section -->
     <div class="adventure-section">
       <div class="section-header">
-        <span class="section-icon">📚</span>
         <span class="section-title">Premade Adventures</span>
       </div>
       <div class="adventure-list">
@@ -61,7 +60,6 @@
     <!-- Custom Scripts Section -->
     <div class="adventure-section">
       <div class="section-header">
-        <span class="section-icon">✨</span>
         <span class="section-title">Your Scripts</span>
       </div>
       <div class="adventure-list" *ngIf="hasCustomScripts(); else noCustomScripts">
@@ -89,7 +87,6 @@
     <!-- Create New Script Button -->
     <div class="create-script-section">
       <button pButton class="create-script-btn" [disabled]="loading()" (click)="goToCreateScript()">
-        <span class="btn-icon">🪄</span>
         <span class="btn-text">Create New Script</span>
       </button>
       <p class="create-hint">Generate a custom adventure using AI</p>

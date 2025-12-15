@@ -15,19 +15,11 @@ import { CampaignBindingService } from '../../services/campaign-binding.service'
 import { PlayerNotesService } from '../../services/player-notes.service';
 import { PlayerStoryNotesService } from '../../services/player-story-notes.service';
 import { ChatHistoryService } from '../../services/chat-history.service';
+import { CustomScriptsService, CustomScript } from '../../services/custom-scripts.service';
 
 type NewCampaignContext = {
   sessionId: string;
   adventureSlug: string;
-  createdAt: number;
-};
-
-// Custom script type for user-created adventure scripts
-export type CustomScript = {
-  slug: string;
-  title: string;
-  blurb: string;
-  synopsis: string;
   createdAt: number;
 };
 
@@ -53,6 +45,7 @@ export class StartJourneyComponent implements OnInit {
   private readonly playerNotes = inject(PlayerNotesService);
   private readonly storyNotes = inject(PlayerStoryNotesService);
   private readonly chatHistory = inject(ChatHistoryService);
+  private readonly customScriptsService = inject(CustomScriptsService);
   private readonly defaultCharacterName = 'nameless wanderer';
 
   // UI state: 'saves' (Saved games) | 'new' (Choose premade)
@@ -67,9 +60,8 @@ export class StartJourneyComponent implements OnInit {
     { slug: 'Wizard of Oz', title: 'Wizard of Oz', blurb: 'Follow the Yellow Brick Road into a wondrous land and uncover its mysteries.' }
   ];
 
-  // Custom scripts (user-created adventure scripts) - placeholder for now
-  // TODO: In Phase 2, this will be loaded from CustomScriptsService
-  customScripts: WritableSignal<CustomScript[]> = signal<CustomScript[]>([]);
+  // Custom scripts (user-created adventure scripts) - from CustomScriptsService
+  customScripts: Signal<CustomScript[]> = this.customScriptsService.list$();
 
   // View helpers
   showingSaves(): boolean { return this.viewState() === 'saves'; }
@@ -177,18 +169,17 @@ export class StartJourneyComponent implements OnInit {
     // Refresh list when landing on this screen
     try { this.savedGames.refresh(); } catch {}
     
-    // TODO: In Phase 2, load custom scripts from CustomScriptsService
-    // this.loadCustomScripts();
+    // Refresh custom scripts from backend (if available)
+    try { this.customScriptsService.refresh(); } catch {}
   }
   
   goToNew(): void { this.viewState.set('new'); }
   goBack(): void { this.viewState.set('saves'); }
   
-  // Navigate to script creator (Phase 3+)
+  // Navigate to script creator
   goToCreateScript(): void {
-    // TODO: In Phase 3, navigate to script-creator-quiz route
-    console.log('[StartJourney] Create New Script clicked - not yet implemented');
-    alert('Script Creator coming soon! This will allow you to create custom adventure scripts.');
+    console.log('[StartJourney] Navigating to script creator');
+    void this.router.navigate([RouteNames.createScript]);
   }
   
   // Start a custom script adventure (similar to startPremade)
@@ -243,9 +234,8 @@ export class StartJourneyComponent implements OnInit {
     this.synopsis.setSynopsis(script.synopsis || '', true);
     this.loading.set(false);
     
-    // Custom scripts skip character selection (no premade characters)
-    // Go directly to new character creation
-    void this.router.navigate([RouteNames.newCharacter], { queryParams: { adventure: script.slug } });
+    // Custom scripts go to character selection (premade section will be empty, but user characters may exist)
+    void this.router.navigate([RouteNames.selectCharacter], { queryParams: { adventure: script.slug } });
   }
   
   // Delete a custom script
@@ -253,11 +243,15 @@ export class StartJourneyComponent implements OnInit {
     const sure = confirm(`Delete custom script "${script.title}"? This cannot be undone.`);
     if (!sure) return;
     
-    // TODO: In Phase 2, call CustomScriptsService.delete(script.slug)
-    console.log('[StartJourney] Delete custom script:', script.slug);
-    
-    // For now, just filter from local array (placeholder)
-    this.customScripts.update(scripts => scripts.filter(s => s.slug !== script.slug));
+    console.log('[StartJourney] Delete custom script:', script.id);
+    this.customScriptsService.delete(script.id).subscribe({
+      next: (success) => {
+        if (success) {
+          console.log('[StartJourney] Custom script deleted successfully');
+        }
+      },
+      error: (err) => console.error('[StartJourney] Failed to delete custom script:', err)
+    });
   }
 
   continueGame(game: SavedGame): void {

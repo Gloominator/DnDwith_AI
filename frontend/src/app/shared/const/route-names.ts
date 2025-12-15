@@ -5,6 +5,7 @@ export enum RouteNames {
   newCharacter = 'new',
   sessionZeroQuiz = 'session-zero/quiz',
   sessionZeroChat = 'session-zero/chat',
+  createScript = 'create-script',
   errorLogs = 'error-logs',
   db = 'db',
   logging = 'logging'

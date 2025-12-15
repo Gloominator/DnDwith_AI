@@ -88,5 +88,11 @@ export const routes: Routes = [
       .then(m => m.LoggingUserLogsComponent),
     canActivate: [authGuard]
   },
+  {
+    path: RouteNames.createScript,
+    loadComponent: () => import('./components/script-creator-quiz/script-creator-quiz.component')
+      .then(m => m.ScriptCreatorQuizComponent),
+    canActivate: [authGuard]
+  },
   { path: '**', redirectTo: RouteNames.startJourney }
 ];

@@ -16,14 +16,9 @@
   .section-header {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
     margin-bottom: 0.75rem;
     padding-bottom: 0.5rem;
     border-bottom: 1px solid var(--app-border-light, #e5e7eb);
-    
-    .section-icon {
-      font-size: 1.1rem;
-    }
     
     .section-title {
       font-size: 0.9rem;
@@ -148,14 +143,6 @@
     &:disabled {
       opacity: 0.6;
       cursor: not-allowed;
-    }
-    
-    .btn-icon {
-      font-size: 1.2rem;
-    }
-    
-    .btn-text {
-      // inherits from button
     }
   }
   
