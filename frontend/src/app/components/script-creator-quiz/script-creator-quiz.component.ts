@@ -43,6 +43,15 @@ export class ScriptCreatorQuizComponent {
   moralComplexity: WritableSignal<number> = signal(5); // 1-10 slider
   adventureLength: WritableSignal<AdventureLength> = signal('short');
   
+  // Custom text overrides for each section (allows custom input instead of/in addition to selection)
+  customSetting: WritableSignal<string> = signal('');
+  customMagicLevel: WritableSignal<string> = signal('');
+  customConflict: WritableSignal<string> = signal('');
+  customStakes: WritableSignal<string> = signal('');
+  customAntagonist: WritableSignal<string> = signal('');
+  customThemeText: WritableSignal<string> = signal('');
+  customTwistText: WritableSignal<string> = signal('');
+  
   // Optional themes (multi-select, max 3)
   selectedThemes: WritableSignal<string[]> = signal([]);
   
@@ -172,10 +181,12 @@ export class ScriptCreatorQuizComponent {
   }
   
   // Check if quiz is valid for submission
+  // Either selection OR custom text is valid for each required field
   isQuizValid(): boolean {
-    return this.setting() !== null && 
-           this.conflictType() !== null && 
-           this.antagonistType() !== null;
+    const hasSetting = this.setting() !== null || this.customSetting().trim().length > 0;
+    const hasConflict = this.conflictType() !== null || this.customConflict().trim().length > 0;
+    const hasAntagonist = this.antagonistType() !== null || this.customAntagonist().trim().length > 0;
+    return hasSetting && hasConflict && hasAntagonist;
   }
   
   // Check if paste is valid
@@ -184,23 +195,54 @@ export class ScriptCreatorQuizComponent {
   }
   
   // Build quiz answers object for generation
+  // Custom text takes priority over selection if provided
   buildQuizAnswers(): Record<string, any> {
+    const customSettingVal = this.customSetting().trim();
+    const customMagicVal = this.customMagicLevel().trim();
+    const customConflictVal = this.customConflict().trim();
+    const customStakesVal = this.customStakes().trim();
+    const customAntagonistVal = this.customAntagonist().trim();
+    const customThemeVal = this.customThemeText().trim();
+    const customTwistVal = this.customTwistText().trim();
+    
     return {
-      setting: this.setting(),
-      settingLabel: this.settingOptions.find(o => o.value === this.setting())?.label || '',
-      magicLevel: this.magicLevel(),
-      magicLevelLabel: this.magicLevelOptions.find(o => o.value === this.magicLevel())?.label || '',
-      conflictType: this.conflictType(),
-      conflictLabel: this.conflictOptions.find(o => o.value === this.conflictType())?.label || '',
-      stakesScale: this.stakesScale(),
-      stakesLabel: this.stakesOptions.find(o => o.value === this.stakesScale())?.label || '',
-      antagonistType: this.antagonistType(),
-      antagonistLabel: this.antagonistOptions.find(o => o.value === this.antagonistType())?.label || '',
+      // Setting: custom text if provided, otherwise selection label
+      setting: customSettingVal || this.settingOptions.find(o => o.value === this.setting())?.label || '',
+      settingIsCustom: customSettingVal.length > 0,
+      
+      // Magic Level: custom text if provided, otherwise selection label
+      magicLevel: customMagicVal || this.magicLevelOptions.find(o => o.value === this.magicLevel())?.label || '',
+      magicLevelIsCustom: customMagicVal.length > 0,
+      
+      // Conflict: custom text if provided, otherwise selection label
+      conflictType: customConflictVal || this.conflictOptions.find(o => o.value === this.conflictType())?.label || '',
+      conflictIsCustom: customConflictVal.length > 0,
+      
+      // Stakes: custom text if provided, otherwise selection label
+      stakesScale: customStakesVal || this.stakesOptions.find(o => o.value === this.stakesScale())?.label || '',
+      stakesIsCustom: customStakesVal.length > 0,
+      
+      // Antagonist: custom text if provided, otherwise selection label
+      antagonistType: customAntagonistVal || this.antagonistOptions.find(o => o.value === this.antagonistType())?.label || '',
+      antagonistIsCustom: customAntagonistVal.length > 0,
+      
+      // Moral complexity (no custom option)
       moralComplexity: this.moralComplexity(),
+      moralComplexityLabel: this.getMoralComplexityLabel(),
+      
+      // Adventure length (no custom option)
       adventureLength: this.adventureLength(),
       lengthLabel: this.lengthOptions.find(o => o.value === this.adventureLength())?.label || '',
+      
+      // Themes: selected chips + custom text
       themes: this.selectedThemes(),
+      customTheme: customThemeVal,
+      
+      // Twists: selected chips + custom text
       twists: this.selectedTwists(),
+      customTwist: customTwistVal,
+      
+      // General custom wishes
       customWishes: this.customWishes().trim()
     };
   }

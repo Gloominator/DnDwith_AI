@@ -26,11 +26,20 @@
         <button 
           *ngFor="let opt of settingOptions"
           class="option-btn"
-          [class.selected]="setting() === opt.value"
-          (click)="setting.set(opt.value)">
+          [class.selected]="setting() === opt.value && !customSetting()"
+          (click)="setting.set(opt.value); customSetting.set('')">
           <span class="option-label">{{ opt.label }}</span>
           <span class="option-desc">{{ opt.description }}</span>
         </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or describe your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., Year 2077 cyberpunk megacity, underwater civilization..."
+          [ngModel]="customSetting()"
+          (ngModelChange)="customSetting.set($event); setting.set(null)"/>
       </div>
     </div>
     
@@ -42,11 +51,20 @@
         <button 
           *ngFor="let opt of magicLevelOptions"
           class="option-btn horizontal"
-          [class.selected]="magicLevel() === opt.value"
-          (click)="magicLevel.set(opt.value)">
+          [class.selected]="magicLevel() === opt.value && !customMagicLevel()"
+          (click)="magicLevel.set(opt.value); customMagicLevel.set('')">
           <span class="option-label">{{ opt.label }}</span>
           <span class="option-desc">{{ opt.description }}</span>
         </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or describe your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., Technology replaces magic, psionic powers only..."
+          [ngModel]="customMagicLevel()"
+          (ngModelChange)="customMagicLevel.set($event)"/>
       </div>
     </div>
     
@@ -58,11 +76,20 @@
         <button 
           *ngFor="let opt of conflictOptions"
           class="option-btn"
-          [class.selected]="conflictType() === opt.value"
-          (click)="conflictType.set(opt.value)">
+          [class.selected]="conflictType() === opt.value && !customConflict()"
+          (click)="conflictType.set(opt.value); customConflict.set('')">
           <span class="option-label">{{ opt.label }}</span>
           <span class="option-desc">{{ opt.description }}</span>
         </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or describe your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., Diplomatic negotiations, building a kingdom, exploring your past..."
+          [ngModel]="customConflict()"
+          (ngModelChange)="customConflict.set($event); conflictType.set(null)"/>
       </div>
     </div>
     
@@ -74,10 +101,19 @@
         <button 
           *ngFor="let opt of stakesOptions"
           class="option-btn compact"
-          [class.selected]="stakesScale() === opt.value"
-          (click)="stakesScale.set(opt.value)">
+          [class.selected]="stakesScale() === opt.value && !customStakes()"
+          (click)="stakesScale.set(opt.value); customStakes.set('')">
           <span class="option-label">{{ opt.label }}</span>
         </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or describe your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., The fate of a single family, a corporation's survival..."
+          [ngModel]="customStakes()"
+          (ngModelChange)="customStakes.set($event)"/>
       </div>
     </div>
     
@@ -89,11 +125,20 @@
         <button 
           *ngFor="let opt of antagonistOptions"
           class="option-btn"
-          [class.selected]="antagonistType() === opt.value"
-          (click)="antagonistType.set(opt.value)">
+          [class.selected]="antagonistType() === opt.value && !customAntagonist()"
+          (click)="antagonistType.set(opt.value); customAntagonist.set('')">
           <span class="option-label">{{ opt.label }}</span>
           <span class="option-desc">{{ opt.description }}</span>
         </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or describe your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., A rogue AI, the protagonist's dark reflection, time itself..."
+          [ngModel]="customAntagonist()"
+          (ngModelChange)="customAntagonist.set($event); antagonistType.set(null)"/>
       </div>
     </div>
     
@@ -141,6 +186,15 @@
           {{ theme }}
         </button>
       </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or add your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., Identity crisis, man vs machine, found family..."
+          [ngModel]="customThemeText()"
+          (ngModelChange)="customThemeText.set($event)"/>
+      </div>
     </div>
     
     <!-- Twists (Optional) -->
@@ -154,6 +208,15 @@
           (click)="toggleTwist(twist)">
           {{ twist }}
         </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or add your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., The whole adventure is a dream, parallel timelines collide..."
+          [ngModel]="customTwistText()"
+          (ngModelChange)="customTwistText.set($event)"/>
       </div>
     </div>
     

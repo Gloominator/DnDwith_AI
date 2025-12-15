@@ -196,6 +196,42 @@
   }
 }
 
+// Custom text input rows
+.custom-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--app-border, #475569);
+  
+  .custom-label {
+    font-size: 0.85rem;
+    color: var(--app-text-secondary, #94a3b8);
+    white-space: nowrap;
+  }
+  
+  .custom-text-input {
+    flex: 1;
+    padding: 0.5rem 0.75rem;
+    background: var(--app-input-bg, #1e293b);
+    border: 1px solid var(--app-input-border, #475569);
+    border-radius: 6px;
+    color: var(--app-text, #f1f5f9);
+    font-size: 0.9rem;
+    
+    &::placeholder {
+      color: var(--app-text-muted, #64748b);
+      font-style: italic;
+    }
+    
+    &:focus {
+      outline: none;
+      border-color: var(--info-border, #3b82f6);
+    }
+  }
+}
+
 // Textareas
 .wishes-textarea,
 .paste-textarea {
@@ -307,6 +343,15 @@
     input[type="range"] {
       flex-basis: 100%;
       order: 1;
+    }
+  }
+  
+  .custom-input-row {
+    flex-direction: column;
+    align-items: stretch;
+    
+    .custom-label {
+      margin-bottom: 0.25rem;
     }
   }
 }
