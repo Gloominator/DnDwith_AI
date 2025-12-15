@@ -3,6 +3,8 @@ package com.dndwithai.controller;
 import com.dndwithai.model.CustomScript;
 import com.dndwithai.model.User;
 import com.dndwithai.repository.CustomScriptRepository;
+import com.dndwithai.service.AIService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +28,8 @@ import java.util.UUID;
 public class CustomScriptController {
     
     private final CustomScriptRepository customScriptRepository;
+    private final AIService aiService;
+    private final ObjectMapper objectMapper;
     
     // Maximum scripts per user to prevent abuse
     private static final int MAX_SCRIPTS_PER_USER = 5;
@@ -150,6 +154,109 @@ public class CustomScriptController {
         customScriptRepository.delete(scriptOpt.get());
         log.info("Deleted custom script {} for user: {}", id, user.getUsername());
         return ResponseEntity.ok(Map.of("success", true));
+    }
+    
+    /**
+     * Generate an adventure script from quiz answers using the Script Writer AI
+     */
+    @PostMapping("/generate")
+    public ResponseEntity<?> generate(Authentication authentication, @RequestBody Map<String, Object> request) {
+        User user = (User) authentication.getPrincipal();
+        log.info("Generating custom script for user: {}", user.getUsername());
+        
+        try {
+            // Extract quiz answers from request
+            Object quizAnswers = request.get("quizAnswers");
+            String quizAnswersJson;
+            
+            if (quizAnswers == null) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Missing quizAnswers in request"));
+            }
+            
+            // Convert to JSON string if it's an object
+            if (quizAnswers instanceof String) {
+                quizAnswersJson = (String) quizAnswers;
+            } else {
+                quizAnswersJson = objectMapper.writeValueAsString(quizAnswers);
+            }
+            
+            // Generate a session ID for logging
+            String sessionId = "script-gen-" + user.getId() + "-" + System.currentTimeMillis();
+            
+            log.info("Calling Script Writer AI for user {} with quiz answers", user.getUsername());
+            String generatedScript = aiService.callScriptWriterAI(sessionId, quizAnswersJson);
+            
+            if (generatedScript == null || generatedScript.startsWith("# Error")) {
+                log.error("Script generation failed for user {}", user.getUsername());
+                return ResponseEntity.internalServerError()
+                        .body(Map.of("error", "Failed to generate script. Please try again."));
+            }
+            
+            log.info("Successfully generated script for user {}, length: {} chars", 
+                     user.getUsername(), generatedScript.length());
+            
+            return ResponseEntity.ok(Map.of(
+                "script", generatedScript,
+                "success", true
+            ));
+            
+        } catch (Exception e) {
+            log.error("Error generating script for user {}", user.getUsername(), e);
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("error", "An error occurred while generating the script"));
+        }
+    }
+    
+    /**
+     * Save a pasted script directly (no AI generation)
+     */
+    @PostMapping("/paste")
+    public ResponseEntity<?> pasteScript(Authentication authentication, @RequestBody Map<String, String> request) {
+        User user = (User) authentication.getPrincipal();
+        log.info("Saving pasted script for user: {}", user.getUsername());
+        
+        String script = request.get("script");
+        String title = request.get("title");
+        
+        if (script == null || script.isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "Script content is required"));
+        }
+        
+        // Check limit before creating new
+        long count = customScriptRepository.countByUserId(user.getId());
+        if (count >= MAX_SCRIPTS_PER_USER) {
+            log.warn("User {} has reached max scripts limit ({})", user.getUsername(), MAX_SCRIPTS_PER_USER);
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "Maximum number of scripts reached (" + MAX_SCRIPTS_PER_USER + ")"));
+        }
+        
+        // Create a blurb from the first line or first 100 chars
+        String blurb = script.lines()
+                .filter(line -> !line.isBlank() && !line.startsWith("#"))
+                .findFirst()
+                .map(line -> line.length() > 100 ? line.substring(0, 100) + "..." : line)
+                .orElse("Custom pasted adventure script");
+        
+        String actualTitle = (title != null && !title.isBlank()) ? title.trim() : "Pasted Adventure";
+        String id = UUID.randomUUID().toString();
+        String slug = generateSlug(actualTitle);
+        
+        CustomScript newScript = CustomScript.builder()
+                .id(id)
+                .userId(user.getId())
+                .slug(ensureUniqueSlug(slug, user.getId(), null))
+                .title(actualTitle)
+                .blurb(blurb)
+                .synopsis(script.trim())
+                .createdAt(System.currentTimeMillis())
+                .updatedAt(System.currentTimeMillis())
+                .build();
+        
+        CustomScript saved = customScriptRepository.save(newScript);
+        log.info("Saved pasted script {} for user: {}", saved.getId(), user.getUsername());
+        return ResponseEntity.ok(saved);
     }
     
     // =========================================================================

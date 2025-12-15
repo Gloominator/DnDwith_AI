@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { RouteNames } from '../../shared/const/route-names';
+import { CustomScriptsService } from '../../services/custom-scripts.service';
 
 // Types for quiz options
 type SettingType = 'urban' | 'wilderness' | 'dungeon' | 'coastal' | 'harsh' | 'otherworldly' | 'fallen';
@@ -27,12 +28,21 @@ interface QuizOption<T> {
 })
 export class ScriptCreatorQuizComponent {
   private router = inject(Router);
+  private scriptsService = inject(CustomScriptsService);
   
-  // View mode: 'quiz' or 'paste'
-  viewMode: WritableSignal<'quiz' | 'paste'> = signal('quiz');
+  // View mode: 'quiz' or 'paste' or 'preview'
+  viewMode: WritableSignal<'quiz' | 'paste' | 'preview'> = signal('quiz');
   
   // Paste mode content
   pastedScript: WritableSignal<string> = signal('');
+  
+  // Generation state
+  isGenerating: WritableSignal<boolean> = signal(false);
+  generationError: WritableSignal<string | null> = signal(null);
+  generatedScript: WritableSignal<string> = signal('');
+  
+  // Script title for saving
+  scriptTitle: WritableSignal<string> = signal('');
   
   // Quiz selections
   setting: WritableSignal<SettingType | null> = signal(null);
@@ -254,14 +264,89 @@ export class ScriptCreatorQuizComponent {
     const answers = this.buildQuizAnswers();
     console.log('[ScriptCreatorQuiz] Submitting quiz answers:', answers);
     
-    // TODO: Phase 4 - Call backend to generate script
-    // For now, store in sessionStorage and show message
+    // Store answers for potential regeneration
     try {
       sessionStorage.setItem('SCRIPT_QUIZ_ANSWERS', JSON.stringify(answers));
     } catch {}
     
-    alert('Script generation coming in Phase 4! Your answers have been captured.\n\n' + 
-          JSON.stringify(answers, null, 2));
+    // Call the generation API
+    this.isGenerating.set(true);
+    this.generationError.set(null);
+    
+    this.scriptsService.generateScript(answers).subscribe({
+      next: (response) => {
+        this.isGenerating.set(false);
+        if (response.success && response.script) {
+          console.log('[ScriptCreatorQuiz] Script generated successfully, length:', response.script.length);
+          this.generatedScript.set(response.script);
+          this.viewMode.set('preview');
+        } else {
+          this.generationError.set(response.error || 'Failed to generate script');
+        }
+      },
+      error: (err) => {
+        this.isGenerating.set(false);
+        console.error('[ScriptCreatorQuiz] Generation error:', err);
+        this.generationError.set(err.error?.error || 'Failed to generate script. Please try again.');
+      }
+    });
+  }
+  
+  // Regenerate the script with same answers
+  regenerateScript(): void {
+    try {
+      const savedAnswers = sessionStorage.getItem('SCRIPT_QUIZ_ANSWERS');
+      if (savedAnswers) {
+        const answers = JSON.parse(savedAnswers);
+        this.isGenerating.set(true);
+        this.generationError.set(null);
+        
+        this.scriptsService.generateScript(answers).subscribe({
+          next: (response) => {
+            this.isGenerating.set(false);
+            if (response.success && response.script) {
+              this.generatedScript.set(response.script);
+            } else {
+              this.generationError.set(response.error || 'Failed to regenerate script');
+            }
+          },
+          error: (err) => {
+            this.isGenerating.set(false);
+            this.generationError.set(err.error?.error || 'Failed to regenerate script. Please try again.');
+          }
+        });
+      }
+    } catch {}
+  }
+  
+  // Save the generated script
+  saveScript(): void {
+    const script = this.generatedScript();
+    const title = this.scriptTitle().trim() || 'Generated Adventure';
+    
+    if (!script) return;
+    
+    // Create a blurb from the first non-header line
+    const blurb = script.split('\n')
+      .filter(line => line.trim() && !line.startsWith('#'))
+      .slice(0, 1)
+      .join('')
+      .substring(0, 100) + '...';
+    
+    this.scriptsService.create({
+      title,
+      blurb,
+      synopsis: script
+    }).subscribe({
+      next: () => {
+        console.log('[ScriptCreatorQuiz] Script saved successfully');
+        void this.router.navigate([RouteNames.startJourney]);
+      },
+      error: (err) => {
+        console.error('[ScriptCreatorQuiz] Save error:', err);
+        this.generationError.set('Failed to save script. Please try again.');
+      }
+    });
   }
   
   // Submit pasted script
@@ -271,17 +356,26 @@ export class ScriptCreatorQuizComponent {
     const script = this.pastedScript().trim();
     console.log('[ScriptCreatorQuiz] Submitting pasted script, length:', script.length);
     
-    // TODO: Phase 5 - Go to preview with pasted script
-    try {
-      sessionStorage.setItem('SCRIPT_PASTED_CONTENT', script);
-    } catch {}
-    
-    alert('Script preview coming in Phase 5! Your script has been captured.');
+    // Show preview with pasted content
+    this.generatedScript.set(script);
+    this.viewMode.set('preview');
   }
   
-  // Go back to start journey
+  // Go back - behavior depends on current view
   goBack(): void {
-    void this.router.navigate([RouteNames.startJourney]);
+    if (this.viewMode() === 'preview') {
+      // From preview, go back to quiz or paste mode
+      const wasPaste = this.pastedScript().trim().length > 0;
+      this.viewMode.set(wasPaste ? 'paste' : 'quiz');
+    } else {
+      void this.router.navigate([RouteNames.startJourney]);
+    }
+  }
+  
+  // Edit script in preview
+  editScriptInPreview(): void {
+    // Go back to quiz to modify answers
+    this.viewMode.set('quiz');
   }
 }
 

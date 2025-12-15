@@ -21,6 +21,7 @@ public class PromptLoader {
     private static final String EDITOR_ZERO_PATH = "docs/agents/promptsforeditoragent_zerotemp.md";
     private static final String CREATOR_ZERO_PATH = "docs/agents/promptsforcreatoragent_zerotemp.md";
     private static final String NARRATIVE_DOCS_PATH = "docs/agents/promptsfornarrativeagent.md";
+    private static final String SCRIPT_WRITER_DOCS_PATH = "docs/agents/promptsforscriptwriteragent.md";
 
     public String loadEditorSystemPrompt() {
         return loadFirstAvailable(
@@ -71,6 +72,13 @@ public class PromptLoader {
         );
         String section = extractSection(md, "NewCampaignBlock");
         return section == null || section.isBlank() ? fallback : section;
+    }
+
+    public String loadScriptWriterSystemPrompt() {
+        return loadFirstAvailable(
+                "agents/promptsforscriptwriteragent.md",
+                SCRIPT_WRITER_DOCS_PATH
+        );
     }
 
     private String loadFirstAvailable(String classpath, String filesystem) {

@@ -26,6 +26,30 @@ export interface CustomScriptPayload {
   synopsis: string;
 }
 
+/**
+ * Quiz answers for script generation
+ */
+export interface ScriptGenerationRequest {
+  quizAnswers: Record<string, any>;
+}
+
+/**
+ * Response from script generation endpoint
+ */
+export interface ScriptGenerationResponse {
+  script: string;
+  success: boolean;
+  error?: string;
+}
+
+/**
+ * Request for pasting a custom script
+ */
+export interface PasteScriptRequest {
+  script: string;
+  title?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CustomScriptsService {
   private http = inject(HttpClient);
@@ -176,6 +200,33 @@ export class CustomScriptsService {
         console.log('[CustomScripts] Backend unavailable, using local storage');
       }
     });
+  }
+  
+  /**
+   * Generate a new adventure script using the AI Script Writer
+   * @param quizAnswers The quiz answers from the script creator quiz
+   * @returns Observable containing the generated script markdown
+   */
+  generateScript(quizAnswers: Record<string, any>): Observable<ScriptGenerationResponse> {
+    const request: ScriptGenerationRequest = { quizAnswers };
+    return this.http.post<ScriptGenerationResponse>(`${this.apiUrl}/scripts/generate`, request);
+  }
+  
+  /**
+   * Save a pasted script directly (no AI generation)
+   * @param script The pasted script content
+   * @param title Optional title for the script
+   * @returns Observable containing the saved CustomScript
+   */
+  pasteScript(script: string, title?: string): Observable<CustomScript> {
+    const request: PasteScriptRequest = { script, title };
+    return this.http.post<CustomScript>(`${this.apiUrl}/scripts/paste`, request).pipe(
+      tap(saved => {
+        // Add to local state
+        this.scriptsState.update(scripts => [...scripts, saved]);
+        this.persistToStorage();
+      })
+    );
   }
   
   // =========================================================================

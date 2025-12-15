@@ -233,16 +233,31 @@
       </textarea>
     </div>
     
+    <!-- Error message -->
+    <div class="error-message" *ngIf="generationError()">
+      {{ generationError() }}
+    </div>
+    
     <!-- Actions -->
     <div class="actions">
-      <button class="secondary" (click)="goBack()">Back</button>
+      <button class="secondary" (click)="goBack()" [disabled]="isGenerating()">Back</button>
       <div class="spacer"></div>
       <button 
         class="primary" 
-        [disabled]="!isQuizValid()"
+        [disabled]="!isQuizValid() || isGenerating()"
         (click)="submitQuiz()">
-        Generate Script
+        <span *ngIf="!isGenerating()">Generate Script</span>
+        <span *ngIf="isGenerating()">Generating...</span>
       </button>
+    </div>
+    
+    <!-- Loading overlay -->
+    <div class="loading-overlay" *ngIf="isGenerating()">
+      <div class="loading-content">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Creating your adventure...</div>
+        <div class="loading-hint">This may take up to 30 seconds</div>
+      </div>
     </div>
     
   </ng-container>
@@ -277,6 +292,65 @@
         (click)="submitPastedScript()">
         Use This Script
       </button>
+    </div>
+  </ng-container>
+  
+  <!-- Preview Mode -->
+  <ng-container *ngIf="viewMode() === 'preview'">
+    <div class="preview-container">
+      <div class="preview-header">
+        <h4>Preview Your Adventure Script</h4>
+        <div class="script-length">{{ generatedScript().length }} characters</div>
+      </div>
+      
+      <!-- Script preview -->
+      <div class="script-preview">
+        <pre class="script-content">{{ generatedScript() }}</pre>
+      </div>
+      
+      <!-- Save form -->
+      <div class="save-form">
+        <label for="scriptTitle">Adventure Title</label>
+        <input 
+          type="text" 
+          id="scriptTitle"
+          class="title-input"
+          placeholder="Enter a name for your adventure..."
+          [ngModel]="scriptTitle()"
+          (ngModelChange)="scriptTitle.set($event)"/>
+      </div>
+      
+      <!-- Error message -->
+      <div class="error-message" *ngIf="generationError()">
+        {{ generationError() }}
+      </div>
+      
+      <!-- Actions -->
+      <div class="actions preview-actions">
+        <button class="secondary" (click)="goBack()">Back to Quiz</button>
+        <button 
+          class="secondary regenerate" 
+          (click)="regenerateScript()" 
+          [disabled]="isGenerating()">
+          <span *ngIf="!isGenerating()">Regenerate</span>
+          <span *ngIf="isGenerating()">Regenerating...</span>
+        </button>
+        <div class="spacer"></div>
+        <button 
+          class="primary" 
+          (click)="saveScript()"
+          [disabled]="isGenerating()">
+          Save Adventure
+        </button>
+      </div>
+    </div>
+    
+    <!-- Loading overlay for regeneration -->
+    <div class="loading-overlay" *ngIf="isGenerating()">
+      <div class="loading-content">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Regenerating your adventure...</div>
+      </div>
     </div>
   </ng-container>
   
