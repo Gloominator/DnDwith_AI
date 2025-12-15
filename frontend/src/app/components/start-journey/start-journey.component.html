@@ -33,20 +33,68 @@
     </div>
   </ng-container>
 
-  <!-- State B: New game (premade adventures) -->
+  <!-- State B: New game (choose adventure) -->
   <ng-container *ngIf="showingNew()">
     <h3>Choose an Adventure</h3>
-    <div class="premade-list">
-      <div class="premade-item" *ngFor="let a of premades">
-        <div class="meta">
-          <div class="name">{{ a.title }}</div>
-          <div class="blurb">{{ a.blurb }}</div>
+    
+    <!-- Premade Adventures Section -->
+    <div class="adventure-section">
+      <div class="section-header">
+        <span class="section-icon">📚</span>
+        <span class="section-title">Premade Adventures</span>
+      </div>
+      <div class="adventure-list">
+        <div class="adventure-item" *ngFor="let a of premades">
+          <div class="meta">
+            <div class="name">{{ a.title }}</div>
+            <div class="blurb">{{ a.blurb }}</div>
+          </div>
+          <div class="actions">
+            <button pButton class="p-button-sm" [disabled]="loading()" (click)="startPremade(a.slug)">
+              {{ loading() ? 'Loading…' : 'Select' }}
+            </button>
+          </div>
         </div>
-        <button pButton class="p-button-sm" [disabled]="loading()" (click)="startPremade(a.slug)">
-          {{ loading() ? 'Loading…' : 'Select' }}
-        </button>
       </div>
     </div>
+    
+    <!-- Custom Scripts Section -->
+    <div class="adventure-section">
+      <div class="section-header">
+        <span class="section-icon">✨</span>
+        <span class="section-title">Your Scripts</span>
+      </div>
+      <div class="adventure-list" *ngIf="hasCustomScripts(); else noCustomScripts">
+        <div class="adventure-item custom-script" *ngFor="let s of customScripts()">
+          <div class="meta">
+            <div class="name">{{ s.title }}</div>
+            <div class="blurb">{{ s.blurb || 'Custom adventure script' }}</div>
+            <div class="date">Created: {{ s.createdAt | date:'mediumDate' }}</div>
+          </div>
+          <div class="actions">
+            <button pButton class="p-button-sm" [disabled]="loading()" (click)="startCustomScript(s)">
+              {{ loading() ? 'Loading…' : 'Select' }}
+            </button>
+            <button pButton class="p-button-text p-button-danger p-button-sm" (click)="deleteCustomScript(s)">Delete</button>
+          </div>
+        </div>
+      </div>
+      <ng-template #noCustomScripts>
+        <div class="empty-section">
+          <p>No custom scripts yet. Create your first one below!</p>
+        </div>
+      </ng-template>
+    </div>
+    
+    <!-- Create New Script Button -->
+    <div class="create-script-section">
+      <button pButton class="create-script-btn" [disabled]="loading()" (click)="goToCreateScript()">
+        <span class="btn-icon">🪄</span>
+        <span class="btn-text">Create New Script</span>
+      </button>
+      <p class="create-hint">Generate a custom adventure using AI</p>
+    </div>
+    
     <div class="start-journey_buttons-wrapper">
       <button pButton class="p-button-secondary" [disabled]="loading()" (click)="goBack()">Back</button>
     </div>

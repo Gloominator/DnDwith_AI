@@ -22,6 +22,15 @@ type NewCampaignContext = {
   createdAt: number;
 };
 
+// Custom script type for user-created adventure scripts
+export type CustomScript = {
+  slug: string;
+  title: string;
+  blurb: string;
+  synopsis: string;
+  createdAt: number;
+};
+
 @Component({
   selector: 'start-journey',
   imports: [
@@ -58,15 +67,25 @@ export class StartJourneyComponent implements OnInit {
     { slug: 'Wizard of Oz', title: 'Wizard of Oz', blurb: 'Follow the Yellow Brick Road into a wondrous land and uncover its mysteries.' }
   ];
 
+  // Custom scripts (user-created adventure scripts) - placeholder for now
+  // TODO: In Phase 2, this will be loaded from CustomScriptsService
+  customScripts: WritableSignal<CustomScript[]> = signal<CustomScript[]>([]);
+
   // View helpers
   showingSaves(): boolean { return this.viewState() === 'saves'; }
   showingNew(): boolean { return this.viewState() === 'new'; }
+  hasCustomScripts(): boolean { return this.customScripts().length > 0; }
 
   // Saved list display helpers
   private premadeBySlug(slug?: string | null): { slug: string; title?: string; blurb: string } | null {
     if (!slug) return null;
-    const s = this.premades.find(p => (p.slug || '').toLowerCase() === String(slug).toLowerCase());
-    return s || null;
+    // Check premades first
+    const premade = this.premades.find(p => (p.slug || '').toLowerCase() === String(slug).toLowerCase());
+    if (premade) return premade;
+    // Also check custom scripts
+    const custom = this.customScripts().find(c => (c.slug || '').toLowerCase() === String(slug).toLowerCase());
+    if (custom) return { slug: custom.slug, title: custom.title, blurb: custom.blurb };
+    return null;
   }
 
   adventureTitle(g: SavedGame): string {
@@ -157,9 +176,89 @@ export class StartJourneyComponent implements OnInit {
 
     // Refresh list when landing on this screen
     try { this.savedGames.refresh(); } catch {}
+    
+    // TODO: In Phase 2, load custom scripts from CustomScriptsService
+    // this.loadCustomScripts();
   }
+  
   goToNew(): void { this.viewState.set('new'); }
   goBack(): void { this.viewState.set('saves'); }
+  
+  // Navigate to script creator (Phase 3+)
+  goToCreateScript(): void {
+    // TODO: In Phase 3, navigate to script-creator-quiz route
+    console.log('[StartJourney] Create New Script clicked - not yet implemented');
+    alert('Script Creator coming soon! This will allow you to create custom adventure scripts.');
+  }
+  
+  // Start a custom script adventure (similar to startPremade)
+  async startCustomScript(script: CustomScript): Promise<void> {
+    if (this.loading()) return;
+    this.loading.set(true);
+    
+    // Same cleanup as startPremade
+    try {
+      this.savedGames.setActiveSaveId(null);
+      this.playerState.clearSummaryForNewSession();
+      this.playerState.clearForNewCampaign();
+      this.prefs.clearForNewCampaign();
+      this.synopsis.clearForNewCampaign();
+      this.playerNotes.clearForNewCampaign();
+      this.storyNotes.clearForNewCampaign();
+      this.chatHistory.clearForNewCampaign();
+      console.log('[StartJourney] Cleared all service states for new custom script campaign');
+      
+      sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
+      sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
+      sessionStorage.removeItem(sessionStorageKeys.SESSION0_QUIZ_BLOCK as any);
+      sessionStorage.removeItem(sessionStorageKeys.HERO as any);
+      sessionStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
+      sessionStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
+        localStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
+        localStorage.removeItem(sessionStorageKeys.HERO as any);
+        localStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
+        localStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
+      }
+    } catch (e) { console.error('[StartJourney] Error clearing state for custom script:', e); }
+
+    let newSessionId: string;
+    try {
+      newSessionId = await this.sessionIdService.createNewSessionId();
+      console.log('[StartJourney] Created new session ID for custom script:', newSessionId);
+    } catch (err) {
+      console.error('[StartJourney] Failed to create session ID:', err);
+      this.loading.set(false);
+      return;
+    }
+
+    try {
+      this.session.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, script.slug);
+    } catch {}
+    
+    this.campaignBindingService.clearBinding();
+    
+    // Use the custom script's synopsis directly
+    this.synopsis.setSynopsis(script.synopsis || '', true);
+    this.loading.set(false);
+    
+    // Custom scripts skip character selection (no premade characters)
+    // Go directly to new character creation
+    void this.router.navigate([RouteNames.newCharacter], { queryParams: { adventure: script.slug } });
+  }
+  
+  // Delete a custom script
+  deleteCustomScript(script: CustomScript): void {
+    const sure = confirm(`Delete custom script "${script.title}"? This cannot be undone.`);
+    if (!sure) return;
+    
+    // TODO: In Phase 2, call CustomScriptsService.delete(script.slug)
+    console.log('[StartJourney] Delete custom script:', script.slug);
+    
+    // For now, just filter from local array (placeholder)
+    this.customScripts.update(scripts => scripts.filter(s => s.slug !== script.slug));
+  }
 
   continueGame(game: SavedGame): void {
     try { this.savedGames.touch(game.id); } catch {}

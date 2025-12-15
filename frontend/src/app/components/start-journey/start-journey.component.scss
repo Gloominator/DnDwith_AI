@@ -6,3 +6,192 @@
 }
 .saved-item .actions button { margin-left: 8px; }
 
+// =============================================================================
+// Adventure Sections (New Game View)
+// =============================================================================
+
+.adventure-section {
+  margin-bottom: 1.5rem;
+  
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--app-border-light, #e5e7eb);
+    
+    .section-icon {
+      font-size: 1.1rem;
+    }
+    
+    .section-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--app-text-secondary, #4b5563);
+    }
+  }
+}
+
+.adventure-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.adventure-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  background: var(--app-surface, #f8f9fa);
+  border: 1px solid var(--app-border-light, #e5e7eb);
+  border-radius: 8px;
+  transition: all 0.15s ease;
+  
+  &:hover {
+    background: var(--app-surface-hover, #e9ecef);
+    border-color: var(--app-border, #d1d5db);
+  }
+  
+  .meta {
+    flex: 1;
+    min-width: 0;
+    
+    .name {
+      font-weight: 600;
+      font-size: 1rem;
+      color: var(--app-text, #111827);
+      margin-bottom: 0.25rem;
+    }
+    
+    .blurb {
+      font-size: 0.875rem;
+      color: var(--app-text-secondary, #4b5563);
+      line-height: 1.4;
+    }
+    
+    .date {
+      font-size: 0.75rem;
+      color: var(--app-text-muted, #6b7280);
+      margin-top: 0.25rem;
+    }
+  }
+  
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: 1rem;
+    flex-shrink: 0;
+  }
+  
+  &.custom-script {
+    border-left: 3px solid var(--info-border, #3b82f6);
+  }
+}
+
+.empty-section {
+  padding: 1rem;
+  text-align: center;
+  background: var(--app-surface, #f8f9fa);
+  border: 1px dashed var(--app-border, #d1d5db);
+  border-radius: 8px;
+  
+  p {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--app-text-muted, #6b7280);
+  }
+}
+
+// =============================================================================
+// Create New Script Section
+// =============================================================================
+
+.create-script-section {
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  text-align: center;
+  background: linear-gradient(135deg, var(--info-bg, #eff6ff) 0%, var(--app-surface, #f8f9fa) 100%);
+  border: 2px dashed var(--info-border, #3b82f6);
+  border-radius: 12px;
+  transition: all 0.2s ease;
+  
+  &:hover {
+    border-style: solid;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
+  }
+  
+  .create-script-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    font-size: 1rem;
+    font-weight: 600;
+    background: var(--info-border, #3b82f6);
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    
+    &:hover:not(:disabled) {
+      background: #2563eb;
+      transform: scale(1.02);
+    }
+    
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    
+    .btn-icon {
+      font-size: 1.2rem;
+    }
+    
+    .btn-text {
+      // inherits from button
+    }
+  }
+  
+  .create-hint {
+    margin: 0.75rem 0 0 0;
+    font-size: 0.8rem;
+    color: var(--app-text-muted, #6b7280);
+  }
+}
+
+// =============================================================================
+// Dark Mode Adjustments
+// =============================================================================
+
+:host-context(.dark-mode) {
+  .adventure-item {
+    &.custom-script {
+      border-left-color: #60a5fa;
+    }
+  }
+  
+  .create-script-section {
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, var(--app-surface, #1f2937) 100%);
+    border-color: #60a5fa;
+    
+    &:hover {
+      box-shadow: 0 4px 12px rgba(96, 165, 250, 0.2);
+    }
+    
+    .create-script-btn {
+      background: #3b82f6;
+      
+      &:hover:not(:disabled) {
+        background: #60a5fa;
+      }
+    }
+  }
+}
+
