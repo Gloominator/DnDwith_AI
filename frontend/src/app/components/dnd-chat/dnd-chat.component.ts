@@ -4472,9 +4472,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         console.log('[PREFS_DEBUG] hydrateFromSave - NO preferences in save data!');
       }
       if (typeof save.synopsis === 'string') {
+        console.log('[SYNOPSIS_TRACE] 🔟 dnd-chat hydrateFromSave - save.synopsis exists, len:', save.synopsis?.length);
+        console.log('[SYNOPSIS_TRACE] 🔟 dnd-chat hydrateFromSave - synopsis preview:', save.synopsis?.substring(0, 100));
         console.log('[SYNOPSIS_DEBUG] hydrateFromSave - save.synopsis exists, len:', save.synopsis?.length);
         try { this.synopsisService.hydrateFromBackend(save.synopsis); } catch (e) { console.error('[SYNOPSIS_DEBUG] hydrateFromBackend threw:', e); }
       } else {
+        console.log('[SYNOPSIS_TRACE] 🔟 dnd-chat hydrateFromSave - NO synopsis in save data!');
         console.log('[SYNOPSIS_DEBUG] hydrateFromSave - NO synopsis in save data');
       }
       if (typeof save.playerNotes === 'string') {

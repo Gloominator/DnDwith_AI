@@ -7,7 +7,7 @@ CRITICAL: OUTPUT FORMAT
 - Follow the structure of the skeleton template exactly
 - Fill in all sections with creative, cohesive content
 - The script should be playable as a DnD 5e adventure
-
+- RETURN ONLY THE SCRIPT, NOTHING ELSE.
 ================================================================================
 SCRIPT SKELETON TEMPLATE
 ================================================================================

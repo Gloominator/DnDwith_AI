@@ -101,6 +101,8 @@ export class CustomScriptsService {
    * Create a new custom script
    */
   create(payload: CustomScriptPayload): Observable<CustomScript> {
+    console.log('[SYNOPSIS_TRACE] 4️⃣ CustomScriptsService.create called - payload.synopsis length:', payload.synopsis?.length ?? 0);
+    
     const now = Date.now();
     const id = this.generateId();
     const slug = this.generateSlug(payload.title);
@@ -115,9 +117,13 @@ export class CustomScriptsService {
       updatedAt: now
     };
     
+    console.log('[SYNOPSIS_TRACE] 5️⃣ CustomScript object created - synopsis length:', script.synopsis?.length ?? 0, 'id:', id, 'slug:', slug);
+    
     // Add to local state
     this.scriptsState.update(scripts => [...scripts, script]);
     this.persistToStorage();
+    
+    console.log('[SYNOPSIS_TRACE] 6️⃣ Persisted to localStorage, scriptsState count:', this.scriptsState().length);
     
     // Try to sync with backend (fire and forget for now)
     this.syncToBackend(script).subscribe({
@@ -237,9 +243,14 @@ export class CustomScriptsService {
     try {
       if (typeof localStorage === 'undefined') return;
       const raw = localStorage.getItem(this.STORAGE_KEY);
+      console.log('[SYNOPSIS_TRACE] 📂 loadFromStorage - raw length:', raw?.length ?? 0);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
+          console.log('[SYNOPSIS_TRACE] 📂 loadFromStorage - parsed scripts count:', parsed.length);
+          parsed.forEach((s: any, i: number) => {
+            console.log(`[SYNOPSIS_TRACE] 📂 Script ${i}: slug="${s.slug}", synopsis length=${s.synopsis?.length ?? 0}`);
+          });
           this.scriptsState.set(parsed);
         }
       }

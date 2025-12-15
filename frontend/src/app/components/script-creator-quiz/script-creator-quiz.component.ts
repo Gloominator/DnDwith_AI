@@ -297,7 +297,12 @@ export class ScriptCreatorQuizComponent {
     const script = this.generatedScript();
     const title = this.scriptTitle().trim() || 'Generated Adventure';
     
-    if (!script) return;
+    console.log('[SYNOPSIS_TRACE] 1️⃣ saveScript called - script length:', script?.length ?? 0);
+    
+    if (!script) {
+      console.log('[SYNOPSIS_TRACE] ❌ saveScript - NO SCRIPT TO SAVE');
+      return;
+    }
     
     // Create a blurb from the first non-header line
     const blurb = script.split('\n')
@@ -306,12 +311,15 @@ export class ScriptCreatorQuizComponent {
       .join('')
       .substring(0, 100) + '...';
     
+    console.log('[SYNOPSIS_TRACE] 2️⃣ Calling scriptsService.create with synopsis length:', script.length);
+    
     this.scriptsService.create({
       title,
       blurb,
       synopsis: script
     }).subscribe({
-      next: () => {
+      next: (saved) => {
+        console.log('[SYNOPSIS_TRACE] 3️⃣ Script saved successfully - returned synopsis length:', saved?.synopsis?.length ?? 0);
         console.log('[ScriptCreatorQuiz] Script saved successfully');
         void this.router.navigate([RouteNames.startJourney]);
       },

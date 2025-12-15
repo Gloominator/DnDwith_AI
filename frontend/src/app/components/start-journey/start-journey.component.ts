@@ -231,9 +231,17 @@ export class StartJourneyComponent implements OnInit {
     this.campaignBindingService.clearBinding();
     
     // Use the custom script's synopsis directly
+    console.log('[SYNOPSIS_TRACE] 7️⃣ startCustomScript - script object:', { 
+      id: script.id, 
+      slug: script.slug, 
+      title: script.title,
+      synopsisLength: script.synopsis?.length ?? 0,
+      synopsisPreview: script.synopsis?.substring(0, 100) ?? 'EMPTY'
+    });
     console.log('[StartJourney] Setting custom script synopsis, len:', script.synopsis?.length ?? 0);
     this.synopsis.setSynopsis(script.synopsis || '', true);
-    console.log('[StartJourney] Synopsis set, verifying:', this.synopsis.getSynopsis()?.length ?? 0);
+    const afterSet = this.synopsis.getSynopsis();
+    console.log('[SYNOPSIS_TRACE] 8️⃣ After setSynopsis - AdventureSynopsisService now has length:', afterSet?.length ?? 0);
     this.loading.set(false);
     
     // Custom scripts go to character selection (premade section will be empty, but user characters may exist)

@@ -300,6 +300,8 @@ export class SessionZeroQuizComponent {
         
         // Include synopsis for custom scripts (it's already set in AdventureSynopsisService)
         const currentSynopsis = this.synopsisService.getSynopsis();
+        console.log('[SYNOPSIS_TRACE] 9️⃣ SessionZeroQuiz - getSynopsis() returned length:', currentSynopsis?.length ?? 0);
+        console.log('[SYNOPSIS_TRACE] 9️⃣ SessionZeroQuiz - synopsis preview:', currentSynopsis?.substring(0, 100) ?? 'EMPTY');
         console.log('[SessionZeroQuiz] Including synopsis in payload, len:', currentSynopsis?.length ?? 0);
         
         const payload = {
