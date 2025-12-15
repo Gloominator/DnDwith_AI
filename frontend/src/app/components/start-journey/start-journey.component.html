@@ -66,7 +66,6 @@
         <div class="adventure-item custom-script" *ngFor="let s of customScripts()">
           <div class="meta">
             <div class="name">{{ s.title }}</div>
-            <div class="blurb">{{ s.blurb || 'Custom adventure script' }}</div>
             <div class="date">Created: {{ s.createdAt | date:'mediumDate' }}</div>
           </div>
           <div class="actions">
