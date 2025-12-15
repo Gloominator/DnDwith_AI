@@ -292,33 +292,6 @@ export class ScriptCreatorQuizComponent {
     });
   }
   
-  // Regenerate the script with same answers
-  regenerateScript(): void {
-    try {
-      const savedAnswers = sessionStorage.getItem('SCRIPT_QUIZ_ANSWERS');
-      if (savedAnswers) {
-        const answers = JSON.parse(savedAnswers);
-        this.isGenerating.set(true);
-        this.generationError.set(null);
-        
-        this.scriptsService.generateScript(answers).subscribe({
-          next: (response) => {
-            this.isGenerating.set(false);
-            if (response.success && response.script) {
-              this.generatedScript.set(response.script);
-            } else {
-              this.generationError.set(response.error || 'Failed to regenerate script');
-            }
-          },
-          error: (err) => {
-            this.isGenerating.set(false);
-            this.generationError.set(err.error?.error || 'Failed to regenerate script. Please try again.');
-          }
-        });
-      }
-    } catch {}
-  }
-  
   // Save the generated script
   saveScript(): void {
     const script = this.generatedScript();

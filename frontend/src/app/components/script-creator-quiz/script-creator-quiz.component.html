@@ -1,8 +1,8 @@
 <div class="script-creator-quiz">
   <h3>Create New Adventure Script</h3>
   
-  <!-- Mode toggle -->
-  <div class="mode-toggle">
+  <!-- Mode toggle (hidden in preview mode) -->
+  <div class="mode-toggle" *ngIf="viewMode() !== 'preview'">
     <button 
       [class.active]="viewMode() === 'quiz'" 
       (click)="switchToQuizMode()">
@@ -303,10 +303,13 @@
         <div class="script-length">{{ generatedScript().length }} characters</div>
       </div>
       
-      <!-- Script preview -->
-      <div class="script-preview">
-        <pre class="script-content">{{ generatedScript() }}</pre>
-      </div>
+      <!-- Editable script preview -->
+      <textarea 
+        class="script-editor"
+        [ngModel]="generatedScript()"
+        (ngModelChange)="generatedScript.set($event)"
+        rows="25">
+      </textarea>
       
       <!-- Save form -->
       <div class="save-form">
@@ -328,28 +331,12 @@
       <!-- Actions -->
       <div class="actions preview-actions">
         <button class="secondary" (click)="goBack()">Back to Quiz</button>
-        <button 
-          class="secondary regenerate" 
-          (click)="regenerateScript()" 
-          [disabled]="isGenerating()">
-          <span *ngIf="!isGenerating()">Regenerate</span>
-          <span *ngIf="isGenerating()">Regenerating...</span>
-        </button>
         <div class="spacer"></div>
         <button 
           class="primary" 
-          (click)="saveScript()"
-          [disabled]="isGenerating()">
-          Save Adventure
+          (click)="saveScript()">
+          Keep
         </button>
-      </div>
-    </div>
-    
-    <!-- Loading overlay for regeneration -->
-    <div class="loading-overlay" *ngIf="isGenerating()">
-      <div class="loading-content">
-        <div class="loading-spinner"></div>
-        <div class="loading-text">Regenerating your adventure...</div>
       </div>
     </div>
   </ng-container>

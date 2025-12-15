@@ -10,6 +10,7 @@ import lombok.Data;
 public class LlmRequest {
 
 	private String sessionId;
+	private Long userId; // optional: for tariff resolution when no campaign exists
 	private String systemPrompt;
 	private String userPrompt;
 	private Double temperature;

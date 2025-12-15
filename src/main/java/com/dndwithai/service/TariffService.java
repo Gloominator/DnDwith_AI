@@ -335,6 +335,79 @@ public class TariffService {
             return null;
         }
     }
+
+    // =========================================================================
+    // Direct user ID methods (for cases without a session/campaign)
+    // =========================================================================
+
+    /**
+     * Returns true if user (by ID) is on a pro tariff (pro-test or pro-stable).
+     */
+    public boolean isProEverywhereByUserId(Long userId) {
+        if (userId == null) return false;
+        try {
+            User user = userRepository.findById(userId).orElse(null);
+            return isProEverywhere(user);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Returns true if user (by ID) is on the pro-stable tariff.
+     */
+    public boolean isProStableByUserId(Long userId) {
+        if (userId == null) return false;
+        try {
+            User user = userRepository.findById(userId).orElse(null);
+            return isProStable(user);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Returns true if user (by ID) is on the pro-test tariff.
+     */
+    public boolean isProTestByUserId(Long userId) {
+        if (userId == null) return false;
+        try {
+            User user = userRepository.findById(userId).orElse(null);
+            String t = safeLower(user == null ? null : user.getTariff());
+            return "pro-test".equals(t);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Asserts that the user (by ID) is not blocked by tariff limits.
+     */
+    public void assertNotBlockedByUserId(Long userId) {
+        if (userId == null) return;
+        try {
+            User user = userRepository.findById(userId).orElse(null);
+            if (user == null) return;
+            String tariff = safeLower(user.getTariff());
+            if (tariff == null) return;
+            Double limit = TARIFF_LIMITS.get(tariff);
+            if (limit == null) return;
+            maybeRotateCycle(user);
+            double used = safe(user.getTariffCycleCostUsd());
+            if (tariff.equals("none")) {
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                        "AI access is currently disabled for your account.");
+            }
+            if (used >= limit) {
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                        "You've reached your plan's AI usage limit for this month.");
+            }
+        } catch (ResponseStatusException rse) {
+            throw rse;
+        } catch (Exception e) {
+            // Fail-open
+        }
+    }
 }
 
 

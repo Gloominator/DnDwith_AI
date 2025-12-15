@@ -12,6 +12,7 @@ import { Observable, of, from } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { RollVisibilityService, RollVisibility, RollVisibilityOption } from '../../services/roll-visibility.service';
 import { CampaignBindingService } from '../../services/campaign-binding.service';
+import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
 
 type TriState = 'prefer' | 'okay' | 'avoid';
 type Alignment = 'Lawful Good'|'Neutral Good'|'Chaotic Good'|'Lawful Neutral'|'True Neutral'|'Chaotic Neutral'|'Lawful Evil'|'Neutral Evil'|'Chaotic Evil';
@@ -31,6 +32,7 @@ export class SessionZeroQuizComponent {
   private sessionStorageService = inject(SessionStorageService);
   private rollVisibilityService = inject(RollVisibilityService);
   private campaignBindingService = inject(CampaignBindingService);
+  private synopsisService = inject(AdventureSynopsisService);
   private forceNewCampaignOnSubmit = false;
 
   // Budget sliders (must sum to 10)
@@ -296,6 +298,10 @@ export class SessionZeroQuizComponent {
         const heroSnapshot = this.getStoredHeroSnapshot();
         const idForPayload = isNewCampaign ? '' : campaignId;
         
+        // Include synopsis for custom scripts (it's already set in AdventureSynopsisService)
+        const currentSynopsis = this.synopsisService.getSynopsis();
+        console.log('[SessionZeroQuiz] Including synopsis in payload, len:', currentSynopsis?.length ?? 0);
+        
         const payload = {
           id: idForPayload,
           sessionId: sessionId,  // CRITICAL: Include session ID so backend creates NEW campaign for this session
@@ -304,6 +310,7 @@ export class SessionZeroQuizComponent {
           createdAt: now,
           lastPlayed: now,
           preferences: embedded,
+          synopsis: currentSynopsis,  // Include synopsis for custom scripts
           playerCardJson: heroSnapshot,
           messages: []
         };

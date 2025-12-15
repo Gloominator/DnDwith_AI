@@ -437,10 +437,11 @@ public class AIService {
      * Calls the Script Writer AI to generate an adventure script based on quiz answers.
      *
      * @param sessionId The session identifier for logging/tracking
+     * @param userId The user ID for tariff resolution (since no campaign exists yet)
      * @param quizAnswersJson JSON string containing the quiz answers
      * @return The generated adventure script as markdown
      */
-    public String callScriptWriterAI(String sessionId, String quizAnswersJson) {
+    public String callScriptWriterAI(String sessionId, Long userId, String quizAnswersJson) {
         try {
             String systemPrompt = promptLoader.loadScriptWriterSystemPrompt();
             String userPrompt = buildScriptWriterUserPrompt(quizAnswersJson);
@@ -450,6 +451,7 @@ public class AIService {
             LlmClient client = llmRouter.resolve(null, null);
             var req = LlmRequest.builder()
                 .sessionId(sessionId)
+                .userId(userId)  // Pass userId for tariff resolution
                 .systemPrompt(systemPrompt)
                 .userPrompt(userPrompt)
                 .temperature(0.8)  // Higher temperature for creative script writing

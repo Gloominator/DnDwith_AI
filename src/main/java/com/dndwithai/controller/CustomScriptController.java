@@ -185,7 +185,7 @@ public class CustomScriptController {
             String sessionId = "script-gen-" + user.getId() + "-" + System.currentTimeMillis();
             
             log.info("Calling Script Writer AI for user {} with quiz answers", user.getUsername());
-            String generatedScript = aiService.callScriptWriterAI(sessionId, quizAnswersJson);
+            String generatedScript = aiService.callScriptWriterAI(sessionId, user.getId(), quizAnswersJson);
             
             if (generatedScript == null || generatedScript.startsWith("# Error")) {
                 log.error("Script generation failed for user {}", user.getUsername());
