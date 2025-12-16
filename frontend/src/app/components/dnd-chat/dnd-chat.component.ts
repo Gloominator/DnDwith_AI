@@ -2396,12 +2396,19 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         finalize(() => {
           this.isLoading.set(false);
           this.isNarrativeStreaming.set(false);
-          // After showing the first Narrative reply, normalize URL to /campaign
-          this.navigateToCampaignRoute(true);
-          this.autoSaveSnapshot();
         })
       )
-      .subscribe();
+      .subscribe({
+        next: () => {
+          // Save snapshot and navigate to campaign route only after successful save
+          this.autoSaveSnapshotThen(() => {
+            this.navigateToCampaignRoute(true);
+          });
+        },
+        error: (err) => {
+          console.error('[StartGame] Kickoff failed', err);
+        }
+      });
   }
 
   private sendNewCampaignKickoff(kickoff: string): void {
@@ -4161,6 +4168,47 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       console.error('[AutoSave] Upsert failed:', e);
       this._initialSaveAttempted = false;
     } });
+  }
+
+  /**
+   * Save snapshot and execute callback after successful save.
+   * Used when we need to ensure save completes before navigation.
+   */
+  private autoSaveSnapshotThen(onSuccess: () => void): void {
+    console.log('[AutoSave] autoSaveSnapshotThen called');
+    let id = this.saves.activeSaveId();
+    if (!id) {
+      id = this.resolveExistingSaveIdForContext();
+      if (id) {
+        console.log('[AutoSave] Recovered save id for autosave', id);
+        this.saves.setActiveSaveId(id);
+      } else {
+        try {
+          this.saves.refresh();
+        } catch {}
+        console.warn('[AutoSave] No active save id. Executing callback anyway.');
+        onSuccess();
+        return;
+      }
+    }
+    const now = Date.now();
+    const name = this.buildSaveName();
+    const slug = this.currentAdventureSlug();
+    const snap = this.snapshotState();
+    console.log('[AutoSave] Upserting save with callback', { id, name, slug, messages: snap.messages?.length });
+    this.saves.createOrUpdate({ id, name, adventureSlug: slug, lastPlayed: now, ...snap }).subscribe({
+      next: () => {
+        console.log('[AutoSave] ✅ Save SUCCESS - executing callback');
+        this.saves.refresh();
+        onSuccess();
+      },
+      error: (e) => {
+        console.error('[AutoSave] ❌ Save FAILED:', e);
+        this._initialSaveAttempted = false;
+        // Still execute callback on error to prevent user from being stuck
+        onSuccess();
+      }
+    });
   }
 
   /**

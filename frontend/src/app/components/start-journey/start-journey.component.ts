@@ -87,8 +87,11 @@ export class StartJourneyComponent implements OnInit {
   }
 
   adventureBlurb(g: SavedGame): string {
-    const pm = this.premadeBySlug((g as any).adventureSlug);
-    return pm?.blurb || '';
+    const slug = (g as any).adventureSlug;
+    if (!slug) return '';
+    // Only show blurb for premade adventures, not custom scripts
+    const premade = this.premades.find(p => (p.slug || '').toLowerCase() === String(slug).toLowerCase());
+    return premade?.blurb || '';
   }
 
   displayTitle(g: SavedGame): string {
