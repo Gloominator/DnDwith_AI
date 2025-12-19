@@ -590,6 +590,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         });
     } catch {}
 
+    // Subscribe to backend save complete events for summary triggering
+    // This ensures summarization only runs AFTER messages are persisted to DB
+    try {
+      this.chatHistoryService.onBackendSaveComplete()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(({ messageCount, sessionId }) => {
+          console.log('[Summary Debug] 📥 Backend save complete, messageCount:', messageCount, 'sessionId:', sessionId);
+          // Trigger summarization check now that messages are persisted
+          this.checkAndTriggerSummaryIfNeeded();
+        });
+    } catch {}
+
     // Subscribe to TTS status events for toast notifications
     try {
       this.ttsService.status$
@@ -982,8 +994,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     });
     this.scrollToBottom();
 
-    // Check for summary trigger after every message is added
-    this.checkAndTriggerSummaryIfNeeded();
+    // NOTE: Summary triggering moved to onBackendSaveComplete subscription
+    // to avoid race condition where summarize runs before messages are saved to DB
   }
 
   private checkAndTriggerSummaryIfNeeded(): void {

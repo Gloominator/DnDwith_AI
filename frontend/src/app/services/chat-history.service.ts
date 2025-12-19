@@ -1,7 +1,7 @@
 import { Injectable, signal, WritableSignal, inject, Injector } from '@angular/core';
 import { SessionStorageService } from './session-storage.service';
 import { sessionStorageKeys } from '../shared/const/session-storage-keys';
-import { Subject } from 'rxjs';
+import { Subject, Observable } from 'rxjs';
 import { debounceTime, switchMap, filter } from 'rxjs/operators';
 import { ChatMessage } from '../api/chat.service';
 
@@ -31,6 +31,10 @@ export class ChatHistoryService {
 	private saveSubject = new Subject<{ messages: ChatMessage[]; sessionId: string }>();
 	private isHydrated = false;
 	private isHydrating = false; // Prevents saves during hydration
+	
+	// Event emitter for when backend save completes successfully
+	// Components can subscribe to trigger post-save actions (like summarization)
+	private backendSaveCompleteSubject = new Subject<{ messageCount: number; sessionId: string }>();
 
 	constructor(private session: SessionStorageService) {
 		// Initialize from localStorage if available (cache/fallback)
@@ -98,9 +102,14 @@ export class ChatHistoryService {
 				}
 			})
 		).subscribe({
-			next: (result) => {
+			next: (result: any) => {
 				if (result?.success) {
 					console.log('[CHAT_HISTORY_DEBUG] ✅ Chat history saved to backend successfully');
+					// Emit save complete event so components can trigger post-save actions
+					const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
+					const messageCount = result?.messageCount ?? this.messagesState().length;
+					console.log('[CHAT_HISTORY_DEBUG] 📢 Emitting backendSaveComplete event, messageCount:', messageCount);
+					this.backendSaveCompleteSubject.next({ messageCount, sessionId });
 				} else if (result) {
 					console.warn('[CHAT_HISTORY_DEBUG] ⚠️ Backend save returned non-success:', result);
 				}
@@ -129,6 +138,14 @@ export class ChatHistoryService {
 	 */
 	messages$() {
 		return this.messagesState;
+	}
+
+	/**
+	 * Observable that emits when a backend save completes successfully.
+	 * Components can subscribe to trigger post-save actions (e.g., summarization).
+	 */
+	onBackendSaveComplete(): Observable<{ messageCount: number; sessionId: string }> {
+		return this.backendSaveCompleteSubject.asObservable();
 	}
 
 	/**
