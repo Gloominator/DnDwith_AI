@@ -508,12 +508,16 @@
                           <span class="item-name">
                             {{ item.name }}
                             <span *ngIf="item.quantity > 1" class="item-quantity">(x{{ item.quantity }})</span>
-                            <span *ngIf="item.equipped" class="equipped-badge">Equipped</span>
+                            <button
+                              type="button"
+                              class="equipped-badge toggle-equip"
+                              [ngClass]="{ 'equipped': isItemEquipped(item), 'unequipped': !isItemEquipped(item) }"
+                              (click)="toggleEquip(item)">
+                              {{ isItemEquipped(item) ? 'Equipped' : 'Equip' }}
+                            </button>
                           </span>
                           <p class="item-description" *ngIf="item.description">{{ item.description }}</p>
-                          <div class="item-properties" *ngIf="item.template">
-                            <span class="property-text">{{ item.template }}</span>
-                          </div>
+                          <div class="item-template-preview" *ngIf="shouldShowTemplatePreview(item)" [innerHTML]="getRenderedItemTemplate(item)"></div>
                         </div>
                       </div>
                     </div>

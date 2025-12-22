@@ -73,6 +73,9 @@ import { TooltipIconComponent } from '../../ui-kit/components/tooltip-icon/toolt
 import { SpellbookDisplayComponent } from '../spellbook-display/spellbook-display.component';
 import { Spell } from '../../shared/interfaces/spell.interface';
 import { AdventureSummaryComponent } from '../campaign-sammary/adventure-summary.component';
+import { TemplateRendererService } from '../../services/template-renderer.service';
+import { SafeHtml } from '@angular/platform-browser';
+import { InventoryItem } from '../../shared/interfaces/inventory.interface';
 
 // Pending roll message interface for rolls queued before sending
 export interface PendingRoll {
@@ -610,6 +613,33 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
 
     return {};
+  }
+
+  // ===== Inventory Equip Toggle & Template Preview =====
+  private templateRenderer = inject(TemplateRendererService);
+
+  isItemEquipped(item: InventoryItem): boolean {
+    return (item as any)?.equipped !== false;
+  }
+
+  toggleEquip(item: InventoryItem): void {
+    const itemId = (item as any).item_id_suggestion || (item as any).id_suggestion;
+    this.playerCardStateService.toggleEquip(itemId);
+  }
+
+  shouldShowTemplatePreview(item: InventoryItem): boolean {
+    if (!item?.template) return false;
+    // Hide if template is empty or only contains {{name}}
+    const trimmed = item.template.trim();
+    if (!trimmed) return false;
+    // Check if template only has {{name}} placeholder (with optional whitespace)
+    const onlyNamePattern = /^\{\{\s*name\s*\}\}$/i;
+    if (onlyNamePattern.test(trimmed)) return false;
+    return true;
+  }
+
+  getRenderedItemTemplate(item: InventoryItem): SafeHtml {
+    return this.templateRenderer.renderItemTemplate(item);
   }
 
   private chargesService = inject(ChargesService);

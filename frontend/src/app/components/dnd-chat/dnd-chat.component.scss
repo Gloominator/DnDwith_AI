@@ -1322,16 +1322,33 @@ ui-icon-button {
   color: #688993;
 }
 
-.equipped-badge {
+.equipped-badge.toggle-equip {
   font-family: 'Lato', sans-serif;
   font-size: 10px;
   font-weight: 600;
-  color: #0DDF9D;
-  background: rgba(13, 223, 157, 0.15);
-  padding: 2px 6px;
-  border-radius: 3px;
+  padding: 2px 8px;
+  border-radius: 10px;
   text-transform: uppercase;
   letter-spacing: 0.02em;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, filter 0.15s ease;
+}
+
+.equipped-badge.toggle-equip.equipped {
+  color: #0DDF9D;
+  background: rgba(13, 223, 157, 0.2);
+}
+
+.equipped-badge.toggle-equip.unequipped {
+  color: #688993;
+  background: rgba(104, 137, 147, 0.15);
+}
+
+.equipped-badge.toggle-equip:hover,
+.equipped-badge.toggle-equip:focus {
+  filter: brightness(1.15);
+  outline: none;
 }
 
 .item-description {
@@ -1356,6 +1373,44 @@ ui-icon-button {
     background: #15191B;
     padding: 2px 8px;
     border-radius: 3px;
+  }
+}
+
+// Template preview styling (Live Preview for items)
+.item-template-preview {
+  font-family: 'Lato', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  color: #8D9A9D;
+  line-height: 1.5;
+  margin-top: 4px;
+
+  // Effect chips in the preview
+  .effect-chip {
+    display: inline-block;
+    background: rgba(13, 223, 157, 0.15);
+    color: #0DDF9D;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin: 0 2px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  // Dice notation text (e.g., 1d20, 2d6)
+  .dice-text {
+    color: #D85656;
+    font-weight: 600;
+    font-family: 'Courier New', monospace;
+    background: rgba(216, 86, 86, 0.1);
+    padding: 1px 4px;
+    border-radius: 2px;
+  }
+
+  // Missing effect placeholder
+  .missing-effect {
+    color: #D85656;
+    font-style: italic;
   }
 }
 
