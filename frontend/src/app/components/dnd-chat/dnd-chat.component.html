@@ -397,52 +397,52 @@
               <div class="skills-grid">
                 <!-- Column 1: Stats -->
                 <div class="stats-column">
-                  <app-stat-block statName="STR" [statValue]="playerCard()?.abilities?.str || 10" [modifier]="abilityModifiers().str"></app-stat-block>
-                  <app-stat-block statName="DEX" [statValue]="playerCard()?.abilities?.dex || 10" [modifier]="abilityModifiers().dex"></app-stat-block>
-                  <app-stat-block statName="CON" [statValue]="playerCard()?.abilities?.con || 10" [modifier]="abilityModifiers().con"></app-stat-block>
-                  <app-stat-block statName="INT" [statValue]="playerCard()?.abilities?.int || 10" [modifier]="abilityModifiers().int"></app-stat-block>
-                  <app-stat-block statName="WIS" [statValue]="playerCard()?.abilities?.wis || 10" [modifier]="abilityModifiers().wis"></app-stat-block>
-                  <app-stat-block statName="CHA" [statValue]="playerCard()?.abilities?.cha || 10" [modifier]="abilityModifiers().cha"></app-stat-block>
+                  <app-stat-block statName="STR" [statValue]="playerCard()?.abilities?.str || 10" [modifier]="abilityModifiers().str" (modifierClick)="onAbilityClick('str')" (modifierRightClick)="onAbilityRightClick('str', $event)"></app-stat-block>
+                  <app-stat-block statName="DEX" [statValue]="playerCard()?.abilities?.dex || 10" [modifier]="abilityModifiers().dex" (modifierClick)="onAbilityClick('dex')" (modifierRightClick)="onAbilityRightClick('dex', $event)"></app-stat-block>
+                  <app-stat-block statName="CON" [statValue]="playerCard()?.abilities?.con || 10" [modifier]="abilityModifiers().con" (modifierClick)="onAbilityClick('con')" (modifierRightClick)="onAbilityRightClick('con', $event)"></app-stat-block>
+                  <app-stat-block statName="INT" [statValue]="playerCard()?.abilities?.int || 10" [modifier]="abilityModifiers().int" (modifierClick)="onAbilityClick('int')" (modifierRightClick)="onAbilityRightClick('int', $event)"></app-stat-block>
+                  <app-stat-block statName="WIS" [statValue]="playerCard()?.abilities?.wis || 10" [modifier]="abilityModifiers().wis" (modifierClick)="onAbilityClick('wis')" (modifierRightClick)="onAbilityRightClick('wis', $event)"></app-stat-block>
+                  <app-stat-block statName="CHA" [statValue]="playerCard()?.abilities?.cha || 10" [modifier]="abilityModifiers().cha" (modifierClick)="onAbilityClick('cha')" (modifierRightClick)="onAbilityRightClick('cha', $event)"></app-stat-block>
                 </div>
 
                 <!-- Column 2: Skills -->
                 <div class="skills-column">
                   <!-- STR Skills -->
                   <div class="skill-group">
-                    <app-skill-row skillName="Athletics" [bonus]="getSkillBonus('Athletics', 'str')" [proficiencyState]="getProficiencyState('Athletics')"></app-skill-row>
+                    <app-skill-row skillName="Athletics" [bonus]="getSkillBonus('Athletics', 'str')" [proficiencyState]="getProficiencyState('Athletics')" (click)="onSkillClick('athletics')" (contextmenu)="onSkillRightClick('athletics', $event)"></app-skill-row>
                   </div>
 
                   <!-- DEX Skills -->
                   <div class="skill-group">
-                    <app-skill-row skillName="Acrobatics" [bonus]="getSkillBonus('Acrobatics', 'dex')" [proficiencyState]="getProficiencyState('Acrobatics')"></app-skill-row>
-                    <app-skill-row skillName="Sleight of Hand" [bonus]="getSkillBonus('Sleight of Hand', 'dex')" [proficiencyState]="getProficiencyState('Sleight of Hand')"></app-skill-row>
-                    <app-skill-row skillName="Stealth" [bonus]="getSkillBonus('Stealth', 'dex')" [proficiencyState]="getProficiencyState('Stealth')"></app-skill-row>
+                    <app-skill-row skillName="Acrobatics" [bonus]="getSkillBonus('Acrobatics', 'dex')" [proficiencyState]="getProficiencyState('Acrobatics')" (click)="onSkillClick('acrobatics')" (contextmenu)="onSkillRightClick('acrobatics', $event)"></app-skill-row>
+                    <app-skill-row skillName="Sleight of Hand" [bonus]="getSkillBonus('Sleight of Hand', 'dex')" [proficiencyState]="getProficiencyState('Sleight of Hand')" (click)="onSkillClick('sleight_of_hand')" (contextmenu)="onSkillRightClick('sleight_of_hand', $event)"></app-skill-row>
+                    <app-skill-row skillName="Stealth" [bonus]="getSkillBonus('Stealth', 'dex')" [proficiencyState]="getProficiencyState('Stealth')" (click)="onSkillClick('stealth')" (contextmenu)="onSkillRightClick('stealth', $event)"></app-skill-row>
                   </div>
 
                   <!-- INT Skills -->
                   <div class="skill-group">
-                    <app-skill-row skillName="Arcana" [bonus]="getSkillBonus('Arcana', 'int')" [proficiencyState]="getProficiencyState('Arcana')"></app-skill-row>
-                    <app-skill-row skillName="History" [bonus]="getSkillBonus('History', 'int')" [proficiencyState]="getProficiencyState('History')"></app-skill-row>
-                    <app-skill-row skillName="Investigation" [bonus]="getSkillBonus('Investigation', 'int')" [proficiencyState]="getProficiencyState('Investigation')"></app-skill-row>
-                    <app-skill-row skillName="Nature" [bonus]="getSkillBonus('Nature', 'int')" [proficiencyState]="getProficiencyState('Nature')"></app-skill-row>
-                    <app-skill-row skillName="Religion" [bonus]="getSkillBonus('Religion', 'int')" [proficiencyState]="getProficiencyState('Religion')"></app-skill-row>
+                    <app-skill-row skillName="Arcana" [bonus]="getSkillBonus('Arcana', 'int')" [proficiencyState]="getProficiencyState('Arcana')" (click)="onSkillClick('arcana')" (contextmenu)="onSkillRightClick('arcana', $event)"></app-skill-row>
+                    <app-skill-row skillName="History" [bonus]="getSkillBonus('History', 'int')" [proficiencyState]="getProficiencyState('History')" (click)="onSkillClick('history')" (contextmenu)="onSkillRightClick('history', $event)"></app-skill-row>
+                    <app-skill-row skillName="Investigation" [bonus]="getSkillBonus('Investigation', 'int')" [proficiencyState]="getProficiencyState('Investigation')" (click)="onSkillClick('investigation')" (contextmenu)="onSkillRightClick('investigation', $event)"></app-skill-row>
+                    <app-skill-row skillName="Nature" [bonus]="getSkillBonus('Nature', 'int')" [proficiencyState]="getProficiencyState('Nature')" (click)="onSkillClick('nature')" (contextmenu)="onSkillRightClick('nature', $event)"></app-skill-row>
+                    <app-skill-row skillName="Religion" [bonus]="getSkillBonus('Religion', 'int')" [proficiencyState]="getProficiencyState('Religion')" (click)="onSkillClick('religion')" (contextmenu)="onSkillRightClick('religion', $event)"></app-skill-row>
                   </div>
 
                   <!-- WIS Skills -->
                   <div class="skill-group">
-                    <app-skill-row skillName="Animal Handling" [bonus]="getSkillBonus('Animal Handling', 'wis')" [proficiencyState]="getProficiencyState('Animal Handling')"></app-skill-row>
-                    <app-skill-row skillName="Insight" [bonus]="getSkillBonus('Insight', 'wis')" [proficiencyState]="getProficiencyState('Insight')"></app-skill-row>
-                    <app-skill-row skillName="Medicine" [bonus]="getSkillBonus('Medicine', 'wis')" [proficiencyState]="getProficiencyState('Medicine')"></app-skill-row>
-                    <app-skill-row skillName="Perception" [bonus]="getSkillBonus('Perception', 'wis')" [proficiencyState]="getProficiencyState('Perception')"></app-skill-row>
-                    <app-skill-row skillName="Survival" [bonus]="getSkillBonus('Survival', 'wis')" [proficiencyState]="getProficiencyState('Survival')"></app-skill-row>
+                    <app-skill-row skillName="Animal Handling" [bonus]="getSkillBonus('Animal Handling', 'wis')" [proficiencyState]="getProficiencyState('Animal Handling')" (click)="onSkillClick('animal_handling')" (contextmenu)="onSkillRightClick('animal_handling', $event)"></app-skill-row>
+                    <app-skill-row skillName="Insight" [bonus]="getSkillBonus('Insight', 'wis')" [proficiencyState]="getProficiencyState('Insight')" (click)="onSkillClick('insight')" (contextmenu)="onSkillRightClick('insight', $event)"></app-skill-row>
+                    <app-skill-row skillName="Medicine" [bonus]="getSkillBonus('Medicine', 'wis')" [proficiencyState]="getProficiencyState('Medicine')" (click)="onSkillClick('medicine')" (contextmenu)="onSkillRightClick('medicine', $event)"></app-skill-row>
+                    <app-skill-row skillName="Perception" [bonus]="getSkillBonus('Perception', 'wis')" [proficiencyState]="getProficiencyState('Perception')" (click)="onSkillClick('perception')" (contextmenu)="onSkillRightClick('perception', $event)"></app-skill-row>
+                    <app-skill-row skillName="Survival" [bonus]="getSkillBonus('Survival', 'wis')" [proficiencyState]="getProficiencyState('Survival')" (click)="onSkillClick('survival')" (contextmenu)="onSkillRightClick('survival', $event)"></app-skill-row>
                   </div>
 
                   <!-- CHA Skills -->
                   <div class="skill-group">
-                    <app-skill-row skillName="Deception" [bonus]="getSkillBonus('Deception', 'cha')" [proficiencyState]="getProficiencyState('Deception')"></app-skill-row>
-                    <app-skill-row skillName="Intimidation" [bonus]="getSkillBonus('Intimidation', 'cha')" [proficiencyState]="getProficiencyState('Intimidation')"></app-skill-row>
-                    <app-skill-row skillName="Performance" [bonus]="getSkillBonus('Performance', 'cha')" [proficiencyState]="getProficiencyState('Performance')"></app-skill-row>
-                    <app-skill-row skillName="Persuasion" [bonus]="getSkillBonus('Persuasion', 'cha')" [proficiencyState]="getProficiencyState('Persuasion')"></app-skill-row>
+                    <app-skill-row skillName="Deception" [bonus]="getSkillBonus('Deception', 'cha')" [proficiencyState]="getProficiencyState('Deception')" (click)="onSkillClick('deception')" (contextmenu)="onSkillRightClick('deception', $event)"></app-skill-row>
+                    <app-skill-row skillName="Intimidation" [bonus]="getSkillBonus('Intimidation', 'cha')" [proficiencyState]="getProficiencyState('Intimidation')" (click)="onSkillClick('intimidation')" (contextmenu)="onSkillRightClick('intimidation', $event)"></app-skill-row>
+                    <app-skill-row skillName="Performance" [bonus]="getSkillBonus('Performance', 'cha')" [proficiencyState]="getProficiencyState('Performance')" (click)="onSkillClick('performance')" (contextmenu)="onSkillRightClick('performance', $event)"></app-skill-row>
+                    <app-skill-row skillName="Persuasion" [bonus]="getSkillBonus('Persuasion', 'cha')" [proficiencyState]="getProficiencyState('Persuasion')" (click)="onSkillClick('persuasion')" (contextmenu)="onSkillRightClick('persuasion', $event)"></app-skill-row>
                   </div>
                 </div>
 
@@ -450,12 +450,12 @@
                 <div class="saves-column">
                   <div class="saves-section">
                     <div class="section-title">Saving Throws</div>
-                    <app-skill-row skillName="Strength" [bonus]="getSaveBonus('str')" [proficiencyState]="getSaveProficiencyState('str')"></app-skill-row>
-                    <app-skill-row skillName="Dexterity" [bonus]="getSaveBonus('dex')" [proficiencyState]="getSaveProficiencyState('dex')"></app-skill-row>
-                    <app-skill-row skillName="Constitution" [bonus]="getSaveBonus('con')" [proficiencyState]="getSaveProficiencyState('con')"></app-skill-row>
-                    <app-skill-row skillName="Intelligence" [bonus]="getSaveBonus('int')" [proficiencyState]="getSaveProficiencyState('int')"></app-skill-row>
-                    <app-skill-row skillName="Wisdom" [bonus]="getSaveBonus('wis')" [proficiencyState]="getSaveProficiencyState('wis')"></app-skill-row>
-                    <app-skill-row skillName="Charisma" [bonus]="getSaveBonus('cha')" [proficiencyState]="getSaveProficiencyState('cha')"></app-skill-row>
+                    <app-skill-row skillName="Strength" [bonus]="getSaveBonus('str')" [proficiencyState]="getSaveProficiencyState('str')" (click)="onSaveClick('str')" (contextmenu)="onSaveRightClick('str', $event)"></app-skill-row>
+                    <app-skill-row skillName="Dexterity" [bonus]="getSaveBonus('dex')" [proficiencyState]="getSaveProficiencyState('dex')" (click)="onSaveClick('dex')" (contextmenu)="onSaveRightClick('dex', $event)"></app-skill-row>
+                    <app-skill-row skillName="Constitution" [bonus]="getSaveBonus('con')" [proficiencyState]="getSaveProficiencyState('con')" (click)="onSaveClick('con')" (contextmenu)="onSaveRightClick('con', $event)"></app-skill-row>
+                    <app-skill-row skillName="Intelligence" [bonus]="getSaveBonus('int')" [proficiencyState]="getSaveProficiencyState('int')" (click)="onSaveClick('int')" (contextmenu)="onSaveRightClick('int', $event)"></app-skill-row>
+                    <app-skill-row skillName="Wisdom" [bonus]="getSaveBonus('wis')" [proficiencyState]="getSaveProficiencyState('wis')" (click)="onSaveClick('wis')" (contextmenu)="onSaveRightClick('wis', $event)"></app-skill-row>
+                    <app-skill-row skillName="Charisma" [bonus]="getSaveBonus('cha')" [proficiencyState]="getSaveProficiencyState('cha')" (click)="onSaveClick('cha')" (contextmenu)="onSaveRightClick('cha', $event)"></app-skill-row>
                   </div>
 
                   <div class="proficiency-section">
@@ -743,4 +743,13 @@
       </ng-template>
     </p-confirmpopup>
     <p-confirmDialog key="deleteMessageDialog"></p-confirmDialog>
+
+    <!-- Roll Mode Popup for new UI -->
+    <ui-roll-mode-popup
+      [visible]="rollModePopupVisible"
+      [positionX]="rollModePopupX"
+      [positionY]="rollModePopupY"
+      (modeSelected)="onRollModeSelected($event)"
+      (closed)="closeRollModePopup()">
+    </ui-roll-mode-popup>
   </div>

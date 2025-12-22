@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -13,10 +13,22 @@ export class StatBlockComponent {
   @Input() statValue: number = 10;
   @Input() modifier: number = 0;
 
+  @Output() modifierClick = new EventEmitter<void>();
+  @Output() modifierRightClick = new EventEmitter<MouseEvent>();
+
   get formattedModifier(): string {
     if (this.modifier === 0) {
       return '0';
     }
     return this.modifier > 0 ? `+${this.modifier}` : `${this.modifier}`;
+  }
+
+  onModifierClick(): void {
+    this.modifierClick.emit();
+  }
+
+  onModifierRightClick(event: MouseEvent): void {
+    event.preventDefault();
+    this.modifierRightClick.emit(event);
   }
 }

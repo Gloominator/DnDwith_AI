@@ -77,6 +77,7 @@ import { TemplateRendererService } from '../../services/template-renderer.servic
 import { SafeHtml } from '@angular/platform-browser';
 import { InventoryItem } from '../../shared/interfaces/inventory.interface';
 import { InventoryDisplayComponent } from '../inventory-display/inventory-display.component';
+import { RollModePopupComponent, RollMode as UiRollMode } from '../../ui-kit/components/roll-mode-popup/roll-mode-popup.component';
 
 // Pending roll message interface for rolls queued before sending
 export interface PendingRoll {
@@ -113,7 +114,8 @@ export interface PendingRoll {
     AdventureSummaryComponent,
     InputTextarea,
     TabsModule,
-    InventoryDisplayComponent
+    InventoryDisplayComponent,
+    RollModePopupComponent
   ],
   templateUrl: './dnd-chat.component.html',
   styleUrls: [
@@ -392,6 +394,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   pendingRolls: WritableSignal<PendingRoll[]> = signal([]);
   expandedRollIds: WritableSignal<Set<string>> = signal(new Set());
   hasPendingRolls = computed(() => this.pendingRolls().length > 0);
+
+  // Roll mode popup state (for new UI skills/saves/abilities)
+  rollModePopupVisible = false;
+  rollModePopupX = 0;
+  rollModePopupY = 0;
+  private pendingRollRequest: { kind: 'skill' | 'save' | 'ability'; key: string } | null = null;
 
   // Audio recording state
   private audioService = inject(AudioRecordingService);
@@ -3835,6 +3843,89 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   revealSynopsis(): void {
     this.synopsisRevealed.set(true);
+  }
+
+  // === New UI Roll Handlers ===
+  
+  onSkillClick(skillKey: string): void {
+    this.rollBus.requestSkill(skillKey, 'NORMAL');
+  }
+
+  onSkillRightClick(skillKey: string, event: MouseEvent): void {
+    event.preventDefault();
+    this.pendingRollRequest = { kind: 'skill', key: skillKey };
+    this.openRollModePopup(event);
+  }
+
+  onSaveClick(saveKey: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'): void {
+    this.rollBus.requestSavingThrow(saveKey, 'NORMAL');
+  }
+
+  onSaveRightClick(saveKey: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha', event: MouseEvent): void {
+    event.preventDefault();
+    this.pendingRollRequest = { kind: 'save', key: saveKey };
+    this.openRollModePopup(event);
+  }
+
+  onAbilityClick(abilityKey: string): void {
+    this.rollBus.requestAbility(abilityKey, 'NORMAL');
+  }
+
+  onAbilityRightClick(abilityKey: string, event: MouseEvent): void {
+    event.preventDefault();
+    this.pendingRollRequest = { kind: 'ability', key: abilityKey };
+    this.openRollModePopup(event);
+  }
+
+  private openRollModePopup(event: MouseEvent): void {
+    // Position popup near the cursor but ensure it stays on screen
+    const offsetX = 10;
+    const offsetY = 10;
+    const popupWidth = 180;
+    const popupHeight = 150;
+    
+    let x = event.clientX + offsetX;
+    let y = event.clientY + offsetY;
+    
+    // Keep popup on screen
+    if (x + popupWidth > window.innerWidth) {
+      x = event.clientX - popupWidth - offsetX;
+    }
+    if (y + popupHeight > window.innerHeight) {
+      y = event.clientY - popupHeight - offsetY;
+    }
+    
+    this.rollModePopupX = Math.max(0, x);
+    this.rollModePopupY = Math.max(0, y);
+    this.rollModePopupVisible = true;
+  }
+
+  closeRollModePopup(): void {
+    this.rollModePopupVisible = false;
+    this.pendingRollRequest = null;
+  }
+
+  onRollModeSelected(mode: UiRollMode): void {
+    if (!this.pendingRollRequest) {
+      this.closeRollModePopup();
+      return;
+    }
+
+    const { kind, key } = this.pendingRollRequest;
+    
+    switch (kind) {
+      case 'skill':
+        this.rollBus.requestSkill(key, mode);
+        break;
+      case 'save':
+        this.rollBus.requestSavingThrow(key as 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha', mode);
+        break;
+      case 'ability':
+        this.rollBus.requestAbility(key, mode);
+        break;
+    }
+
+    this.closeRollModePopup();
   }
 
   // === Onboarding helpers ===

@@ -28,6 +28,23 @@
   color: var(--ui-text-primary);
   line-height: 1;
   margin-top: 4px;
+  
+  // Button reset
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+
+  &:hover {
+    color: var(--ui-primary, #0DDF9D);
+    background-color: var(--ui-hover-overlay, rgba(13, 223, 157, 0.08));
+  }
+
+  &:active {
+    background-color: var(--ui-active-overlay, rgba(13, 223, 157, 0.15));
+  }
 
   &.has-sign {
     margin-left: -2px;

@@ -1,0 +1,31 @@
+<div 
+  class="roll-mode-popup" 
+  *ngIf="visible"
+  [style.left.px]="positionX"
+  [style.top.px]="positionY"
+  (click)="$event.stopPropagation()">
+  
+  <div class="popup-header">Roll with:</div>
+  
+  <button 
+    class="mode-option advantage" 
+    (click)="selectMode('ADVANTAGE')">
+    <span class="mode-icon">▲</span>
+    <span class="mode-label">Advantage</span>
+  </button>
+  
+  <button 
+    class="mode-option normal" 
+    (click)="selectMode('NORMAL')">
+    <span class="mode-icon">●</span>
+    <span class="mode-label">Normal</span>
+  </button>
+  
+  <button 
+    class="mode-option disadvantage" 
+    (click)="selectMode('DISADVANTAGE')">
+    <span class="mode-icon">▼</span>
+    <span class="mode-label">Disadvantage</span>
+  </button>
+</div>
+
