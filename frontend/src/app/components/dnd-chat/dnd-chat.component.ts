@@ -395,11 +395,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   expandedRollIds: WritableSignal<Set<string>> = signal(new Set());
   hasPendingRolls = computed(() => this.pendingRolls().length > 0);
 
-  // Roll mode popup state (for new UI skills/saves/abilities)
+  // Roll mode popup state (for new UI skills/saves/abilities/items)
   rollModePopupVisible = false;
   rollModePopupX = 0;
   rollModePopupY = 0;
-  private pendingRollRequest: { kind: 'skill' | 'save' | 'ability'; key: string } | null = null;
+  private pendingRollRequest: 
+    | { kind: 'skill' | 'save' | 'ability'; key: string }
+    | { kind: 'attack' | 'use'; item: InventoryItem }
+    | null = null;
 
   // Audio recording state
   private audioService = inject(AudioRecordingService);
@@ -681,6 +684,58 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   editItem(item: InventoryItem): void {
     if (this.inventoryActions) {
       this.inventoryActions.openEditModal(item);
+    }
+  }
+
+  // Check if item has toggles that require the old roll-options-panel
+  private itemHasToggles(item: InventoryItem): boolean {
+    const effects = item?.properties?.effects as any[] || [];
+    // Check for toggle-requiring effect types
+    return effects.some(e => {
+      const type = e?.type;
+      return (
+        type === 'GREAT_WEAPON_MASTER' ||
+        type === 'SHARPSHOOTER' ||
+        type === 'SAVAGE_ATTACKER' ||
+        type === 'ADVANTAGE_TOGGLE' ||
+        type === 'TOOLS' ||
+        (type === 'CHECK_BONUS' && this.checkBonusAppliesTo(e, ['attack', 'tool'])) ||
+        (e?.properties?.menuToggleEnabled === true)
+      );
+    });
+  }
+
+  private checkBonusAppliesTo(effect: any, targets: string[]): boolean {
+    const raw = effect?.properties?.appliesTo;
+    const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+    return targets.some(t => list.includes(t));
+  }
+
+  onAttackRightClick(item: InventoryItem, event: MouseEvent): void {
+    event.preventDefault();
+    if (this.itemHasToggles(item)) {
+      // Fall back to old popup with toggles
+      if (this.inventoryActions) {
+        this.inventoryActions.callModeDialog(item, event);
+      }
+    } else {
+      // Use new simple popup
+      this.pendingRollRequest = { kind: 'attack', item };
+      this.openRollModePopup(event);
+    }
+  }
+
+  onUseRightClick(item: InventoryItem, event: MouseEvent): void {
+    event.preventDefault();
+    if (this.itemHasToggles(item)) {
+      // Fall back to old popup with toggles
+      if (this.inventoryActions) {
+        this.inventoryActions.callModeDialog(item, event);
+      }
+    } else {
+      // Use new simple popup
+      this.pendingRollRequest = { kind: 'use', item };
+      this.openRollModePopup(event);
     }
   }
 
@@ -3911,17 +3966,31 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       return;
     }
 
-    const { kind, key } = this.pendingRollRequest;
+    const request = this.pendingRollRequest;
     
-    switch (kind) {
+    switch (request.kind) {
       case 'skill':
-        this.rollBus.requestSkill(key, mode);
+        this.rollBus.requestSkill(request.key, mode);
         break;
       case 'save':
-        this.rollBus.requestSavingThrow(key as 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha', mode);
+        this.rollBus.requestSavingThrow(request.key as 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha', mode);
         break;
       case 'ability':
-        this.rollBus.requestAbility(key, mode);
+        this.rollBus.requestAbility(request.key, mode);
+        break;
+      case 'attack':
+        if (this.inventoryActions) {
+          this.inventoryActions.rollAttackAndDamage(request.item, mode as any);
+        }
+        break;
+      case 'use':
+        if (this.inventoryActions) {
+          if (request.item.type === 'CONSUMABLE') {
+            this.inventoryActions.useConsumable(request.item);
+          } else if (this.hasToolsEffect(request.item)) {
+            this.inventoryActions.useItemGeneric(request.item, mode as any);
+          }
+        }
         break;
     }
 
