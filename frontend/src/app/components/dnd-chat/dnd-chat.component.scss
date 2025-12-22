@@ -1294,14 +1294,18 @@ ui-icon-button {
 
 .item-row {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 .item-main {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  flex: 1;
+  min-width: 0;
 }
 
 .item-name {
@@ -1411,6 +1415,62 @@ ui-icon-button {
   .missing-effect {
     color: #D85656;
     font-style: italic;
+  }
+}
+
+.item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.item-action-btn {
+  font-family: 'Lato', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, filter 0.15s ease;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.item-action-btn.edit-btn {
+  background: rgba(104, 137, 147, 0.15);
+  color: #688993;
+  padding: 4px 6px;
+  // Override legacy .edit-btn styles
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  margin-top: 0 !important;
+
+  i {
+    font-size: 12px;
+  }
+
+  &:hover {
+    background: rgba(104, 137, 147, 0.3);
+  }
+}
+
+.item-action-btn.attack-btn {
+  background: rgba(216, 86, 86, 0.15);
+  color: #D85656;
+
+  &:hover {
+    background: rgba(216, 86, 86, 0.3);
+  }
+}
+
+.item-action-btn.use-btn {
+  background: rgba(13, 223, 157, 0.15);
+  color: #0DDF9D;
+
+  &:hover {
+    background: rgba(13, 223, 157, 0.3);
   }
 }
 

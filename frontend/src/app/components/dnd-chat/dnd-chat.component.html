@@ -468,6 +468,14 @@
 
             <!-- Backpack Tab -->
             <div *ngIf="activeTab() === 'backpack'" class="backpack-content">
+              <!-- Hidden InventoryDisplayComponent for action logic -->
+              <app-inventory-display
+                #inventoryActions
+                style="display: none;"
+                [inventoryItems]="playerCard()?.loot || []"
+                (emitRollResults)="setDiceRollResult($event)">
+              </app-inventory-display>
+
               <!-- Currency Display -->
               <div class="currency-bar">
                 <div class="currency-item">
@@ -518,6 +526,36 @@
                           </span>
                           <p class="item-description" *ngIf="item.description">{{ item.description }}</p>
                           <div class="item-template-preview" *ngIf="shouldShowTemplatePreview(item)" [innerHTML]="getRenderedItemTemplate(item)"></div>
+                        </div>
+                        <div class="item-actions">
+                          <button
+                            type="button"
+                            class="item-action-btn edit-btn"
+                            (click)="editItem(item)"
+                            title="Edit">
+                            <i class="pi pi-pencil"></i>
+                          </button>
+                          <button
+                            *ngIf="item.type === 'WEAPON' && item.properties?.effects?.length"
+                            type="button"
+                            class="item-action-btn attack-btn"
+                            (click)="attackItem(item)">
+                            Attack
+                          </button>
+                          <button
+                            *ngIf="item.type === 'CONSUMABLE'"
+                            type="button"
+                            class="item-action-btn use-btn"
+                            (click)="useItem(item)">
+                            Use
+                          </button>
+                          <button
+                            *ngIf="item.type !== 'CONSUMABLE' && hasToolsEffect(item) && !hasAttackAction(item)"
+                            type="button"
+                            class="item-action-btn use-btn"
+                            (click)="useItem(item)">
+                            Use
+                          </button>
                         </div>
                       </div>
                     </div>

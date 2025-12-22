@@ -76,6 +76,7 @@ import { AdventureSummaryComponent } from '../campaign-sammary/adventure-summary
 import { TemplateRendererService } from '../../services/template-renderer.service';
 import { SafeHtml } from '@angular/platform-browser';
 import { InventoryItem } from '../../shared/interfaces/inventory.interface';
+import { InventoryDisplayComponent } from '../inventory-display/inventory-display.component';
 
 // Pending roll message interface for rolls queued before sending
 export interface PendingRoll {
@@ -111,7 +112,8 @@ export interface PendingRoll {
     SpellbookDisplayComponent,
     AdventureSummaryComponent,
     InputTextarea,
-    TabsModule
+    TabsModule,
+    InventoryDisplayComponent
   ],
   templateUrl: './dnd-chat.component.html',
   styleUrls: [
@@ -642,6 +644,38 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return this.templateRenderer.renderItemTemplate(item);
   }
 
+  // ===== Inventory Action Buttons =====
+  hasToolsEffect(item: InventoryItem): boolean {
+    try {
+      return Array.isArray(item?.properties?.effects) && (item.properties.effects as any[]).some(e => e?.type === 'TOOLS');
+    } catch { return false; }
+  }
+
+  hasAttackAction(item: InventoryItem): boolean {
+    return item?.type === 'WEAPON' && Array.isArray(item?.properties?.effects) && (item.properties.effects as any[]).length > 0;
+  }
+
+  attackItem(item: InventoryItem): void {
+    if (this.inventoryActions) {
+      this.inventoryActions.rollAttackAndDamage(item);
+    }
+  }
+
+  useItem(item: InventoryItem): void {
+    if (!this.inventoryActions) return;
+    if (item.type === 'CONSUMABLE') {
+      this.inventoryActions.useConsumable(item);
+    } else if (this.hasToolsEffect(item)) {
+      this.inventoryActions.useItemGeneric(item);
+    }
+  }
+
+  editItem(item: InventoryItem): void {
+    if (this.inventoryActions) {
+      this.inventoryActions.openEditModal(item);
+    }
+  }
+
   private chargesService = inject(ChargesService);
   private storyNotesService = inject(PlayerStoryNotesService);
   private confirmationService = inject(ConfirmationService);
@@ -696,6 +730,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   showDebugAddEntity(): boolean { return this.showDebugAddEntityState(); }
 
   @ViewChild('messagesArea') private messagesArea!: ElementRef<HTMLDivElement>;
+  @ViewChild('inventoryActions') inventoryActions!: InventoryDisplayComponent;
 
   private pendingInlineRoll: { kind: 'skill'|'ability'|'savingThrow'; key: string } | null = null;
 
