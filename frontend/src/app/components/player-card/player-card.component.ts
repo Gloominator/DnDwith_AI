@@ -212,7 +212,31 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
         cha: new FormControl(null)
       }
     ),
-    skills: new FormControl(null),
+    skills: new FormGroup({
+      // STR skills
+      athletics: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      // DEX skills
+      acrobatics: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      sleight_of_hand: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      stealth: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      // INT skills
+      arcana: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      history: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      investigation: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      nature: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      religion: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      // WIS skills
+      animal_handling: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      insight: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      medicine: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      perception: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      survival: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      // CHA skills
+      deception: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      intimidation: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      performance: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
+      persuasion: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) })
+    }),
     savingThrows: new FormGroup({
       str: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
       dex: new FormGroup({ proficient: new FormControl(false), doubleprof: new FormControl(false) }),
@@ -241,6 +265,37 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
     stealth: 'dex', survival: 'wis'
   };
   readonly savingThrowKeys: Array<'str'|'dex'|'con'|'int'|'wis'|'cha'> = ['str','dex','con','int','wis','cha'];
+  
+  // Skills grouped by ability for edit form
+  readonly skillsByAbility: { [ability: string]: { key: string; label: string }[] } = {
+    str: [{ key: 'athletics', label: 'Athletics' }],
+    dex: [
+      { key: 'acrobatics', label: 'Acrobatics' },
+      { key: 'sleight_of_hand', label: 'Sleight of Hand' },
+      { key: 'stealth', label: 'Stealth' }
+    ],
+    int: [
+      { key: 'arcana', label: 'Arcana' },
+      { key: 'history', label: 'History' },
+      { key: 'investigation', label: 'Investigation' },
+      { key: 'nature', label: 'Nature' },
+      { key: 'religion', label: 'Religion' }
+    ],
+    wis: [
+      { key: 'animal_handling', label: 'Animal Handling' },
+      { key: 'insight', label: 'Insight' },
+      { key: 'medicine', label: 'Medicine' },
+      { key: 'perception', label: 'Perception' },
+      { key: 'survival', label: 'Survival' }
+    ],
+    cha: [
+      { key: 'deception', label: 'Deception' },
+      { key: 'intimidation', label: 'Intimidation' },
+      { key: 'performance', label: 'Performance' },
+      { key: 'persuasion', label: 'Persuasion' }
+    ]
+  };
+  readonly skillAbilityOrder: Array<'str'|'dex'|'int'|'wis'|'cha'> = ['str', 'dex', 'int', 'wis', 'cha'];
   abilities: Signal<{[ key: string ]: number | null}> = toSignal(
     this.playerCardForm.get('abilities').valueChanges,
     { initialValue: [] }
@@ -973,6 +1028,13 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
   savingThrowGroupFor(k: 'str'|'dex'|'con'|'int'|'wis'|'cha'): FormGroup {
     return this.savingThrowsGroup.get(k) as FormGroup;
   }
+  
+  get skillsFormGroup(): FormGroup {
+    return this.playerCardForm.get('skills') as FormGroup;
+  }
+  skillGroupFor(skillKey: string): FormGroup {
+    return this.skillsFormGroup.get(skillKey) as FormGroup;
+  }
 
   // UI helpers to reflect proficiency states for saving throws
   isSaveProficient(k: 'str'|'dex'|'con'|'int'|'wis'|'cha'): boolean {
@@ -1007,6 +1069,21 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
   }
 
   private updateHeroForm(playerStats: PlayerCard): void {
+    // Build skills patch from playerStats.skills (which may be old format or new format)
+    const rawSkills = (playerStats as any)?.skills || {};
+    const skillsPatch: { [key: string]: { proficient: boolean; doubleprof: boolean } } = {};
+    const allSkillKeys = ['athletics', 'acrobatics', 'sleight_of_hand', 'stealth', 'arcana', 'history', 
+      'investigation', 'nature', 'religion', 'animal_handling', 'insight', 'medicine', 'perception', 
+      'survival', 'deception', 'intimidation', 'performance', 'persuasion'];
+    
+    for (const sk of allSkillKeys) {
+      const raw = rawSkills?.[sk];
+      skillsPatch[sk] = {
+        proficient: !!(raw?.proficient),
+        doubleprof: !!(raw?.doubleprof)
+      };
+    }
+
     const patch = {
       hp: playerStats?.hp ?? null,
       tempHP: Number((playerStats as any)?.tempHP ?? 0),
@@ -1015,7 +1092,7 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
       class: playerStats?.class ?? null,
       level: playerStats?.level,
       exp: playerStats?.exp,
-      skills: playerStats?.skills ?? null,
+      skills: skillsPatch,
       abilities: {
         str: playerStats?.abilities?.str,
         dex: playerStats?.abilities?.dex,

@@ -400,9 +400,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   rollModePopupX = 0;
   rollModePopupY = 0;
   private pendingRollRequest: 
-    | { kind: 'skill' | 'save' | 'ability'; key: string }
+    | { kind: 'skill' | 'save' | 'ability' | 'initiative'; key: string }
     | { kind: 'attack' | 'use'; item: InventoryItem }
     | null = null;
+  
+  // Edit mode state (mirrors old player-card edit mode)
+  editModeActive = signal(false);
 
   // Audio recording state
   private audioService = inject(AudioRecordingService);
@@ -794,6 +797,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   @ViewChild('messagesArea') private messagesArea!: ElementRef<HTMLDivElement>;
   @ViewChild('inventoryActions') inventoryActions!: InventoryDisplayComponent;
+  @ViewChild('playerCardRef') playerCardRef!: PlayerCardComponent;
 
   private pendingInlineRoll: { kind: 'skill'|'ability'|'savingThrow'; key: string } | null = null;
 
@@ -3992,9 +3996,79 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           }
         }
         break;
+      case 'initiative':
+        this.rollBus.requestInitiative(mode);
+        break;
     }
 
     this.closeRollModePopup();
+  }
+
+  // === Initiative handlers ===
+  onInitiativeClick(): void {
+    this.rollBus.requestInitiative('NORMAL');
+  }
+
+  onInitiativeRightClick(event: MouseEvent): void {
+    event.preventDefault();
+    // Check if there are initiative toggles - if so, use old popup via player-card
+    if (this.playerCardRef && this.hasInitiativeToggles()) {
+      this.playerCardRef.callInitiativeModeDialog(event);
+    } else {
+      // Use new simple popup
+      this.pendingRollRequest = { kind: 'initiative', key: 'initiative' };
+      this.openRollModePopup(event);
+    }
+  }
+
+  private hasInitiativeToggles(): boolean {
+    // Check for CHECK_BONUS effects that apply to initiative
+    const card = this.playerCardStateService.playerCard$();
+    const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
+    const spells = Array.isArray(card?.spells) ? card!.spells : [];
+    
+    for (const item of items) {
+      const effects = item?.properties?.effects || [];
+      for (const e of effects) {
+        if (e?.type === 'CHECK_BONUS') {
+          const raw = e?.properties?.appliesTo;
+          const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+          if (list.includes('initiative')) return true;
+        }
+      }
+    }
+    for (const spell of spells) {
+      const effects = (spell as any)?.effects || [];
+      for (const e of effects) {
+        if (e?.type === 'CHECK_BONUS') {
+          const raw = e?.properties?.appliesTo;
+          const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+          if (list.includes('initiative')) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // === Edit mode handlers ===
+  toggleEditMode(): void {
+    if (this.playerCardRef) {
+      this.playerCardRef.toggleEdit();
+      this.editModeActive.set(this.playerCardRef.editMode());
+    }
+  }
+
+  // === Rest handlers ===
+  handleShortRest(): void {
+    if (this.playerCardRef) {
+      this.playerCardRef.handleShortRest();
+    }
+  }
+
+  handleLongRest(): void {
+    if (this.playerCardRef) {
+      this.playerCardRef.handleLongRest();
+    }
   }
 
   // === Onboarding helpers ===

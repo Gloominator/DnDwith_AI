@@ -326,6 +326,35 @@
             <ui-level-badge [level]="playerCard()?.level || 1"></ui-level-badge>
             <ui-hp-badge [current]="playerCard()?.hp?.current || 0" [max]="playerCard()?.hp?.maximum || 1" [temp]="playerCard()?.tempHP || 0"></ui-hp-badge>
             <ui-ac-badge [ac]="armorClass()"></ui-ac-badge>
+            
+            <!-- Quick action buttons -->
+            <div class="header-actions">
+              <button 
+                class="header-action-btn" 
+                (click)="toggleEditMode()"
+                [class.active]="editModeActive()"
+                title="Edit Character">
+                ✏️
+              </button>
+              <button 
+                class="header-action-btn" 
+                (click)="handleShortRest()"
+                title="Short Rest">
+                🌙
+              </button>
+              <button 
+                class="header-action-btn" 
+                (click)="handleLongRest()"
+                title="Long Rest">
+                🛏️
+              </button>
+              <button 
+                class="header-action-btn bug-btn" 
+                (click)="openBugReportDialog()"
+                title="Report a Bug">
+                ⚠️
+              </button>
+            </div>
           </div>
 
           <!-- Tabs bar -->
@@ -388,10 +417,14 @@
                   <span class="stat-label">Speed</span>
                   <span class="stat-value">{{ speed() }}</span>
                 </div>
-                <div class="stat-item">
+                <button 
+                  class="stat-item stat-item-btn"
+                  (click)="onInitiativeClick()"
+                  (contextmenu)="onInitiativeRightClick($event)"
+                  title="Roll Initiative (right-click for options)">
                   <span class="stat-label">Initiative</span>
                   <span class="stat-value">{{ initiative() >= 0 ? '+' + initiative() : initiative() }}</span>
-                </div>
+                </button>
               </div>
 
               <div class="skills-grid">
@@ -655,6 +688,7 @@
               </button>
             </div>
             <app-player-card
+              #playerCardRef
               [playerCard]="playerCard()"
               [campaignSummary]="campaignSummary()"
               (emitRollResults)="setDiceRollResult($event)"

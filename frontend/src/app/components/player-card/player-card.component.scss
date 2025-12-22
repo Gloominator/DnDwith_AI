@@ -609,3 +609,55 @@
     padding: 1.25rem;
   }
 }
+
+// =============================================================================
+// SKILLS EDIT SECTION
+// =============================================================================
+
+.skills-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.5rem;
+}
+
+.skill-ability-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.skill-ability-header {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-color-secondary, #688993);
+  margin: 0 0 0.25rem 0;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--app-border, rgba(255, 255, 255, 0.1));
+}
+
+.skill-edit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0;
+}
+
+.skill-label {
+  font-size: 0.875rem;
+  color: var(--app-text, #8D9A9D);
+  min-width: 120px;
+}
+
+.checkboxes-row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  
+  :host ::ng-deep .p-checkbox-label {
+    font-size: 0.75rem;
+    color: var(--text-color-secondary, #688993);
+  }
+}

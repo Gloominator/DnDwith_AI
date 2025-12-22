@@ -469,6 +469,23 @@
       </p-panel>
 
       <p-divider />
+
+      <p-panel header="Skills">
+        <div class="skills-edit-grid" [formGroup]="skillsFormGroup">
+          <div class="skill-ability-group" *ngFor="let abil of skillAbilityOrder">
+            <h4 class="skill-ability-header">{{ abilitiesMap[abil] | uppercase }}</h4>
+            <div class="skill-edit-row" *ngFor="let skill of skillsByAbility[abil]">
+              <label class="skill-label">{{ skill.label }}</label>
+              <div [formGroup]="skillGroupFor(skill.key)" class="checkboxes-row">
+                <p-checkbox formControlName="proficient" binary="true" label="Prof"></p-checkbox>
+                <p-checkbox formControlName="doubleprof" binary="true" label="Double"></p-checkbox>
+              </div>
+            </div>
+          </div>
+        </div>
+      </p-panel>
+
+      <p-divider />
     </form>
   </ng-template>
 </p-card>

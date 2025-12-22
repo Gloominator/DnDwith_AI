@@ -1036,6 +1036,81 @@ ui-icon-button {
   line-height: 1;
 }
 
+// Clickable stat item (Initiative)
+.stat-item-btn {
+  background: none;
+  border: none;
+  padding: 6px 10px;
+  margin: -6px -10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+  text-align: left;
+
+  &:hover {
+    background-color: rgba(13, 223, 157, 0.08);
+    
+    .stat-value {
+      color: #0DDF9D;
+    }
+  }
+
+  &:active {
+    background-color: rgba(13, 223, 157, 0.15);
+    transform: scale(0.98);
+  }
+}
+
+// =============================================================================
+// HEADER ACTIONS (Edit, Rest, Bug Report)
+// =============================================================================
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding-left: 16px;
+}
+
+.header-action-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background: rgba(13, 223, 157, 0.1);
+    border-color: rgba(13, 223, 157, 0.3);
+    transform: scale(1.05);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+
+  &.active {
+    background: rgba(13, 223, 157, 0.2);
+    border-color: #0DDF9D;
+  }
+
+  &.bug-btn {
+    color: #f59e0b;
+    
+    &:hover {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+  }
+}
+
 // =============================================================================
 // SKILLS TAB
 // =============================================================================
