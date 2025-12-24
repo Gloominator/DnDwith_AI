@@ -129,7 +129,9 @@ export const routes: Routes = [
           .then(m => m.LayoutDemoComponent)
       }
     ]
-    path: RouteNames.createScript,
+  },
+  {
+    path: RouteNames.createScript,  
     loadComponent: () => import('./components/script-creator-quiz/script-creator-quiz.component')
       .then(m => m.ScriptCreatorQuizComponent),
     canActivate: [authGuard]
