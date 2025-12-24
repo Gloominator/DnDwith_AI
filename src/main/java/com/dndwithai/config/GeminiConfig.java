@@ -8,6 +8,8 @@ import org.springframework.context.annotation.Configuration;
 import okhttp3.OkHttpClient;
 
 import jakarta.annotation.PostConstruct;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
 import java.time.Duration;
 
 @Configuration
@@ -36,6 +38,11 @@ public class GeminiConfig {
     private Integer maxOutputTokensChat = 12000;
     private Integer maxOutputTokensSummary = 8000;
     
+    // Optional HTTP proxy for local development (e.g., VPN bypass)
+    // Leave empty/null in production - only set locally when needed
+    private String proxyHost;
+    private Integer proxyPort;
+    
     @PostConstruct
     public void init() {
         log.info("=== GEMINI CONFIGURATION DEBUG ===");
@@ -48,15 +55,31 @@ public class GeminiConfig {
         log.info("Gemini API URL (tts): {}", urlTts);
         log.info("Gemini maxOutputTokens (legacy cap): {}", maxOutputTokens);
         log.info("Gemini caps: chat={}, summary={}", maxOutputTokensChat, maxOutputTokensSummary);
+        log.info("Proxy: {}", isProxyConfigured() ? proxyHost + ":" + proxyPort : "DISABLED");
         log.info("=== END DEBUG ===");
+    }
+    
+    /**
+     * Check if proxy is configured (both host and port must be set).
+     */
+    public boolean isProxyConfigured() {
+        return proxyHost != null && !proxyHost.isBlank() && proxyPort != null && proxyPort > 0;
     }
     
     @Bean
     public OkHttpClient okHttpClient() {
-        return new OkHttpClient.Builder()
+        OkHttpClient.Builder builder = new OkHttpClient.Builder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .readTimeout(Duration.ofSeconds(180))
-                .writeTimeout(Duration.ofSeconds(120))
-                .build();
+                .writeTimeout(Duration.ofSeconds(120));
+        
+        // Configure proxy if set (for local dev with VPN)
+        if (isProxyConfigured()) {
+            Proxy proxy = new Proxy(Proxy.Type.HTTP, new InetSocketAddress(proxyHost, proxyPort));
+            builder.proxy(proxy);
+            log.info("OkHttpClient configured with HTTP proxy: {}:{}", proxyHost, proxyPort);
+        }
+        
+        return builder.build();
     }
 }

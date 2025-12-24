@@ -83,7 +83,11 @@
                 <div class="chat-attachments">
                   @if (message.attachments?.changes && message.attachments?.changes.length) {
                     @for (chg of message.attachments?.changes; track $index) {
-                      <span class="pending-chip inline" [ngClass]="{ 'chip-add': chg.op === 'add', 'chip-del': chg.op === 'delete' }">
+                      <span 
+                        class="pending-chip inline" 
+                        [ngClass]="{ 'chip-add': chg.op === 'add', 'chip-del': chg.op === 'delete' }"
+                        [pTooltip]="getChangeTooltip(chg)"
+                        tooltipPosition="top">
                         {{ chg.op === 'add' ? 'Added' : 'Deleted' }} {{ chg.name }}
                         @if (chg.count && chg.count > 1) {
                           (x{{ chg.count }})

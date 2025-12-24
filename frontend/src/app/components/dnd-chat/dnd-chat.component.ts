@@ -1935,6 +1935,25 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     } catch { return String(spell?.name || ''); }
   }
 
+  /**
+   * Get tooltip text for an attachment change badge (item/spell added/deleted).
+   * Returns the description field for items and spells.
+   */
+  getChangeTooltip(chg: { kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }): string {
+    if (!chg?.name) return '';
+    try {
+      const resolved = this.resolveEntityByKey(chg.name);
+      if (!resolved) return '';
+      if (resolved.kind === 'spell' && resolved.spell) {
+        return resolved.spell.description || '';
+      }
+      if (resolved.kind === 'item' && resolved.item) {
+        return resolved.item.description || '';
+      }
+    } catch {}
+    return '';
+  }
+
   // Legacy helper kept in case of future fallback needs (unused with roll bus dispatch)
   private handleEntityTokenClick(_kind: 'item'|'spell', _normalizedKey: string, _mode: RollMode): void { /* no-op */ }
 

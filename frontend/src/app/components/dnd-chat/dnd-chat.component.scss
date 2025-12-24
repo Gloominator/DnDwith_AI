@@ -392,11 +392,25 @@
   border-color: #16a34a;
   color: #166534;
   background: #ecfdf5;
+  cursor: default;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(22, 163, 74, 0.25);
+  }
 }
 .chip-del {
   border-color: #ef4444;
   color: #7f1d1d;
   background: #fef2f2;
+  cursor: default;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(239, 68, 68, 0.25);
+  }
 }
 
 // =============================================================================
