@@ -57,6 +57,7 @@ import { RollRequestBusService, RollMode } from '../../services/roll-request-bus
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DefenseKind } from '../../shared/interfaces/player-card.interface';
 import { ChargesService } from '../../services/charges.service';
+import { DefensesBadgeComponent } from '../../ui-kit/components/defenses-badge/defenses-badge.component';
 
 interface AbilityMap { [k: string]: FormControl<number | null> }
 interface Item { name: string; qty: number }
@@ -99,7 +100,8 @@ interface CharacterBase {
     ToastModule,
     StatBonusPipe,
     AdventureSummaryComponent,
-    TabsModule
+    TabsModule,
+    DefensesBadgeComponent
   ],
   providers: [
     ConfirmationService,
@@ -123,7 +125,7 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
     const level = this.playerCardForm.get('level').value ?? 1;
     return Math.ceil(level / 4) + 1;
   });
-  private playerCardStateService = inject(PlayerCardStateService);
+  public playerCardStateService = inject(PlayerCardStateService);
   public stateCard = this.playerCardStateService.playerCard$;
   selectedItem: WritableSignal<string> = signal(null);
   readonly skillsDisabled = computed(() => {

@@ -9,11 +9,12 @@ import { TooltipIconComponent } from '../../../components/tooltip-icon/tooltip-i
 import { ProficiencyLabelComponent } from '../../../components/proficiency-label/proficiency-label.component';
 import { LevelBadgeComponent } from '../../../components/level-badge/level-badge.component';
 import { HpBadgeComponent } from '../../../components/hp-badge/hp-badge.component';
+import { DefensesBadgeComponent, DefenseKind } from '../../../components/defenses-badge/defenses-badge.component';
 
 @Component({
   selector: 'app-layout-demo',
   standalone: true,
-  imports: [CommonModule, RouterModule, IconButtonComponent, RecordingButtonComponent, StatBlockComponent, SkillRowComponent, TooltipIconComponent, ProficiencyLabelComponent, LevelBadgeComponent, HpBadgeComponent],
+  imports: [CommonModule, RouterModule, IconButtonComponent, RecordingButtonComponent, StatBlockComponent, SkillRowComponent, TooltipIconComponent, ProficiencyLabelComponent, LevelBadgeComponent, HpBadgeComponent, DefensesBadgeComponent],
   templateUrl: './layout-demo.component.html',
   styleUrls: [
     '../../../styles/ui-kit.scss',
@@ -34,6 +35,14 @@ export class LayoutDemoComponent implements OnInit, AfterViewInit, OnDestroy {
     gold: 127,
     silver: 34,
     copper: 18
+  };
+
+  // Mock defenses data
+  mockDefenses: { [damageType: string]: DefenseKind } = {
+    'fire': 'resistant',
+    'cold': 'resistant',
+    'poison': 'immune',
+    'necrotic': 'vulnerable'
   };
 
   // Mock data for Actions tab

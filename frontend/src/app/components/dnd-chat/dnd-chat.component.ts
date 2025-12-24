@@ -14,7 +14,7 @@ import {
   effect,
   ViewEncapsulation
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { delay, finalize, map, switchMap, take, tap, catchError } from 'rxjs/operators';
@@ -54,6 +54,11 @@ import { PhaseTrackerService, CampaignPhase } from '../../services/phase-tracker
 import { ClientLogService } from '../../services/client-log.service';
 import { ToastModule } from 'primeng/toast';
 import { InputTextarea } from 'primeng/inputtextarea';
+import { PanelModule } from 'primeng/panel';
+import { InputTextModule } from 'primeng/inputtext';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { CheckboxModule } from 'primeng/checkbox';
+import { DividerModule } from 'primeng/divider';
 import { TabsModule } from 'primeng/tabs';
 import { AudioRecordingService } from '../../services/audio-recording.service';
 import { extractFirstJsonObject, stripMarkdownJson } from '../../shared/utils/json-utils';
@@ -78,6 +83,7 @@ import { SafeHtml } from '@angular/platform-browser';
 import { InventoryItem } from '../../shared/interfaces/inventory.interface';
 import { InventoryDisplayComponent } from '../inventory-display/inventory-display.component';
 import { RollModePopupComponent, RollMode as UiRollMode } from '../../ui-kit/components/roll-mode-popup/roll-mode-popup.component';
+import { DefensesBadgeComponent } from '../../ui-kit/components/defenses-badge/defenses-badge.component';
 
 // Pending roll message interface for rolls queued before sending
 export interface PendingRoll {
@@ -92,6 +98,7 @@ export interface PendingRoll {
   imports: [
     CommonModule,
     FormsModule,
+    ReactiveFormsModule,
     PlayerCardComponent,
     ButtonDirective,
     Tooltip,
@@ -115,7 +122,13 @@ export interface PendingRoll {
     InputTextarea,
     TabsModule,
     InventoryDisplayComponent,
-    RollModePopupComponent
+    RollModePopupComponent,
+    PanelModule,
+    InputTextModule,
+    InputNumberModule,
+    CheckboxModule,
+    DividerModule,
+    DefensesBadgeComponent
   ],
   templateUrl: './dnd-chat.component.html',
   styleUrls: [
@@ -141,6 +154,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // TTS services (exposed for template binding)
   ttsService = inject(TtsService);
   ttsSettings = inject(TtsSettingsService);
+  
+  // Dev toggle: show old player-card UI (false = new UI only)
+  showOldPlayerCard = signal(false);
   
   // Computed signal for TTS state - helps Angular track changes
   ttsActiveMessageId = computed(() => {
@@ -4071,10 +4087,24 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   // === Edit mode handlers ===
   toggleEditMode(): void {
+    // Toggle the overlay modal directly (don't trigger old player-card edit mode)
+    this.editModeActive.set(!this.editModeActive());
+  }
+
+  saveCharacterEdit(): void {
     if (this.playerCardRef) {
-      this.playerCardRef.toggleEdit();
-      this.editModeActive.set(this.playerCardRef.editMode());
+      this.playerCardRef.saveChanges();
     }
+    this.editModeActive.set(false);
+  }
+
+  cancelCharacterEdit(): void {
+    // Revert form changes by re-patching from current playerCard state
+    if (this.playerCardRef) {
+      // The player-card has logic to reset form on cancel, we just close the modal
+      // Form wasn't saved so playerCardStateService still has original values
+    }
+    this.editModeActive.set(false);
   }
 
   // === Rest handlers ===

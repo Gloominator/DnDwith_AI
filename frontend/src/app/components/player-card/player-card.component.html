@@ -175,6 +175,12 @@
             <span class="hp-value">{{ armorClass() }}</span>
           </div>
         </div>
+        
+        <!-- Defenses Badge -->
+        <ui-defenses-badge 
+          *ngIf="!hideBasicInfo()" 
+          [defenses]="playerCardStateService.defenses$()">
+        </ui-defenses-badge>
       </div>
     </div>
 

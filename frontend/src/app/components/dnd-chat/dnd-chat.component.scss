@@ -1123,6 +1123,24 @@ ui-icon-button {
       border-color: rgba(245, 158, 11, 0.4);
     }
   }
+  
+  &.dev-toggle {
+    color: #888;
+    opacity: 0.5;
+    
+    &:hover {
+      opacity: 1;
+      background: rgba(136, 136, 136, 0.15);
+      border-color: rgba(136, 136, 136, 0.4);
+    }
+    
+    &.active {
+      opacity: 1;
+      color: #0DDF9D;
+      background: rgba(13, 223, 157, 0.15);
+      border-color: rgba(13, 223, 157, 0.4);
+    }
+  }
 }
 
 // =============================================================================
@@ -1569,4 +1587,271 @@ ui-icon-button {
   color: #688993;
   font-family: 'Lato', sans-serif;
   font-size: 14px;
+}
+
+// =============================================================================
+// CHARACTER EDIT MODAL (Full Screen Overlay)
+// =============================================================================
+
+.edit-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1100;
+  backdrop-filter: blur(4px);
+}
+
+.edit-modal-content {
+  background: var(--ui-bg-primary, #15191B);
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.edit-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 32px;
+  background: rgba(23, 29, 32, 0.95);
+  border-bottom: 1px solid rgba(104, 137, 147, 0.2);
+  flex-shrink: 0;
+
+  h2 {
+    font-family: 'Libre Bodoni', serif;
+    font-size: 24px;
+    font-weight: 500;
+    color: #F5F5F5;
+    margin: 0;
+  }
+}
+
+.edit-modal-actions {
+  display: flex;
+  gap: 12px;
+
+  button {
+    font-family: 'Lato', sans-serif;
+    font-weight: 600;
+    padding: 8px 20px;
+    border-radius: 6px;
+  }
+}
+
+.edit-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 32px;
+
+  // Panel styling
+  .p-panel {
+    background: rgba(30, 36, 40, 0.6);
+    border: 1px solid rgba(104, 137, 147, 0.15);
+    border-radius: 8px;
+    margin-bottom: 8px;
+
+    .p-panel-header {
+      background: transparent;
+      border-bottom: 1px solid rgba(104, 137, 147, 0.1);
+      padding: 12px 16px;
+      color: #F5F5F5;
+      font-family: 'Libre Bodoni', serif;
+      font-size: 16px;
+    }
+
+    .p-panel-content {
+      padding: 16px;
+    }
+  }
+
+  // Form grid layouts
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 16px;
+
+    &.hp-grid {
+      grid-template-columns: repeat(3, 1fr);
+      max-width: 600px;
+    }
+  }
+
+  .ability-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 16px;
+
+    @media (max-width: 900px) {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .ability-item-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    label {
+      font-family: 'Lato', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: #688993;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    input, .p-inputnumber {
+      width: 100%;
+    }
+  }
+
+  .ability.edit {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    background: rgba(104, 137, 147, 0.08);
+    border-radius: 8px;
+
+    label {
+      font-family: 'Lato', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      color: #688993;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .p-inputnumber {
+      width: 80px;
+    }
+  }
+
+  .checkboxes-row {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+
+    .p-checkbox-label {
+      font-family: 'Lato', sans-serif;
+      font-size: 12px;
+      color: #9CA3AF;
+    }
+  }
+
+  // Defenses section
+  .defenses-edit {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .defense-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    background: rgba(104, 137, 147, 0.05);
+    border-radius: 6px;
+
+    .defense-type {
+      min-width: 120px;
+      font-family: 'Lato', sans-serif;
+      font-size: 14px;
+      color: #F5F5F5;
+      text-transform: capitalize;
+    }
+
+    select {
+      padding: 6px 12px;
+      border-radius: 4px;
+      background: rgba(30, 36, 40, 0.8);
+      border: 1px solid rgba(104, 137, 147, 0.2);
+      color: #F5F5F5;
+      font-family: 'Lato', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+
+      &:focus {
+        outline: none;
+        border-color: rgba(104, 137, 147, 0.5);
+      }
+    }
+
+    &.add-defense {
+      background: rgba(13, 223, 157, 0.05);
+      border: 1px dashed rgba(13, 223, 157, 0.3);
+    }
+  }
+
+  // Skills edit grid
+  .skills-edit-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 24px;
+  }
+
+  .skill-ability-group {
+    background: rgba(104, 137, 147, 0.05);
+    border-radius: 8px;
+    padding: 16px;
+  }
+
+  .skill-ability-header {
+    font-family: 'Libre Bodoni', serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: #0DDF9D;
+    margin: 0 0 12px 0;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(104, 137, 147, 0.15);
+  }
+
+  .skill-edit-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+
+    .skill-label {
+      font-family: 'Lato', sans-serif;
+      font-size: 13px;
+      color: #F5F5F5;
+    }
+  }
+
+  // PrimeNG input overrides for dark theme
+  .p-inputtext {
+    background: rgba(30, 36, 40, 0.8);
+    border: 1px solid rgba(104, 137, 147, 0.2);
+    color: #F5F5F5;
+    padding: 8px 12px;
+    border-radius: 6px;
+
+    &:focus {
+      border-color: rgba(13, 223, 157, 0.5);
+      box-shadow: 0 0 0 2px rgba(13, 223, 157, 0.15);
+    }
+  }
+
+  .p-inputnumber-input {
+    background: rgba(30, 36, 40, 0.8);
+    border: 1px solid rgba(104, 137, 147, 0.2);
+    color: #F5F5F5;
+    border-radius: 6px;
+  }
+
+  .p-divider {
+    margin: 16px 0;
+
+    &::before {
+      border-top-color: rgba(104, 137, 147, 0.15);
+    }
+  }
 }
