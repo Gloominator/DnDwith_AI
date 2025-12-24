@@ -327,6 +327,27 @@
                 <polyline points="18 15 12 9 6 15"></polyline>
               </svg>
             </button>
+            <!-- Session 0: Finish and start game -->
+            <button
+              *ngIf="sessionZeroActive()"
+              pButton
+              type="button"
+              class="p-button-success p-button-sm finish-session0-btn"
+              [disabled]="sessionZeroFinishPending || isChainInFlight()"
+              (click)="startGameFromSessionZero()">
+              Start Game
+            </button>
+            <!-- Character Creation: Keep character -->
+            <button
+              *ngIf="!sessionZeroActive() && !onboardingCompleted()"
+              pButton
+              type="button"
+              class="p-button-success p-button-sm keep-character-btn"
+              [ngClass]="{ glow: canCommitCharacter() }"
+              [disabled]="!canCommitCharacter()"
+              (click)="onCommitCharacter()">
+              Keep Character
+            </button>
           </div>
 
         </div>
