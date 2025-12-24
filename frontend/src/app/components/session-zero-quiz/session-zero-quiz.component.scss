@@ -1,23 +1,98 @@
 .quiz {
   max-width: 800px;
   margin: 0 auto;
+  color: var(--app-text, #f1f5f9);
 }
 .section { margin: 16px 0; }
-.section-title { font-weight: 600; margin-bottom: 8px; }
+.section-title { font-weight: 600; margin-bottom: 8px; color: var(--app-text, #f1f5f9); }
 .row { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
-.row label { width: 260px; }
-.row .num { width: 64px; }
-.row .val { min-width: 48px; text-align: right; }
+.row label { width: 260px; color: var(--app-text, #f1f5f9); }
+.row .num { 
+  width: 64px; 
+  background: var(--app-input-bg, #1e293b) !important;
+  color: var(--app-text, #f1f5f9) !important;
+  border: 1px solid var(--app-input-border, #475569) !important;
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+.row .val { min-width: 48px; text-align: right; color: var(--app-text, #f1f5f9); }
 .footer { display: flex; align-items: center; gap: 8px; }
 .footer .spacer { flex: 1; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
-.tri { border: 1px solid rgba(0,0,0,0.1); padding: 8px; border-radius: 6px; }
+.tri { 
+  border: 1px solid var(--app-border, #475569) !important; 
+  padding: 8px; 
+  border-radius: 6px; 
+  background: var(--app-surface, #1e293b) !important;
+  
+  label {
+    color: var(--app-text, #f1f5f9);
+  }
+  
+  input[type="text"] {
+    background: var(--app-input-bg, #1e293b) !important;
+    color: var(--app-text, #f1f5f9) !important;
+    border: 1px solid var(--app-input-border, #475569) !important;
+    border-radius: 4px;
+    padding: 4px 8px;
+    width: 100%;
+  }
+}
 .tri .choices { display: flex; gap: 8px; margin-top: 6px; }
-.tri .choices button { padding: 4px 8px; }
-.tri .choices button.active { background: #ececec; }
+.tri .choices button { 
+  padding: 4px 8px; 
+  background: var(--app-button-bg, #334155) !important;
+  color: var(--app-text, #f1f5f9) !important;
+  border: 1px solid var(--app-border, #475569) !important;
+  border-radius: 4px;
+  cursor: pointer;
+  
+  &:hover {
+    background: var(--app-button-hover, #475569) !important;
+  }
+}
+.tri .choices button.active { 
+  background: var(--app-surface-alt, #475569) !important; 
+  color: var(--app-text, #f1f5f9) !important;
+  border-color: var(--app-border-strong, #64748b) !important;
+}
 .actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
 .actions .spacer { flex: 1; }
 .actions .primary { background: #2563eb; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; }
+
+// Question selects
+.question {
+  margin: 12px 0;
+  
+  .q-text {
+    color: var(--app-text, #f1f5f9);
+    margin-bottom: 6px;
+  }
+  
+  select {
+    background: var(--app-input-bg, #1e293b) !important;
+    color: var(--app-text, #f1f5f9) !important;
+    border: 1px solid var(--app-input-border, #475569) !important;
+    border-radius: 4px;
+    padding: 6px 10px;
+    min-width: 200px;
+  }
+}
+
+// Footer buttons
+.footer button,
+.actions button:not(.primary) {
+  background: var(--app-button-bg, #334155) !important;
+  color: var(--app-text, #f1f5f9) !important;
+  border: 1px solid var(--app-border, #475569) !important;
+  border-radius: 4px;
+  padding: 6px 12px;
+  cursor: pointer;
+  
+  &:hover {
+    background: var(--app-button-hover, #475569) !important;
+  }
+}
 
 .roll-visibility-row {
   flex-wrap: wrap;

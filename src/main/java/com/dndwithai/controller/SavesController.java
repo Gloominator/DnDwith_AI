@@ -628,6 +628,8 @@ public class SavesController {
             s.spells = card.getSpells();
             s.abilities = card.getAbilities();
             s.skills = card.getSkills();
+            s.savingThrows = card.getSavingThrows();
+            s.tempHP = card.getTempHP();
             s.defensesManual = card.getDefensesManual();
             s.isUpdated = card.getIsUpdated();
             s.campaignOnly = card.getCampaignOnly();
@@ -694,6 +696,8 @@ public class SavesController {
         private java.util.List<com.dndwithai.model.game.Spell> spells;
         private com.dndwithai.model.game.Abilities abilities;
         private java.util.Map<String, com.dndwithai.model.game.Skill> skills;
+        private java.util.Map<String, com.dndwithai.model.game.Skill> savingThrows;
+        private Integer tempHP;
         private java.util.Map<String, String> defensesManual;
         private Boolean isUpdated;
         private Boolean campaignOnly;

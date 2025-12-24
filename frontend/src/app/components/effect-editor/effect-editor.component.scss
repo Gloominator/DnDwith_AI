@@ -422,4 +422,120 @@
 /* Footer buttons spacing */
 :host ::ng-deep .p-dialog .p-dialog-footer .p-button + .p-button {
   margin-left: 0.5rem;
+}
+
+// Dark mode support for effect editor
+:host-context(.dark-mode) {
+  .effect-editor-container {
+    .item-details-card {
+      .item-form {
+        .field {
+          label {
+            color: var(--app-text);
+          }
+          
+          input, textarea {
+            background: var(--app-input-bg);
+            color: var(--app-text);
+            border-color: var(--app-input-border);
+            
+            &::placeholder {
+              color: var(--app-text-muted);
+            }
+          }
+          
+          .chip-explicit {
+            background: #4a1d96;
+            color: #e9d5ff;
+            border-color: #7c3aed;
+          }
+          
+          .chip-inferred {
+            background: #1e3a5f;
+            color: #93c5fd;
+            border-color: #3b82f6;
+          }
+          
+          .hint-text {
+            color: var(--app-text-muted);
+          }
+        }
+      }
+    }
+    
+    .preview-card {
+      .preview-section {
+        .preview-content {
+          background: var(--app-surface);
+          border-color: var(--app-border);
+          color: var(--app-text);
+        }
+      }
+    }
+    
+    .effects-section {
+      .effects-column {
+        .effects-card {
+          :deep(.p-orderlist) {
+            .p-orderlist-list {
+              background: var(--app-card-bg);
+              
+              .effect-item {
+                background: var(--app-surface);
+                border-bottom-color: var(--app-border-light);
+                
+                .effect-info {
+                  .effect-name {
+                    color: var(--app-text);
+                  }
+                  
+                  .effect-type {
+                    color: var(--app-text-secondary);
+                  }
+                  
+                  .effect-output {
+                    color: var(--primary-color);
+                  }
+                }
+                
+                &:hover {
+                  background: var(--app-surface-hover);
+                }
+              }
+            }
+          }
+          
+          .system-effects-list {
+            .system-effect-item {
+              background: var(--app-surface);
+              border-color: var(--app-border);
+              
+              .effect-info {
+                .effect-name {
+                  color: var(--app-text);
+                }
+                
+                .effect-type {
+                  color: var(--app-text-secondary);
+                }
+                
+                .property {
+                  color: var(--app-text-muted);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    
+    .system-effect {
+      background-color: var(--app-surface-alt);
+    }
+  }
+  
+  .derived-effect {
+    background: #083344;
+    box-shadow: inset 4px 0 0 #22d3ee;
+  }
 } 

@@ -94,3 +94,25 @@ label {
   border-top: 1px solid var(--surface-d);
   margin-top: 1.5rem;
 }
+
+// Dark mode support for item editor
+:host-context(.dark-mode) {
+  input, textarea {
+    background: var(--app-input-bg, #1e293b) !important;
+    color: var(--app-text, #f1f5f9) !important;
+    border-color: var(--app-input-border, #475569) !important;
+    
+    &::placeholder {
+      color: var(--app-text-muted, #94a3b8) !important;
+    }
+  }
+  
+  label {
+    color: var(--app-text, #f1f5f9);
+  }
+  
+  .effect-group {
+    background: var(--app-surface, #1e293b);
+    border-color: var(--app-border, #475569);
+  }
+}

@@ -15,6 +15,7 @@ import { CampaignBindingService } from '../../services/campaign-binding.service'
 import { PlayerNotesService } from '../../services/player-notes.service';
 import { PlayerStoryNotesService } from '../../services/player-story-notes.service';
 import { ChatHistoryService } from '../../services/chat-history.service';
+import { CustomScriptsService, CustomScript } from '../../services/custom-scripts.service';
 
 type NewCampaignContext = {
   sessionId: string;
@@ -44,6 +45,7 @@ export class StartJourneyComponent implements OnInit {
   private readonly playerNotes = inject(PlayerNotesService);
   private readonly storyNotes = inject(PlayerStoryNotesService);
   private readonly chatHistory = inject(ChatHistoryService);
+  private readonly customScriptsService = inject(CustomScriptsService);
   private readonly defaultCharacterName = 'nameless wanderer';
 
   // UI state: 'saves' (Saved games) | 'new' (Choose premade)
@@ -58,15 +60,24 @@ export class StartJourneyComponent implements OnInit {
     { slug: 'Wizard of Oz', title: 'Wizard of Oz', blurb: 'Follow the Yellow Brick Road into a wondrous land and uncover its mysteries.' }
   ];
 
+  // Custom scripts (user-created adventure scripts) - from CustomScriptsService
+  customScripts: Signal<CustomScript[]> = this.customScriptsService.list$();
+
   // View helpers
   showingSaves(): boolean { return this.viewState() === 'saves'; }
   showingNew(): boolean { return this.viewState() === 'new'; }
+  hasCustomScripts(): boolean { return this.customScripts().length > 0; }
 
   // Saved list display helpers
   private premadeBySlug(slug?: string | null): { slug: string; title?: string; blurb: string } | null {
     if (!slug) return null;
-    const s = this.premades.find(p => (p.slug || '').toLowerCase() === String(slug).toLowerCase());
-    return s || null;
+    // Check premades first
+    const premade = this.premades.find(p => (p.slug || '').toLowerCase() === String(slug).toLowerCase());
+    if (premade) return premade;
+    // Also check custom scripts
+    const custom = this.customScripts().find(c => (c.slug || '').toLowerCase() === String(slug).toLowerCase());
+    if (custom) return { slug: custom.slug, title: custom.title, blurb: custom.blurb };
+    return null;
   }
 
   adventureTitle(g: SavedGame): string {
@@ -76,8 +87,11 @@ export class StartJourneyComponent implements OnInit {
   }
 
   adventureBlurb(g: SavedGame): string {
-    const pm = this.premadeBySlug((g as any).adventureSlug);
-    return pm?.blurb || '';
+    const slug = (g as any).adventureSlug;
+    if (!slug) return '';
+    // Only show blurb for premade adventures, not custom scripts
+    const premade = this.premades.find(p => (p.slug || '').toLowerCase() === String(slug).toLowerCase());
+    return premade?.blurb || '';
   }
 
   displayTitle(g: SavedGame): string {
@@ -157,9 +171,101 @@ export class StartJourneyComponent implements OnInit {
 
     // Refresh list when landing on this screen
     try { this.savedGames.refresh(); } catch {}
+    
+    // Refresh custom scripts from backend (if available)
+    try { this.customScriptsService.refresh(); } catch {}
   }
+  
   goToNew(): void { this.viewState.set('new'); }
   goBack(): void { this.viewState.set('saves'); }
+  
+  // Navigate to script creator
+  goToCreateScript(): void {
+    console.log('[StartJourney] Navigating to script creator');
+    void this.router.navigate([RouteNames.createScript]);
+  }
+  
+  // Start a custom script adventure (similar to startPremade)
+  async startCustomScript(script: CustomScript): Promise<void> {
+    if (this.loading()) return;
+    this.loading.set(true);
+    
+    // Same cleanup as startPremade
+    try {
+      this.savedGames.setActiveSaveId(null);
+      this.playerState.clearSummaryForNewSession();
+      this.playerState.clearForNewCampaign();
+      this.prefs.clearForNewCampaign();
+      this.synopsis.clearForNewCampaign();
+      this.playerNotes.clearForNewCampaign();
+      this.storyNotes.clearForNewCampaign();
+      this.chatHistory.clearForNewCampaign();
+      console.log('[StartJourney] Cleared all service states for new custom script campaign');
+      
+      sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
+      sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
+      sessionStorage.removeItem(sessionStorageKeys.SESSION0_QUIZ_BLOCK as any);
+      sessionStorage.removeItem(sessionStorageKeys.HERO as any);
+      sessionStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
+      sessionStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
+        localStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
+        localStorage.removeItem(sessionStorageKeys.HERO as any);
+        localStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
+        localStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
+      }
+    } catch (e) { console.error('[StartJourney] Error clearing state for custom script:', e); }
+
+    let newSessionId: string;
+    try {
+      newSessionId = await this.sessionIdService.createNewSessionId();
+      console.log('[StartJourney] Created new session ID for custom script:', newSessionId);
+    } catch (err) {
+      console.error('[StartJourney] Failed to create session ID:', err);
+      this.loading.set(false);
+      return;
+    }
+
+    try {
+      this.session.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, script.slug);
+    } catch {}
+    
+    this.campaignBindingService.clearBinding();
+    
+    // Use the custom script's synopsis directly
+    console.log('[SYNOPSIS_TRACE] 7️⃣ startCustomScript - script object:', { 
+      id: script.id, 
+      slug: script.slug, 
+      title: script.title,
+      synopsisLength: script.synopsis?.length ?? 0,
+      synopsisPreview: script.synopsis?.substring(0, 100) ?? 'EMPTY'
+    });
+    console.log('[StartJourney] Setting custom script synopsis, len:', script.synopsis?.length ?? 0);
+    this.synopsis.setSynopsis(script.synopsis || '', true);
+    const afterSet = this.synopsis.getSynopsis();
+    console.log('[SYNOPSIS_TRACE] 8️⃣ After setSynopsis - AdventureSynopsisService now has length:', afterSet?.length ?? 0);
+    this.loading.set(false);
+    
+    // Custom scripts go to character selection (premade section will be empty, but user characters may exist)
+    void this.router.navigate([RouteNames.selectCharacter], { queryParams: { adventure: script.slug } });
+  }
+  
+  // Delete a custom script
+  deleteCustomScript(script: CustomScript): void {
+    const sure = confirm(`Delete custom script "${script.title}"? This cannot be undone.`);
+    if (!sure) return;
+    
+    console.log('[StartJourney] Delete custom script:', script.id);
+    this.customScriptsService.delete(script.id).subscribe({
+      next: (success) => {
+        if (success) {
+          console.log('[StartJourney] Custom script deleted successfully');
+        }
+      },
+      error: (err) => console.error('[StartJourney] Failed to delete custom script:', err)
+    });
+  }
 
   continueGame(game: SavedGame): void {
     try { this.savedGames.touch(game.id); } catch {}

@@ -17,6 +17,7 @@ import { AdventureSynopsisService } from '../../services/adventure-synopsis.serv
 import { PlayerNotesService } from '../../services/player-notes.service';
 import { PlayerStoryNotesService } from '../../services/player-story-notes.service';
 import { ChatHistoryService } from '../../services/chat-history.service';
+import { CustomScriptsService } from '../../services/custom-scripts.service';
 
 type CharacterMeta = { id: string; name: string; cls: string; lvl: number; updatedAt: string; campaignId?: string };
 
@@ -42,6 +43,7 @@ export class SelectCharacterComponent implements OnInit {
   private playerNotes = inject(PlayerNotesService);
   private storyNotes = inject(PlayerStoryNotesService);
   private chatHistory = inject(ChatHistoryService);
+  private customScripts = inject(CustomScriptsService);
 
   loading: WritableSignal<boolean> = signal(false);
   items: WritableSignal<CharacterMeta[]> = signal([]);
@@ -188,6 +190,10 @@ export class SelectCharacterComponent implements OnInit {
       this.chatHistory.clearForNewCampaign();
       console.log('[SelectCharacter] Cleared all service states for new campaign (keepCharacter)');
       
+      // IMPORTANT: Restore custom script synopsis if we're in a custom script flow
+      // The synopsis was set in startCustomScript but clearing above wiped it
+      this.restoreCustomScriptSynopsisIfNeeded();
+      
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
@@ -293,6 +299,10 @@ export class SelectCharacterComponent implements OnInit {
       this.chatHistory.clearForNewCampaign();
       console.log('[SelectCharacter] Cleared all service states for new campaign (createNew)');
       
+      // IMPORTANT: Restore custom script synopsis if we're in a custom script flow
+      // The synopsis was set in startCustomScript but clearing above wiped it
+      this.restoreCustomScriptSynopsisIfNeeded();
+      
       // Clear histories and Session 0 artifacts from storage
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
@@ -348,5 +358,39 @@ export class SelectCharacterComponent implements OnInit {
     try {
       this.session.removeItem(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
     } catch {}
+  }
+
+  /**
+   * Restores the synopsis for custom scripts after clearForNewCampaign() wipes all state.
+   * This is needed because custom scripts store their synopsis in CustomScriptsService (localStorage),
+   * and we need to reload it into AdventureSynopsisService after the clear.
+   */
+  private restoreCustomScriptSynopsisIfNeeded(): void {
+    try {
+      // Check if we're in a custom script flow by looking at the adventure slug
+      const adventureSlug = this.session.getItemFromSessionStorage(sessionStorageKeys.ADVENTURE_SLUG);
+      if (!adventureSlug) {
+        console.log('[SelectCharacter] No adventure slug found, skipping custom script synopsis restore');
+        return;
+      }
+
+      // Check if this slug corresponds to a custom script (not a premade adventure)
+      const customScript = this.customScripts.getBySlug(adventureSlug);
+      if (!customScript) {
+        console.log('[SelectCharacter] Adventure slug is not a custom script:', adventureSlug);
+        return;
+      }
+
+      // Restore the synopsis from the custom script
+      if (customScript.synopsis && customScript.synopsis.length > 0) {
+        console.log('[SelectCharacter] Restoring custom script synopsis, len:', customScript.synopsis.length);
+        this.synopsis.setSynopsis(customScript.synopsis, true);
+        console.log('[SYNOPSIS_TRACE] 🔄 Restored custom script synopsis after clear, len:', customScript.synopsis.length);
+      } else {
+        console.log('[SelectCharacter] Custom script has no synopsis to restore');
+      }
+    } catch (e) {
+      console.error('[SelectCharacter] Error restoring custom script synopsis:', e);
+    }
   }
 }

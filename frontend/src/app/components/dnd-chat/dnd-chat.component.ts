@@ -590,6 +590,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         });
     } catch {}
 
+    // Subscribe to backend save complete events for summary triggering
+    // This ensures summarization only runs AFTER messages are persisted to DB
+    try {
+      this.chatHistoryService.onBackendSaveComplete()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(({ messageCount, sessionId }) => {
+          console.log('[Summary Debug] 📥 Backend save complete, messageCount:', messageCount, 'sessionId:', sessionId);
+          // Trigger summarization check now that messages are persisted
+          this.checkAndTriggerSummaryIfNeeded();
+        });
+    } catch {}
+
     // Subscribe to TTS status events for toast notifications
     try {
       this.ttsService.status$
@@ -975,10 +987,15 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       id: this.generateId(),
     };
     this.messages.push(newMessage);
+    console.log('[SESSION0_DEBUG] 📝 pushMessage - added message:', { 
+      role: newMessage.role, 
+      contentPreview: newMessage.content?.substring(0, 80),
+      totalMessages: this.messages.length 
+    });
     this.scrollToBottom();
 
-    // Check for summary trigger after every message is added
-    this.checkAndTriggerSummaryIfNeeded();
+    // NOTE: Summary triggering moved to onBackendSaveComplete subscription
+    // to avoid race condition where summarize runs before messages are saved to DB
   }
 
   private checkAndTriggerSummaryIfNeeded(): void {
@@ -2353,7 +2370,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private sendKickoffAfterSessionZero(kickoff: string): void {
+    console.log('[SESSION0_DEBUG] 📨 sendKickoffAfterSessionZero() called');
     if (this.blockIfChainActive('Send kickoff')) {
+      console.log('[SESSION0_DEBUG] ⚠️ Chain active, returning early');
       return;
     }
     // Ensure pending stat changes are committed before serializing state
@@ -2383,25 +2402,43 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.chainError.set(null);
     const requestOptions = (Object.keys(merged).length ? merged : undefined);
     this.rememberRequestSnapshot(messages, requestOptions, this.sessionZeroMode());
+    console.log('[SESSION0_DEBUG] 🌐 Sending kickoff message to backend...');
     this.chatService.sendMessage(messages, requestOptions)
       .pipe(
         tap(turn => {
+          console.log('[SESSION0_DEBUG] 📥 tap() received turn from backend, calling handleAssistantTurn');
+          console.log('[SESSION0_DEBUG] Turn raw content preview:', turn?.raw?.content?.substring(0, 100));
           this.handleAssistantTurn(turn);
+          console.log('[SESSION0_DEBUG] ✅ handleAssistantTurn completed, messages count:', this.messages?.length);
+          console.log('[SESSION0_DEBUG] Last message role:', this.messages?.[this.messages.length - 1]?.role);
         }),
         switchMap(turn => {
+          console.log('[SESSION0_DEBUG] switchMap() - resolving summary observable');
           const count = this.messages?.length ?? 0;
           return this.resolveGenerateSummeryObservble(count, turn.raw);
         }),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
+          console.log('[SESSION0_DEBUG] finalize() called - setting loading to false');
           this.isLoading.set(false);
           this.isNarrativeStreaming.set(false);
-          // After showing the first Narrative reply, normalize URL to /campaign
-          this.navigateToCampaignRoute(true);
-          this.autoSaveSnapshot();
         })
       )
-      .subscribe();
+      .subscribe({
+        next: () => {
+          console.log('[SESSION0_DEBUG] 🎯 subscribe.next() - pipe completed successfully');
+          console.log('[SESSION0_DEBUG] Messages count before save:', this.messages?.length);
+          console.log('[SESSION0_DEBUG] Last 2 messages:', this.messages?.slice(-2).map(m => ({ role: m.role, contentLen: m.content?.length })));
+          // Save snapshot and navigate to campaign route only after successful save
+          this.autoSaveSnapshotThen(() => {
+            console.log('[SESSION0_DEBUG] 🧭 autoSaveSnapshotThen callback - navigating to campaign route');
+            this.navigateToCampaignRoute(true);
+          });
+        },
+        error: (err) => {
+          console.error('[SESSION0_DEBUG] ❌ subscribe.error() - Kickoff failed', err);
+        }
+      });
   }
 
   private sendNewCampaignKickoff(kickoff: string): void {
@@ -2529,6 +2566,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private handleAssistantTurn(turn: ChatTurnResponse, options?: { pushMessage?: boolean; skipStateUpdate?: boolean }): void {
+    console.log('[SESSION0_DEBUG] 🔄 handleAssistantTurn START, options:', options);
     // CRITICAL: Reset streaming state IMMEDIATELY when response arrives
     // This prevents infinite "Writing the story..." if any code below throws
     this.isNarrativeStreaming.set(false);
@@ -2541,8 +2579,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       : (typeof parsedAnswer.message === 'string'
         ? parsedAnswer.message
         : (turn?.raw?.content || ''));
+    console.log('[SESSION0_DEBUG] displayMessage preview:', displayMessage?.substring(0, 100));
     const shouldPush = options?.pushMessage !== false;
     const shouldUpdateState = options?.skipStateUpdate !== true;
+    console.log('[SESSION0_DEBUG] shouldPush:', shouldPush, 'shouldUpdateState:', shouldUpdateState);
 
     // Only auto-accept pending changes when processing a NEW assistant turn (pushMessage=true).
     // Skip when handling incremental WebSocket updates (editor/creator results) to allow
@@ -3985,10 +4025,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private finishSessionZero(): void {
+    console.log('[SESSION0_DEBUG] 🚀 finishSessionZero() called, current messages count:', this.messages?.length);
     this.chatService.completeSessionZero()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res: any) => {
+          console.log('[SESSION0_DEBUG] ✅ completeSessionZero API success, response:', res);
           // Persist playerCardId if backend returned it (premade flow)
           try {
             const returnedId = res?.playerCardId;
@@ -4005,16 +4047,20 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           this.sessionZeroMode.set(false);
           this.chatHistoryService.setSessionZeroMode(false);
           this.phaseTracker.setPhase('play');
+          console.log('[SESSION0_DEBUG] Mode switched to play, sessionZeroMode=false');
 
           // Persist current transcript into campaign history without erasing Session 0 history
           this.saveMessageToHistory(JSON.stringify(this.messages));
+          console.log('[SESSION0_DEBUG] Saved message history, messages count:', this.messages?.length);
           // Do NOT create a new save here. Campaign is already created on /session0/chat
           // and saving is handled by backend + autosave snapshot on turns.
           // Append a visible kickoff message and send a normal turn to the Narrative agent
           const kickoff = "Session 0 is complete. Let's start the game now. Please begin the opening scene.";
           this.pushMessage({ role: 'user', content: kickoff });
+          console.log('[SESSION0_DEBUG] Pushed user kickoff message, messages count:', this.messages?.length);
           this.saveMessageToHistory(JSON.stringify(this.messages));
           this.autoSaveSnapshot();
+          console.log('[SESSION0_DEBUG] 📤 Calling sendKickoffAfterSessionZero...');
           this.sendKickoffAfterSessionZero(kickoff);
         },
         error: (err) => {
@@ -4161,6 +4207,75 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       console.error('[AutoSave] Upsert failed:', e);
       this._initialSaveAttempted = false;
     } });
+  }
+
+  /**
+   * Save snapshot and execute callback after successful save.
+   * Used when we need to ensure save completes before navigation.
+   */
+  private autoSaveSnapshotThen(onSuccess: () => void): void {
+    console.log('[SESSION0_DEBUG] 💾 autoSaveSnapshotThen called');
+    console.log('[SESSION0_DEBUG] Current this.messages count:', this.messages?.length);
+    console.log('[SESSION0_DEBUG] Last message:', this.messages?.[this.messages.length - 1]?.role, this.messages?.[this.messages.length - 1]?.content?.substring(0, 50));
+    let id = this.saves.activeSaveId();
+    console.log('[SESSION0_DEBUG] activeSaveId:', id);
+    if (!id) {
+      id = this.resolveExistingSaveIdForContext();
+      if (id) {
+        console.log('[SESSION0_DEBUG] Recovered save id:', id);
+        this.saves.setActiveSaveId(id);
+      } else {
+        try {
+          this.saves.refresh();
+        } catch {}
+        console.warn('[SESSION0_DEBUG] ⚠️ No active save id. Executing callback anyway.');
+        onSuccess();
+        return;
+      }
+    }
+    const now = Date.now();
+    const name = this.buildSaveName();
+    const slug = this.currentAdventureSlug();
+    const snap = this.snapshotState();
+    console.log('[SESSION0_DEBUG] 📦 Snapshot prepared:', { 
+      id, 
+      name, 
+      slug, 
+      messagesCount: snap.messages?.length,
+      lastMsgRole: snap.messages?.[snap.messages.length - 1]?.role,
+      lastMsgPreview: snap.messages?.[snap.messages.length - 1]?.content?.substring(0, 50)
+    });
+    
+    // First, force the ChatHistoryService to save messages immediately (bypasses 1500ms debounce)
+    console.log('[SESSION0_DEBUG] 🔄 Forcing ChatHistoryService save before upsert...');
+    this.chatHistoryService.forceSaveToBackend().then(chatSaved => {
+      console.log('[SESSION0_DEBUG] ChatHistoryService force save result:', chatSaved);
+      
+      // Now do the upsert save
+      this.saves.createOrUpdate({ id, name, adventureSlug: slug, lastPlayed: now, ...snap }).subscribe({
+        next: () => {
+          console.log('[SESSION0_DEBUG] ✅ Upsert SUCCESS - executing callback');
+          this.saves.refresh();
+          onSuccess();
+        },
+        error: (e) => {
+          console.error('[AutoSave] ❌ Save FAILED:', e);
+          this._initialSaveAttempted = false;
+          // Still execute callback on error to prevent user from being stuck
+          onSuccess();
+        }
+      });
+    }).catch(err => {
+      console.error('[SESSION0_DEBUG] ❌ ChatHistoryService force save error:', err);
+      // Still try the upsert and callback even if force save failed
+      this.saves.createOrUpdate({ id, name, adventureSlug: slug, lastPlayed: now, ...snap }).subscribe({
+        next: () => {
+          this.saves.refresh();
+          onSuccess();
+        },
+        error: () => onSuccess()
+      });
+    });
   }
 
   /**
@@ -4405,6 +4520,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private hydrateFromSave(save: any, source: string = '[Restore]'): void {
+    console.log('[SESSION0_DEBUG] 🔄 hydrateFromSave called, source:', source);
+    console.log('[SESSION0_DEBUG] Incoming save messages count:', save?.messages?.length);
+    console.log('[SESSION0_DEBUG] Current this.messages count BEFORE hydrate:', this.messages?.length);
+    console.log('[SESSION0_DEBUG] Incoming last message:', save?.messages?.[save?.messages?.length - 1]?.role, save?.messages?.[save?.messages?.length - 1]?.content?.substring(0, 50));
     if (!save) {
       console.warn(`${source} Missing save payload for hydrate`);
       return;
@@ -4472,9 +4591,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         console.log('[PREFS_DEBUG] hydrateFromSave - NO preferences in save data!');
       }
       if (typeof save.synopsis === 'string') {
+        console.log('[SYNOPSIS_TRACE] 🔟 dnd-chat hydrateFromSave - save.synopsis exists, len:', save.synopsis?.length);
+        console.log('[SYNOPSIS_TRACE] 🔟 dnd-chat hydrateFromSave - synopsis preview:', save.synopsis?.substring(0, 100));
         console.log('[SYNOPSIS_DEBUG] hydrateFromSave - save.synopsis exists, len:', save.synopsis?.length);
         try { this.synopsisService.hydrateFromBackend(save.synopsis); } catch (e) { console.error('[SYNOPSIS_DEBUG] hydrateFromBackend threw:', e); }
       } else {
+        console.log('[SYNOPSIS_TRACE] 🔟 dnd-chat hydrateFromSave - NO synopsis in save data!');
         console.log('[SYNOPSIS_DEBUG] hydrateFromSave - NO synopsis in save data');
       }
       if (typeof save.playerNotes === 'string') {
@@ -4514,10 +4636,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private tryRestoreActiveSave(): void {
+    console.log('[SESSION0_DEBUG] 📂 tryRestoreActiveSave called');
     let id: string | null = null;
     try {
       id = this.saves.activeSaveId();
+      console.log('[SESSION0_DEBUG] activeSaveId:', id);
       if (!id) {
+        console.log('[SESSION0_DEBUG] No activeSaveId, returning');
         return;
       }
     } catch (e) {
@@ -4526,8 +4651,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     if (!id) {
       return;
     }
+    console.log('[SESSION0_DEBUG] 🌐 Fetching save from backend, id:', id);
     this.saves.read(id).subscribe({
-      next: (save) => this.hydrateFromSave(save),
+      next: (save) => {
+        console.log('[SESSION0_DEBUG] 📥 Backend returned save, messages count:', save?.messages?.length);
+        this.hydrateFromSave(save);
+      },
       error: (err) => console.error('[Restore] Failed to read save', err)
     });
   }
@@ -4535,6 +4664,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private navigateToCampaignRoute(replaceUrl: boolean = false): void {
     const activeId = this.saves.activeSaveId();
     const commands = activeId ? ['/', RouteNames.campaign, activeId] : ['/', RouteNames.campaign];
+    console.log('[SESSION0_DEBUG] 🧭 navigateToCampaignRoute - commands:', commands, 'replaceUrl:', replaceUrl);
+    console.log('[SESSION0_DEBUG] Current this.messages count at navigation:', this.messages?.length);
     try {
       void this.router.navigate(commands, { replaceUrl });
     } catch (err) {
