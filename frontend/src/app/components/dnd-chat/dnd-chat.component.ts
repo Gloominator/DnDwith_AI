@@ -11,9 +11,10 @@ import {
   WritableSignal,
   ChangeDetectorRef,
   computed,
-  effect
+  effect,
+  ViewEncapsulation
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { delay, finalize, map, switchMap, take, tap, catchError } from 'rxjs/operators';
@@ -53,6 +54,13 @@ import { ChargesService } from '../../services/charges.service';
 import { PhaseTrackerService, CampaignPhase } from '../../services/phase-tracker.service';
 import { ClientLogService } from '../../services/client-log.service';
 import { ToastModule } from 'primeng/toast';
+import { InputTextarea } from 'primeng/inputtextarea';
+import { PanelModule } from 'primeng/panel';
+import { InputTextModule } from 'primeng/inputtext';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { CheckboxModule } from 'primeng/checkbox';
+import { DividerModule } from 'primeng/divider';
+import { TabsModule } from 'primeng/tabs';
 import { AudioRecordingService } from '../../services/audio-recording.service';
 import { extractFirstJsonObject, stripMarkdownJson } from '../../shared/utils/json-utils';
 import { filter } from 'rxjs/operators';
@@ -61,6 +69,22 @@ import { TtsService } from '../../services/tts.service';
 import { TtsSettingsService } from '../../services/tts-settings.service';
 import { RollVisibilityService } from '../../services/roll-visibility.service';
 import { ChatWebSocketService, StageFailedEvent } from '../../services/chat-websocket.service';
+import { LevelBadgeComponent } from '../../ui-kit/components/level-badge/level-badge.component';
+import { HpBadgeComponent } from '../../ui-kit/components/hp-badge/hp-badge.component';
+import { AcBadgeComponent } from '../../ui-kit/components/ac-badge/ac-badge.component';
+import { StatBlockComponent } from '../../ui-kit/components/stat-block/stat-block.component';
+import { SkillRowComponent } from '../../ui-kit/components/skill-row/skill-row.component';
+import { ProficiencyLabelComponent } from '../../ui-kit/components/proficiency-label/proficiency-label.component';
+import { TooltipIconComponent } from '../../ui-kit/components/tooltip-icon/tooltip-icon.component';
+import { SpellbookDisplayComponent } from '../spellbook-display/spellbook-display.component';
+import { Spell } from '../../shared/interfaces/spell.interface';
+import { AdventureSummaryComponent } from '../campaign-sammary/adventure-summary.component';
+import { TemplateRendererService } from '../../services/template-renderer.service';
+import { SafeHtml } from '@angular/platform-browser';
+import { InventoryItem } from '../../shared/interfaces/inventory.interface';
+import { InventoryDisplayComponent } from '../inventory-display/inventory-display.component';
+import { RollModePopupComponent, RollMode as UiRollMode } from '../../ui-kit/components/roll-mode-popup/roll-mode-popup.component';
+import { DefensesBadgeComponent } from '../../ui-kit/components/defenses-badge/defenses-badge.component';
 import { SessionIdService } from '../../services/session-id.service';
 import { CampaignBindingService } from '../../services/campaign-binding.service';
 
@@ -77,6 +101,7 @@ export interface PendingRoll {
   imports: [
     CommonModule,
     FormsModule,
+    ReactiveFormsModule,
     PlayerCardComponent,
     ButtonDirective,
     Tooltip,
@@ -87,10 +112,33 @@ export interface PendingRoll {
     ConfirmPopupModule,
     ConfirmDialog,
     RollOptionsPanelComponent,
-    ToastModule
+    ToastModule,
+    LevelBadgeComponent,
+    HpBadgeComponent,
+    AcBadgeComponent,
+    StatBlockComponent,
+    SkillRowComponent,
+    ProficiencyLabelComponent,
+    TooltipIconComponent,
+    SpellbookDisplayComponent,
+    AdventureSummaryComponent,
+    InputTextarea,
+    TabsModule,
+    InventoryDisplayComponent,
+    RollModePopupComponent,
+    PanelModule,
+    InputTextModule,
+    InputNumberModule,
+    CheckboxModule,
+    DividerModule,
+    DefensesBadgeComponent
   ],
   templateUrl: './dnd-chat.component.html',
-  styleUrls: ['./dnd-chat.component.scss'],
+  styleUrls: [
+    '../../ui-kit/styles/ui-kit.scss',
+    './dnd-chat.component.scss'
+  ],
+  encapsulation: ViewEncapsulation.None,
   standalone: true,
   providers: [ConfirmationService, MessageService]
 })
@@ -111,6 +159,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // TTS services (exposed for template binding)
   ttsService = inject(TtsService);
   ttsSettings = inject(TtsSettingsService);
+  
+  // Dev toggle: show old player-card UI (false = new UI only)
+  showOldPlayerCard = signal(false);
   
   // Computed signal for TTS state - helps Angular track changes
   ttsActiveMessageId = computed(() => {
@@ -135,6 +186,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   
   // Roll visibility service (exposed for template binding)
   rollVisibility = inject(RollVisibilityService);
+
+  // Services for Preferences tab
+  private playerNotesService = inject(PlayerNotesService);
+  private preferencesService = inject(PlayerPreferencesService);
+  private synopsisService = inject(AdventureSynopsisService);
 
   // Expose pending state to template for the latest assistant message controls
   pending = this.pendingStats.pending$;
@@ -360,6 +416,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   expandedRollIds: WritableSignal<Set<string>> = signal(new Set());
   hasPendingRolls = computed(() => this.pendingRolls().length > 0);
 
+  // Roll mode popup state (for new UI skills/saves/abilities/items)
+  rollModePopupVisible = false;
+  rollModePopupX = 0;
+  rollModePopupY = 0;
+  private pendingRollRequest: 
+    | { kind: 'skill' | 'save' | 'ability' | 'initiative'; key: string }
+    | { kind: 'attack' | 'use'; item: InventoryItem }
+    | null = null;
+  
+  // Edit mode state (mirrors old player-card edit mode)
+  editModeActive = signal(false);
+
   // Audio recording state
   private audioService = inject(AudioRecordingService);
   isRecording = this.audioService.isRecording;
@@ -376,10 +444,326 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   playerCardStateService: PlayerCardStateService = inject(PlayerCardStateService);
   playerCard: Signal<PlayerCard | null> = this.playerCardStateService.playerCard$;
   campaignSummary: Signal<AdventureSummary | null> = this.playerCardStateService.campaignSummary$;
+  armorClass = computed(() => {
+    const mechanics = this.playerCardStateService.serverMechanics$();
+    return mechanics?.armorClass ?? 10;
+  });
+  activeTab: WritableSignal<string> = signal('skills');
+  activeInventoryCategory: WritableSignal<'all' | 'weapons' | 'armor' | 'consumables' | 'tools' | 'miscellaneous'> = signal('all');
+
+  setActiveTab(tab: string): void {
+    this.activeTab.set(tab);
+  }
+
+  setActiveInventoryCategory(category: 'all' | 'weapons' | 'armor' | 'consumables' | 'tools' | 'miscellaneous'): void {
+    this.activeInventoryCategory.set(category);
+  }
+
+  objectKeys(obj: any): string[] {
+    return Object.keys(obj || {});
+  }
+
+  // ===== Skills Tab Data =====
+
+  proficiencyBonus = computed(() => {
+    const mechanics = this.playerCardStateService.serverMechanics$();
+    if (mechanics && typeof mechanics.proficiencyBonus === 'number') return mechanics.proficiencyBonus;
+    const level = this.playerCard()?.level ?? 1;
+    return Math.ceil(level / 4) + 1;
+  });
+
+  abilityModifiers = computed(() => {
+    const mechanics = this.playerCardStateService.serverMechanics$();
+    if (mechanics?.abilityModifiers) return mechanics.abilityModifiers;
+
+    const card = this.playerCard();
+    if (!card?.abilities) return { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
+
+    const modifiers: { [key: string]: number } = {};
+    for (const key in card.abilities) {
+      const value = card.abilities[key as keyof typeof card.abilities];
+      modifiers[key] = Math.floor((value - 10) / 2);
+    }
+    return modifiers;
+  });
+
+  initiative = computed(() => {
+    const mods = this.abilityModifiers();
+    return mods.dex ?? 0;
+  });
+
+  speed = computed(() => {
+    // TODO: implement actual speed calculation from race/items
+    return 30;
+  });
+
+  spellsForDisplay = computed<Spell[]>(() => {
+    const stateSpells: any = this.playerCardStateService.playerCard$()?.spells;
+    if (Array.isArray(stateSpells)) return stateSpells as Spell[];
+    const inputSpells: any = this.playerCard()?.spells;
+    return Array.isArray(inputSpells) ? (inputSpells as Spell[]) : [];
+  });
+
+  readonly playerNotes = this.playerNotesService.notes$();
+  notesLength = computed(() => (this.playerNotes()?.length || 0));
+
+  // Preferences tab
+  readonly playerPreferences = this.preferencesService.preferences$();
+  readonly adventureSynopsis = this.synopsisService.synopsis$();
+  preferencesTabsSelected = signal<string>('preferences');
+  synopsisRevealed = signal<boolean>(false);
+
+  getSkillBonus(skillName: string, abilityStat: string): number {
+    const card = this.playerCard();
+    if (!card) return 0;
+
+    const skillKey = skillName.toLowerCase().replace(/\s+/g, '_') as keyof typeof card.skills;
+    const skill = card.skills?.[skillKey];
+    const mods = this.abilityModifiers();
+    const abilityMod = mods[abilityStat] ?? 0;
+    const prof = this.proficiencyBonus();
+
+    let bonus = abilityMod;
+    if (skill?.proficient) bonus += prof;
+    if (skill?.doubleprof) bonus += prof;
+
+    return bonus;
+  }
+
+  getProficiencyState(skillName: string): 'default' | 'proficiency' | 'expertise' {
+    const card = this.playerCard();
+    if (!card) return 'default';
+
+    const skillKey = skillName.toLowerCase().replace(/\s+/g, '_') as keyof typeof card.skills;
+    const skill = card.skills?.[skillKey];
+
+    if (skill?.doubleprof) return 'expertise';
+    if (skill?.proficient) return 'proficiency';
+    return 'default';
+  }
+
+  getSaveBonus(abilityKey: string): number {
+    const card = this.playerCard();
+    if (!card) return 0;
+
+    const save = card.savingThrows?.[abilityKey as keyof typeof card.savingThrows];
+    const mods = this.abilityModifiers();
+    const abilityMod = mods[abilityKey] ?? 0;
+    const prof = this.proficiencyBonus();
+
+    let bonus = abilityMod;
+    if (save?.proficient) bonus += prof;
+    if (save?.doubleprof) bonus += prof;
+
+    return bonus;
+  }
+
+  getSaveProficiencyState(abilityKey: string): 'default' | 'proficiency' | 'expertise' {
+    const card = this.playerCard();
+    if (!card) return 'default';
+
+    const save = card.savingThrows?.[abilityKey as keyof typeof card.savingThrows];
+
+    if (save?.doubleprof) return 'expertise';
+    if (save?.proficient) return 'proficiency';
+    return 'default';
+  }
+
+  // ===== Backpack Tab Data =====
+
+  currency = computed(() => {
+    const card = this.playerCard();
+    const totalCopper = card?.currency ?? 0;
+
+    // Convert copper to coins
+    const platinum = Math.floor(totalCopper / 1000);
+    const gold = Math.floor((totalCopper % 1000) / 100);
+    const silver = Math.floor((totalCopper % 100) / 10);
+    const copper = totalCopper % 10;
+
+    return { platinum, gold, silver, copper };
+  });
+
+  groupedInventory = computed(() => {
+    const card = this.playerCard();
+    if (!card?.loot) return {};
+
+    const groups: { [key: string]: any[] } = {};
+
+    card.loot.forEach((item: any) => {
+      let category = 'Miscellaneous';
+
+      switch (item.type) {
+        case 'WEAPON':
+          category = 'Weapons';
+          break;
+        case 'ARMOR':
+        case 'SHIELD':
+          category = 'Armor';
+          break;
+        case 'CONSUMABLE':
+          category = 'Consumables';
+          break;
+        case 'MISC_ITEM':
+          // Check if it's a tool
+          if (item.name?.toLowerCase().includes('tools') || item.name?.toLowerCase().includes('kit')) {
+            category = 'Tools';
+          } else {
+            category = 'Miscellaneous';
+          }
+          break;
+        case 'ACCESSORY':
+        case 'AMMUNITION':
+        case 'OTHER':
+          category = 'Miscellaneous';
+          break;
+      }
+
+      if (!groups[category]) {
+        groups[category] = [];
+      }
+
+      groups[category].push(item);
+    });
+
+    return groups;
+  });
+
+  getFilteredInventory() {
+    const allInventory = this.groupedInventory();
+
+    if (this.activeInventoryCategory() === 'all') {
+      return allInventory;
+    }
+
+    const categoryMap: { [key: string]: string } = {
+      'weapons': 'Weapons',
+      'armor': 'Armor',
+      'consumables': 'Consumables',
+      'tools': 'Tools',
+      'miscellaneous': 'Miscellaneous'
+    };
+
+    const categoryName = categoryMap[this.activeInventoryCategory()];
+    if (categoryName && allInventory[categoryName]) {
+      return { [categoryName]: allInventory[categoryName] };
+    }
+
+    return {};
+  }
+
+  // ===== Inventory Equip Toggle & Template Preview =====
+  private templateRenderer = inject(TemplateRendererService);
+
+  isItemEquipped(item: InventoryItem): boolean {
+    return (item as any)?.equipped !== false;
+  }
+
+  toggleEquip(item: InventoryItem): void {
+    const itemId = (item as any).item_id_suggestion || (item as any).id_suggestion;
+    this.playerCardStateService.toggleEquip(itemId);
+  }
+
+  shouldShowTemplatePreview(item: InventoryItem): boolean {
+    if (!item?.template) return false;
+    // Hide if template is empty or only contains {{name}}
+    const trimmed = item.template.trim();
+    if (!trimmed) return false;
+    // Check if template only has {{name}} placeholder (with optional whitespace)
+    const onlyNamePattern = /^\{\{\s*name\s*\}\}$/i;
+    if (onlyNamePattern.test(trimmed)) return false;
+    return true;
+  }
+
+  getRenderedItemTemplate(item: InventoryItem): SafeHtml {
+    return this.templateRenderer.renderItemTemplate(item);
+  }
+
+  // ===== Inventory Action Buttons =====
+  hasToolsEffect(item: InventoryItem): boolean {
+    try {
+      return Array.isArray(item?.properties?.effects) && (item.properties.effects as any[]).some(e => e?.type === 'TOOLS');
+    } catch { return false; }
+  }
+
+  hasAttackAction(item: InventoryItem): boolean {
+    return item?.type === 'WEAPON' && Array.isArray(item?.properties?.effects) && (item.properties.effects as any[]).length > 0;
+  }
+
+  attackItem(item: InventoryItem): void {
+    if (this.inventoryActions) {
+      this.inventoryActions.rollAttackAndDamage(item);
+    }
+  }
+
+  useItem(item: InventoryItem): void {
+    if (!this.inventoryActions) return;
+    if (item.type === 'CONSUMABLE') {
+      this.inventoryActions.useConsumable(item);
+    } else if (this.hasToolsEffect(item)) {
+      this.inventoryActions.useItemGeneric(item);
+    }
+  }
+
+  editItem(item: InventoryItem): void {
+    if (this.inventoryActions) {
+      this.inventoryActions.openEditModal(item);
+    }
+  }
+
+  // Check if item has toggles that require the old roll-options-panel
+  private itemHasToggles(item: InventoryItem): boolean {
+    const effects = item?.properties?.effects as any[] || [];
+    // Check for toggle-requiring effect types
+    return effects.some(e => {
+      const type = e?.type;
+      return (
+        type === 'GREAT_WEAPON_MASTER' ||
+        type === 'SHARPSHOOTER' ||
+        type === 'SAVAGE_ATTACKER' ||
+        type === 'ADVANTAGE_TOGGLE' ||
+        type === 'TOOLS' ||
+        (type === 'CHECK_BONUS' && this.checkBonusAppliesTo(e, ['attack', 'tool'])) ||
+        (e?.properties?.menuToggleEnabled === true)
+      );
+    });
+  }
+
+  private checkBonusAppliesTo(effect: any, targets: string[]): boolean {
+    const raw = effect?.properties?.appliesTo;
+    const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+    return targets.some(t => list.includes(t));
+  }
+
+  onAttackRightClick(item: InventoryItem, event: MouseEvent): void {
+    event.preventDefault();
+    if (this.itemHasToggles(item)) {
+      // Fall back to old popup with toggles
+      if (this.inventoryActions) {
+        this.inventoryActions.callModeDialog(item, event);
+      }
+    } else {
+      // Use new simple popup
+      this.pendingRollRequest = { kind: 'attack', item };
+      this.openRollModePopup(event);
+    }
+  }
+
+  onUseRightClick(item: InventoryItem, event: MouseEvent): void {
+    event.preventDefault();
+    if (this.itemHasToggles(item)) {
+      // Fall back to old popup with toggles
+      if (this.inventoryActions) {
+        this.inventoryActions.callModeDialog(item, event);
+      }
+    } else {
+      // Use new simple popup
+      this.pendingRollRequest = { kind: 'use', item };
+      this.openRollModePopup(event);
+    }
+  }
+
   private chargesService = inject(ChargesService);
-  private preferencesService = inject(PlayerPreferencesService);
-  private synopsisService = inject(AdventureSynopsisService);
-  private playerNotesService = inject(PlayerNotesService);
   private storyNotesService = inject(PlayerStoryNotesService);
   private chatHistoryService = inject(ChatHistoryService);
   private confirmationService = inject(ConfirmationService);
@@ -439,6 +823,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   showDebugAddEntity(): boolean { return this.showDebugAddEntityState(); }
 
   @ViewChild('messagesArea') private messagesArea!: ElementRef<HTMLDivElement>;
+  @ViewChild('inventoryActions') inventoryActions!: InventoryDisplayComponent;
+  @ViewChild('playerCardRef') playerCardRef!: PlayerCardComponent;
 
   private pendingInlineRoll: { kind: 'skill'|'ability'|'savingThrow'; key: string } | null = null;
 
@@ -1641,6 +2027,25 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       });
       return out.replace(/\s+/g, ' ').trim();
     } catch { return String(spell?.name || ''); }
+  }
+
+  /**
+   * Get tooltip text for an attachment change badge (item/spell added/deleted).
+   * Returns the description field for items and spells.
+   */
+  getChangeTooltip(chg: { kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }): string {
+    if (!chg?.name) return '';
+    try {
+      const resolved = this.resolveEntityByKey(chg.name);
+      if (!resolved) return '';
+      if (resolved.kind === 'spell' && resolved.spell) {
+        return resolved.spell.description || '';
+      }
+      if (resolved.kind === 'item' && resolved.item) {
+        return resolved.item.description || '';
+      }
+    } catch {}
+    return '';
   }
 
   // Legacy helper kept in case of future fallback needs (unused with roll bus dispatch)
@@ -3714,9 +4119,223 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     };
     
     this.pendingRolls.update(rolls => [...rolls, roll]);
-    
+
     // Scroll chat to bottom to show the pending roll message
     this.scrollToBottom();
+  }
+
+  handleSpellCast(rollEvent: { type?: string; description?: string; [key: string]: any }): void {
+    console.log('[DndChat][handleSpellCast]', rollEvent);
+    this.setDiceRollResult(rollEvent);
+  }
+
+  handleSpellAdded(newSpell: Spell): void {
+    const currentCard = this.playerCardStateService.playerCard$();
+    if (!currentCard) return;
+    const currentSpells = Array.isArray(currentCard.spells) ? currentCard.spells : [];
+    const exists = currentSpells.some(s => s.id_suggestion === newSpell.id_suggestion);
+    if (exists) {
+      return;
+    }
+    const updatedSpells = [...currentSpells, newSpell];
+    this.playerCardStateService.updatePlayerCard({ ...currentCard, spells: updatedSpells });
+  }
+
+  onNotesChange(value: string): void {
+    this.playerNotesService.setNotes(value);
+  }
+
+  clearNotes(): void {
+    this.playerNotesService.clear();
+  }
+
+  onPrefTabChange(value: string | number): void {
+    this.preferencesTabsSelected.set(String(value));
+  }
+
+  revealSynopsis(): void {
+    this.synopsisRevealed.set(true);
+  }
+
+  // === New UI Roll Handlers ===
+  
+  onSkillClick(skillKey: string): void {
+    this.rollBus.requestSkill(skillKey, 'NORMAL');
+  }
+
+  onSkillRightClick(skillKey: string, event: MouseEvent): void {
+    event.preventDefault();
+    this.pendingRollRequest = { kind: 'skill', key: skillKey };
+    this.openRollModePopup(event);
+  }
+
+  onSaveClick(saveKey: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'): void {
+    this.rollBus.requestSavingThrow(saveKey, 'NORMAL');
+  }
+
+  onSaveRightClick(saveKey: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha', event: MouseEvent): void {
+    event.preventDefault();
+    this.pendingRollRequest = { kind: 'save', key: saveKey };
+    this.openRollModePopup(event);
+  }
+
+  onAbilityClick(abilityKey: string): void {
+    this.rollBus.requestAbility(abilityKey, 'NORMAL');
+  }
+
+  onAbilityRightClick(abilityKey: string, event: MouseEvent): void {
+    event.preventDefault();
+    this.pendingRollRequest = { kind: 'ability', key: abilityKey };
+    this.openRollModePopup(event);
+  }
+
+  private openRollModePopup(event: MouseEvent): void {
+    // Position popup near the cursor but ensure it stays on screen
+    const offsetX = 10;
+    const offsetY = 10;
+    const popupWidth = 180;
+    const popupHeight = 150;
+    
+    let x = event.clientX + offsetX;
+    let y = event.clientY + offsetY;
+    
+    // Keep popup on screen
+    if (x + popupWidth > window.innerWidth) {
+      x = event.clientX - popupWidth - offsetX;
+    }
+    if (y + popupHeight > window.innerHeight) {
+      y = event.clientY - popupHeight - offsetY;
+    }
+    
+    this.rollModePopupX = Math.max(0, x);
+    this.rollModePopupY = Math.max(0, y);
+    this.rollModePopupVisible = true;
+  }
+
+  closeRollModePopup(): void {
+    this.rollModePopupVisible = false;
+    this.pendingRollRequest = null;
+  }
+
+  onRollModeSelected(mode: UiRollMode): void {
+    if (!this.pendingRollRequest) {
+      this.closeRollModePopup();
+      return;
+    }
+
+    const request = this.pendingRollRequest;
+    
+    switch (request.kind) {
+      case 'skill':
+        this.rollBus.requestSkill(request.key, mode);
+        break;
+      case 'save':
+        this.rollBus.requestSavingThrow(request.key as 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha', mode);
+        break;
+      case 'ability':
+        this.rollBus.requestAbility(request.key, mode);
+        break;
+      case 'attack':
+        if (this.inventoryActions) {
+          this.inventoryActions.rollAttackAndDamage(request.item, mode as any);
+        }
+        break;
+      case 'use':
+        if (this.inventoryActions) {
+          if (request.item.type === 'CONSUMABLE') {
+            this.inventoryActions.useConsumable(request.item);
+          } else if (this.hasToolsEffect(request.item)) {
+            this.inventoryActions.useItemGeneric(request.item, mode as any);
+          }
+        }
+        break;
+      case 'initiative':
+        this.rollBus.requestInitiative(mode);
+        break;
+    }
+
+    this.closeRollModePopup();
+  }
+
+  // === Initiative handlers ===
+  onInitiativeClick(): void {
+    this.rollBus.requestInitiative('NORMAL');
+  }
+
+  onInitiativeRightClick(event: MouseEvent): void {
+    event.preventDefault();
+    // Check if there are initiative toggles - if so, use old popup via player-card
+    if (this.playerCardRef && this.hasInitiativeToggles()) {
+      this.playerCardRef.callInitiativeModeDialog(event);
+    } else {
+      // Use new simple popup
+      this.pendingRollRequest = { kind: 'initiative', key: 'initiative' };
+      this.openRollModePopup(event);
+    }
+  }
+
+  private hasInitiativeToggles(): boolean {
+    // Check for CHECK_BONUS effects that apply to initiative
+    const card = this.playerCardStateService.playerCard$();
+    const items = Array.isArray(card?.loot) ? (card!.loot as any[]) : [];
+    const spells = Array.isArray(card?.spells) ? card!.spells : [];
+    
+    for (const item of items) {
+      const effects = item?.properties?.effects || [];
+      for (const e of effects) {
+        if (e?.type === 'CHECK_BONUS') {
+          const raw = e?.properties?.appliesTo;
+          const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+          if (list.includes('initiative')) return true;
+        }
+      }
+    }
+    for (const spell of spells) {
+      const effects = (spell as any)?.effects || [];
+      for (const e of effects) {
+        if (e?.type === 'CHECK_BONUS') {
+          const raw = e?.properties?.appliesTo;
+          const list: string[] = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+          if (list.includes('initiative')) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // === Edit mode handlers ===
+  toggleEditMode(): void {
+    // Toggle the overlay modal directly (don't trigger old player-card edit mode)
+    this.editModeActive.set(!this.editModeActive());
+  }
+
+  saveCharacterEdit(): void {
+    if (this.playerCardRef) {
+      this.playerCardRef.saveChanges();
+    }
+    this.editModeActive.set(false);
+  }
+
+  cancelCharacterEdit(): void {
+    // Revert form changes by re-patching from current playerCard state
+    if (this.playerCardRef) {
+      // The player-card has logic to reset form on cancel, we just close the modal
+      // Form wasn't saved so playerCardStateService still has original values
+    }
+    this.editModeActive.set(false);
+  }
+
+  // === Rest handlers ===
+  handleShortRest(): void {
+    if (this.playerCardRef) {
+      this.playerCardRef.handleShortRest();
+    }
+  }
+
+  handleLongRest(): void {
+    if (this.playerCardRef) {
+      this.playerCardRef.handleLongRest();
+    }
   }
 
   // === Onboarding helpers ===

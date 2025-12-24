@@ -1,0 +1,12 @@
+<div class="stat-block">
+  <div class="stat-name">{{ statName }}</div>
+  <button 
+    class="stat-modifier" 
+    [class.has-sign]="modifier !== 0"
+    (click)="onModifierClick()"
+    (contextmenu)="onModifierRightClick($event)"
+    type="button">
+    {{ formattedModifier }}
+  </button>
+  <div class="stat-value">{{ statValue }}</div>
+</div>

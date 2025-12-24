@@ -1,0 +1,48 @@
+.skill-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+
+  &:hover {
+    .bonus-value,
+    .skill-name {
+      color: var(--ui-primary);
+    }
+  }
+}
+
+.bonus-block {
+  width: 48px;
+  height: 23px;
+  background-color: #213138;
+  border-radius: 999px; // Fully rounded
+  display: flex;
+  align-items: center;
+  padding-left: 5px;
+  padding-right: 5px;
+  gap: 4px;
+  position: relative;
+}
+
+.bonus-value {
+  font-family: 'Lato', sans-serif;
+  font-weight: 600; // Semi-bold
+  font-size: 13px;
+  color: var(--ui-text-primary);
+  line-height: 1;
+  padding-right: 5px;
+  transition: color 0.2s ease;
+}
+
+.skill-name {
+  font-family: 'Lato', sans-serif;
+  font-weight: 400; // Regular
+  font-size: 14px;
+  color: var(--ui-text-primary);
+  transition: color 0.2s ease;
+}
+
+app-tooltip-icon {
+  margin-top: 1px;
+}

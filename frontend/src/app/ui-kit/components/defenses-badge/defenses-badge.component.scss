@@ -1,0 +1,197 @@
+.defenses-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+  
+  &:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  
+  &.expanded {
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+
+// ===== BADGE ROW =====
+.badge-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.badge-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.3;
+  transition: opacity 0.2s ease;
+  
+  &.has-count {
+    opacity: 1;
+  }
+}
+
+.badge-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.badge-count {
+  font-family: 'Lato', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ui-text-tertiary);
+  min-width: 12px;
+  text-align: center;
+  
+  .has-count & {
+    color: var(--ui-text-primary);
+  }
+}
+
+// Color accents for each type
+.badge-item.resist.has-count {
+  .badge-count {
+    color: #4ecdc4; // Teal for resistance
+  }
+}
+
+.badge-item.vulnerable.has-count {
+  .badge-count {
+    color: var(--ui-error); // Red for vulnerability
+  }
+}
+
+.badge-item.immune.has-count {
+  .badge-count {
+    color: #ffd93d; // Gold for immunity
+  }
+}
+
+// ===== POPUP =====
+.defenses-popup {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ui-bg-secondary);
+  border: 1px solid var(--ui-border-default);
+  border-radius: 12px;
+  padding: 12px 16px;
+  min-width: 180px;
+  max-width: 280px;
+  z-index: 1000;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  animation: popupFadeIn 0.15s ease;
+  
+  &.pinned {
+    border-color: var(--ui-primary);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 
+                0 0 0 1px var(--ui-primary);
+  }
+  
+  // Arrow pointing up
+  &::before {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 8px solid transparent;
+    border-bottom-color: var(--ui-border-default);
+  }
+  
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 7px solid transparent;
+    border-bottom-color: var(--ui-bg-secondary);
+  }
+}
+
+@keyframes popupFadeIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+// ===== DEFENSE GROUPS =====
+.defense-group {
+  &:not(:last-child) {
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--ui-border-subtle);
+  }
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.group-icon {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.group-label {
+  font-family: 'Lato', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  
+  .resist & {
+    color: #4ecdc4;
+  }
+  
+  .vulnerable & {
+    color: var(--ui-error);
+  }
+  
+  .immune & {
+    color: #ffd93d;
+  }
+}
+
+.group-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.defense-type {
+  font-family: 'Lato', sans-serif;
+  font-size: 12px;
+  color: var(--ui-text-primary);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 3px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+// ===== PIN INDICATOR =====
+.pin-indicator {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ui-border-subtle);
+  font-family: 'Lato', sans-serif;
+  font-size: 10px;
+  color: var(--ui-text-tertiary);
+  text-align: center;
+}
+

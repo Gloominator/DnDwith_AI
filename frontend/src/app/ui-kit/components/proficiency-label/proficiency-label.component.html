@@ -1,0 +1,35 @@
+<div class="proficiency-label" [ngClass]="'proficiency-label--' + state">
+  <!-- Default - empty circle -->
+  @if (state === 'default') {
+    <div class="proficiency-circle"></div>
+  }
+
+  <!-- Proficiency - circle with checkmark -->
+  @if (state === 'proficiency') {
+    <div class="proficiency-circle proficiency-circle--primary">
+      <svg class="proficiency-icon" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
+        <path d="M2 7L5 10L10 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  }
+
+  <!-- Expertise - circle with double checkmark -->
+  @if (state === 'expertise') {
+    <div class="proficiency-circle proficiency-circle--primary">
+      <svg class="proficiency-icon proficiency-icon--double" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
+        <path d="M1 7L3.5 9.5L7 4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M5 7L7.5 9.5L11 4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  }
+
+  <!-- Half - circle with half-filled inner circle -->
+  @if (state === 'half') {
+    <div class="proficiency-circle">
+      <svg class="proficiency-half" viewBox="0 0 9 9" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="4.5" cy="4.5" r="4" fill="none" stroke="var(--ui-primary)" stroke-width="1"/>
+        <path d="M 4.5 0.5 A 4 4 0 0 1 4.5 8.5 Z" fill="var(--ui-primary)"/>
+      </svg>
+    </div>
+  }
+</div>

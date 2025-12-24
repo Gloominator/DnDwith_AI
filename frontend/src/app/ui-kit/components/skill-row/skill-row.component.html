@@ -1,0 +1,11 @@
+<div class="skill-row">
+  <div class="bonus-block">
+    <app-proficiency-label [state]="proficiencyState"></app-proficiency-label>
+    <span class="bonus-value">{{ formattedBonus }}</span>
+  </div>
+  <span class="skill-name">{{ skillName }}</span>
+  <app-tooltip-icon
+    [title]="tooltipTitle"
+    [description]="tooltipDescription">
+  </app-tooltip-icon>
+</div>

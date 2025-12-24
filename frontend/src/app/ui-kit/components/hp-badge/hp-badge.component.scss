@@ -1,0 +1,89 @@
+.hp-badge {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 160px;
+  height: 72px;
+  border: 3px solid #242C33;
+  border-radius: 8px;
+  padding: 8px 16px 0 16px; // Add top padding
+  margin-top: -31px; // Move badge up 11px higher
+}
+
+.hp-label {
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  background: #171C1E;
+  font-family: 'Lato', sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 10px;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: #577379;
+}
+
+.hp-content {
+  display: grid;
+  grid-template-columns: auto auto auto auto;
+  gap: 4px 8px; // row-gap column-gap
+  align-items: baseline; // Align all values on the same baseline
+  justify-items: center;
+}
+
+.hp-sublabel {
+  font-family: 'Lato', sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 9px;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: #577379;
+  line-height: 1;
+  align-self: start; // Align labels to top of grid row
+
+  &.hp-sublabel-slash {
+    visibility: hidden; // Hidden slash placeholder in labels row
+  }
+}
+
+.hp-value {
+  font-family: 'Lato', sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: #96BCC4;
+  margin-top: 3px; // Move values down 3px
+
+  &.current {
+    color: #96BCC4;
+  }
+
+  &.temp {
+    color: #0DDF9D; // Green color for temp HP
+    font-size: 18px; // Slightly smaller
+    font-weight: 300;
+  }
+
+  &.max {
+    color: #688993; // Secondary text color
+    font-weight: 300;
+  }
+}
+
+.hp-slash {
+  font-family: 'Lato', sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: #577379;
+  margin-top: 3px; // Move slash down 3px to align with values
+}

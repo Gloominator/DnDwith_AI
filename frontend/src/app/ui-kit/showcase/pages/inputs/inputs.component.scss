@@ -1,0 +1,99 @@
+// =============================================================================
+// INPUTS SHOWCASE PAGE
+// =============================================================================
+
+.showcase-page {
+  max-width: 1200px;
+  background: #15191B;
+  min-height: 100vh;
+}
+
+.page-header {
+  margin-bottom: var(--ui-space-12);
+}
+
+.page-title {
+  font-family: 'Lato', sans-serif;
+  font-size: var(--ui-text-4xl);
+  font-weight: 300;
+  color: #C2D0D4;
+  margin: 0 0 var(--ui-space-4) 0;
+}
+
+.page-description {
+  font-size: var(--ui-text-lg);
+  font-weight: 300;
+  color: #577379;
+  line-height: var(--ui-leading-relaxed);
+  margin: 0;
+}
+
+// =============================================================================
+// COMPONENT SECTIONS
+// =============================================================================
+
+.component-section {
+  margin-bottom: var(--ui-space-12);
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.section-title {
+  font-family: 'Lato', sans-serif;
+  font-size: 11px;
+  font-weight: var(--ui-weight-normal);
+  color: #577379;
+  text-transform: uppercase;
+  letter-spacing: var(--ui-tracking-widest);
+  margin: 0 0 var(--ui-space-6) 0;
+  padding: 0;
+}
+
+// =============================================================================
+// COMPONENT GRID
+// =============================================================================
+
+.component-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--ui-space-6);
+  overflow: visible; // Allow tooltip to overflow
+}
+
+.component-example {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3);
+  overflow: visible; // Allow tooltip to overflow
+}
+
+.example-preview {
+  background: var(--ui-bg-secondary);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  padding: var(--ui-space-6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 80px;
+  overflow: visible; // Allow tooltip to overflow
+}
+
+.example-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-1);
+}
+
+.example-name {
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-semibold);
+  color: #8D9A9D;
+}
+
+.example-description {
+  font-size: var(--ui-text-xs);
+  color: #577379;
+}

@@ -1,0 +1,84 @@
+<div 
+  class="defenses-badge" 
+  [class.active]="hasAnyDefense()"
+  [class.expanded]="showPopup"
+  (mouseenter)="onMouseEnter()"
+  (mouseleave)="onMouseLeave()"
+  (click)="onClick()">
+  
+  <!-- Badge counters -->
+  <div class="badge-row">
+    <!-- Resistant -->
+    <div class="badge-item resist" [class.has-count]="resistCount() > 0">
+      <span class="badge-icon">🛡️</span>
+      <span class="badge-count">{{ resistCount() }}</span>
+    </div>
+    
+    <!-- Vulnerable -->
+    <div class="badge-item vulnerable" [class.has-count]="vulnCount() > 0">
+      <span class="badge-icon">⚠️</span>
+      <span class="badge-count">{{ vulnCount() }}</span>
+    </div>
+    
+    <!-- Immune -->
+    <div class="badge-item immune" [class.has-count]="immuneCount() > 0">
+      <span class="badge-icon">✨</span>
+      <span class="badge-count">{{ immuneCount() }}</span>
+    </div>
+  </div>
+
+  <!-- Expanded popup -->
+  @if (showPopup && hasAnyDefense()) {
+    <div class="defenses-popup" [class.pinned]="isPinned">
+      <!-- Resistances -->
+      @if (resistances().length > 0) {
+        <div class="defense-group resist">
+          <div class="group-header">
+            <span class="group-icon">🛡️</span>
+            <span class="group-label">Resistant</span>
+          </div>
+          <div class="group-items">
+            @for (type of resistances(); track type) {
+              <span class="defense-type">{{ formatTypeWithEmoji(type) }}</span>
+            }
+          </div>
+        </div>
+      }
+      
+      <!-- Vulnerabilities -->
+      @if (vulnerabilities().length > 0) {
+        <div class="defense-group vulnerable">
+          <div class="group-header">
+            <span class="group-icon">⚠️</span>
+            <span class="group-label">Vulnerable</span>
+          </div>
+          <div class="group-items">
+            @for (type of vulnerabilities(); track type) {
+              <span class="defense-type">{{ formatTypeWithEmoji(type) }}</span>
+            }
+          </div>
+        </div>
+      }
+      
+      <!-- Immunities -->
+      @if (immunities().length > 0) {
+        <div class="defense-group immune">
+          <div class="group-header">
+            <span class="group-icon">✨</span>
+            <span class="group-label">Immune</span>
+          </div>
+          <div class="group-items">
+            @for (type of immunities(); track type) {
+              <span class="defense-type">{{ formatTypeWithEmoji(type) }}</span>
+            }
+          </div>
+        </div>
+      }
+      
+      @if (isPinned) {
+        <div class="pin-indicator">📌 Click to close</div>
+      }
+    </div>
+  }
+</div>
+

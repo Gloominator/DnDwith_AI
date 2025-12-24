@@ -5,7 +5,7 @@
       <div class="info-main">
 
         <div class="header-button-wrapper">
-          <h3 class="char-name">
+          <h3 class="char-name" *ngIf="!hideBasicInfo()">
             {{ name() || 'Nameless Wanderer' }}
           </h3>
 
@@ -49,7 +49,7 @@
         }
         </div>
 
-        <p class="char-specialization">
+        <p class="char-specialization" *ngIf="!hideBasicInfo()">
           @if(playerCardForm.get('race')?.getRawValue() && playerCardForm.get('class')?.getRawValue()) {
             {{ playerCardForm.get('race')?.getRawValue() }}
             /
@@ -59,7 +59,7 @@
 
 
 
-        <p class="char-level-exp">
+        <p class="char-level-exp" *ngIf="!hideBasicInfo()">
           <span class="level">Level {{ playerCardForm.get('level')?.getRawValue() }}</span>
           <span class="exp"> /  {{ playerCardForm.get('exp')?.getRawValue() }} XP</span>
 
@@ -115,7 +115,7 @@
       </div>
 
       <div class="hp-armor-wrapper">
-        <div class="hp-box" [appValueChangeRipple]="playerCardForm.get('hp.current')?.getRawValue()">
+        <div class="hp-box" [appValueChangeRipple]="playerCardForm.get('hp.current')?.getRawValue()" *ngIf="!hideBasicInfo()">
           <span class="hp-label">HIT POINTS</span>
           <ng-container *ngIf="!editMode(); else hpEditInputs">
             <span class="hp-value">
@@ -169,12 +169,18 @@
             </div>
           }
         </div>
-        <div>
+        <div *ngIf="!hideBasicInfo()">
           <div class="hp-box" [appValueChangeRipple]="playerCardForm.get('hp.current')?.getRawValue()">
             <span class="hp-label">ARMOR</span>
             <span class="hp-value">{{ armorClass() }}</span>
           </div>
         </div>
+        
+        <!-- Defenses Badge -->
+        <ui-defenses-badge 
+          *ngIf="!hideBasicInfo()" 
+          [defenses]="playerCardStateService.defenses$()">
+        </ui-defenses-badge>
       </div>
     </div>
 
@@ -461,6 +467,23 @@
             <div [formGroup]="savingThrowGroupFor(k)">
               <div class="checkboxes-row">
                 <p-checkbox formControlName="proficient" binary="true" label="Proficient"></p-checkbox>
+                <p-checkbox formControlName="doubleprof" binary="true" label="Double"></p-checkbox>
+              </div>
+            </div>
+          </div>
+        </div>
+      </p-panel>
+
+      <p-divider />
+
+      <p-panel header="Skills">
+        <div class="skills-edit-grid" [formGroup]="skillsFormGroup">
+          <div class="skill-ability-group" *ngFor="let abil of skillAbilityOrder">
+            <h4 class="skill-ability-header">{{ abilitiesMap[abil] | uppercase }}</h4>
+            <div class="skill-edit-row" *ngFor="let skill of skillsByAbility[abil]">
+              <label class="skill-label">{{ skill.label }}</label>
+              <div [formGroup]="skillGroupFor(skill.key)" class="checkboxes-row">
+                <p-checkbox formControlName="proficient" binary="true" label="Prof"></p-checkbox>
                 <p-checkbox formControlName="doubleprof" binary="true" label="Double"></p-checkbox>
               </div>
             </div>

@@ -1,0 +1,277 @@
+<div class="showcase-page">
+  <header class="page-header">
+    <h1 class="page-title">Inputs</h1>
+    <p class="page-description">Form controls including text inputs, checkboxes, radio buttons, and selects.</p>
+  </header>
+
+  <!-- Proficiency Label Section -->
+  <section class="component-section">
+    <h2 class="section-title">Proficiency Label</h2>
+
+    <div class="component-grid">
+      <div class="component-example">
+        <div class="example-preview">
+          <app-proficiency-label state="default"></app-proficiency-label>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Default</div>
+          <div class="example-description">Empty circle (#111415)</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-proficiency-label state="proficiency"></app-proficiency-label>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Proficiency</div>
+          <div class="example-description">Primary with checkmark</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-proficiency-label state="expertise"></app-proficiency-label>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Expertise</div>
+          <div class="example-description">Primary with double checkmark</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-proficiency-label state="half"></app-proficiency-label>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Half</div>
+          <div class="example-description">Half-filled circle</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Skill Row Section -->
+  <section class="component-section">
+    <h2 class="section-title">Skill Row</h2>
+
+    <div class="component-grid">
+      <div class="component-example">
+        <div class="example-preview">
+          <app-skill-row
+            [proficiencyState]="'default'"
+            [bonus]="3"
+            [skillName]="'Acrobatics'"
+            [tooltipTitle]="'Dexterity (Acrobatics)'"
+            [tooltipDescription]="'Your ability to perform acrobatic stunts, balance, and maintain your footing in difficult situations.'">
+          </app-skill-row>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Default State</div>
+          <div class="example-description">No proficiency bonus</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-skill-row
+            [proficiencyState]="'proficiency'"
+            [bonus]="5"
+            [skillName]="'Investigation'"
+            [tooltipTitle]="'Intelligence (Investigation)'"
+            [tooltipDescription]="'Your ability to look for clues and make deductions based on those clues. Includes searching for hidden objects.'">
+          </app-skill-row>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Proficiency</div>
+          <div class="example-description">With proficiency bonus</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-skill-row
+            [proficiencyState]="'expertise'"
+            [bonus]="8"
+            [skillName]="'Stealth'"
+            [tooltipTitle]="'Dexterity (Stealth)'"
+            [tooltipDescription]="'Your ability to conceal yourself from enemies, slink past guards, slip away without notice, or sneak up on someone.'">
+          </app-skill-row>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Expertise</div>
+          <div class="example-description">Double proficiency bonus</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-skill-row
+            [proficiencyState]="'half'"
+            [bonus]="2"
+            [skillName]="'Perception'"
+            [tooltipTitle]="'Wisdom (Perception)'"
+            [tooltipDescription]="'Your general awareness of your surroundings and the keenness of your senses. Spot hidden enemies or notice details.'">
+          </app-skill-row>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Half Proficiency</div>
+          <div class="example-description">Half proficiency bonus</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-skill-row
+            [proficiencyState]="'default'"
+            [bonus]="-1"
+            [skillName]="'Athletics'"
+            [tooltipTitle]="'Strength (Athletics)'"
+            [tooltipDescription]="'Your ability to perform difficult physical tasks like climbing, jumping, swimming, or breaking things.'">
+          </app-skill-row>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Negative Bonus</div>
+          <div class="example-description">Negative ability modifier</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stat Block Section -->
+  <section class="component-section">
+    <h2 class="section-title">Stat Block</h2>
+
+    <div class="component-grid">
+      <div class="component-example">
+        <div class="example-preview">
+          <app-stat-block
+            [statName]="'STR'"
+            [statValue]="16"
+            [modifier]="3">
+          </app-stat-block>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Strength</div>
+          <div class="example-description">16 (+3)</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-stat-block
+            [statName]="'DEX'"
+            [statValue]="14"
+            [modifier]="2">
+          </app-stat-block>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Dexterity</div>
+          <div class="example-description">14 (+2)</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-stat-block
+            [statName]="'CON'"
+            [statValue]="12"
+            [modifier]="1">
+          </app-stat-block>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Constitution</div>
+          <div class="example-description">12 (+1)</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-stat-block
+            [statName]="'INT'"
+            [statValue]="10"
+            [modifier]="0">
+          </app-stat-block>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Intelligence</div>
+          <div class="example-description">10 (+0)</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-stat-block
+            [statName]="'WIS'"
+            [statValue]="8"
+            [modifier]="-1">
+          </app-stat-block>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Wisdom</div>
+          <div class="example-description">8 (-1)</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-stat-block
+            [statName]="'CHA'"
+            [statValue]="18"
+            [modifier]="4">
+          </app-stat-block>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Charisma</div>
+          <div class="example-description">18 (+4)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tooltip Icon Section -->
+  <section class="component-section">
+    <h2 class="section-title">Tooltip Icon</h2>
+
+    <div class="component-grid">
+      <div class="component-example">
+        <div class="example-preview">
+          <app-tooltip-icon
+            [title]="'Strength (Athletics)'"
+            [description]="'Your ability to perform physical tasks like climbing, jumping, and grappling. Uses your Strength modifier.'">
+          </app-tooltip-icon>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Athletics Tooltip</div>
+          <div class="example-description">Hover to see tooltip</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-tooltip-icon
+            [title]="'Proficiency Bonus'"
+            [description]="'A bonus that increases as you level up. Added to ability checks, attack rolls, and saving throws you are proficient in.'">
+          </app-tooltip-icon>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Proficiency Info</div>
+          <div class="example-description">Hover to see explanation</div>
+        </div>
+      </div>
+
+      <div class="component-example">
+        <div class="example-preview">
+          <app-tooltip-icon
+            [title]="'Armor Class (AC)'"
+            [description]="'Determines how difficult you are to hit in combat. Higher AC means enemies need to roll higher to land attacks.'">
+          </app-tooltip-icon>
+        </div>
+        <div class="example-info">
+          <div class="example-name">Armor Class</div>
+          <div class="example-description">Combat defense stat</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,16 @@
+<div class="tooltip-container">
+  <div
+    class="tooltip-circle"
+    (mouseenter)="isHovered = true"
+    (mouseleave)="isHovered = false"
+    [class.hovered]="isHovered">
+    <span class="question-mark">?</span>
+  </div>
+
+  @if (isHovered) {
+    <div class="tooltip-bubble">
+      <div class="tooltip-title">{{ title }}</div>
+      <div class="tooltip-description">{{ description }}</div>
+    </div>
+  }
+</div>

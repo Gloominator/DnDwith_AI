@@ -1,105 +1,14 @@
   <p-toast></p-toast>
-  <div class="layout">
-    <div class="card-container">
-      <div class="card-header-row" *ngIf="sessionZeroActive() || !onboardingCompleted()">
-        <h4 *ngIf="sessionZeroActive()">Session 0</h4>
-        <h4 *ngIf="!sessionZeroActive() && !onboardingCompleted()">Character Creation</h4>
-        <div class="card-header-spacer"></div>
-        <button
-          *ngIf="sessionZeroActive()"
-          pButton
-          type="button"
-          class="p-button-success p-button-sm"
-          [disabled]="sessionZeroFinishPending || isChainInFlight()"
-          (click)="startGameFromSessionZero()"
-        >
-          Finish Session 0, start game
-        </button>
-        <button
-          *ngIf="!sessionZeroActive() && !onboardingCompleted()"
-          pButton
-          type="button"
-          class="p-button-success p-button-sm"
-          [ngClass]="{ glow: canCommitCharacter() }"
-          [disabled]="!canCommitCharacter()"
-          (click)="onCommitCharacter()"
-        >
-          Keep character
-        </button>
-      </div>
-      <app-player-card
-        [playerCard]="playerCard()"
-        [campaignSummary]="campaignSummary()"
-        (emitRollResults)="setDiceRollResult($event)"
-        [bugThanks]="bugThanksTick"
-        (openBugReport)="openBugReportDialog()"
-        [hidePendingChips]="true"
-      />
-      <div class="card-actions">
-        <button
-          *ngIf="debug && showTestSummaryButton"
-          pButton
-          type="button"
-          class="p-button-secondary p-button-sm"
-          (click)="openLoadJson()"
-          pTooltip="Paste character JSON to replace current"
-          tooltipPosition="right"
-        >Load char</button>
-        <button
-          *ngIf="debug"
-          pButton
-          type="button"
-          class="p-button-secondary p-button-sm"
-          style="margin-left: 8px;"
-          (click)="exportHeroToText()"
-          pTooltip="Export HERO from session storage as text"
-          tooltipPosition="right"
-        >Export HERO</button>
-        <button
-          *ngIf="debug"
-          pButton
-          type="button"
-          class="p-button-secondary p-button-sm"
-          style="margin-left: 8px;"
-          (click)="exportCurrentSave()"
-          pTooltip="Export current adventure as a save file"
-          tooltipPosition="right"
-        >Export adventure</button>
-        <button
-          pButton
-          type="button"
-          class="p-button-secondary p-button-sm"
-          style="margin-left: 8px;"
-          [disabled]="manualShadowSaveInProgress || isChainInFlight()"
-          (click)="onManualShadowSaveClick()"
-          pTooltip="Save a snapshot of this character to Your Characters"
-          tooltipPosition="right"
-        >
-          Save to library
-        </button>
-        <!-- <button
-          *ngIf="debug"
-          pButton
-          type="button"
-          class="p-button-secondary p-button-sm"
-          style="margin-left: 8px; background-color: #ff6b6b; color: white;"
-          (click)="testSummaryGeneration()"
-          pTooltip="DEBUG: Test summary generation (manual trigger)"
-          tooltipPosition="right"
-        >Test Summary</button> -->
-        <button
-          *ngIf="debug"
-          pButton
-          type="button"
-          class="p-button-secondary p-button-sm"
-          style="margin-left: 8px; background-color: #4ecdc4; color: white;"
-          (click)="openDebugAddEntity()"
-          pTooltip="DEBUG: Add entity by database ID"
-          tooltipPosition="right"
-        >Add Entity (ID)</button>
-      </div>
-    </div>
-    <div class="chat-container">
+  <div class="layout-container">
+    <aside class="sidebar">
+      <img src="/assets/images/artie_logo_01.svg" alt="Logo" class="sidebar-logo">
+    </aside>
+
+    <main class="main-content">
+      <div class="page-bg-image"></div>
+
+      <div class="content-layout">
+        <div class="chat-column" #messagesArea>
       <div class="messages-area" #messagesArea>
         <div class="session0-start-banner" *ngIf="sessionZeroActive() && showSessionZeroStartCta()">
           <div class="cta-copy">
@@ -121,63 +30,54 @@
           <div class="message" [ngClass]="message.role">
 
             @if (!message.isEditing) {
+              <div class="message-menu">
+                <button class="message-menu-toggle">
+                  <i class="pi pi-ellipsis-v"></i>
+                </button>
+                <div class="message-menu-dropdown">
+                  <button
+                    class="menu-action-btn edit-btn"
+                    title="Edit"
+                    [disabled]="isLoading()"
+                    (click)="startEditing(message)">
+                    <i class="pi pi-pencil"></i>
+                  </button>
+                  <button
+                    class="menu-action-btn delete-btn"
+                    title="Delete"
+                    [disabled]="isLoading()"
+                    (click)="confirmDeleteMessage($event, $index)">
+                    <i class="pi pi-trash"></i>
+                  </button>
+                  @if (message.role === 'assistant' && ttsSettings.isEnabled()) {
+                    <button
+                      class="menu-action-btn speak-btn"
+                      [title]="ttsActiveMessageId() === (message.id || '') ? 'Stop' : 'Read aloud'"
+                      [class.speaking]="ttsActiveMessageId() === (message.id || '')"
+                      (click)="speakMessage(message)">
+                      <i class="pi" [ngClass]="{
+                        'pi-spin pi-spinner': ttsActiveMessageId() === (message.id || '') && ttsIsLoading(),
+                        'pi-stop': ttsActiveMessageId() === (message.id || '') && !ttsIsLoading(),
+                        'pi-volume-up': ttsActiveMessageId() !== (message.id || '')
+                      }"></i>
+                    </button>
+                  }
+                  @if ($index === messages.length - 1 && message.role === 'assistant') {
+                    <button
+                      class="menu-action-btn regen-btn"
+                      title="Regenerate"
+                      [disabled]="isLoading() || isChainInFlight()"
+                      (click)="regenerateLastAssistant()">
+                      <i class="pi pi-refresh"></i>
+                    </button>
+                  }
+                </div>
+              </div>
+
               <div class="message-content">
                 <strong class="role-label">{{ message.role === 'user' ? 'You' : 'Master' }}:</strong>
                 <p [innerHTML]="formatMessageContent(message.content, message.role)"></p>
               </div>
-
-              <button
-                [disabled]="isLoading()"
-                pButton
-                type="button"
-                pButtonIcon="pi pi-pencil"
-                class="p-button-text p-button-rounded edit-btn"
-                (click)="startEditing(message)"
-                pTooltip="Edit"
-                tooltipPosition="left"
-              ><i class="pi pi-pencil"></i></button>
-
-              <button
-                [disabled]="isLoading()"
-                pButton
-                type="button"
-                pButtonIcon="pi pi-trash"
-                class="p-button-text p-button-rounded delete-btn"
-                (click)="confirmDeleteMessage($event, $index)"
-                pTooltip="Delete"
-                tooltipPosition="left"
-              ><i class="pi pi-trash"></i></button>
-
-              @if (message.role === 'assistant' && ttsSettings.isEnabled()) {
-                <button
-                  pButton
-                  type="button"
-                  class="p-button-text p-button-rounded speak-btn"
-                  [class.speaking]="ttsActiveMessageId() === (message.id || '')"
-                  (click)="speakMessage(message)"
-                  [pTooltip]="ttsActiveMessageId() === (message.id || '') ? 'Stop' : 'Read aloud'"
-                  tooltipPosition="left"
-                >
-                  <i class="pi" [ngClass]="{
-                    'pi-spin pi-spinner': ttsActiveMessageId() === (message.id || '') && ttsIsLoading(),
-                    'pi-stop': ttsActiveMessageId() === (message.id || '') && !ttsIsLoading(),
-                    'pi-volume-up': ttsActiveMessageId() !== (message.id || '')
-                  }"></i>
-                </button>
-              }
-
-              @if ($index === messages.length - 1 && message.role === 'assistant') {
-              <button
-                [disabled]="isLoading() || isChainInFlight()"
-                  pButton
-                  type="button"
-                  pButtonIcon="pi pi-refresh"
-                  class="p-button-text p-button-rounded regen-btn"
-                  (click)="regenerateLastAssistant()"
-                  pTooltip="Regenerate"
-                  tooltipPosition="left"
-                ><i class="pi pi-refresh"></i></button>
-              }
 
               @if (message.attachments?.pending || (message.attachments?.logs && message.attachments?.logs.length) || (message.attachments?.changes && message.attachments?.changes.length)) {
                 <div class="chat-attachments">
@@ -388,56 +288,695 @@
         </ng-template>
       </p-confirmpopup>
       <p-confirmDialog key="deleteMessageDialog"></p-confirmDialog>
-      <div class="input-area">
-        <textarea
-          [(ngModel)]="userInput"
-          (keydown.enter)="handleTextareaEnter($event)"
-          placeholder="What is your next move?"
-          rows="3"
-        ></textarea>
-        <div class="input-buttons">
-          <button
-            pButton
-            class="mic-btn"
-            [class.recording]="isRecording()"
-            [class.transcribing]="isTranscribing()"
-            [disabled]="isTranscribing()"
-            (mousedown)="onMicDown($event)"
-            (mouseup)="onMicUp($event)"
-            (mouseleave)="onMicLeave($event)"
-            (touchstart)="onMicDown($event)"
-            (touchend)="onMicUp($event)"
-            pTooltip="Hold to record (1-40s)"
-            tooltipPosition="top"
-          >
-            <i class="pi" [ngClass]="isTranscribing() ? 'pi-spin pi-spinner' : (isRecording() ? 'pi-stop-circle' : 'pi-microphone')"></i>
-            <span class="recording-time" *ngIf="isRecording()">{{ recordingTimeDisplay() }}</span>
-          </button>
-          <button
-            pButton
-            (click)="sendMessage()"
-            [disabled]="isLoading() || isChainInFlight() || (!userInput.trim() && !hasPendingRolls())">
-            Send
-          </button>
-        </div>
-      </div>
+          <div class="input-area">
+            <textarea
+              [(ngModel)]="userInput"
+              (keydown.enter)="handleTextareaEnter($event)"
+              placeholder="What is your next move?"
+              rows="3"
+            ></textarea>
+            <button
+              class="btn-icon btn-icon-secondary mic-btn"
+              [class.recording]="isRecording()"
+              [disabled]="isTranscribing()"
+              (mousedown)="onMicDown($event)"
+              (mouseup)="onMicUp($event)"
+              (mouseleave)="onMicLeave($event)"
+              (touchstart)="onMicDown($event)"
+              (touchend)="onMicUp($event)"
+              [title]="isRecording() ? 'Recording...' : 'Hold to record (1-40s)'"
+            >
+              <svg *ngIf="!isRecording() && !isTranscribing()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="23"></line>
+                <line x1="8" y1="23" x2="16" y2="23"></line>
+              </svg>
+              <i *ngIf="isTranscribing()" class="pi pi-spin pi-spinner"></i>
+              <span class="recording-time" *ngIf="isRecording()">{{ recordingTimeDisplay() }}</span>
+            </button>
+            <button
+              class="btn-icon"
+              [class.btn-icon-primary]="!isLoading() && !isChainInFlight() && (userInput.trim() || hasPendingRolls())"
+              [class.btn-icon-secondary]="isLoading() || isChainInFlight() || (!userInput.trim() && !hasPendingRolls())"
+              [disabled]="isLoading() || isChainInFlight() || (!userInput.trim() && !hasPendingRolls())"
+              (click)="sendMessage()"
+              title="Send message"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="18 15 12 9 6 15"></polyline>
+              </svg>
+            </button>
+          </div>
 
-      <!-- Bug report dialog -->
-      <div *ngIf="bugDialogOpen" class="bug-dialog-overlay">
-        <div class="bug-dialog">
-          <h3 style="margin-top:0">
-            <i class="pi pi-exclamation-triangle" style="color:#f59e0b; margin-right:6px"></i>
-            Report a Bug
-          </h3>
-          <p>опишите проблему как можно подробнее и что вы делали до того как она произошла. Большое спасибо за баг репорт <3</p>
-          <p>Please describe the problem in as much detail as possible and what you did right before it happened. Thank you for the bug report <3</p>
-          <textarea [(ngModel)]="bugMessage" rows="5" placeholder="Your message..."></textarea>
-          <div *ngIf="bugError" style="color:#dc2626; margin-top:6px;">{{ bugError }}</div>
-          <div style="margin-top:10px; display:flex; gap:8px; justify-content:flex-end;">
-            <button pButton class="p-button-text" (click)="closeBugReportDialog()" [disabled]="bugSending">Close</button>
-            <button pButton class="p-button-warning" (click)="sendBugReport()" [disabled]="bugSending || !bugMessage.trim()">Send</button>
+        </div>
+
+        <div class="info-column">
+          <!-- Character header -->
+          <div class="character-header">
+            <div class="character-info">
+              <div class="character-name">{{ playerCard()?.name || 'Character' }}</div>
+              <div class="character-details">
+                <span class="detail-item">{{ playerCard()?.race || 'Race' }}</span>
+                <span class="detail-item">{{ playerCard()?.class || 'Class' }}</span>
+                <span class="detail-item" *ngIf="playerCard()?.background">{{ playerCard()?.background }}</span>
+              </div>
+            </div>
+            <ui-level-badge [level]="playerCard()?.level || 1"></ui-level-badge>
+            <ui-hp-badge [current]="playerCard()?.hp?.current || 0" [max]="playerCard()?.hp?.maximum || 1" [temp]="playerCard()?.tempHP || 0"></ui-hp-badge>
+            <ui-ac-badge [ac]="armorClass()"></ui-ac-badge>
+            
+            <!-- Quick action buttons -->
+            <div class="header-actions">
+              <button 
+                class="header-action-btn" 
+                (click)="toggleEditMode()"
+                [class.active]="editModeActive()"
+                title="Edit Character">
+                ✏️
+              </button>
+              <button 
+                class="header-action-btn" 
+                (click)="handleShortRest()"
+                title="Short Rest">
+                🌙
+              </button>
+              <button 
+                class="header-action-btn" 
+                (click)="handleLongRest()"
+                title="Long Rest">
+                🛏️
+              </button>
+              <button 
+                class="header-action-btn bug-btn" 
+                (click)="openBugReportDialog()"
+                title="Report a Bug">
+                ⚠️
+              </button>
+              <button 
+                class="header-action-btn dev-toggle" 
+                [class.active]="showOldPlayerCard()"
+                (click)="showOldPlayerCard.set(!showOldPlayerCard())"
+                title="Toggle old UI (dev)">
+                🔧
+              </button>
+            </div>
+          </div>
+
+          <!-- Tabs bar -->
+          <div class="tabs-bar">
+            <button class="tab" [class.active]="activeTab() === 'skills'" (click)="setActiveTab('skills')" title="Skills">
+              <svg width="21" height="26" viewBox="0 0 21 26" xmlns="http://www.w3.org/2000/svg">
+                <path d="M7.33687 14.7452C7.33687 14.278 7.55836 13.6734 7.43377 13.2199C7.40609 13.1374 6.64472 12.2854 6.4786 11.9831C6.20174 11.4746 6.03562 10.6226 5.82797 10.2791C5.75876 10.1554 5.35731 9.97674 5.21888 9.82558C4.56825 9.13847 4.23602 7.73678 4.58209 6.84355C4.69284 6.56871 5.01123 6.30761 5.0666 6.08773C5.13582 5.70296 4.9697 5.27695 4.9697 4.86469C5.02507 0.659616 9.02573 -0.673365 12.6111 0.302322C14.563 0.838262 15.7396 2.40486 15.9196 4.39746C15.9611 4.80972 15.795 5.99154 15.8365 6.17019C15.8781 6.32135 16.3487 6.71987 16.4456 7.09091C16.6671 7.92917 16.3211 9.15222 15.7258 9.79809C15.5458 9.99048 15.2136 10.1554 15.1029 10.3203C14.8952 10.6226 14.7429 11.4197 14.5353 11.8319C14.3553 12.1755 13.5801 13.0137 13.5524 13.1237C13.4417 13.4947 13.5801 14.1818 13.5524 14.6078C13.6909 15.0063 17.7607 16.037 18.4667 16.3531C20.9447 17.4937 20.8201 19.8435 20.8754 22.1934C20.8754 22.482 21.0831 22.7981 20.917 23.1004C20.6539 23.6226 16.7363 24.9968 15.9888 25.203C11.4621 26.4947 7.41993 26.2336 3.03167 24.5846C2.54716 24.4059 0.207671 23.4302 0.0553964 23.0867C-0.0276623 22.6194 -0.0138192 22.0972 0.0138671 21.6163C0.0830826 19.4725 0.2492 17.3837 2.42257 16.3531C3.10088 16.037 7.19844 14.9651 7.33687 14.7452Z"/>
+              </svg>
+            </button>
+
+            <button class="tab" [class.active]="activeTab() === 'backpack'" (click)="setActiveTab('backpack')" title="Backpack">
+              <svg width="19" height="22" viewBox="0 0 19 22" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6.04558 22C4.98264 22 4.06586 21.9597 3.22879 21.8792C1.75397 21.745 1.43509 20.3087 1.36865 19.4362L3.18893 9.14094C4.46446 10.4027 6.09872 11.2349 7.99872 11.5973C7.99872 12.1879 8.13159 13.0604 9.03509 13.2215C9.23439 13.2483 9.40711 13.2752 9.55327 13.2752C10.005 13.2752 10.3505 13.1409 10.6029 12.8725C10.9218 12.5369 10.9882 12.0671 10.9882 11.5839C12.7554 11.2215 14.0973 10.6175 15.2001 9.69128C15.426 9.50336 15.612 9.30201 15.798 9.08725L17.512 18.9396C17.5917 19.8926 17.4721 21.5839 15.7582 21.8792C15.054 21.8255 14.2833 21.8121 13.4197 21.8121C12.184 21.8121 10.9218 21.8658 9.68613 21.906C8.46376 21.9597 7.21481 22 6.00571 22H6.04558Z"/>
+                <path d="M11.3734 10.0537C11.5063 9.61073 11.4399 9.07382 11.2406 8.76509C11.1476 8.63087 11.0413 8.55033 10.9483 8.49664C10.9483 8.45637 10.9483 8.40268 10.9483 8.36241C10.9483 8.02684 10.9881 7.23489 10.1245 7.03355C9.9252 6.97986 9.60632 6.97986 9.47345 6.97986C8.71611 6.97986 8.51681 7.12751 8.43709 7.1812C7.97205 7.51677 7.99862 8.05368 8.01191 8.37583C8.01191 8.4161 8.01191 8.46979 8.01191 8.51006C7.75946 8.69798 7.56016 8.95301 7.53359 9.48993C7.53359 9.70469 7.53359 9.90603 7.60002 10.0671C5.71331 9.55704 3.38813 8.10738 3.18883 6.48321C3.05597 5.38254 3.22869 4.57717 3.70702 4.04026C4.34478 3.31543 5.58044 2.97986 7.58674 2.97986C8.37065 2.97986 9.18114 3.03355 9.97834 3.07382C10.7357 3.11409 11.4532 3.15435 12.1175 3.15435C12.6357 3.15435 13.0609 3.12751 13.4329 3.07382C14.2301 3.19462 14.828 3.51677 15.2133 4.05368C15.6916 4.7114 15.8511 5.69127 15.6651 6.80536C15.4259 8.22818 13.1672 9.59731 11.3734 10.0671V10.0537Z"/>
+                <path d="M12.2903 2.16108H11.4665C11.812 0.577182 9.81898 0.684565 8.76933 0.778525C7.85255 0.859062 7.30779 1.10067 7.44066 2.16108H6.70989C6.57702 1.20805 7.06863 0.335572 8.01199 0.0939609C8.53017 -0.0402673 10.1246 -0.0268444 10.6826 0.0402697C11.7987 0.174498 12.37 1.0604 12.2903 2.16108Z"/>
+              </svg>
+            </button>
+
+            <button class="tab" [class.active]="activeTab() === 'spells'" (click)="setActiveTab('spells')" title="Spell Book">
+              <svg width="25" height="18" viewBox="0 0 25 18" xmlns="http://www.w3.org/2000/svg">
+                <path d="M10.16 14.4525C8.21979 13.6795 5.74208 12.8236 3.13327 12.7408L3.0415 0.0138092H3.06772C3.29059 0.0138092 3.53967 0.0276129 3.71009 0.0414166C5.55855 0.138042 7.82651 0.634975 9.62252 1.33896C10.3567 1.62884 11.1826 1.96013 11.8643 2.48467V15.3635L10.1731 14.4663L10.16 14.4525Z"/>
+                <path d="M13.1489 2.47086C13.2014 2.36043 13.5553 2.16718 13.6995 2.09816L13.87 2.01534C16.4394 0.579756 19.5988 0.138038 21.9717 0.0414124V12.7546C21.8013 12.7684 21.6177 12.7684 21.4342 12.7822C21.1458 12.7822 20.8311 12.796 20.5821 12.8374C17.9995 13.2101 15.4824 14.0521 13.2538 15.2945L13.162 2.47086H13.1489Z"/>
+                <path d="M0.720954 2.81595V16.4126H11.2349C11.2349 16.4126 11.4839 16.7853 11.6675 16.9095C12.2181 17.2822 12.926 17.2684 13.4373 16.8405C13.647 16.6748 13.6863 16.4126 13.7126 16.4126H24.2265L24.3576 16.2745V2.81595C24.5149 2.74693 24.9868 2.88497 24.9868 3.05061V17.0199L24.8557 17.158H14.119C14.119 17.158 13.9616 17.4202 13.883 17.4755C12.926 18.2209 11.6937 18.1932 10.9071 17.1994L0.484981 17.158L0.0785836 17.0199L-0.0131836 3.23006C-7.39973e-05 2.77454 0.366995 2.77454 0.707844 2.80214L0.720954 2.81595Z"/>
+                <path d="M23.5055 15.0736C22.2994 14.6733 21.0278 14.4801 19.6382 14.4663C20.7001 14.2454 21.7488 14.1212 22.7714 14.0936H23.2695V2.33282L23.5055 2.38804V15.0736Z"/>
+                <path d="M1.50749 2.40184V13.7485L2.03188 13.9003C2.43828 14.1074 2.92333 14.135 3.39528 14.1488C3.57881 14.1488 3.76234 14.1626 3.93277 14.1902C4.41782 14.2592 4.90288 14.342 5.38794 14.4525C4.01143 14.4801 2.7398 14.6871 1.58615 15.0736L1.49438 2.41564L1.50749 2.40184Z"/>
+              </svg>
+            </button>
+
+            <button class="tab" [class.active]="activeTab() === 'summary'" (click)="setActiveTab('summary')" title="Summary">
+              <svg width="21" height="29" viewBox="0 0 21 29" xmlns="http://www.w3.org/2000/svg">
+                <path d="M8.96027 16.4447C9.29316 15.8306 9.72315 15.0936 9.94507 14.7252C9.94507 14.7252 10.2641 14.1793 10.2918 14.1247C10.2918 14.2885 10.3334 14.4386 10.4444 14.5614C10.5831 14.7252 10.7912 14.8071 11.0547 14.8071C11.1379 14.8071 11.2212 14.8071 11.3044 14.7934C11.5263 14.7934 11.7205 14.7525 11.9147 14.7115C11.0408 15.4075 10.0144 15.9125 8.96027 16.4447Z"/>
+                <path d="M7.00452 15.5304C6.94904 15.08 6.90743 14.6296 6.89355 14.1929L7.78127 13.9473C7.7674 13.6607 7.72579 13.3741 7.69805 13.0739C7.61482 12.3915 7.54547 11.7638 7.69805 11.1906C7.86449 10.6856 10.056 7.56047 11.1241 6.31859L11.3599 7.26024L12.3863 7.09647C12.2198 4.98118 12.8856 4.44894 14.4946 3.16612C15.0356 2.72941 16.0897 1.97882 16.7971 1.54212C16.7971 1.65129 16.8387 1.74682 16.8803 1.84235C16.9774 2.03341 17.1439 2.16988 17.3519 2.23812L17.4768 2.27906L17.3519 2.40188C13.5653 6.00471 10.167 10.2489 7.28193 15.0118C7.17097 15.1892 7.08774 15.3802 6.99065 15.5713L7.00452 15.5304Z"/>
+                <path d="M10.5692 13.6607C12.1644 10.9722 13.9953 8.28376 15.9233 5.84094C16.2978 5.36329 16.7139 4.91294 17.1161 4.46259C17.4074 4.14871 17.6987 3.83482 17.9761 3.50729C18.1287 3.35718 18.3784 3.13882 18.3368 2.79765C18.3368 2.67482 18.2674 2.45647 18.0039 2.29271H17.9761L18.0316 1.76047C18.1564 0.477647 19.2245 0.245647 20.9722 0C20.986 0 20.9999 0 21.0276 0C20.7364 1.37835 20.2925 2.52471 19.3077 2.52471H19.1967L19.058 3.53459L19.4603 3.60282C19.2938 3.90306 19.1412 4.21694 19.0025 4.53082C18.7529 5.04941 18.5032 5.59529 18.2397 5.86824C17.9622 6.16847 16.9636 6.35953 16.381 6.46871C16.1452 6.50965 15.9371 6.55059 15.7568 6.60518L15.4239 6.68706L15.3685 7.02824C15.3407 7.21929 15.3823 7.41035 15.5072 7.56047C15.6459 7.72424 15.8539 7.80612 16.1175 7.80612C16.2007 7.80612 16.2978 7.80612 16.3671 7.79247C16.6445 7.77882 16.8803 7.73788 17.0884 7.68329L14.1201 12.3779L10.597 13.6607H10.5692Z"/>
+                <path d="M3.1069 20.3887C3.73107 22.3675 0.91535 22.0809 0.624069 23.4183C0.443752 24.1826 0.859868 27.3214 1.40082 27.84C1.80306 28.2358 3.31495 28.3859 3.92526 28.4268C5.07651 28.4951 9.7925 28.536 10.5276 27.9082C11.0825 27.4442 11.5541 24.1553 11.3876 23.4183C11.0825 22.0673 8.55802 22.3812 8.89091 20.6889C8.59963 20.6889 8.59963 20.6207 8.58576 20.9073C8.57189 22.5313 10.805 22.3812 11.0825 23.5685C11.2489 24.2918 10.8467 27.3624 10.2225 27.7581C9.41799 28.2631 4.78523 28.2221 3.62011 28.1402C3.06528 28.0993 1.96951 28.0038 1.62275 27.6216C1.09567 27.0485 0.665681 24.0188 0.956962 23.3228C1.37308 22.3402 4.23041 22.3266 3.25947 20.4023H9.48734C8.94639 21.9445 11.2073 21.7671 11.8453 22.968C12.2615 23.7595 11.8453 25.4927 11.6373 26.3798C11.1934 28.2631 11.1657 28.5906 9.09897 28.8362C7.24032 29.0682 4.77136 29.0546 2.91271 28.8362C2.3995 28.7816 1.3176 28.6315 0.970832 28.2631C0.416011 27.6762 -0.138811 24.2235 0.0415062 23.4183C0.40214 21.6988 2.94045 22.1355 2.67691 20.3887H3.12077H3.1069Z"/>
+                <path d="M2.1499 20.1021C2.03893 20.0748 1.77539 19.7473 1.77539 19.5972C1.77539 18.7101 5.10432 18.8466 5.78398 18.792C5.57592 19.7882 3.7034 18.7647 3.12083 19.5153L7.79521 19.6654L8.90485 19.3788L7.12942 19.2287L7.26812 18.8602C7.97552 18.983 9.95901 18.751 10.278 19.4198C10.4583 19.7882 10.0284 20.1158 9.70934 20.1158H2.1499V20.1021Z"/>
+                <path d="M6.65779 19.3515L5.93652 19.1468C8.07259 15.0391 10.4999 10.9722 13.6485 7.54683L9.62609 13.7289L6.67166 19.3515H6.65779Z"/>
+              </svg>
+            </button>
+
+            <button class="tab" [class.active]="activeTab() === 'notes'" (click)="setActiveTab('notes')" title="Notes">
+              <span>📝</span>
+            </button>
+
+            <button class="tab" [class.active]="activeTab() === 'preferences'" (click)="setActiveTab('preferences')" title="Preferences">
+              <span>⚙️</span>
+            </button>
+          </div>
+
+          <!-- Content area -->
+          <div class="content-area">
+            <!-- Skills Tab -->
+            <div *ngIf="activeTab() === 'skills'" class="skills-content">
+              <!-- Horizontal stats bar -->
+              <div class="stats-bar">
+                <div class="stat-item">
+                  <span class="stat-label">Prof. bonus</span>
+                  <span class="stat-value">+{{ proficiencyBonus() }}</span>
+                </div>
+                <div class="stat-item">
+                  <span class="stat-label">Speed</span>
+                  <span class="stat-value">{{ speed() }}</span>
+                </div>
+                <button 
+                  class="stat-item stat-item-btn"
+                  (click)="onInitiativeClick()"
+                  (contextmenu)="onInitiativeRightClick($event)"
+                  title="Roll Initiative (right-click for options)">
+                  <span class="stat-label">Initiative</span>
+                  <span class="stat-value">{{ initiative() >= 0 ? '+' + initiative() : initiative() }}</span>
+                </button>
+                
+                <!-- Defenses Badge -->
+                <ui-defenses-badge [defenses]="playerCardStateService.defenses$()"></ui-defenses-badge>
+              </div>
+
+              <div class="skills-grid">
+                <!-- Column 1: Stats -->
+                <div class="stats-column">
+                  <app-stat-block statName="STR" [statValue]="playerCard()?.abilities?.str || 10" [modifier]="abilityModifiers().str" (modifierClick)="onAbilityClick('str')" (modifierRightClick)="onAbilityRightClick('str', $event)"></app-stat-block>
+                  <app-stat-block statName="DEX" [statValue]="playerCard()?.abilities?.dex || 10" [modifier]="abilityModifiers().dex" (modifierClick)="onAbilityClick('dex')" (modifierRightClick)="onAbilityRightClick('dex', $event)"></app-stat-block>
+                  <app-stat-block statName="CON" [statValue]="playerCard()?.abilities?.con || 10" [modifier]="abilityModifiers().con" (modifierClick)="onAbilityClick('con')" (modifierRightClick)="onAbilityRightClick('con', $event)"></app-stat-block>
+                  <app-stat-block statName="INT" [statValue]="playerCard()?.abilities?.int || 10" [modifier]="abilityModifiers().int" (modifierClick)="onAbilityClick('int')" (modifierRightClick)="onAbilityRightClick('int', $event)"></app-stat-block>
+                  <app-stat-block statName="WIS" [statValue]="playerCard()?.abilities?.wis || 10" [modifier]="abilityModifiers().wis" (modifierClick)="onAbilityClick('wis')" (modifierRightClick)="onAbilityRightClick('wis', $event)"></app-stat-block>
+                  <app-stat-block statName="CHA" [statValue]="playerCard()?.abilities?.cha || 10" [modifier]="abilityModifiers().cha" (modifierClick)="onAbilityClick('cha')" (modifierRightClick)="onAbilityRightClick('cha', $event)"></app-stat-block>
+                </div>
+
+                <!-- Column 2: Skills -->
+                <div class="skills-column">
+                  <!-- STR Skills -->
+                  <div class="skill-group">
+                    <app-skill-row skillName="Athletics" [bonus]="getSkillBonus('Athletics', 'str')" [proficiencyState]="getProficiencyState('Athletics')" (click)="onSkillClick('athletics')" (contextmenu)="onSkillRightClick('athletics', $event)"></app-skill-row>
+                  </div>
+
+                  <!-- DEX Skills -->
+                  <div class="skill-group">
+                    <app-skill-row skillName="Acrobatics" [bonus]="getSkillBonus('Acrobatics', 'dex')" [proficiencyState]="getProficiencyState('Acrobatics')" (click)="onSkillClick('acrobatics')" (contextmenu)="onSkillRightClick('acrobatics', $event)"></app-skill-row>
+                    <app-skill-row skillName="Sleight of Hand" [bonus]="getSkillBonus('Sleight of Hand', 'dex')" [proficiencyState]="getProficiencyState('Sleight of Hand')" (click)="onSkillClick('sleight_of_hand')" (contextmenu)="onSkillRightClick('sleight_of_hand', $event)"></app-skill-row>
+                    <app-skill-row skillName="Stealth" [bonus]="getSkillBonus('Stealth', 'dex')" [proficiencyState]="getProficiencyState('Stealth')" (click)="onSkillClick('stealth')" (contextmenu)="onSkillRightClick('stealth', $event)"></app-skill-row>
+                  </div>
+
+                  <!-- INT Skills -->
+                  <div class="skill-group">
+                    <app-skill-row skillName="Arcana" [bonus]="getSkillBonus('Arcana', 'int')" [proficiencyState]="getProficiencyState('Arcana')" (click)="onSkillClick('arcana')" (contextmenu)="onSkillRightClick('arcana', $event)"></app-skill-row>
+                    <app-skill-row skillName="History" [bonus]="getSkillBonus('History', 'int')" [proficiencyState]="getProficiencyState('History')" (click)="onSkillClick('history')" (contextmenu)="onSkillRightClick('history', $event)"></app-skill-row>
+                    <app-skill-row skillName="Investigation" [bonus]="getSkillBonus('Investigation', 'int')" [proficiencyState]="getProficiencyState('Investigation')" (click)="onSkillClick('investigation')" (contextmenu)="onSkillRightClick('investigation', $event)"></app-skill-row>
+                    <app-skill-row skillName="Nature" [bonus]="getSkillBonus('Nature', 'int')" [proficiencyState]="getProficiencyState('Nature')" (click)="onSkillClick('nature')" (contextmenu)="onSkillRightClick('nature', $event)"></app-skill-row>
+                    <app-skill-row skillName="Religion" [bonus]="getSkillBonus('Religion', 'int')" [proficiencyState]="getProficiencyState('Religion')" (click)="onSkillClick('religion')" (contextmenu)="onSkillRightClick('religion', $event)"></app-skill-row>
+                  </div>
+
+                  <!-- WIS Skills -->
+                  <div class="skill-group">
+                    <app-skill-row skillName="Animal Handling" [bonus]="getSkillBonus('Animal Handling', 'wis')" [proficiencyState]="getProficiencyState('Animal Handling')" (click)="onSkillClick('animal_handling')" (contextmenu)="onSkillRightClick('animal_handling', $event)"></app-skill-row>
+                    <app-skill-row skillName="Insight" [bonus]="getSkillBonus('Insight', 'wis')" [proficiencyState]="getProficiencyState('Insight')" (click)="onSkillClick('insight')" (contextmenu)="onSkillRightClick('insight', $event)"></app-skill-row>
+                    <app-skill-row skillName="Medicine" [bonus]="getSkillBonus('Medicine', 'wis')" [proficiencyState]="getProficiencyState('Medicine')" (click)="onSkillClick('medicine')" (contextmenu)="onSkillRightClick('medicine', $event)"></app-skill-row>
+                    <app-skill-row skillName="Perception" [bonus]="getSkillBonus('Perception', 'wis')" [proficiencyState]="getProficiencyState('Perception')" (click)="onSkillClick('perception')" (contextmenu)="onSkillRightClick('perception', $event)"></app-skill-row>
+                    <app-skill-row skillName="Survival" [bonus]="getSkillBonus('Survival', 'wis')" [proficiencyState]="getProficiencyState('Survival')" (click)="onSkillClick('survival')" (contextmenu)="onSkillRightClick('survival', $event)"></app-skill-row>
+                  </div>
+
+                  <!-- CHA Skills -->
+                  <div class="skill-group">
+                    <app-skill-row skillName="Deception" [bonus]="getSkillBonus('Deception', 'cha')" [proficiencyState]="getProficiencyState('Deception')" (click)="onSkillClick('deception')" (contextmenu)="onSkillRightClick('deception', $event)"></app-skill-row>
+                    <app-skill-row skillName="Intimidation" [bonus]="getSkillBonus('Intimidation', 'cha')" [proficiencyState]="getProficiencyState('Intimidation')" (click)="onSkillClick('intimidation')" (contextmenu)="onSkillRightClick('intimidation', $event)"></app-skill-row>
+                    <app-skill-row skillName="Performance" [bonus]="getSkillBonus('Performance', 'cha')" [proficiencyState]="getProficiencyState('Performance')" (click)="onSkillClick('performance')" (contextmenu)="onSkillRightClick('performance', $event)"></app-skill-row>
+                    <app-skill-row skillName="Persuasion" [bonus]="getSkillBonus('Persuasion', 'cha')" [proficiencyState]="getProficiencyState('Persuasion')" (click)="onSkillClick('persuasion')" (contextmenu)="onSkillRightClick('persuasion', $event)"></app-skill-row>
+                  </div>
+                </div>
+
+                <!-- Column 3: Saving Throws & Proficiencies -->
+                <div class="saves-column">
+                  <div class="saves-section">
+                    <div class="section-title">Saving Throws</div>
+                    <app-skill-row skillName="Strength" [bonus]="getSaveBonus('str')" [proficiencyState]="getSaveProficiencyState('str')" (click)="onSaveClick('str')" (contextmenu)="onSaveRightClick('str', $event)"></app-skill-row>
+                    <app-skill-row skillName="Dexterity" [bonus]="getSaveBonus('dex')" [proficiencyState]="getSaveProficiencyState('dex')" (click)="onSaveClick('dex')" (contextmenu)="onSaveRightClick('dex', $event)"></app-skill-row>
+                    <app-skill-row skillName="Constitution" [bonus]="getSaveBonus('con')" [proficiencyState]="getSaveProficiencyState('con')" (click)="onSaveClick('con')" (contextmenu)="onSaveRightClick('con', $event)"></app-skill-row>
+                    <app-skill-row skillName="Intelligence" [bonus]="getSaveBonus('int')" [proficiencyState]="getSaveProficiencyState('int')" (click)="onSaveClick('int')" (contextmenu)="onSaveRightClick('int', $event)"></app-skill-row>
+                    <app-skill-row skillName="Wisdom" [bonus]="getSaveBonus('wis')" [proficiencyState]="getSaveProficiencyState('wis')" (click)="onSaveClick('wis')" (contextmenu)="onSaveRightClick('wis', $event)"></app-skill-row>
+                    <app-skill-row skillName="Charisma" [bonus]="getSaveBonus('cha')" [proficiencyState]="getSaveProficiencyState('cha')" (click)="onSaveClick('cha')" (contextmenu)="onSaveRightClick('cha', $event)"></app-skill-row>
+                  </div>
+
+                  <div class="proficiency-section">
+                    <div class="section-title">Proficiency & Training</div>
+                    <p style="color: #688993; font-size: 14px; padding: 0 12px;">Coming soon...</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Backpack Tab -->
+            <div *ngIf="activeTab() === 'backpack'" class="backpack-content">
+              <!-- Hidden InventoryDisplayComponent for action logic -->
+              <app-inventory-display
+                #inventoryActions
+                style="display: none;"
+                [inventoryItems]="playerCard()?.loot || []"
+                (emitRollResults)="setDiceRollResult($event)">
+              </app-inventory-display>
+
+              <!-- Currency Display -->
+              <div class="currency-bar">
+                <div class="currency-item">
+                  <span class="currency-label">PP</span>
+                  <span class="currency-value">{{ currency().platinum }}</span>
+                </div>
+                <div class="currency-item">
+                  <span class="currency-label">GP</span>
+                  <span class="currency-value">{{ currency().gold }}</span>
+                </div>
+                <div class="currency-item">
+                  <span class="currency-label">SP</span>
+                  <span class="currency-value">{{ currency().silver }}</span>
+                </div>
+                <div class="currency-item">
+                  <span class="currency-label">CP</span>
+                  <span class="currency-value">{{ currency().copper }}</span>
+                </div>
+              </div>
+
+              <!-- Inventory Category Tabs -->
+              <div class="inventory-tabs">
+                <button class="inventory-tab" [class.active]="activeInventoryCategory() === 'all'" (click)="setActiveInventoryCategory('all')">All</button>
+                <button class="inventory-tab" [class.active]="activeInventoryCategory() === 'weapons'" (click)="setActiveInventoryCategory('weapons')">Weapons</button>
+                <button class="inventory-tab" [class.active]="activeInventoryCategory() === 'armor'" (click)="setActiveInventoryCategory('armor')">Armor</button>
+                <button class="inventory-tab" [class.active]="activeInventoryCategory() === 'consumables'" (click)="setActiveInventoryCategory('consumables')">Consumables</button>
+                <button class="inventory-tab" [class.active]="activeInventoryCategory() === 'tools'" (click)="setActiveInventoryCategory('tools')">Tools</button>
+                <button class="inventory-tab" [class.active]="activeInventoryCategory() === 'miscellaneous'" (click)="setActiveInventoryCategory('miscellaneous')">Misc</button>
+              </div>
+
+              <div class="inventory-list">
+                <div *ngFor="let categoryName of objectKeys(getFilteredInventory())" class="inventory-category">
+                  <h3 class="category-title">{{ categoryName }}</h3>
+                  <div class="category-items">
+                    <div *ngFor="let item of getFilteredInventory()[categoryName]" class="inventory-item">
+                      <div class="item-row">
+                        <div class="item-main">
+                          <span class="item-name">
+                            {{ item.name }}
+                            <span *ngIf="item.quantity > 1" class="item-quantity">(x{{ item.quantity }})</span>
+                            <button
+                              type="button"
+                              class="equipped-badge toggle-equip"
+                              [ngClass]="{ 'equipped': isItemEquipped(item), 'unequipped': !isItemEquipped(item) }"
+                              (click)="toggleEquip(item)">
+                              {{ isItemEquipped(item) ? 'Equipped' : 'Equip' }}
+                            </button>
+                          </span>
+                          <p class="item-description" *ngIf="item.description">{{ item.description }}</p>
+                          <div class="item-template-preview" *ngIf="shouldShowTemplatePreview(item)" [innerHTML]="getRenderedItemTemplate(item)"></div>
+                        </div>
+                        <div class="item-actions">
+                          <button
+                            type="button"
+                            class="item-action-btn edit-btn"
+                            (click)="editItem(item)"
+                            title="Edit">
+                            <i class="pi pi-pencil"></i>
+                          </button>
+                          <button
+                            *ngIf="item.type === 'WEAPON' && item.properties?.effects?.length"
+                            type="button"
+                            class="item-action-btn attack-btn"
+                            (click)="attackItem(item)"
+                            (contextmenu)="onAttackRightClick(item, $event)">
+                            Attack
+                          </button>
+                          <button
+                            *ngIf="item.type === 'CONSUMABLE'"
+                            type="button"
+                            class="item-action-btn use-btn"
+                            (click)="useItem(item)"
+                            (contextmenu)="onUseRightClick(item, $event)">
+                            Use
+                          </button>
+                          <button
+                            *ngIf="item.type !== 'CONSUMABLE' && hasToolsEffect(item) && !hasAttackAction(item)"
+                            type="button"
+                            class="item-action-btn use-btn"
+                            (click)="useItem(item)"
+                            (contextmenu)="onUseRightClick(item, $event)">
+                            Use
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div *ngIf="objectKeys(getFilteredInventory()).length === 0" class="empty-inventory">
+                  <p>No items in this category</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-content" *ngIf="activeTab() === 'spells'">
+              <app-spellbook-display
+                [spells]="spellsForDisplay()"
+                [abilityModifiers]="abilityModifiers()"
+                (spellCasted)="handleSpellCast($event)"
+                (spellAdded)="handleSpellAdded($event)">
+              </app-spellbook-display>
+            </div>
+
+            <div class="tab-content" *ngIf="activeTab() === 'summary'">
+              <app-adventure-summary></app-adventure-summary>
+            </div>
+
+            <div class="tab-content notes-content" *ngIf="activeTab() === 'notes'">
+              <textarea
+                pInputTextarea
+                [rows]="15"
+                [ngModel]="playerNotes()"
+                (ngModelChange)="onNotesChange($event)"
+                [attr.maxlength]="10000"
+                placeholder="Personal notes - DM doesn't see this"
+                style="width: 100%; resize: vertical;">
+              </textarea>
+              <div class="notes-footer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+                <div class="char-counter" [ngClass]="{ 'near-limit': (notesLength() > 9800) }">
+                  {{ notesLength() }}/10000
+                </div>
+                <button pButton type="button" class="p-button-text p-button-sm" (click)="clearNotes()">Clear</button>
+              </div>
+            </div>
+
+            <div class="tab-content preferences-content" *ngIf="activeTab() === 'preferences'">
+              <p-tabs [value]="preferencesTabsSelected()" (valueChange)="onPrefTabChange($event)">
+                <p-tablist>
+                  <p-tab value="preferences">Preferences</p-tab>
+                  <p-tab value="synopsis">Synopsis (SPOILER)</p-tab>
+                </p-tablist>
+                <p-tabpanels>
+                  <p-tabpanel value="preferences">
+                    <p class="preferences-text">{{ playerPreferences() || 'No preferences set. Use the old player card to edit preferences.' }}</p>
+                  </p-tabpanel>
+                  <p-tabpanel value="synopsis">
+                    <ng-container *ngIf="!synopsisRevealed(); else synopsisReadArea">
+                      <div class="spoiler-guard">
+                        <span class="spoiler-label">SPOILER</span>
+                        <p>This tab may reveal planned adventure details. Click to reveal.</p>
+                        <button pButton type="button" class="p-button-sm" label="Reveal" (click)="revealSynopsis()"></button>
+                      </div>
+                    </ng-container>
+                    <ng-template #synopsisReadArea>
+                      <p class="preferences-text">{{ adventureSynopsis() || 'No synopsis available.' }}</p>
+                    </ng-template>
+                  </p-tabpanel>
+                </p-tabpanels>
+              </p-tabs>
+            </div>
+          </div>
+
+          <!-- Old player-card UI (hidden by default, toggle for dev) -->
+          <div class="player-card-container" *ngIf="showOldPlayerCard()">
+            <div class="card-header-row" *ngIf="sessionZeroActive() || !onboardingCompleted()">
+              <h4 *ngIf="sessionZeroActive()">Session 0</h4>
+              <h4 *ngIf="!sessionZeroActive() && !onboardingCompleted()">Character Creation</h4>
+              <div class="card-header-spacer"></div>
+              <button
+                *ngIf="sessionZeroActive()"
+                pButton
+                type="button"
+                class="p-button-success p-button-sm"
+                [disabled]="sessionZeroFinishPending || isChainInFlight()"
+                (click)="startGameFromSessionZero()">
+                Finish Session 0, start game
+              </button>
+              <button
+                *ngIf="!sessionZeroActive() && !onboardingCompleted()"
+                pButton
+                type="button"
+                class="p-button-success p-button-sm"
+                [ngClass]="{ glow: canCommitCharacter() }"
+                [disabled]="!canCommitCharacter()"
+                (click)="onCommitCharacter()">
+                Keep character
+              </button>
+            </div>
+            <app-player-card
+              #playerCardRef
+              [playerCard]="playerCard()"
+              [campaignSummary]="campaignSummary()"
+              (emitRollResults)="setDiceRollResult($event)"
+              [bugThanks]="bugThanksTick"
+              (openBugReport)="openBugReportDialog()"
+              [hidePendingChips]="true"
+              [hideBasicInfo]="true"
+            />
           </div>
         </div>
       </div>
+    </main>
+
+    <!-- Bug report dialog -->
+    <div *ngIf="bugDialogOpen" class="bug-dialog-overlay">
+      <div class="bug-dialog">
+        <h3 style="margin-top:0">
+          <i class="pi pi-exclamation-triangle" style="color:#f59e0b; margin-right:6px"></i>
+          Report a Bug
+        </h3>
+        <p>опишите проблему как можно подробнее и что вы делали до того как она произошла. Большое спасибо за баг репорт <3</p>
+        <p>Please describe the problem in as much detail as possible and what you did right before it happened. Thank you for the bug report <3</p>
+        <textarea [(ngModel)]="bugMessage" rows="5" placeholder="Your message..."></textarea>
+        <div *ngIf="bugError" style="color:#dc2626; margin-top:6px;">{{ bugError }}</div>
+        <div style="margin-top:10px; display:flex; gap:8px; justify-content:flex-end;">
+          <button pButton class="p-button-text" (click)="closeBugReportDialog()" [disabled]="bugSending">Close</button>
+          <button pButton class="p-button-warning" (click)="sendBugReport()" [disabled]="bugSending || !bugMessage.trim()">Send</button>
+        </div>
+      </div>
     </div>
+
+    <!-- Character Edit Modal (Full Screen Overlay) -->
+    @if (editModeActive()) {
+      <div class="edit-modal-overlay">
+        <div class="edit-modal-content">
+          <div class="edit-modal-header">
+            <h2>Edit Character</h2>
+            <div class="edit-modal-actions">
+              <button pButton type="button" class="p-button-text" (click)="cancelCharacterEdit()">Cancel</button>
+              <button pButton type="button" class="p-button-success" (click)="saveCharacterEdit()">Save</button>
+            </div>
+          </div>
+
+          <div class="edit-modal-body" *ngIf="playerCardRef">
+            <form [formGroup]="playerCardRef.playerCardForm">
+              <!-- HP Section -->
+              <p-panel header="Hit Points">
+                <div class="info-grid hp-grid">
+                  <div class="ability-item-wrapper">
+                    <label>Current HP</label>
+                    <p-inputNumber 
+                      [ngModel]="playerCardRef.playerCardForm.get('hp.current')?.value"
+                      (ngModelChange)="playerCardRef.playerCardForm.get('hp.current')?.setValue($event)"
+                      [ngModelOptions]="{standalone: true}"
+                      [min]="0" 
+                      [showButtons]="true">
+                    </p-inputNumber>
+                  </div>
+                  <div class="ability-item-wrapper">
+                    <label>Maximum HP</label>
+                    <p-inputNumber 
+                      [ngModel]="playerCardRef.playerCardForm.get('hp.maximum')?.value"
+                      (ngModelChange)="playerCardRef.playerCardForm.get('hp.maximum')?.setValue($event)"
+                      [ngModelOptions]="{standalone: true}"
+                      [min]="1" 
+                      [showButtons]="true">
+                    </p-inputNumber>
+                  </div>
+                  <div class="ability-item-wrapper">
+                    <label>Temporary HP</label>
+                    <p-inputNumber 
+                      [ngModel]="playerCardRef.playerCardForm.get('tempHP')?.value"
+                      (ngModelChange)="playerCardRef.playerCardForm.get('tempHP')?.setValue($event)"
+                      [ngModelOptions]="{standalone: true}"
+                      [min]="0" 
+                      [showButtons]="true">
+                    </p-inputNumber>
+                  </div>
+                </div>
+              </p-panel>
+
+              <p-divider />
+
+              <!-- Basic Information -->
+              <p-panel header="Basic Information">
+                <div class="info-grid">
+                  <div class="ability-item-wrapper">
+                    <label>Name</label>
+                    <input pInputText formControlName="name" />
+                  </div>
+                  <div class="ability-item-wrapper">
+                    <label>Race</label>
+                    <input pInputText formControlName="race" />
+                  </div>
+                  <div class="ability-item-wrapper">
+                    <label>Class</label>
+                    <input pInputText formControlName="class" />
+                  </div>
+                  <div class="ability-item-wrapper">
+                    <label>Level</label>
+                    <p-inputNumber formControlName="level" [min]="1"></p-inputNumber>
+                  </div>
+                  <div class="ability-item-wrapper">
+                    <label>Exp</label>
+                    <p-inputNumber formControlName="exp" [min]="0"></p-inputNumber>
+                  </div>
+                </div>
+              </p-panel>
+
+              <p-divider />
+
+              <!-- Defenses -->
+              <p-panel header="Defenses">
+                <div class="defenses-edit">
+                  <div class="defense-row" *ngFor="let kv of (playerCard()?.defensesManual | keyvalue)">
+                    <span class="defense-type">{{ kv.key }}</span>
+                    <select [ngModel]="kv.value" (ngModelChange)="playerCardRef.onManualDefenseChange($any(kv.key), $any($event))" [ngModelOptions]="{standalone: true}">
+                      <option value="neutral">neutral</option>
+                      <option value="vulnerable">vulnerable</option>
+                      <option value="resistant">resistant</option>
+                      <option value="immune">immune</option>
+                    </select>
+                    <button pButton type="button" class="p-button-text p-button-sm p-button-danger" (click)="playerCardRef.removeManualDefense($any(kv.key))">Remove</button>
+                  </div>
+
+                  <div class="defense-row add-defense">
+                    <select [(ngModel)]="playerCardRef.newDefenseType" [ngModelOptions]="{standalone: true}">
+                      <option *ngFor="let dt of playerCardRef.damageTypes" [ngValue]="dt">{{ dt }}</option>
+                    </select>
+                    <select [(ngModel)]="playerCardRef.newDefenseKind" [ngModelOptions]="{standalone: true}">
+                      <option value="neutral">neutral</option>
+                      <option value="vulnerable">vulnerable</option>
+                      <option value="resistant">resistant</option>
+                      <option value="immune">immune</option>
+                    </select>
+                    <button pButton type="button" class="p-button-sm" (click)="playerCardRef.addManualDefense()">Add defense</button>
+                  </div>
+                </div>
+              </p-panel>
+
+              <p-divider />
+
+              <!-- Attributes -->
+              <p-panel header="Attributes">
+                <div class="ability-grid" formGroupName="abilities">
+                  <div class="ability edit" *ngFor="let key of playerCardRef.savingThrowKeys">
+                    <label>{{ playerCardRef.abilitiesMap[key] | uppercase }}</label>
+                    <p-inputNumber [formControlName]="key"></p-inputNumber>
+                  </div>
+                </div>
+              </p-panel>
+
+              <p-divider />
+
+              <!-- Saving Throws -->
+              <p-panel header="Saving Throws">
+                <div class="ability-grid" [formGroup]="playerCardRef.savingThrowsGroup">
+                  <div class="ability edit" *ngFor="let k of playerCardRef.savingThrowKeys">
+                    <label>{{ playerCardRef.abilitiesMap[k] | uppercase }}</label>
+                    <div [formGroup]="playerCardRef.savingThrowGroupFor(k)">
+                      <div class="checkboxes-row">
+                        <p-checkbox formControlName="proficient" [binary]="true" label="Proficient"></p-checkbox>
+                        <p-checkbox formControlName="doubleprof" [binary]="true" label="Double"></p-checkbox>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </p-panel>
+
+              <p-divider />
+
+              <!-- Skills -->
+              <p-panel header="Skills">
+                <div class="skills-edit-grid" [formGroup]="playerCardRef.skillsFormGroup">
+                  <div class="skill-ability-group" *ngFor="let abil of playerCardRef.skillAbilityOrder">
+                    <h4 class="skill-ability-header">{{ playerCardRef.abilitiesMap[abil] | uppercase }}</h4>
+                    <div class="skill-edit-row" *ngFor="let skill of playerCardRef.skillsByAbility[abil]">
+                      <label class="skill-label">{{ skill.label }}</label>
+                      <div [formGroup]="playerCardRef.skillGroupFor(skill.key)" class="checkboxes-row">
+                        <p-checkbox formControlName="proficient" [binary]="true" label="Prof"></p-checkbox>
+                        <p-checkbox formControlName="doubleprof" [binary]="true" label="Double"></p-checkbox>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </p-panel>
+            </form>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- Other dialogs -->
+    @if(showLoadJson()) {
+      <div class="load-json-backdrop" (click)="closeLoadJson()"></div>
+      <div class="load-json-dialog" role="dialog" aria-modal="true">
+        <h3>Replace character from JSON</h3>
+        <textarea
+          [(ngModel)]="loadJsonText"
+          placeholder="Paste your character JSON here"
+          rows="12"
+        ></textarea>
+        <div class="dialog-actions">
+          <button pButton type="button" class="p-button-text" (click)="closeLoadJson()">Cancel</button>
+          <button pButton type="button" class="p-button-danger" (click)="confirmLoadJson()" [disabled]="!loadJsonText.trim()">Replace</button>
+        </div>
+        @if(loadJsonError) {
+          <div class="error-text">{{ loadJsonError }}</div>
+        }
+      </div>
+    }
+
+    @if(showDebugAddEntity()) {
+      <div class="load-json-backdrop" (click)="closeDebugAddEntity()"></div>
+      <div class="load-json-dialog" role="dialog" aria-modal="true">
+        <h3>Add Entity by Database ID</h3>
+        <div class="form-field">
+          <label for="entityIds">Entity ID(s):</label>
+          <input
+            id="entityIds"
+            type="text"
+            [(ngModel)]="debugAddEntityIds"
+            placeholder="Enter ID numbers separated by commas (e.g., 1, 3, 5)"
+            class="p-inputtext p-component"
+          />
+        </div>
+        <div class="dialog-actions">
+          <button pButton type="button" class="p-button-text" (click)="closeDebugAddEntity()">Cancel</button>
+          <button pButton type="button" class="p-button-success" (click)="addEntityById()" [disabled]="!debugAddEntityIds.trim()">Add Entities</button>
+        </div>
+        @if(debugAddEntityError) {
+          <div class="error-text">{{ debugAddEntityError }}</div>
+        }
+        @if(debugAddEntityResults.length > 0) {
+          <div class="results-section">
+            <h4>Results:</h4>
+            <div class="results-list">
+              @for(result of debugAddEntityResults; track result) {
+                <div class="result-item">{{ result }}</div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <p-confirmpopup>
+      <ng-template #content let-message>
+        <app-roll-options-panel (rollEmit)="onInlineRollPanelEmit($event)"/>
+      </ng-template>
+    </p-confirmpopup>
+    <p-confirmDialog key="deleteMessageDialog"></p-confirmDialog>
+
+    <!-- Roll Mode Popup for new UI -->
+    <ui-roll-mode-popup
+      [visible]="rollModePopupVisible"
+      [positionX]="rollModePopupX"
+      [positionY]="rollModePopupY"
+      (modeSelected)="onRollModeSelected($event)"
+      (closed)="closeRollModePopup()">
+    </ui-roll-mode-popup>
   </div>

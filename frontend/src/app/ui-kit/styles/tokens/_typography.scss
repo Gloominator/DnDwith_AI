@@ -1,0 +1,83 @@
+// =============================================================================
+// TYPOGRAPHY TOKENS - UI Kit Design System
+// =============================================================================
+
+:root {
+  // ===== FONT FAMILIES =====
+  --ui-font-primary: 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ui-font-heading: 'Lato', sans-serif; // Using Lato for all text
+  --ui-font-mono: 'JetBrains Mono', 'Courier New', monospace; // Code, numbers
+
+  // ===== FONT SIZES =====
+  --ui-text-xs: 0.75rem;      // 12px - tiny labels
+  --ui-text-sm: 0.875rem;     // 14px - small text
+  --ui-text-base: 1rem;       // 16px - body text
+  --ui-text-lg: 1.125rem;     // 18px - large text
+  --ui-text-xl: 1.25rem;      // 20px - subheadings
+  --ui-text-2xl: 1.5rem;      // 24px - headings
+  --ui-text-3xl: 1.875rem;    // 30px - large headings
+  --ui-text-4xl: 2.25rem;     // 36px - hero headings
+  --ui-text-5xl: 3rem;        // 48px - display text
+
+  // ===== STAT/NUMBER SIZES (larger for emphasis) =====
+  --ui-stat-sm: 1.5rem;       // 24px - small stats
+  --ui-stat-md: 2rem;         // 32px - medium stats
+  --ui-stat-lg: 3rem;         // 48px - large stats (main stats)
+
+  // ===== FONT WEIGHTS =====
+  --ui-weight-light: 300;
+  --ui-weight-normal: 400;
+  --ui-weight-medium: 500;
+  --ui-weight-semibold: 600;
+  --ui-weight-bold: 700;
+  --ui-weight-extrabold: 800;
+
+  // ===== LINE HEIGHTS =====
+  --ui-leading-tight: 1.2;    // Headings
+  --ui-leading-snug: 1.375;   // Dense text
+  --ui-leading-normal: 1.5;   // Body text
+  --ui-leading-relaxed: 1.625; // Comfortable reading
+  --ui-leading-loose: 2;      // Very spacious
+
+  // ===== LETTER SPACING =====
+  --ui-tracking-tighter: -0.05em;
+  --ui-tracking-tight: -0.025em;
+  --ui-tracking-normal: 0;
+  --ui-tracking-wide: 0.025em;
+  --ui-tracking-wider: 0.05em;
+  --ui-tracking-widest: 0.1em;  // For uppercase labels
+}
+
+// ===== TYPOGRAPHY UTILITY CLASSES =====
+
+// Heading styles
+.ui-heading {
+  font-family: var(--ui-font-heading);
+  font-weight: var(--ui-weight-bold);
+  line-height: var(--ui-leading-tight);
+  color: var(--ui-text-primary);
+}
+
+// Body text
+.ui-body {
+  font-family: var(--ui-font-primary);
+  font-weight: var(--ui-weight-normal);
+  line-height: var(--ui-leading-normal);
+  color: var(--ui-text-primary);
+}
+
+// Uppercase labels
+.ui-label {
+  font-family: var(--ui-font-primary);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--ui-tracking-widest);
+  color: var(--ui-text-secondary);
+}
+
+// Monospace numbers/code
+.ui-mono {
+  font-family: var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+}

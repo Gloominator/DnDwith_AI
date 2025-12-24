@@ -1,0 +1,49 @@
+// =============================================================================
+// COLOR TOKENS - UI Kit Design System
+// Based on Figma design
+// =============================================================================
+
+:root {
+  // ===== BRAND COLORS =====
+  --ui-primary: #0DDF9D;           // Teal/Cyan accent
+  --ui-primary-hover: #00FF66;
+  --ui-primary-active: #0bc589;
+
+  // ===== BACKGROUNDS =====
+  --ui-bg-primary: #15191B;        // Main background (from Figma)
+  --ui-bg-secondary: #1A2025;      // Cards/elevated surfaces
+  --ui-bg-tertiary: #2a2d35;       // Hover states, nested cards
+  --ui-bg-overlay: rgba(42, 45, 53, 0.9); // Modals, tooltips with blur
+
+  // ===== TEXT COLORS =====
+  --ui-text-primary: #8D9A9D;      // Main text
+  --ui-text-secondary: #688993;    // Secondary text
+  --ui-text-tertiary: #577379;     // Muted text, placeholders
+  --ui-text-quaternary: #36444D;   // Very muted text
+  --ui-text-disabled: #4a4842;     // Disabled state
+  --ui-text-inverse: #15191B;      // Text on light backgrounds
+
+  // ===== BORDERS =====
+  --ui-border-subtle: rgba(232, 230, 224, 0.08);  // Subtle dividers
+  --ui-border-default: rgba(232, 230, 224, 0.12); // Default borders
+  --ui-border-strong: rgba(232, 230, 224, 0.2);   // Emphasized borders
+
+  // ===== STATUS COLORS =====
+  --ui-success: #0DDF9D;           // Success states (using primary)
+  --ui-success-bg: rgba(13, 223, 157, 0.15);
+  --ui-warning: #f7b731;           // Warning states
+  --ui-warning-bg: rgba(247, 183, 49, 0.15);
+  --ui-error: #ee5a6f;             // Error states
+  --ui-error-bg: rgba(238, 90, 111, 0.15);
+  --ui-info: #4b7bec;              // Info states
+  --ui-info-bg: rgba(75, 123, 236, 0.15);
+
+  // ===== SKILL/PROFICIENCY INDICATORS =====
+  --ui-skill-proficient: #0DDF9D;  // Green checkmark indicator
+  --ui-skill-not-proficient: #4a4842; // Gray indicator
+
+  // ===== INTERACTIVE STATES =====
+  --ui-hover-overlay: rgba(13, 223, 157, 0.08);
+  --ui-active-overlay: rgba(13, 223, 157, 0.15);
+  --ui-focus-ring: rgba(13, 223, 157, 0.4);
+}

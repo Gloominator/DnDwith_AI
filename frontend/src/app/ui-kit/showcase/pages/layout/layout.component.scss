@@ -1,0 +1,279 @@
+// =============================================================================
+// LAYOUT SHOWCASE PAGE
+// =============================================================================
+
+.showcase-page {
+  max-width: 1200px;
+  background: #15191B;
+  min-height: 100vh;
+}
+
+.page-header {
+  margin-bottom: var(--ui-space-12);
+}
+
+.page-title {
+  font-family: 'Lato', sans-serif;
+  font-size: var(--ui-text-4xl);
+  font-weight: 300;
+  color: #C2D0D4;
+  margin: 0 0 var(--ui-space-4) 0;
+}
+
+.page-description {
+  font-size: var(--ui-text-lg);
+  font-weight: 300;
+  color: #577379;
+  line-height: var(--ui-leading-relaxed);
+  margin: 0 0 var(--ui-space-6) 0;
+}
+
+.demo-button {
+  display: inline-block;
+  padding: var(--ui-space-3) var(--ui-space-6);
+  background: var(--ui-primary);
+  color: var(--ui-bg-primary);
+  text-decoration: none;
+  border-radius: var(--ui-radius-base);
+  font-family: 'Lato', sans-serif;
+  font-size: var(--ui-text-base);
+  font-weight: var(--ui-weight-semibold);
+  transition: all var(--ui-transition-fast);
+
+  &:hover {
+    background: var(--ui-primary-hover);
+  }
+}
+
+// =============================================================================
+// LAYOUT SECTIONS
+// =============================================================================
+
+.layout-section {
+  margin-bottom: var(--ui-space-16);
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.section-title {
+  font-family: 'Lato', sans-serif;
+  font-size: 11px;
+  font-weight: var(--ui-weight-normal);
+  color: #577379;
+  text-transform: uppercase;
+  letter-spacing: var(--ui-tracking-widest);
+  margin: 0 0 var(--ui-space-4) 0;
+  padding: 0;
+}
+
+.section-description {
+  font-size: var(--ui-text-base);
+  color: #8D9A9D;
+  line-height: var(--ui-leading-relaxed);
+  margin: 0 0 var(--ui-space-6) 0;
+}
+
+// =============================================================================
+// LAYOUT EXAMPLES
+// =============================================================================
+
+.layout-example {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
+}
+
+.example-preview {
+  background: var(--ui-bg-secondary);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  padding: var(--ui-space-6);
+  overflow: hidden;
+
+  &.large-preview {
+    min-height: 300px;
+  }
+}
+
+// =============================================================================
+// BACKGROUND WITH IMAGE EXAMPLE
+// =============================================================================
+
+.bg-with-image-example {
+  position: relative;
+  width: 100%;
+  height: 250px;
+  background: var(--ui-bg-primary);
+  border-radius: var(--ui-radius-base);
+  overflow: hidden;
+
+  // Simulated background image (gradient placeholder)
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80%;
+    height: 100%;
+    background: linear-gradient(180deg,
+      rgba(13, 223, 157, 0.1) 0%,
+      rgba(13, 223, 157, 0.05) 50%,
+      transparent 100%
+    );
+    opacity: 0.6;
+    pointer-events: none;
+    z-index: 0;
+  }
+}
+
+.bg-content {
+  position: relative;
+  z-index: 1;
+  padding: var(--ui-space-8);
+
+  h3 {
+    font-family: 'Lato', sans-serif;
+    font-size: var(--ui-text-2xl);
+    font-weight: 300;
+    color: #C2D0D4;
+    margin: 0 0 var(--ui-space-2) 0;
+  }
+
+  p {
+    font-size: var(--ui-text-base);
+    color: #8D9A9D;
+    margin: 0;
+  }
+}
+
+// =============================================================================
+// SIDEBAR EXAMPLE
+// =============================================================================
+
+.sidebar-example {
+  display: flex;
+  width: 100%;
+  height: 300px;
+  background: var(--ui-bg-primary);
+  border-radius: var(--ui-radius-base);
+  overflow: hidden;
+}
+
+.sidebar {
+  width: 200px;
+  background: var(--ui-bg-secondary);
+  border-right: 2px solid #0E0E0E;
+  padding: var(--ui-space-6);
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-header {
+  font-family: 'Lato', sans-serif;
+  font-size: var(--ui-text-lg);
+  font-weight: var(--ui-weight-semibold);
+  color: var(--ui-primary);
+  margin-bottom: var(--ui-space-6);
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+}
+
+.nav-link {
+  padding: var(--ui-space-3);
+  color: var(--ui-text-primary);
+  text-decoration: none;
+  border-radius: var(--ui-radius-base);
+  font-family: 'Lato', sans-serif;
+  font-size: var(--ui-text-sm);
+  transition: all var(--ui-transition-fast);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--ui-primary-hover);
+    background: var(--ui-bg-tertiary);
+  }
+
+  &.active {
+    color: #FFFFFF;
+    background: var(--ui-bg-tertiary);
+  }
+}
+
+.main-content {
+  flex: 1;
+  padding: var(--ui-space-8);
+
+  h3 {
+    font-family: 'Lato', sans-serif;
+    font-size: var(--ui-text-2xl);
+    font-weight: 300;
+    color: #C2D0D4;
+    margin: 0 0 var(--ui-space-2) 0;
+  }
+
+  p {
+    font-size: var(--ui-text-base);
+    color: #8D9A9D;
+    margin: 0;
+  }
+}
+
+// =============================================================================
+// CODE BLOCKS
+// =============================================================================
+
+.code-block {
+  background: #0E0E0E;
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  overflow: hidden;
+}
+
+.code-header {
+  background: #1A2025;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  font-family: 'Lato', sans-serif;
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-semibold);
+  color: #8D9A9D;
+  text-transform: uppercase;
+  letter-spacing: var(--ui-tracking-wider);
+}
+
+pre {
+  margin: 0;
+  padding: var(--ui-space-4);
+  overflow-x: auto;
+
+  code {
+    font-family: 'Courier New', monospace;
+    font-size: var(--ui-text-sm);
+    color: #C2D0D4;
+    line-height: var(--ui-leading-relaxed);
+  }
+}
+
+// Custom scrollbar for code blocks
+pre::-webkit-scrollbar {
+  height: 8px;
+}
+
+pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+pre::-webkit-scrollbar-thumb {
+  background: var(--ui-border-default);
+  border-radius: 4px;
+
+  &:hover {
+    background: var(--ui-border-strong);
+  }
+}

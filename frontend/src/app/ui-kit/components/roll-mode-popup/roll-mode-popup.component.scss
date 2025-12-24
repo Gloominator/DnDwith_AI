@@ -1,0 +1,109 @@
+.roll-mode-popup {
+  position: fixed;
+  z-index: 1000;
+  background: var(--ui-bg-secondary, #1A2025);
+  border: 1px solid var(--ui-border-default, rgba(232, 230, 224, 0.12));
+  border-radius: 8px;
+  padding: 8px;
+  min-width: 160px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  animation: popupFadeIn 0.15s ease-out;
+}
+
+@keyframes popupFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.popup-header {
+  font-family: 'Lato', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--ui-text-tertiary, #577379);
+  padding: 4px 8px 8px;
+}
+
+.mode-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  text-align: left;
+
+  &:hover {
+    background: var(--ui-hover-overlay, rgba(13, 223, 157, 0.08));
+  }
+
+  &:active {
+    background: var(--ui-active-overlay, rgba(13, 223, 157, 0.15));
+  }
+}
+
+.mode-icon {
+  font-size: 12px;
+  width: 18px;
+  text-align: center;
+  transition: color 0.15s ease;
+}
+
+.mode-label {
+  font-family: 'Lato', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ui-text-primary, #8D9A9D);
+  transition: color 0.15s ease;
+}
+
+// Advantage styling
+.mode-option.advantage {
+  .mode-icon {
+    color: var(--ui-success, #0DDF9D);
+  }
+
+  &:hover {
+    .mode-label {
+      color: var(--ui-success, #0DDF9D);
+    }
+  }
+}
+
+// Normal styling
+.mode-option.normal {
+  .mode-icon {
+    color: var(--ui-text-secondary, #688993);
+  }
+
+  &:hover {
+    .mode-label {
+      color: var(--ui-text-primary, #8D9A9D);
+    }
+  }
+}
+
+// Disadvantage styling
+.mode-option.disadvantage {
+  .mode-icon {
+    color: var(--ui-error, #ee5a6f);
+  }
+
+  &:hover {
+    .mode-label {
+      color: var(--ui-error, #ee5a6f);
+    }
+  }
+}
+
