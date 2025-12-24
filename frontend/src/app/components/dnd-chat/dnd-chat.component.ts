@@ -37,6 +37,7 @@ import { CatalogService } from '../../services/catalog.service';
 import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
 import { PlayerNotesService } from '../../services/player-notes.service';
 import { PlayerStoryNotesService } from '../../services/player-story-notes.service';
+import { ChatHistoryService } from '../../services/chat-history.service';
 import { ConfirmPopup, ConfirmPopupModule } from 'primeng/confirmpopup';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -84,6 +85,8 @@ import { InventoryItem } from '../../shared/interfaces/inventory.interface';
 import { InventoryDisplayComponent } from '../inventory-display/inventory-display.component';
 import { RollModePopupComponent, RollMode as UiRollMode } from '../../ui-kit/components/roll-mode-popup/roll-mode-popup.component';
 import { DefensesBadgeComponent } from '../../ui-kit/components/defenses-badge/defenses-badge.component';
+import { SessionIdService } from '../../services/session-id.service';
+import { CampaignBindingService } from '../../services/campaign-binding.service';
 
 // Pending roll message interface for rolls queued before sending
 export interface PendingRoll {
@@ -144,6 +147,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private destroyRef = inject(DestroyRef);
   private zone: NgZone = inject(NgZone);
   private sessionStorageService = inject(SessionStorageService);
+  private sessionIdService = inject(SessionIdService);
+  private campaignBindingService = inject(CampaignBindingService);
   private pendingStats = inject(PendingStatsService);
   private cdRef: ChangeDetectorRef = inject(ChangeDetectorRef);
   private router = inject(Router);
@@ -190,11 +195,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // Expose pending state to template for the latest assistant message controls
   pending = this.pendingStats.pending$;
 
-  acceptPending = (key: 'hp' | 'exp' | 'currency') => {
+  acceptPending = (key: 'hp' | 'exp' | 'currency' | 'quantity') => {
     this.pendingStats.accept(key);
     // Keep attachment chip as info-only; buttons auto-hide because pending state is cleared
   };
-  rejectPending = (key: 'hp' | 'exp' | 'currency') => {
+  rejectPending = (key: 'hp' | 'exp' | 'currency' | 'quantity') => {
     this.pendingStats.reject(key);
     // Also remove the chip from the latest assistant message attachments
     try {
@@ -760,6 +765,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private chargesService = inject(ChargesService);
   private storyNotesService = inject(PlayerStoryNotesService);
+  private chatHistoryService = inject(ChatHistoryService);
   private confirmationService = inject(ConfirmationService);
   private rollBus = inject(RollRequestBusService);
   // Item/Spell rendering support
@@ -770,6 +776,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // Debug switch to control console logging during investigation
   public debug: boolean = false;
   public showTestSummaryButton: boolean = false;
+  // Summary debounce: track last trigger time and in-flight status to prevent spam
+  private summaryInFlight = false;
+  private lastSummaryTriggerTime = 0;
+  private lastSummaryTriggerIdx = -1; // Track the lastSummarizedIdx when we triggered
+  private readonly SUMMARY_DEBOUNCE_MS = 5000; // 5 seconds between retries on same batch
 
   // Onboarding state cache
   private onboardingCompleteState: WritableSignal<boolean> = signal(true);
@@ -875,13 +886,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const routePath = this.route.snapshot.routeConfig?.path || this.route.routeConfig?.path || '';
     if (routePath?.startsWith('session-zero')) {
       this.sessionZeroMode.set(true);
+      this.chatHistoryService.setSessionZeroMode(true);
     } else if (routePath?.startsWith(RouteNames.campaign)) {
       this.sessionZeroMode.set(false);
+      this.chatHistoryService.setSessionZeroMode(false);
     } else {
       try {
         const pathname = (window && window.location && typeof window.location.pathname === 'string') ? window.location.pathname : '';
         if (pathname.includes('/session-zero')) {
           this.sessionZeroMode.set(true);
+          this.chatHistoryService.setSessionZeroMode(true);
         }
       } catch {}
     }
@@ -901,12 +915,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       }
     } catch {}
     // Ensure a session id exists for backend calls when arriving directly from adventure selection
-    try {
-      const existing = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-      if (!existing) {
-        this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, this.makeCompactId());
-      }
-    } catch {}
+    // Uses backend-authoritative session ID service
+    this.sessionIdService.ensureSessionId()
+      .then(sessionId => console.log('[DndChat] Session ID ensured:', sessionId))
+      .catch(err => console.warn('[DndChat] Failed to ensure session ID:', err));
     // Fetch onboarding status
     try {
       this.chatService.getOnboardingStatus()
@@ -961,6 +973,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           this.pushMessage(msg);
           this.saveMessageToHistory(JSON.stringify(this.messages));
           this.autoSaveSnapshot();
+        });
+    } catch {}
+
+    // Subscribe to backend save complete events for summary triggering
+    // This ensures summarization only runs AFTER messages are persisted to DB
+    try {
+      this.chatHistoryService.onBackendSaveComplete()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(({ messageCount, sessionId }) => {
+          console.log('[Summary Debug] 📥 Backend save complete, messageCount:', messageCount, 'sessionId:', sessionId);
+          // Trigger summarization check now that messages are persisted
+          this.checkAndTriggerSummaryIfNeeded();
         });
     } catch {}
 
@@ -1349,30 +1373,93 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       id: this.generateId(),
     };
     this.messages.push(newMessage);
+    console.log('[SESSION0_DEBUG] 📝 pushMessage - added message:', { 
+      role: newMessage.role, 
+      contentPreview: newMessage.content?.substring(0, 80),
+      totalMessages: this.messages.length 
+    });
     this.scrollToBottom();
 
-    // Check for summary trigger after every message is added
-    this.checkAndTriggerSummaryIfNeeded();
+    // NOTE: Summary triggering moved to onBackendSaveComplete subscription
+    // to avoid race condition where summarize runs before messages are saved to DB
   }
 
   private checkAndTriggerSummaryIfNeeded(): void {
     const count = this.messages.length;
+    const summary = this.campaignSummary();
+    const lastSummarizedIdx = summary?.lastSummarizedMessageIndex ?? -1;
+    
+    // Calculate what the backend expects vs what frontend sees
+    // Frontend message indices are 0-based, so max index = count - 1
+    const maxMessageIndex = count - 1;
+    const backendNextStart = lastSummarizedIdx + 1;
+    const backendNextEnd = backendNextStart + 9; // 10 messages per batch
+    
+    // BACKEND IS SOURCE OF TRUTH: Trigger if backend has at least 10 unsummarized messages
+    // This means: maxMessageIndex >= backendNextEnd (we have enough for a full batch)
+    const backendHasFullBatch = count > 0 && maxMessageIndex >= backendNextEnd;
+
+    console.log('[Summary Debug] checkAndTriggerSummaryIfNeeded called', {
+      frontendMessageCount: count,
+      maxMessageIndex,
+      backendLastSummarizedIdx: lastSummarizedIdx,
+      backendExpectsNextSlice: `[${backendNextStart} - ${backendNextEnd}]`,
+      backendHasFullBatch,
+      unsummarizedMessages: maxMessageIndex - lastSummarizedIdx,
+      onboardingCompleted: this.onboardingCompleted(),
+      sessionZeroMode: this.sessionZeroMode()
+    });
 
     // Suppress summarize during onboarding and Session 0
     if (!this.onboardingCompleted() || this.sessionZeroMode()) {
-      
+      console.warn('[Summary Debug] BLOCKED - guard failed', {
+        onboardingCompleted: this.onboardingCompleted(),
+        sessionZeroMode: this.sessionZeroMode()
+      });
       return;
     }
 
-    // Trigger every 10 total messages (player + DM)
-    const shouldTrigger = count > 0 && count % 10 === 0;
-
-    if (shouldTrigger) {
+    // BACKEND IS SOURCE OF TRUTH: Trigger if there's a full batch of unsummarized messages
+    if (backendHasFullBatch) {
+      // Debounce: prevent spamming if a request is in flight
+      if (this.summaryInFlight) {
+        console.log('[Summary Debug] ⏳ SKIPPED - summary request already in flight');
+        return;
+      }
+      
+      // Apply debounce only if we're retrying the same batch (backend didn't advance)
+      const now = Date.now();
+      const timeSinceLastTrigger = now - this.lastSummaryTriggerTime;
+      const sameBackendState = lastSummarizedIdx === this.lastSummaryTriggerIdx;
+      
+      if (sameBackendState && timeSinceLastTrigger < this.SUMMARY_DEBOUNCE_MS) {
+        console.log('[Summary Debug] ⏳ SKIPPED - debounce active (backend stuck at idx %d), %dms until retry', 
+          lastSummarizedIdx, this.SUMMARY_DEBOUNCE_MS - timeSinceLastTrigger);
+        return;
+      }
+      
+      console.log('[Summary Debug] 🚀 TRIGGERING summarization - backend has full batch to process');
+      console.log('[Summary Debug] Backend will summarize slice [%d - %d], unsummarized count: %d', 
+        backendNextStart, backendNextEnd, maxMessageIndex - lastSummarizedIdx);
+      
+      this.summaryInFlight = true;
+      this.lastSummaryTriggerTime = now;
+      this.lastSummaryTriggerIdx = lastSummarizedIdx;
       
       const lastMessage = this.messages[this.messages.length - 1];
       if (lastMessage) {
-        this.generateSummery(lastMessage).subscribe();
+        this.generateSummery(lastMessage).subscribe({
+          complete: () => { this.summaryInFlight = false; },
+          error: () => { this.summaryInFlight = false; }
+        });
+      } else {
+        this.summaryInFlight = false;
       }
+    } else {
+      // Log why we're NOT triggering
+      const messagesNeeded = backendNextEnd - maxMessageIndex;
+      console.log('[Summary Debug] NOT triggering - need %d more messages for backend to have full batch [%d - %d]', 
+        messagesNeeded, backendNextStart, backendNextEnd);
     }
   }
 
@@ -1412,24 +1499,17 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private checkCampaignHistory(): void {
     this.isLoading.set(true);
-    // One-time migration from sessionStorage to localStorage to persist across reloads
-    try {
-      const key = this.sessionZeroMode() ? sessionStorageKeys.SESSION0_HISTORY : sessionStorageKeys.MESSAGES_HISTORY;
-      if (typeof localStorage !== 'undefined') {
-        const ls = localStorage.getItem(key);
-        if (!ls || ls.length === 0) {
-          const ss = this.sessionStorageService.getItemFromSessionStorage(key);
-          if (ss && ss.length > 0) {
-            localStorage.setItem(key, ss);
-          }
-        }
-      }
-    } catch {}
-    const messagesHistory = this.getCampaignMessages();
-    this.isNewCampaign.set(!messagesHistory?.length);
-    if(messagesHistory?.length) {
-      this.messages = JSON.parse(messagesHistory) ?? [];
+    
+    // Sync session-zero mode with ChatHistoryService
+    this.chatHistoryService.setSessionZeroMode(this.sessionZeroMode());
+    
+    // Get messages from ChatHistoryService (which loads from localStorage cache initially)
+    const cachedMessages = this.chatHistoryService.getMessages();
+    this.isNewCampaign.set(!cachedMessages?.length);
+    if (cachedMessages?.length) {
+      this.messages = cachedMessages;
     }
+    
     this.isLoading.set(false);
   }
 
@@ -1508,12 +1588,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private buildSessionZeroPayload(): any {
     const payload: any = {};
-    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 20000).trim();
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 30000).trim();
     if (preferences) {
       payload.preferencesUpdated = true;
       payload.preferences = preferences;
     }
-    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 20000).trim();
+    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 30000).trim();
     if (synopsis) {
       payload.synopsisUpdated = true;
       payload.synopsis = synopsis;
@@ -1534,8 +1614,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     }
     const initialSystem = '';
 
-    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 20000).trim();
-    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 20000).trim();
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 30000).trim();
+    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 30000).trim();
     const storyNotes = (this.storyNotesService.getStoryNotes() || '').slice(0, 2000).trim();
 
     const userPrompt = `
@@ -1573,33 +1653,31 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   /**
-   * Save messages to session storage
+   * Save messages to backend via ChatHistoryService (backend-authoritative).
+   * The service handles debouncing, localStorage cache, and backend sync.
    */
   private saveMessageToHistory(messages: string): void {
-    const key = this.sessionZeroMode() ? sessionStorageKeys.SESSION0_HISTORY : sessionStorageKeys.MESSAGES_HISTORY;
     try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(key, messages);
+      const parsed = JSON.parse(messages);
+      if (Array.isArray(parsed)) {
+        // Update ChatHistoryService which will handle backend sync with debouncing
+        this.chatHistoryService.setMessages(parsed, false);
         if (this.debug) {
-          try {
-            console.log('[History] Saved messages to', key, 'count=', JSON.parse(messages)?.length);
-          } catch {}
+          console.log('[CHAT_HISTORY_DEBUG] Queued messages for backend save, count=', parsed.length);
         }
-        return;
       }
-    } catch {}
-    this.sessionStorageService.saveItemToSessionStorage(key, messages);
+    } catch (e) {
+      console.warn('[CHAT_HISTORY_DEBUG] Failed to parse messages for save:', e);
+    }
   }
 
   private getCampaignMessages(): string | null {
-    const key = this.sessionZeroMode() ? sessionStorageKeys.SESSION0_HISTORY : sessionStorageKeys.MESSAGES_HISTORY;
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const ls = localStorage.getItem(key);
-        if (ls && ls.length > 0) return ls;
-      }
-    } catch {}
-    return this.sessionStorageService.getItemFromSessionStorage(key);
+    // Use ChatHistoryService as the source - it maintains localStorage cache
+    const messages = this.chatHistoryService.getMessages();
+    if (messages && messages.length > 0) {
+      return JSON.stringify(messages);
+    }
+    return null;
   }
 
   private processMarkdown(text: string): string {
@@ -2697,7 +2775,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private sendKickoffAfterSessionZero(kickoff: string): void {
+    console.log('[SESSION0_DEBUG] 📨 sendKickoffAfterSessionZero() called');
     if (this.blockIfChainActive('Send kickoff')) {
+      console.log('[SESSION0_DEBUG] ⚠️ Chain active, returning early');
       return;
     }
     // Ensure pending stat changes are committed before serializing state
@@ -2727,25 +2807,43 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.chainError.set(null);
     const requestOptions = (Object.keys(merged).length ? merged : undefined);
     this.rememberRequestSnapshot(messages, requestOptions, this.sessionZeroMode());
+    console.log('[SESSION0_DEBUG] 🌐 Sending kickoff message to backend...');
     this.chatService.sendMessage(messages, requestOptions)
       .pipe(
         tap(turn => {
+          console.log('[SESSION0_DEBUG] 📥 tap() received turn from backend, calling handleAssistantTurn');
+          console.log('[SESSION0_DEBUG] Turn raw content preview:', turn?.raw?.content?.substring(0, 100));
           this.handleAssistantTurn(turn);
+          console.log('[SESSION0_DEBUG] ✅ handleAssistantTurn completed, messages count:', this.messages?.length);
+          console.log('[SESSION0_DEBUG] Last message role:', this.messages?.[this.messages.length - 1]?.role);
         }),
         switchMap(turn => {
+          console.log('[SESSION0_DEBUG] switchMap() - resolving summary observable');
           const count = this.messages?.length ?? 0;
           return this.resolveGenerateSummeryObservble(count, turn.raw);
         }),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
+          console.log('[SESSION0_DEBUG] finalize() called - setting loading to false');
           this.isLoading.set(false);
           this.isNarrativeStreaming.set(false);
-          // After showing the first Narrative reply, normalize URL to /campaign
-          this.navigateToCampaignRoute(true);
-          this.autoSaveSnapshot();
         })
       )
-      .subscribe();
+      .subscribe({
+        next: () => {
+          console.log('[SESSION0_DEBUG] 🎯 subscribe.next() - pipe completed successfully');
+          console.log('[SESSION0_DEBUG] Messages count before save:', this.messages?.length);
+          console.log('[SESSION0_DEBUG] Last 2 messages:', this.messages?.slice(-2).map(m => ({ role: m.role, contentLen: m.content?.length })));
+          // Save snapshot and navigate to campaign route only after successful save
+          this.autoSaveSnapshotThen(() => {
+            console.log('[SESSION0_DEBUG] 🧭 autoSaveSnapshotThen callback - navigating to campaign route');
+            this.navigateToCampaignRoute(true);
+          });
+        },
+        error: (err) => {
+          console.error('[SESSION0_DEBUG] ❌ subscribe.error() - Kickoff failed', err);
+        }
+      });
   }
 
   private sendNewCampaignKickoff(kickoff: string): void {
@@ -2769,8 +2867,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const messages: ChatMessage[] = [{ role: 'user', content: userPrompt }];
 
     // On first normal turn, always send preferences, synopsis, and storyNotes if available
-    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 20000).trim();
-    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 20000).trim();
+    const preferences = (this.preferencesService.getPreferences() || '').slice(0, 30000).trim();
+    const synopsis = (this.synopsisService.getSynopsis() || '').slice(0, 30000).trim();
     const storyNotes = (this.storyNotesService.getStoryNotes() || '').slice(0, 2000).trim();
     const payload: any = { preferencesUpdated: true, preferences };
     if (synopsis) { payload.synopsisUpdated = true; payload.synopsis = synopsis; }
@@ -2873,15 +2971,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private handleAssistantTurn(turn: ChatTurnResponse, options?: { pushMessage?: boolean; skipStateUpdate?: boolean }): void {
+    console.log('[SESSION0_DEBUG] 🔄 handleAssistantTurn START, options:', options);
     // CRITICAL: Reset streaming state IMMEDIATELY when response arrives
     // This prevents infinite "Writing the story..." if any code below throws
     this.isNarrativeStreaming.set(false);
-
-    try {
-      this.pendingStats.acceptAll();
-    } catch (e) {
-      console.warn('[handleAssistantTurn] pendingStats.acceptAll() failed:', e);
-    }
 
     const parsedAnswer = this.ensureAssistantPayload(turn);
     const role = turn?.raw?.role || 'assistant';
@@ -2891,8 +2984,21 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       : (typeof parsedAnswer.message === 'string'
         ? parsedAnswer.message
         : (turn?.raw?.content || ''));
+    console.log('[SESSION0_DEBUG] displayMessage preview:', displayMessage?.substring(0, 100));
     const shouldPush = options?.pushMessage !== false;
     const shouldUpdateState = options?.skipStateUpdate !== true;
+    console.log('[SESSION0_DEBUG] shouldPush:', shouldPush, 'shouldUpdateState:', shouldUpdateState);
+
+    // Only auto-accept pending changes when processing a NEW assistant turn (pushMessage=true).
+    // Skip when handling incremental WebSocket updates (editor/creator results) to allow
+    // user confirmation of hp/exp/currency changes before they're committed.
+    if (shouldPush) {
+      try {
+        this.pendingStats.acceptAll();
+      } catch (e) {
+        console.warn('[handleAssistantTurn] pendingStats.acceptAll() failed:', e);
+      }
+    }
 
     try {
       if (shouldPush) {
@@ -3009,7 +3115,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
       // Apply delta-based updates for loot and spells if provided
       // Prepare change summary accumulators BEFORE applying delta
-      const changesRaw: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string }> = [];
+      const changesRaw: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; oldQty?: number; newQty?: number; description?: string }> = [];
+      // Pending quantity changes (not applied immediately - user must accept)
+      const pendingQuantityChanges: Array<{ itemId: string; name: string; oldQty: number; newQty: number; description?: string }> = [];
       if (hasDelta) {
         const ensureArray = <T>(arr: T[] | undefined | null): T[] => Array.isArray(arr) ? arr : [];
         finalUpdatedCard.loot = ensureArray((finalUpdatedCard as any).loot) as any;
@@ -3115,7 +3223,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             const k = fold(rawId);
             const ref = prevLootById.get(k);
             const name = String(ref?.name || rawId).trim();
-            changesRaw.push({ kind: 'item', op: 'delete', name });
+            const description = ref?.description ? String(ref.description).trim() : undefined;
+            changesRaw.push({ kind: 'item', op: 'delete', name, description });
           }
           finalUpdatedCard.loot = (finalUpdatedCard.loot || []).filter((item: any) => {
             const id = (item?.item_id_suggestion || item?.id_suggestion || '').toString();
@@ -3131,7 +3240,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             const k = fold(rawId);
             const ref = prevSpellsById.get(k);
             const name = String(ref?.name || rawId).trim();
-            changesRaw.push({ kind: 'spell', op: 'delete', name });
+            const description = ref?.description ? String(ref.description).trim() : undefined;
+            changesRaw.push({ kind: 'spell', op: 'delete', name, description });
           }
           finalUpdatedCard.spells = (finalUpdatedCard.spells || []).filter((s: any) => !delSet.has(fold((s?.id_suggestion || '').toString())));
         }
@@ -3150,15 +3260,29 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             if (this.isChargesOnlyItemUpsert(raw)) {
               const merged = this.applyChargesOnlyToExistingItem(nextLoot[idx], raw);
               nextLoot[idx] = merged as any;
+            } else if (this.isQuantityOnlyItemUpsert(raw)) {
+              // Quantity-only update - collect as pending, don't apply immediately
+              const existingItem = nextLoot[idx];
+              const oldQty = typeof existingItem?.quantity === 'number' ? existingItem.quantity : 1;
+              const newQty = typeof raw.quantity === 'number' ? raw.quantity : oldQty;
+              if (oldQty !== newQty) {
+                const name = String(existingItem?.name || incomingId).trim();
+                const description = existingItem?.description ? String(existingItem.description).trim() : undefined;
+                pendingQuantityChanges.push({ itemId: incomingId, name, oldQty, newQty, description });
+                // Note: not added to changesRaw - shown via pending.quantity chip instead
+              }
+              // Don't update nextLoot[idx] here - will be applied when user accepts
             } else {
               const preserved = this.preserveLootClientState(nextLoot[idx], incoming);
               nextLoot[idx] = preserved as any;
             }
           } else {
             nextLoot = [...nextLoot, incoming as any];
-            // Added item: use provided name, fallback to id
+            // Added item: use provided name, fallback to id; include quantity if > 1
             const name = String((incoming as any)?.name || (incoming as any)?.item_id_suggestion || '').trim();
-            if (name) changesRaw.push({ kind: 'item', op: 'add', name });
+            const qty = typeof (incoming as any)?.quantity === 'number' ? (incoming as any).quantity : 1;
+            const description = (incoming as any)?.description ? String((incoming as any).description).trim() : undefined;
+            if (name) changesRaw.push({ kind: 'item', op: 'add', name, newQty: qty > 1 ? qty : undefined, description });
           }
           finalUpdatedCard.loot = nextLoot as any;
         }
@@ -3184,7 +3308,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             nextSpells = [...nextSpells, incoming as any];
             // Added spell
             const name = String((incoming as any)?.name || (incoming as any)?.id_suggestion || '').trim();
-            if (name) changesRaw.push({ kind: 'spell', op: 'add', name });
+            const description = (incoming as any)?.description ? String((incoming as any).description).trim() : undefined;
+            if (name) changesRaw.push({ kind: 'spell', op: 'add', name, description });
           }
           finalUpdatedCard.spells = nextSpells as any;
         }
@@ -3340,7 +3465,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         } catch {}
       });
 
-      if (pending.hp || pending.exp || pending.currency) {
+      // Add pending quantity changes if any
+      if (pendingQuantityChanges.length > 0) {
+        pending.quantity = pendingQuantityChanges;
+      }
+
+      if (pending.hp || pending.exp || pending.currency || pending.quantity) {
         this.pendingStats.propose(pending);
       }
 
@@ -3354,18 +3484,23 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           if (pending.exp) pend.exp = { ...pending.exp };
           if (pending.currency) pend.currency = { ...pending.currency };
           if (pending.hp) pend.hp = { ...pending.hp };
-          if (pend.exp || pend.currency || pend.hp) {
+          if (pending.quantity && pending.quantity.length > 0) pend.quantity = [...pending.quantity];
+          if (pend.exp || pend.currency || pend.hp || pend.quantity) {
             attachments.pending = pend;
           }
 
           // Summarize changes: collapse duplicates by (kind, op, name)
           if (changesRaw.length) {
             const key = (c: any) => `${c.kind}__${c.op}__${c.name}`;
-            const map = new Map<string, { kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count: number }>();
+            const map = new Map<string, { kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count: number; oldQty?: number; newQty?: number; description?: string }>();
             for (const c of changesRaw) {
               const k = key(c);
               const prev = map.get(k);
-              if (prev) prev.count += 1; else map.set(k, { ...c, count: 1 });
+              if (prev) {
+                prev.count += 1;
+              } else {
+                map.set(k, { ...c, count: 1 });
+              }
             }
             attachments.changes = Array.from(map.values());
           }
@@ -3493,6 +3628,22 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return { ...existing, properties: nextProps };
   }
 
+  /** Check if upsert is quantity-only: { item_id_suggestion, quantity } */
+  private isQuantityOnlyItemUpsert(raw: any): boolean {
+    if (!raw || typeof raw !== 'object') return false;
+    const keys = Object.keys(raw);
+    if (!keys.includes('item_id_suggestion') || !keys.includes('quantity')) return false;
+    const allowedTop = new Set(['item_id_suggestion', 'quantity']);
+    return keys.every(k => allowedTop.has(k)) && typeof raw.quantity === 'number';
+  }
+
+  /** Apply quantity-only update to existing item, returns { updated, oldQty } */
+  private applyQuantityOnlyToExistingItem(existing: any, partial: any): { updated: any; oldQty: number } {
+    const oldQty = typeof existing?.quantity === 'number' ? existing.quantity : 1;
+    const newQty = typeof partial?.quantity === 'number' ? partial.quantity : oldQty;
+    return { updated: { ...existing, quantity: newQty }, oldQty };
+  }
+
   private preserveLootClientState(oldItem: any, newItem: any): any {
     const out: any = { ...newItem };
     // Preserve equipped flags
@@ -3606,9 +3757,33 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   deleteMessage(index: number): void {
     if (index < 0 || index >= this.messages.length) return;
+    const deletedContent = this.messages[index]?.content?.substring(0, 50);
+    console.log('[DELETE_DEBUG] Deleting message at index', index, 'content preview:', deletedContent);
+    console.log('[DELETE_DEBUG] Messages BEFORE delete:', this.messages.length);
+    
+    // Remove from local state immediately for UI responsiveness
     this.messages.splice(index, 1);
+    console.log('[DELETE_DEBUG] Messages AFTER delete:', this.messages.length);
     this.saveMessageToHistory(JSON.stringify(this.messages));
-    this.autoSaveSnapshot(); // Persist deletion to backend
+    
+    // Persist deletion to backend via dedicated endpoint
+    const campaignId = this.saves.activeSaveId();
+    if (campaignId) {
+      console.log('[DELETE_DEBUG] Calling backend delete endpoint for campaign', campaignId, 'messageIndex', index);
+      this.chatService.deleteMessage(campaignId, index).subscribe({
+        next: (res) => {
+          console.log('[DELETE_DEBUG] ✅ Backend delete SUCCESS - remaining:', res.remainingCount);
+        },
+        error: (err) => {
+          console.error('[DELETE_DEBUG] ❌ Backend delete FAILED:', err);
+          // Message is already removed from UI; backend will catch up on next full save
+        }
+      });
+    } else {
+      console.warn('[DELETE_DEBUG] No campaign ID, falling back to autoSaveSnapshot');
+      this.autoSaveSnapshot();
+    }
+    
     queueMicrotask(() => {
       try {
         this.cdRef.detectChanges();
@@ -3637,7 +3812,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     // Remove last assistant optimistically
     const removed = this.messages.pop();
     this.saveMessageToHistory(JSON.stringify(this.messages));
-    this.autoSaveSnapshot(); // Persist removal to backend before regenerating
+    
+    // Persist removal to backend via dedicated endpoint
+    const campaignId = this.saves.activeSaveId();
+    if (campaignId) {
+      console.log('[Regenerate] Deleting assistant message at index', lastIndex, 'from backend');
+      this.chatService.deleteMessage(campaignId, lastIndex).subscribe({
+        next: (res) => console.log('[Regenerate] Backend delete OK, remaining:', res.remainingCount),
+        error: (err) => console.error('[Regenerate] Backend delete failed:', err)
+      });
+    } else {
+      this.autoSaveSnapshot(); // Fallback if no campaign ID
+    }
     this.isLoading.set(true);
 
     // Ensure no ambiguity: commit any pending stat changes before serializing state
@@ -3707,17 +3893,39 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private generateSummery(message: ChatMessage): Observable<ChatMessage> {
     
     const existingSummary = this.campaignSummary();
+    const lastSummarizedIdx = existingSummary?.lastSummarizedMessageIndex ?? -1;
     this.isLoading.set(false);
 
     // Send sanitized message list without client-only ids to satisfy backend ChatMessage schema
     const outboundMessages = this.wipeMessagesIds();
+    
+    console.log('[Summary Debug] generateSummery called', {
+      frontendMessageCount: this.messages.length,
+      outboundMessageCount: outboundMessages.length,
+      existingSummaryLastIdx: lastSummarizedIdx,
+      backendWillProcessSlice: `[${lastSummarizedIdx + 1} - ${lastSummarizedIdx + 10}]`,
+      summaryVersion: existingSummary?.version,
+      historyUnitsCount: existingSummary?.historyUnits?.length ?? 0
+    });
+    
     // Server will compute next slice using lastSummarizedMessageIndex
     return this.chatService.getSummarize(outboundMessages)
       .pipe(
         delay(1000),
         take(1),
         tap(result => {
+          console.log('[Summary Debug] Summary API response received', {
+            contentLength: result.content?.length,
+            contentPreview: result.content?.substring(0, 200)
+          });
           this.playerCardStateService.parseAndSaveSummary(result.content);
+          
+          // Log the updated summary after parsing
+          const updatedSummary = this.campaignSummary();
+          console.log('[Summary Debug] After parsing summary response', {
+            newLastSummarizedIdx: updatedSummary?.lastSummarizedMessageIndex ?? -1,
+            newHistoryUnitsCount: updatedSummary?.historyUnits?.length ?? 0
+          });
         }),
         catchError(error => {
           console.error('[Summary Debug] Summary API call failed:', error);
@@ -3729,12 +3937,22 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       )
   }
 
-  prepareInstructions(): void {
-    this.sessionStorageService.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, this.makeCompactId());
+  async prepareInstructions(): Promise<void> {
+    // Generate new session ID from backend (backend-authoritative)
+    try {
+      const newSessionId = await this.sessionIdService.createNewSessionId();
+      console.log('[DndChat] prepareInstructions created new session ID:', newSessionId);
+    } catch (err) {
+      console.error('[DndChat] Failed to create session ID in prepareInstructions:', err);
+    }
     this.isNewCampaign.set(false);
     this.sendInstructionsAndStart();
   }
 
+  /**
+   * @deprecated Use SessionIdService.createNewSessionId() instead.
+   * Kept for fallback compatibility.
+   */
   makeCompactId(date = new Date()): string {
     return date.getTime().toString(36);
   }
@@ -4229,52 +4447,49 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // === Session 0 helpers ===
   sessionZeroActive(): boolean { return this.sessionZeroMode(); }
 
-  private tryBindSaveIdForSessionZero(reason: string = 'manual', ensureRefresh: boolean = false): void {
+  /**
+   * Try to bind save ID for Session Zero using backend-authoritative CampaignBindingService.
+   * 
+   * NOTE: No longer uses heuristic fallback (slug + playerCardId).
+   * Session ID is the ONLY key for campaign binding - backend is authoritative.
+   */
+  private async tryBindSaveIdForSessionZero(reason: string = 'manual', ensureRefresh: boolean = false): Promise<void> {
     const active = this.saves.activeSaveId();
     if (active) {
       try { console.log('[Session0] Save id already present, skip bind', { reason, active }); } catch {}
       this.logSaveDebug('session0_bind_skip', { reason, active });
       return;
     }
-    if (ensureRefresh) {
-      try { console.log('[Session0] Refreshing saves list before binding'); } catch {}
-      this.saves.refresh();
-    }
+
     const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    const playerCardId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
-    const list = this.saves.list();
-    const listCount = Array.isArray(list) ? list.length : 'n/a';
-    const blockSlugFallback = this.shouldBlockSlugFallback(sessionId);
-    try { console.log('[Session0] Bind attempt', { reason, sessionId, playerCardId, listCount, blockSlugFallback }); } catch {}
-    this.logSaveDebug('session0_bind_attempt', { reason, sessionId, playerCardId, listCount, ensureRefresh, blockSlugFallback });
-    const matched = Array.isArray(list)
-      ? list.find((g: any) => {
-          const matchesSession = sessionId && g?.sessionId === sessionId;
-          if (matchesSession) {
-            return true;
-          }
-          if (blockSlugFallback) {
-            this.logSaveDebug('session0_bind_blocked_slug', { reason, sessionId, adventureSlug: this.currentAdventureSlug() });
-            return false;
-          }
-          const matchesSlug = this.currentAdventureSlug() && g?.adventureSlug === this.currentAdventureSlug();
-          const matchesCard = playerCardId && String(g?.playerCardId) === playerCardId;
-          return !!(matchesSlug && matchesCard);
-        })
-      : null;
-    if (matched?.id) {
-      try { console.log('[Session0] Rebinding save id from list', matched.id); } catch {}
-      this.saves.setActiveSaveId(matched.id);
-      this.logSaveDebug('session0_bind_success', { reason, matchedId: matched.id });
+    if (!sessionId) {
+      console.warn('[Session0] No session ID available for binding');
+      this.logSaveDebug('session0_bind_no_session', { reason });
       return;
     }
-    if (!ensureRefresh) {
-      try { console.log('[Session0] No match yet; requesting refresh for next attempt'); } catch {}
-      this.logSaveDebug('session0_bind_retry', { reason, sessionId, playerCardId });
-      this.saves.refresh();
-      setTimeout(() => this.tryBindSaveIdForSessionZero(`${reason}/retry`, true), 350);
-    } else {
-      this.logSaveDebug('session0_bind_no_match', { reason, sessionId, playerCardId, listCount });
+
+    try { 
+      console.log('[Session0] Bind attempt using CampaignBindingService', { reason, sessionId }); 
+    } catch {}
+    this.logSaveDebug('session0_bind_attempt', { reason, sessionId, method: 'backend-authoritative' });
+
+    // Use backend-authoritative CampaignBindingService
+    try {
+      const binding = await this.campaignBindingService.resolveCampaignBinding(sessionId, ensureRefresh);
+      
+      if (binding?.campaignId) {
+        console.log('[Session0] Backend binding found:', binding.campaignId);
+        this.saves.setActiveSaveId(binding.campaignId);
+        this.logSaveDebug('session0_bind_success', { reason, campaignId: binding.campaignId });
+        return;
+      }
+      
+      // No binding found - this is expected for new campaigns
+      console.log('[Session0] No campaign found for session (expected for new campaigns):', sessionId);
+      this.logSaveDebug('session0_bind_no_match', { reason, sessionId });
+    } catch (err) {
+      console.warn('[Session0] Backend binding lookup failed:', err);
+      this.logSaveDebug('session0_bind_error', { reason, sessionId, error: String(err) });
     }
   }
 
@@ -4429,10 +4644,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private finishSessionZero(): void {
+    console.log('[SESSION0_DEBUG] 🚀 finishSessionZero() called, current messages count:', this.messages?.length);
     this.chatService.completeSessionZero()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res: any) => {
+          console.log('[SESSION0_DEBUG] ✅ completeSessionZero API success, response:', res);
           // Persist playerCardId if backend returned it (premade flow)
           try {
             const returnedId = res?.playerCardId;
@@ -4447,17 +4664,22 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           this.onboardingCompleteState.set(true);
           // Switch to normal campaign mode (Narrative + Editor agents)
           this.sessionZeroMode.set(false);
+          this.chatHistoryService.setSessionZeroMode(false);
           this.phaseTracker.setPhase('play');
+          console.log('[SESSION0_DEBUG] Mode switched to play, sessionZeroMode=false');
 
           // Persist current transcript into campaign history without erasing Session 0 history
           this.saveMessageToHistory(JSON.stringify(this.messages));
+          console.log('[SESSION0_DEBUG] Saved message history, messages count:', this.messages?.length);
           // Do NOT create a new save here. Campaign is already created on /session0/chat
           // and saving is handled by backend + autosave snapshot on turns.
           // Append a visible kickoff message and send a normal turn to the Narrative agent
           const kickoff = "Session 0 is complete. Let's start the game now. Please begin the opening scene.";
           this.pushMessage({ role: 'user', content: kickoff });
+          console.log('[SESSION0_DEBUG] Pushed user kickoff message, messages count:', this.messages?.length);
           this.saveMessageToHistory(JSON.stringify(this.messages));
           this.autoSaveSnapshot();
+          console.log('[SESSION0_DEBUG] 📤 Calling sendKickoffAfterSessionZero...');
           this.sendKickoffAfterSessionZero(kickoff);
         },
         error: (err) => {
@@ -4476,24 +4698,14 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     try { return sessionStorage.getItem(sessionStorageKeys.ADVENTURE_SLUG as any) || ''; } catch { return ''; }
   }
 
+  /**
+   * @deprecated No longer needed - heuristic slug fallback has been removed.
+   * Campaign binding now uses backend-authoritative CampaignBindingService
+   * with session ID as the only key.
+   */
   private shouldBlockSlugFallback(sessionId?: string | null): boolean {
-    if (!sessionId) {
-      return false;
-    }
-    try {
-      const raw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
-      if (!raw) {
-        return false;
-      }
-      const parsed = JSON.parse(raw);
-      const shouldBlock = parsed && typeof parsed === 'object' && parsed.sessionId === sessionId;
-      if (shouldBlock) {
-        console.log('[NewCampaignContext] Session-zero blocking slug fallback', { parsed, sessionId });
-      }
-      return shouldBlock;
-    } catch {
-      return false;
-    }
+    // No longer needed - keeping for backward compatibility during transition
+    return false;
   }
 
   private buildSaveName(): string {
@@ -4580,7 +4792,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private autoSaveSnapshot(): void {
+    console.log('[DELETE_DEBUG] autoSaveSnapshot called');
     let id = this.saves.activeSaveId();
+    console.log('[DELETE_DEBUG] Initial activeSaveId:', id);
     if (!id) {
       id = this.resolveExistingSaveIdForContext();
       if (id) {
@@ -4591,6 +4805,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         try {
           this.saves.refresh();
         } catch {}
+        console.warn('[DELETE_DEBUG] ⚠️ NO SAVE ID - AUTOSAVE SKIPPED! This is likely the bug.');
         console.warn('[AutoSave] No active save id and no matching save found. Skipping autosave.');
         this.logSaveDebug('autosave_no_id', {});
         return;
@@ -4600,35 +4815,112 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     const name = this.buildSaveName();
     const slug = this.currentAdventureSlug();
     const snap = this.snapshotState();
+    console.log('[DELETE_DEBUG] Sending to backend - messages count:', snap.messages?.length);
     console.log('[AutoSave] Upserting save', { id, name, slug, messages: snap.messages?.length, pcLen: snap.playerCardJson?.length, prefsLen: snap.preferences?.length, synopsisLen: snap.synopsis?.length });
     this.saves.createOrUpdate({ id, name, adventureSlug: slug, lastPlayed: now, ...snap }).subscribe({ next: () => {
+      console.log('[DELETE_DEBUG] ✅ Backend save SUCCESS - messages persisted');
       console.log('[AutoSave] Upsert OK, refreshing list');
       this.saves.refresh();
     }, error: (e) => {
+      console.error('[DELETE_DEBUG] ❌ Backend save FAILED:', e);
       console.error('[AutoSave] Upsert failed:', e);
       this._initialSaveAttempted = false;
     } });
   }
 
+  /**
+   * Save snapshot and execute callback after successful save.
+   * Used when we need to ensure save completes before navigation.
+   */
+  private autoSaveSnapshotThen(onSuccess: () => void): void {
+    console.log('[SESSION0_DEBUG] 💾 autoSaveSnapshotThen called');
+    console.log('[SESSION0_DEBUG] Current this.messages count:', this.messages?.length);
+    console.log('[SESSION0_DEBUG] Last message:', this.messages?.[this.messages.length - 1]?.role, this.messages?.[this.messages.length - 1]?.content?.substring(0, 50));
+    let id = this.saves.activeSaveId();
+    console.log('[SESSION0_DEBUG] activeSaveId:', id);
+    if (!id) {
+      id = this.resolveExistingSaveIdForContext();
+      if (id) {
+        console.log('[SESSION0_DEBUG] Recovered save id:', id);
+        this.saves.setActiveSaveId(id);
+      } else {
+        try {
+          this.saves.refresh();
+        } catch {}
+        console.warn('[SESSION0_DEBUG] ⚠️ No active save id. Executing callback anyway.');
+        onSuccess();
+        return;
+      }
+    }
+    const now = Date.now();
+    const name = this.buildSaveName();
+    const slug = this.currentAdventureSlug();
+    const snap = this.snapshotState();
+    console.log('[SESSION0_DEBUG] 📦 Snapshot prepared:', { 
+      id, 
+      name, 
+      slug, 
+      messagesCount: snap.messages?.length,
+      lastMsgRole: snap.messages?.[snap.messages.length - 1]?.role,
+      lastMsgPreview: snap.messages?.[snap.messages.length - 1]?.content?.substring(0, 50)
+    });
+    
+    // First, force the ChatHistoryService to save messages immediately (bypasses 1500ms debounce)
+    console.log('[SESSION0_DEBUG] 🔄 Forcing ChatHistoryService save before upsert...');
+    this.chatHistoryService.forceSaveToBackend().then(chatSaved => {
+      console.log('[SESSION0_DEBUG] ChatHistoryService force save result:', chatSaved);
+      
+      // Now do the upsert save
+      this.saves.createOrUpdate({ id, name, adventureSlug: slug, lastPlayed: now, ...snap }).subscribe({
+        next: () => {
+          console.log('[SESSION0_DEBUG] ✅ Upsert SUCCESS - executing callback');
+          this.saves.refresh();
+          onSuccess();
+        },
+        error: (e) => {
+          console.error('[AutoSave] ❌ Save FAILED:', e);
+          this._initialSaveAttempted = false;
+          // Still execute callback on error to prevent user from being stuck
+          onSuccess();
+        }
+      });
+    }).catch(err => {
+      console.error('[SESSION0_DEBUG] ❌ ChatHistoryService force save error:', err);
+      // Still try the upsert and callback even if force save failed
+      this.saves.createOrUpdate({ id, name, adventureSlug: slug, lastPlayed: now, ...snap }).subscribe({
+        next: () => {
+          this.saves.refresh();
+          onSuccess();
+        },
+        error: () => onSuccess()
+      });
+    });
+  }
+
+  /**
+   * Resolve existing save/campaign ID for the current context.
+   * Uses backend-authoritative CampaignBindingService - no heuristic fallback.
+   * 
+   * NOTE: This is now a synchronous check of cached binding only.
+   * For async resolution, use campaignBindingService.resolveCampaignBinding() directly.
+   */
   private resolveExistingSaveIdForContext(): string | null {
     const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    const playerCardId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.PLAYER_CARD_ID);
-    const slug = this.currentAdventureSlug();
-    const list = this.saves.list();
-    if (!Array.isArray(list)) {
-      try { console.warn('[SaveIdResolve] No saves list available'); } catch {}
-      this.logSaveDebug('saveid_list_missing', { sessionId, playerCardId, slug });
-      return null;
+    
+    // Use CampaignBindingService (backend-authoritative)
+    const binding = this.campaignBindingService.getBinding();
+    
+    // Only return if binding matches current session
+    if (binding && binding.sessionId === sessionId) {
+      console.log('[SaveIdResolve] Using CampaignBindingService:', { sessionId, campaignId: binding.campaignId });
+      this.logSaveDebug('saveid_resolve_binding', { sessionId, campaignId: binding.campaignId });
+      return binding.campaignId;
     }
-    const match = list.find((g: any) => {
-      const sameSession = sessionId && g?.sessionId === sessionId;
-      const sameSlug = slug && g?.adventureSlug === slug;
-      const sameCard = playerCardId && String(g?.playerCardId) === playerCardId;
-      return sameSession || (sameSlug && sameCard);
-    });
-    try { console.log('[SaveIdResolve] Result', { sessionId, playerCardId, slug, matchId: match?.id }); } catch {}
-    this.logSaveDebug('saveid_resolve', { sessionId, playerCardId, slug, matchId: match?.id });
-    return match?.id ? String(match.id) : null;
+    
+    // No cached binding - caller should trigger async resolution if needed
+    console.log('[SaveIdResolve] No cached binding for session:', sessionId);
+    this.logSaveDebug('saveid_resolve_none', { sessionId });
+    return null;
   }
 
   private _initialSaveAttempted = false;
@@ -4847,6 +5139,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private hydrateFromSave(save: any, source: string = '[Restore]'): void {
+    console.log('[SESSION0_DEBUG] 🔄 hydrateFromSave called, source:', source);
+    console.log('[SESSION0_DEBUG] Incoming save messages count:', save?.messages?.length);
+    console.log('[SESSION0_DEBUG] Current this.messages count BEFORE hydrate:', this.messages?.length);
+    console.log('[SESSION0_DEBUG] Incoming last message:', save?.messages?.[save?.messages?.length - 1]?.role, save?.messages?.[save?.messages?.length - 1]?.content?.substring(0, 50));
     if (!save) {
       console.warn(`${source} Missing save payload for hydrate`);
       return;
@@ -4866,35 +5162,30 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         console.log(`${source} Applied adventureSlug from save:`, save.adventureSlug);
       }
 
-      const msgs = Array.isArray(save.messages) ? save.messages : [];
-      const serverMessages = msgs.map((m: any) => ({ role: m.role, content: m.content }));
-      let localMessages: any[] = [];
-      try {
-        const localStr = this.getCampaignMessages();
-        localMessages = localStr ? JSON.parse(localStr) : [];
-      } catch {}
-      const localCount = Array.isArray(localMessages) ? localMessages.length : 0;
-      const serverCount = serverMessages.length;
-      if (localCount > serverCount) {
-        console.log(`${source} Keeping local history (local > server). local=`, localCount, 'server=', serverCount);
-        this.messages = localMessages as any;
-        this.saveMessageToHistory(JSON.stringify(this.messages));
-        this.autoSaveSnapshot();
-      } else {
-        this.messages = serverMessages;
-        console.log(`${source} Restored messages:`, this.messages.length);
-        this.saveMessageToHistory(JSON.stringify(this.messages));
-      }
+      // BACKEND-AUTHORITATIVE: Always use server messages as source of truth
+      const serverMessages = Array.isArray(save.messages) 
+        ? save.messages.map((m: any) => ({ role: m.role, content: m.content }))
+        : [];
+      
+      console.log('[CHAT_HISTORY_DEBUG] hydrateFromSave - using backend messages as source of truth');
+      console.log('[CHAT_HISTORY_DEBUG] Server message count:', serverMessages.length);
+      
+      // Hydrate ChatHistoryService from backend (this sets local state + cache, without triggering save)
+      this.chatHistoryService.hydrateFromBackend(serverMessages);
+      this.messages = serverMessages;
+      console.log(`${source} Restored messages from backend:`, this.messages.length);
 
       if (typeof save.playerCardJson === 'string' && save.playerCardJson.length > 0) {
         try {
-          this.playerCardStateService.reconcileWithServerSnapshot(save.playerCardJson);
+          // Backend-authoritative: use hydrateFromBackend (backend ALWAYS wins)
+          console.log('[PLAYER_CARD_DEBUG] hydrateFromSave - using backend playerCardJson as source of truth, len:', save.playerCardJson?.length);
+          this.playerCardStateService.hydrateFromBackend(save.playerCardJson);
         } catch (e) {
-          console.error('[INVENTORY_DEBUG] Failed to reconcile player card:', e);
+          console.error('[PLAYER_CARD_DEBUG] Failed to hydrate player card from backend:', e);
           this.loadFromSessionAndSaveToDatabase();
         }
       } else {
-        console.warn('[INVENTORY_DEBUG] No playerCardJson in save data, using session storage');
+        console.warn('[PLAYER_CARD_DEBUG] No playerCardJson in save data, using session storage fallback');
         this.loadFromSessionAndSaveToDatabase();
       }
       if (typeof save.adventureSummary === 'string' && save.adventureSummary.length > 0) {
@@ -4906,32 +5197,52 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           this.playerCardStateService.parseAndSaveSummary(JSON.stringify({ summary: save.adventureSummary }));
         } catch {}
       }
+      // Hydrate settings from backend (these are now backend-authoritative)
       if (typeof save.preferences === 'string') {
+        console.log('[PREFS_DEBUG] hydrateFromSave - save.preferences exists, len:', save.preferences?.length);
         const parsed = this.stripPhaseMetadata(save.preferences);
+        console.log('[PREFS_DEBUG] hydrateFromSave - parsed phase:', parsed.phase, 'valueLen:', parsed.value?.length);
         if (parsed.phase) {
           this.phaseTracker.setPhase(parsed.phase);
         }
-        try { (this as any).preferencesService.setPreferences(parsed.value); } catch {}
+        try { this.preferencesService.hydrateFromBackend(parsed.value); } catch (e) { console.error('[PREFS_DEBUG] hydrateFromBackend threw:', e); }
+      } else {
+        console.log('[PREFS_DEBUG] hydrateFromSave - NO preferences in save data!');
       }
       if (typeof save.synopsis === 'string') {
-        try { (this as any).synopsisService.setSynopsis(save.synopsis); } catch {}
+        console.log('[SYNOPSIS_TRACE] 🔟 dnd-chat hydrateFromSave - save.synopsis exists, len:', save.synopsis?.length);
+        console.log('[SYNOPSIS_TRACE] 🔟 dnd-chat hydrateFromSave - synopsis preview:', save.synopsis?.substring(0, 100));
+        console.log('[SYNOPSIS_DEBUG] hydrateFromSave - save.synopsis exists, len:', save.synopsis?.length);
+        try { this.synopsisService.hydrateFromBackend(save.synopsis); } catch (e) { console.error('[SYNOPSIS_DEBUG] hydrateFromBackend threw:', e); }
+      } else {
+        console.log('[SYNOPSIS_TRACE] 🔟 dnd-chat hydrateFromSave - NO synopsis in save data!');
+        console.log('[SYNOPSIS_DEBUG] hydrateFromSave - NO synopsis in save data');
       }
       if (typeof save.playerNotes === 'string') {
-        try { this.playerNotesService.setNotes(save.playerNotes); } catch {}
+        console.log('[NOTES_DEBUG] hydrateFromSave - save.playerNotes exists, len:', save.playerNotes?.length);
+        try { this.playerNotesService.hydrateFromBackend(save.playerNotes); } catch (e) { console.error('[NOTES_DEBUG] hydrateFromBackend threw:', e); }
+      } else {
+        console.log('[NOTES_DEBUG] hydrateFromSave - NO playerNotes in save data');
       }
       if (typeof save.storyNotes === 'string') {
-        try { this.storyNotesService.setStoryNotes(save.storyNotes); } catch {}
+        console.log('[STORYNOTES_DEBUG] hydrateFromSave - save.storyNotes exists, len:', save.storyNotes?.length);
+        try { this.storyNotesService.hydrateFromBackend(save.storyNotes); } catch (e) { console.error('[STORYNOTES_DEBUG] hydrateFromBackend threw:', e); }
+      } else {
+        console.log('[STORYNOTES_DEBUG] hydrateFromSave - NO storyNotes in save data');
       }
 
       const phase = this.phaseTracker.getPhase();
       if (phase === 'session0') {
         this.sessionZeroMode.set(true);
+        this.chatHistoryService.setSessionZeroMode(true);
         this.onboardingCompleteState.set(true);
       } else if (phase === 'quiz' || phase === 'create') {
         this.sessionZeroMode.set(false);
+        this.chatHistoryService.setSessionZeroMode(false);
         this.onboardingCompleteState.set(false);
       } else {
         this.sessionZeroMode.set(false);
+        this.chatHistoryService.setSessionZeroMode(false);
         this.onboardingCompleteState.set(true);
       }
       this.restoredFromSave = true;
@@ -4944,10 +5255,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   }
 
   private tryRestoreActiveSave(): void {
+    console.log('[SESSION0_DEBUG] 📂 tryRestoreActiveSave called');
     let id: string | null = null;
     try {
       id = this.saves.activeSaveId();
+      console.log('[SESSION0_DEBUG] activeSaveId:', id);
       if (!id) {
+        console.log('[SESSION0_DEBUG] No activeSaveId, returning');
         return;
       }
     } catch (e) {
@@ -4956,8 +5270,12 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     if (!id) {
       return;
     }
+    console.log('[SESSION0_DEBUG] 🌐 Fetching save from backend, id:', id);
     this.saves.read(id).subscribe({
-      next: (save) => this.hydrateFromSave(save),
+      next: (save) => {
+        console.log('[SESSION0_DEBUG] 📥 Backend returned save, messages count:', save?.messages?.length);
+        this.hydrateFromSave(save);
+      },
       error: (err) => console.error('[Restore] Failed to read save', err)
     });
   }
@@ -4965,6 +5283,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private navigateToCampaignRoute(replaceUrl: boolean = false): void {
     const activeId = this.saves.activeSaveId();
     const commands = activeId ? ['/', RouteNames.campaign, activeId] : ['/', RouteNames.campaign];
+    console.log('[SESSION0_DEBUG] 🧭 navigateToCampaignRoute - commands:', commands, 'replaceUrl:', replaceUrl);
+    console.log('[SESSION0_DEBUG] Current this.messages count at navigation:', this.messages?.length);
     try {
       void this.router.navigate(commands, { replaceUrl });
     } catch (err) {
@@ -4974,7 +5294,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   private navigateToSessionZeroRoute(replaceUrl: boolean = false): void {
     const activeId = this.saves.activeSaveId();
-    const commands = activeId ? ['/session-zero', activeId] : [RouteNames.sessionZeroChat];
+    const commands = activeId ? ['/session-zero/play', activeId] : [RouteNames.sessionZeroChat];
     try {
       void this.router.navigate(commands, { replaceUrl });
     } catch (err) {
@@ -5276,11 +5596,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
    * Merge attachment changes: append new changes and deduplicate by (kind, op, name).
    */
   private mergeAttachmentChanges(
-    existing: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>,
-    incoming: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>
-  ): Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }> {
+    existing: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count?: number; oldQty?: number; newQty?: number }>,
+    incoming: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count?: number; oldQty?: number; newQty?: number }>
+  ): Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count?: number; oldQty?: number; newQty?: number }> {
     const key = (c: { kind: string; op: string; name: string }) => `${c.kind}__${c.op}__${c.name.toLowerCase()}`;
-    const map = new Map<string, { kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count: number }>();
+    const map = new Map<string, { kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count: number; oldQty?: number; newQty?: number }>();
 
     // Add existing changes
     for (const c of existing) {

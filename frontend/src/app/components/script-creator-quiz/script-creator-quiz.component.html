@@ -1,0 +1,345 @@
+<div class="script-creator-quiz">
+  <h3>Create New Adventure Script</h3>
+  
+  <!-- Mode toggle (hidden in preview mode) -->
+  <div class="mode-toggle" *ngIf="viewMode() !== 'preview'">
+    <button 
+      [class.active]="viewMode() === 'quiz'" 
+      (click)="switchToQuizMode()">
+      Answer Questions
+    </button>
+    <button 
+      [class.active]="viewMode() === 'paste'" 
+      (click)="switchToPasteMode()">
+      I Have My Own Script
+    </button>
+  </div>
+
+  <!-- Quiz Mode -->
+  <ng-container *ngIf="viewMode() === 'quiz'">
+    
+    <!-- Setting/Environment -->
+    <div class="section">
+      <div class="section-title">Setting/Environment <span class="required">*</span></div>
+      <div class="section-hint">Choose the primary environment for your adventure</div>
+      <div class="option-grid">
+        <button 
+          *ngFor="let opt of settingOptions"
+          class="option-btn"
+          [class.selected]="setting() === opt.value && !customSetting()"
+          (click)="setting.set(opt.value); customSetting.set('')">
+          <span class="option-label">{{ opt.label }}</span>
+          <span class="option-desc">{{ opt.description }}</span>
+        </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or describe your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., Year 2077 cyberpunk megacity, underwater civilization..."
+          [ngModel]="customSetting()"
+          (ngModelChange)="customSetting.set($event); setting.set(null)"/>
+      </div>
+    </div>
+    
+    <!-- Magic Level -->
+    <div class="section">
+      <div class="section-title">Magic Level</div>
+      <div class="section-hint">How common is magic in your world?</div>
+      <div class="option-row">
+        <button 
+          *ngFor="let opt of magicLevelOptions"
+          class="option-btn horizontal"
+          [class.selected]="magicLevel() === opt.value && !customMagicLevel()"
+          (click)="magicLevel.set(opt.value); customMagicLevel.set('')">
+          <span class="option-label">{{ opt.label }}</span>
+          <span class="option-desc">{{ opt.description }}</span>
+        </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or describe your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., Technology replaces magic, psionic powers only..."
+          [ngModel]="customMagicLevel()"
+          (ngModelChange)="customMagicLevel.set($event)"/>
+      </div>
+    </div>
+    
+    <!-- Core Conflict Type -->
+    <div class="section">
+      <div class="section-title">Core Conflict Type <span class="required">*</span></div>
+      <div class="section-hint">What are we actually doing?</div>
+      <div class="option-grid">
+        <button 
+          *ngFor="let opt of conflictOptions"
+          class="option-btn"
+          [class.selected]="conflictType() === opt.value && !customConflict()"
+          (click)="conflictType.set(opt.value); customConflict.set('')">
+          <span class="option-label">{{ opt.label }}</span>
+          <span class="option-desc">{{ opt.description }}</span>
+        </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or describe your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., Diplomatic negotiations, building a kingdom, exploring your past..."
+          [ngModel]="customConflict()"
+          (ngModelChange)="customConflict.set($event); conflictType.set(null)"/>
+      </div>
+    </div>
+    
+    <!-- Stakes/Scale -->
+    <div class="section">
+      <div class="section-title">Stakes/Scale</div>
+      <div class="section-hint">How big is this adventure?</div>
+      <div class="option-row">
+        <button 
+          *ngFor="let opt of stakesOptions"
+          class="option-btn compact"
+          [class.selected]="stakesScale() === opt.value && !customStakes()"
+          (click)="stakesScale.set(opt.value); customStakes.set('')">
+          <span class="option-label">{{ opt.label }}</span>
+        </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or describe your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., The fate of a single family, a corporation's survival..."
+          [ngModel]="customStakes()"
+          (ngModelChange)="customStakes.set($event)"/>
+      </div>
+    </div>
+    
+    <!-- Antagonist Type -->
+    <div class="section">
+      <div class="section-title">Antagonist Type <span class="required">*</span></div>
+      <div class="section-hint">What are we up against?</div>
+      <div class="option-grid">
+        <button 
+          *ngFor="let opt of antagonistOptions"
+          class="option-btn"
+          [class.selected]="antagonistType() === opt.value && !customAntagonist()"
+          (click)="antagonistType.set(opt.value); customAntagonist.set('')">
+          <span class="option-label">{{ opt.label }}</span>
+          <span class="option-desc">{{ opt.description }}</span>
+        </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or describe your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., A rogue AI, the protagonist's dark reflection, time itself..."
+          [ngModel]="customAntagonist()"
+          (ngModelChange)="customAntagonist.set($event); antagonistType.set(null)"/>
+      </div>
+    </div>
+    
+    <!-- Moral Complexity -->
+    <div class="section">
+      <div class="section-title">Moral Complexity</div>
+      <div class="slider-row">
+        <span class="slider-label-left">Clear Good vs Evil</span>
+        <input 
+          type="range" 
+          min="1" 
+          max="10" 
+          [ngModel]="moralComplexity()" 
+          (ngModelChange)="moralComplexity.set($event)"/>
+        <span class="slider-label-right">Morally Grey/Complex</span>
+      </div>
+      <div class="slider-value">{{ getMoralComplexityLabel() }}</div>
+    </div>
+    
+    <!-- Adventure Length -->
+    <div class="section">
+      <div class="section-title">Adventure Length</div>
+      <div class="option-row">
+        <button 
+          *ngFor="let opt of lengthOptions"
+          class="option-btn horizontal"
+          [class.selected]="adventureLength() === opt.value"
+          (click)="adventureLength.set(opt.value)">
+          <span class="option-label">{{ opt.label }}</span>
+          <span class="option-desc">{{ opt.description }}</span>
+        </button>
+      </div>
+    </div>
+    
+    <!-- Themes (Optional) -->
+    <div class="section">
+      <div class="section-title">Themes to Explore <span class="optional">(optional, pick up to 3)</span></div>
+      <div class="chip-grid">
+        <button 
+          *ngFor="let theme of themeOptions"
+          class="chip"
+          [class.selected]="isThemeSelected(theme)"
+          [disabled]="!isThemeSelected(theme) && selectedThemes().length >= 3"
+          (click)="toggleTheme(theme)">
+          {{ theme }}
+        </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or add your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., Identity crisis, man vs machine, found family..."
+          [ngModel]="customThemeText()"
+          (ngModelChange)="customThemeText.set($event)"/>
+      </div>
+    </div>
+    
+    <!-- Twists (Optional) -->
+    <div class="section">
+      <div class="section-title">Spice/Twists <span class="optional">(optional)</span></div>
+      <div class="chip-grid">
+        <button 
+          *ngFor="let twist of twistOptions"
+          class="chip"
+          [class.selected]="isTwistSelected(twist)"
+          (click)="toggleTwist(twist)">
+          {{ twist }}
+        </button>
+      </div>
+      <div class="custom-input-row">
+        <span class="custom-label">Or add your own:</span>
+        <input 
+          type="text" 
+          class="custom-text-input"
+          placeholder="e.g., The whole adventure is a dream, parallel timelines collide..."
+          [ngModel]="customTwistText()"
+          (ngModelChange)="customTwistText.set($event)"/>
+      </div>
+    </div>
+    
+    <!-- Custom Wishes -->
+    <div class="section">
+      <div class="section-title">Custom Wishes <span class="optional">(optional)</span></div>
+      <div class="section-hint">Any specific requests or ideas for your adventure?</div>
+      <textarea 
+        class="wishes-textarea"
+        placeholder="E.g., I want a dragon named Vermithrax, include a mysterious tavern called The Blind Eye, the story should involve ancient dwarven ruins..."
+        [ngModel]="customWishes()"
+        (ngModelChange)="customWishes.set($event)"
+        rows="4">
+      </textarea>
+    </div>
+    
+    <!-- Error message -->
+    <div class="error-message" *ngIf="generationError()">
+      {{ generationError() }}
+    </div>
+    
+    <!-- Actions -->
+    <div class="actions">
+      <button class="secondary" (click)="goBack()" [disabled]="isGenerating()">Back</button>
+      <div class="spacer"></div>
+      <button 
+        class="primary" 
+        [disabled]="!isQuizValid() || isGenerating()"
+        (click)="submitQuiz()">
+        <span *ngIf="!isGenerating()">Generate Script</span>
+        <span *ngIf="isGenerating()">Generating...</span>
+      </button>
+    </div>
+    
+    <!-- Loading overlay -->
+    <div class="loading-overlay" *ngIf="isGenerating()">
+      <div class="loading-content">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Creating your adventure...</div>
+        <div class="loading-hint">This may take up to 30 seconds</div>
+      </div>
+    </div>
+    
+  </ng-container>
+
+  <!-- Paste Mode -->
+  <ng-container *ngIf="viewMode() === 'paste'">
+    <div class="section">
+      <div class="section-title">Paste Your Script</div>
+      <div class="section-hint">
+        Paste your adventure script below. It should follow the adventure synopsis format 
+        with sections like Guiding Principles, Campaign Flow, Key Locations, etc.
+      </div>
+      <textarea 
+        class="paste-textarea"
+        placeholder="Paste your adventure script here..."
+        [ngModel]="pastedScript()"
+        (ngModelChange)="pastedScript.set($event)"
+        rows="20">
+      </textarea>
+      <div class="char-count" [class.valid]="isPasteValid()">
+        {{ pastedScript().length }} characters (minimum 100)
+      </div>
+    </div>
+    
+    <!-- Actions -->
+    <div class="actions">
+      <button class="secondary" (click)="goBack()">Back</button>
+      <div class="spacer"></div>
+      <button 
+        class="primary" 
+        [disabled]="!isPasteValid()"
+        (click)="submitPastedScript()">
+        Use This Script
+      </button>
+    </div>
+  </ng-container>
+  
+  <!-- Preview Mode -->
+  <ng-container *ngIf="viewMode() === 'preview'">
+    <div class="preview-container">
+      <div class="preview-header">
+        <h4>Preview Your Adventure Script</h4>
+        <div class="script-length">{{ generatedScript().length }} characters</div>
+      </div>
+      
+      <!-- Editable script preview -->
+      <textarea 
+        class="script-editor"
+        [ngModel]="generatedScript()"
+        (ngModelChange)="generatedScript.set($event)"
+        rows="25">
+      </textarea>
+      
+      <!-- Save form -->
+      <div class="save-form">
+        <label for="scriptTitle">Adventure Title</label>
+        <input 
+          type="text" 
+          id="scriptTitle"
+          class="title-input"
+          placeholder="Enter a name for your adventure..."
+          [ngModel]="scriptTitle()"
+          (ngModelChange)="scriptTitle.set($event)"/>
+      </div>
+      
+      <!-- Error message -->
+      <div class="error-message" *ngIf="generationError()">
+        {{ generationError() }}
+      </div>
+      
+      <!-- Actions -->
+      <div class="actions preview-actions">
+        <button class="secondary" (click)="goBack()">Back to Quiz</button>
+        <div class="spacer"></div>
+        <button 
+          class="primary" 
+          (click)="saveScript()">
+          Keep
+        </button>
+      </div>
+    </div>
+  </ng-container>
+  
+</div>
+

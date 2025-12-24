@@ -46,7 +46,7 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
-    path: 'session-zero/:campaignId',
+    path: 'session-zero/play/:campaignId',
     loadComponent: () => import('./components/dnd-chat/dnd-chat.component')
       .then(m => m.DndChatComponent),
     canActivate: [authGuard],
@@ -129,6 +129,10 @@ export const routes: Routes = [
           .then(m => m.LayoutDemoComponent)
       }
     ]
+    path: RouteNames.createScript,
+    loadComponent: () => import('./components/script-creator-quiz/script-creator-quiz.component')
+      .then(m => m.ScriptCreatorQuizComponent),
+    canActivate: [authGuard]
   },
   { path: '**', redirectTo: RouteNames.startJourney }
 ];

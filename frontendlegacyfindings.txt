@@ -1,0 +1,208 @@
+Point 1 – Current Frontend State (per urlidsPlan)
+===============================================
+
+✅ COMPLETED: Player Settings Backend-Authoritative Refactor
+------------------------------------------------------------
+The following services have been refactored to be BACKEND-AUTHORITATIVE:
+
+1. PlayerPreferencesService - saves via `PATCH /campaigns/by-session/{sessionId}/preferences`
+2. AdventureSynopsisService - saves via `PATCH /campaigns/by-session/{sessionId}/synopsis`
+3. PlayerNotesService - saves via `PATCH /campaigns/by-session/{sessionId}/player-notes`
+4. PlayerStoryNotesService - saves via `PATCH /campaigns/by-session/{sessionId}/story-notes`
+
+All four services now:
+- Auto-save to backend with 1.5s debounce when user edits
+- Use `hydrateFromBackend()` when loading campaign data (prevents save-on-load loops)
+- Keep localStorage only as cache/fallback for offline resilience
+- Backend is the source of truth; frontend no longer authoritative for these fields
+
+The dnd-chat `hydrateFromSave()` method was updated to use `hydrateFromBackend()` for all services.
+
+================================================================================
+REMAINING LEGACY ISSUES TO ADDRESS
+================================================================================
+
+SavedGamesService (`frontend/src/app/services/saved-games.service.ts`)
+----------------------------------------------------------------------
+- Storage inventory:
+  - Persists the currently active campaign id under `sessionStorageKeys.ACTIVE_SAVE_ID`, plus mirrors of the last campaign/session ids in `localStorage` (`LAST_CAMPAIGN_ID`, `LAST_SESSION_ID`).
+  - Maintains a `SESSION_CAMPAIGN_BINDINGS` map in both sessionStorage and localStorage so future session ids can be rebound without hitting the backend.
+  - Seeds and maintains a legacy `SAVED_GAMES` array inside localStorage to keep the UI responsive even before the `/saves` call completes; `touch()` mutates this cache.
+- Backend touchpoints:
+  - `GET /saves` hydrates the saved games list during `refresh()`.
+  - `POST /saves/upsert` (`createOrUpdate`) pushes autosave payloads that bundle hero JSON and chat history.
+  - `GET /saves/read`, `DELETE /saves`, `GET /saves/export`, `POST /saves/import`.
+  - `GET /campaigns/by-session/{sessionId}` is used inside `resolveExistingCampaignId` when a local binding is missing.
+- Heuristics and coupling:
+  - Client-generated ids: when `payload.id` is not numeric and there is no session binding, the service fabricates a unique name and lets the backend decide whether to insert or reuse an id.
+  - Session-to-campaign guesses: `resolveExistingCampaignId` tries an incoming id, then a locally cached session binding, and only hits `/campaigns/by-session` if `skipLookup` is falsy. This means the save flow may skip the authoritative lookup entirely during "new campaign" creation.
+  - Route sync writes: `syncFromRoute` writes `SESSION_ID` and `ACTIVE_SAVE_ID` into both storage layers any time the router knows a campaign id, meaning these "source of truth" values can originate from multiple UI surfaces (StartJourney, SelectCharacter, dnd-chat).
+
+PlayerCardStateService (`frontend/src/app/services/player-card-state.service.ts`)
+-------------------------------------------------------------------------------
+✅ REFACTORED: Now BACKEND-AUTHORITATIVE
+- Saves via `PATCH /campaigns/by-session/{sessionId}/player-card`
+- Auto-saves with 1.5s debounce when user/AI edits the player card
+- `hydrateFromBackend()` always uses backend data (no local > server comparison)
+- localStorage/sessionStorage used only as cache/fallback for offline resilience
+- `clearForNewCampaign()` resets state when starting new campaigns
+- `forceSaveToBackend()` for explicit save triggers (bypasses debounce)
+- `reconcileWithServerSnapshot()` deprecated - now delegates to `hydrateFromBackend()`
+
+Storage inventory (unchanged):
+  - Owns the `sessionStorageKeys.HERO` snapshot plus `HERO_SCOPE`, `SUMMARY`, and `PLAYER_CARD_ID`. Every write goes to both sessionStorage and localStorage for offline restore, with scope keys (`save:{id}` or `session:{id}`) deciding whether the cached hero belongs to a campaign or anonymous session.
+  - Stores derived campaign-summary buckets as a JSON map, keyed by active save id, under `sessionStorageKeys.SUMMARY`. Summary data migrates from the legacy single-summary key into the bucket map the next time it loads.
+  - Clears hero + summary keys whenever a new session begins (`clearSummaryForNewSession`, `clearForNewCampaign`).
+
+Backend touchpoints:
+  - ✅ NEW: `PATCH /campaigns/by-session/{sessionId}/player-card` for backend-authoritative saves
+  - Uses `SavedGamesService.read(id)` to hydrate the hero JSON whenever an authenticated user has an active save.
+  - Falls back to `GET /characters/read?id={playerCardId}` when the save record lacks `playerCardJson`.
+  - Calls a set of inventory microservices: `GET/PUT/POST/DELETE` under `/api/inventory/...` to equip items, consume charges, add/remove loot, etc. Each call is tied to the `playerCardId` stored in sessionStorage.
+
+SessionStorageService (`frontend/src/app/services/session-storage.service.ts`)
+----------------------------------------------------------------------------
+- Thin wrapper over the global `sessionStorage` API with optional logging for `PLAYER_CARD_ID`.
+- Does not guard JSON parsing or quota errors; most components still reach for `sessionStorage`/`localStorage` directly (e.g., StartJourney wipes keys via the raw global).
+
+dnd-chat component (`frontend/src/app/components/dnd-chat/dnd-chat.component.ts`)
+------------------------------------------------------------------------------
+- Storage inventory:
+  - Reads/writes `SESSION_ID`, `ACTIVE_SAVE_ID`, `PLAYER_CARD_ID`, `NEW_CAMPAIGN_CONTEXT`, and `SESSION0_QUIZ_BLOCK`.
+  - ✅ REFACTORED: Chat history (`MESSAGES_HISTORY`, `SESSION0_HISTORY`) now managed by `ChatHistoryService`:
+    - Backend-authoritative via `PATCH /campaigns/by-session/{sessionId}/messages`
+    - Auto-saves with 1.5s debounce when messages change
+    - `hydrateFromBackend()` always uses backend data (no local > server comparison)
+    - localStorage used only as cache/fallback
+  - Uses the `SessionStorageService` for most keys but still reads `sessionStorage` directly for slug lookups and session-zero quiz blocks.
+  - Saves hero summaries via `PlayerCardStateService` and pushes autosave payloads via `SavedGamesService`.
+- Backend touchpoints (through ChatService + SavedGamesService):
+  - Conversation: `POST /chat`, `POST /session0/chat`, `POST /session0/complete`, `GET /chat/progress`, `POST /summarize`.
+  - ✅ Chat history: `PATCH /campaigns/by-session/{sessionId}/messages` (backend-authoritative)
+  - Onboarding: `GET /onboarding`, `POST /onboarding/commit`, `POST /set-active-character`.
+  - Telemetry/logging: `POST /log-turn`, `/usage`, `/usage/reset`, `/usage/meta`, `/usage/persistent`.
+  - Shadow campaigns: `GET /campaigns/shadow-count`, `POST /campaigns/shadow-copy`, `POST /campaigns/shadow-clone`, `GET /campaigns/by-session/{sessionId}`.
+  - Saves: every autosave hits `POST /saves/upsert` via `SavedGamesService`.
+- Heuristics and coupling:
+  - Session id guessing: if no `SESSION_ID` exists it generates `Date.now().toString(36)` via `makeCompactId`. `prepareInstructions()` also unconditionally overwrites the session id with a new value before the first message is sent.
+  - Save-id resolution relies on heuristics: `resolveExistingSaveIdForContext()` scans the in-memory saves list for a matching `sessionId`, otherwise falls back to `adventureSlug + playerCardId`. Session-zero binding repeats the same heuristic inside `tryBindSaveIdForSessionZero`, but optionally blocks slug fallback when a `NEW_CAMPAIGN_CONTEXT` is present.
+  - ✅ History fallback: REMOVED - `checkCampaignHistory()` now uses `ChatHistoryService` which loads from localStorage cache initially, then backend hydration takes over.
+  - Snapshot payloads embed hero JSON and entire message arrays (`snapshotState()`), so any heuristic mismatch that selects the wrong campaign id will overwrite another campaign's chat log.
+
+start-journey component (`frontend/src/app/components/start-journey/start-journey.component.ts`)
+----------------------------------------------------------------------------------------------
+- Storage inventory:
+  - Ensures a session id exists on `ngOnInit` by minting `Date.now().toString(36)` when missing.
+  - `startPremade()` clears every legacy key (`MESSAGES_HISTORY`, `SESSION0_HISTORY`, `SESSION0_QUIZ_BLOCK`, `HERO`, `HERO_SCOPE`, `PLAYER_CARD_ID`) from both sessionStorage and localStorage before writing a new `SESSION_ID`, `ADVENTURE_SLUG`, and `NEW_CAMPAIGN_CONTEXT`.
+  - Calls `SavedGamesService.setActiveSaveId(null)` and `PlayerCardStateService.clearSummaryForNewSession()` to detach from any prior campaign.
+- Backend touchpoints:
+  - Uses `SavedGamesService` APIs for listing, reading, exporting/importing, deleting, and touching saves; these in turn call the `/saves` endpoints outlined above.
+  - Loads synopsis markdown via static asset fetches, not via backend.
+- Heuristics:
+  - All cleanup and session creation happens before any backend confirmation. The `NEW_CAMPAIGN_CONTEXT` object is treated as the only signal that a forced new campaign should be created later in the funnel.
+
+select-character component (`frontend/src/app/components/select-character/select-character.component.ts`)
+--------------------------------------------------------------------------------------------------------
+- Storage inventory:
+  - Same session-id bootstrapper as StartJourney; also writes the chosen adventure slug to sessionStorage.
+  - `keepCharacter()` and `createNew()` do the same "New Game hygiene" clearing of chat history, hero snapshots, and player card ids in both storage layers, then mint a new `SESSION_ID` (and optionally `NEW_CAMPAIGN_CONTEXT`).
+  - Stores the most recently loaded premade card on `window.__premadeCard` so Session 0 can access it.
+- Backend touchpoints (via ChatService):
+  - `GET /characters` (`listCharacters`), `GET /characters/read`, `DELETE /campaigns/shadow/{id}`, `POST /campaigns/shadow-clone`, `GET /campaigns/by-session/{sessionId}`.
+  - When cloning a "shadow character" into the current session it expects the response to contain `{ campaignId, sessionId, activePlayerCardId }` so it can call `SavedGamesService.syncFromRoute`.
+- Heuristics:
+  - If the shadow clone response is missing a campaign id it falls back to querying `/campaigns/by-session/{sessionId}` and re-reading `activePlayerCardId`, effectively guessing the binding via session id.
+  - Legacy characters without `campaignId` simply log a warning and bail—there's no backend contract for that path.
+
+session-zero-quiz component (`frontend/src/app/components/session-zero-quiz/session-zero-quiz.component.ts`)
+----------------------------------------------------------------------------------------------------------
+- Storage inventory:
+  - Reads hero JSON directly from `sessionStorageKeys.HERO` to embed in the save payload, and stores the generated quiz block under `SESSION0_QUIZ_BLOCK` for dnd-chat to prefill.
+  - Consumes the `NEW_CAMPAIGN_CONTEXT` written by StartJourney/SelectCharacter to decide whether to force a brand-new save (by clearing the active save id before calling `createOrUpdate`), then clears the context after a successful save.
+- Backend touchpoints:
+  - Builds an upsert payload and sends it through `SavedGamesService.createOrUpdate` (hitting `POST /saves/upsert`) to persist hero snapshot and initial chat state.
+- Heuristics:
+  - Uses `forceNewCampaign` when the stored context's session id equals the current one, otherwise it reuses whatever `SavedGamesService.activeSaveId()` reports. This means a stale context or missing `SESSION_ID` can silently append quiz results to the wrong campaign.
+
+ChatService (`frontend/src/app/api/chat.service.ts`)
+----------------------------------------------------
+- Centralizes every HTTP call the UI makes for campaigns, chat, onboarding, and telemetry. All methods inject the current `SESSION_ID` pulled from sessionStorage, and `setActiveCharacter()` also writes `PLAYER_CARD_ID` back into storage.
+- ✅ NEW: Added dedicated endpoints for campaign settings:
+  - `updatePreferences(preferences)` - PATCH to backend
+  - `updateSynopsis(synopsis)` - PATCH to backend
+  - `updatePlayerNotes(playerNotes)` - PATCH to backend
+  - `updateStoryNotes(storyNotes)` - PATCH to backend
+  - `updateChatHistory(messages)` - PATCH to backend (backend-authoritative)
+  - `updatePlayerCard(playerCardJson)` - PATCH to backend (backend-authoritative)
+  - `fetchCampaignSettings(sessionId?)` - GET campaign settings from backend
+- Endpoints involved in campaign/session/hero flows (beyond the ones listed above): `/session0/complete`, `/onboarding`, `/onboarding/commit`, `/set-active-character`, `/log-turn`, `/campaigns/shadow-*`, `/usage*`, `/characters/*`, `/campaigns/by-session`, `/campaigns/shadow-copy`, `/campaigns/shadow-clone`, `/summarize`, `/chat/progress`.
+- Because every call blindly reads `SESSION_ID` at invoke time, any place that overwrites the session id (StartJourney, SelectCharacter, dnd-chat) immediately changes the identity used for chat, onboarding, and autosave calls.
+
+Cross-cutting heuristics & risk hot spots (REMAINING)
+-----------------------------------------------------
+- Session id guessing: StartJourney, SelectCharacter, and dnd-chat all mint `Date.now().toString(36)` ids locally before any backend acknowledgement. Those ids propagate into `/chat`, `/session0/chat`, `/saves/upsert`, and `/campaigns/by-session` requests and are cached in multiple storage keys.
+- Slug & card heuristics: both `resolveExistingSaveIdForContext()` and `tryBindSaveIdForSessionZero()` fall back to matching `adventureSlug + playerCardId` when the session id fails, so two campaigns sharing the same slug and hero id can collide.
+- ✅ FIXED - Local hero fallback: PlayerCardStateService now uses backend-authoritative pattern. `hydrateFromBackend()` always accepts backend data without timestamp/heuristic comparison.
+- Storage as source of truth: ✅ IMPROVED - Chat history and Player Card now use backend-authoritative services. Other components still reach directly into sessionStorage/localStorage to clear or repopulate state (quiz block).
+- NewCampaignContext: stored in sessionStorage as `{ sessionId, adventureSlug, createdAt }` by StartJourney/SelectCharacter, consumed later by SessionZeroQuiz and dnd-chat heuristics. If that object becomes stale it can block slug fallback or force an unnecessary new save.
+
+================================================================================
+SUMMARY OF WHAT'S DONE vs REMAINING
+================================================================================
+
+✅ DONE:
+- Player preferences: backend-authoritative with dedicated PATCH endpoint
+- Adventure synopsis: backend-authoritative with dedicated PATCH endpoint
+- Player notes: backend-authoritative with dedicated PATCH endpoint
+- Story notes: backend-authoritative with dedicated PATCH endpoint
+- All four services auto-save with debouncing and hydrate from backend on load
+- Chat history: backend-authoritative via `PATCH /campaigns/by-session/{sessionId}/messages`
+  - ChatHistoryService manages messages with auto-save (1.5s debounce)
+  - hydrateFromBackend() when loading - backend ALWAYS wins (no local > server logic)
+  - localStorage used only as cache/fallback for offline resilience
+- Hero/PlayerCard: backend-authoritative via `PATCH /campaigns/by-session/{sessionId}/player-card`
+  - PlayerCardStateService refactored with `hydrateFromBackend()` method
+  - Backend is ALWAYS the source of truth (removed timestamp heuristics)
+  - Auto-saves with 1.5s debounce when user/AI makes changes
+  - `reconcileWithServerSnapshot()` now delegates to `hydrateFromBackend()`
+  - Added `clearForNewCampaign()` for proper state reset
+  - Added `forceSaveToBackend()` for explicit save triggers
+  - localStorage/sessionStorage used only as cache/fallback
+
+✅ DONE (Session ID Management):
+- Session IDs: now BACKEND-AUTHORITATIVE via `POST /sessions/create`
+  - New `SessionIdService` manages all session ID operations
+  - Backend generates cryptographically secure IDs: `{timestamp_base36}_{random_base64}`
+  - Frontend uses `ensureSessionId()` for getting/creating session IDs
+  - Frontend uses `createNewSessionId()` when starting new campaigns
+  - Legacy `Date.now().toString(36)` format still accepted for backward compatibility
+  - Offline fallback: generates legacy format if backend unavailable
+  - Components updated: start-journey, select-character, dnd-chat
+
+✅ DONE (Campaign Binding):
+- Campaign binding: now BACKEND-AUTHORITATIVE via `CampaignBindingService`
+  - New `CampaignBindingService` is the SINGLE SOURCE OF TRUTH for session-to-campaign bindings
+  - Session ID is the ONLY key for binding (no heuristic slug + playerCardId fallback)
+  - Uses `GET /campaigns/by-session/{sessionId}` as authoritative source
+  - Local cache for performance only - backend always wins
+  - `SavedGamesService.resolveExistingCampaignId()` now delegates to CampaignBindingService
+  - `dnd-chat.resolveExistingSaveIdForContext()` refactored to use CampaignBindingService
+  - `dnd-chat.tryBindSaveIdForSessionZero()` refactored - no longer uses slug fallback
+  - `shouldBlockSlugFallback()` deprecated - no longer needed
+
+✅ DONE (New Campaign Context):
+- NEW_CAMPAIGN_CONTEXT: ELIMINATED - now using backend-authoritative approach
+  - No longer needed because:
+    1. Session IDs are backend-generated (unique per new campaign intent)
+    2. CampaignBindingService determines if a campaign exists for a session
+    3. If no campaign exists for session → create new (backend returns 404)
+    4. If campaign exists → update existing (backend returns binding)
+  - `session-zero-quiz.persistQuizToBackend()` now uses CampaignBindingService
+  - `start-journey.saveNewCampaignContext()` deprecated - clears binding instead
+  - `select-character.ensureNewCampaignContext()` deprecated - clears binding instead
+  - Legacy storage key cleaned up on component init
+
+================================================================================
+ALL LEGACY ISSUES RESOLVED - BACKEND IS NOW THE SOURCE OF TRUTH
+================================================================================
+

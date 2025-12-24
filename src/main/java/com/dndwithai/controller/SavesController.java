@@ -445,6 +445,8 @@ public class SavesController {
         data.setLastPlayed(campaign.getLastPlayed().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
         data.setPreferences(campaign.getPreferences());
         data.setSynopsis(campaign.getSynopsis());
+        data.setPlayerNotes(campaign.getPlayerNotes());
+        data.setStoryNotes(campaign.getStoryNotes());
         data.setAdventureSummary(campaign.getAdventureSummary());
         
         // Get active player card if exists
@@ -478,9 +480,28 @@ public class SavesController {
         // Get chat messages - capped at 100 most recent for performance
         // Fetch descending (most recent first), then reverse to ascending for display
         List<ChatMessageEntity> recentMessages = chatMessageRepository.findTop100ByCampaignOrderByMessageIndexDesc(campaign);
+        
+        // Debug: Get total message count and compare with lastSummarizedMessageIndex
+        long totalMessageCount = chatMessageRepository.countByCampaign(campaign);
+        int lastSummarizedIdx = (campaign.getAdventureSummary() != null && campaign.getAdventureSummary().getLastSummarizedMessageIndex() != null) 
+            ? campaign.getAdventureSummary().getLastSummarizedMessageIndex() 
+            : -1;
+        log.info("[Summary Debug] SAVE DATA LOAD - Campaign {}: totalDbMessages={}, lastSummarizedIdx={}, returningMessages={}", 
+            campaign.getId(), totalMessageCount, lastSummarizedIdx, 
+            recentMessages != null ? recentMessages.size() : 0);
+        
+        if (totalMessageCount > 100) {
+            log.warn("[Summary Debug] ⚠️ POTENTIAL DISCREPANCY: Campaign {} has {} total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!", 
+                campaign.getId(), totalMessageCount);
+        }
+        
         if (recentMessages != null && !recentMessages.isEmpty()) {
             java.util.Collections.reverse(recentMessages); // Now oldest-first for display
-            log.info("[SaveData] Campaign {} returning {} chat messages (capped at 100)", campaign.getId(), recentMessages.size());
+            // Log the index range of messages being returned
+            int firstIdx = recentMessages.get(0).getMessageIndex();
+            int lastIdx = recentMessages.get(recentMessages.size() - 1).getMessageIndex();
+            log.info("[Summary Debug] Messages being returned: indices [{} - {}], count={}", firstIdx, lastIdx, recentMessages.size());
+            
             List<com.dndwithai.model.ChatMessage> messages = recentMessages.stream()
                     .map(msg -> new com.dndwithai.model.ChatMessage(msg.getRole(), msg.getContent()))
                     .collect(Collectors.toList());
@@ -506,6 +527,8 @@ public class SavesController {
         data.setLastPlayed(campaign.getLastPlayed().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
         data.setPreferences(campaign.getPreferences());
         data.setSynopsis(campaign.getSynopsis());
+        data.setPlayerNotes(campaign.getPlayerNotes());
+        data.setStoryNotes(campaign.getStoryNotes());
         data.setAdventureSummary(campaign.getAdventureSummary());
         
         // Get active player card if exists
@@ -537,6 +560,8 @@ public class SavesController {
         if (data.getAdventureSlug() != null) campaign.setAdventureSlug(data.getAdventureSlug());
         if (data.getPreferences() != null) campaign.setPreferences(data.getPreferences());
         if (data.getSynopsis() != null) campaign.setSynopsis(data.getSynopsis());
+        if (data.getPlayerNotes() != null) campaign.setPlayerNotes(data.getPlayerNotes());
+        if (data.getStoryNotes() != null) campaign.setStoryNotes(data.getStoryNotes());
         if (data.getAdventureSummary() != null) campaign.setAdventureSummary(data.getAdventureSummary());
         
         // Note: playerCardJson and messages are handled separately through other services
@@ -603,6 +628,8 @@ public class SavesController {
             s.spells = card.getSpells();
             s.abilities = card.getAbilities();
             s.skills = card.getSkills();
+            s.savingThrows = card.getSavingThrows();
+            s.tempHP = card.getTempHP();
             s.defensesManual = card.getDefensesManual();
             s.isUpdated = card.getIsUpdated();
             s.campaignOnly = card.getCampaignOnly();
@@ -669,6 +696,8 @@ public class SavesController {
         private java.util.List<com.dndwithai.model.game.Spell> spells;
         private com.dndwithai.model.game.Abilities abilities;
         private java.util.Map<String, com.dndwithai.model.game.Skill> skills;
+        private java.util.Map<String, com.dndwithai.model.game.Skill> savingThrows;
+        private Integer tempHP;
         private java.util.Map<String, String> defensesManual;
         private Boolean isUpdated;
         private Boolean campaignOnly;
@@ -686,6 +715,114 @@ public class SavesController {
         private String template;
         private java.util.Map<String, Object> properties;
         private Boolean equipped;
+    }
+
+    /**
+     * Delete a specific chat message by campaign ID and message index.
+     * After deletion, re-indexes remaining messages to maintain contiguous indices.
+     */
+    @DeleteMapping("/saves/{campaignId}/messages/{messageIndex}")
+    @Transactional
+    public ResponseEntity<?> deleteMessage(
+            Authentication authentication,
+            @PathVariable Long campaignId,
+            @PathVariable Integer messageIndex) {
+        User user = (User) authentication.getPrincipal();
+        log.info("[DeleteMessage] User {} deleting message at index {} from campaign {}", 
+                user.getUsername(), messageIndex, campaignId);
+        
+        try {
+            Optional<Campaign> campaignOpt = campaignService.getCampaignById(campaignId);
+            
+            if (campaignOpt.isEmpty()) {
+                log.warn("[DeleteMessage] Campaign {} not found", campaignId);
+                return ResponseEntity.notFound().build();
+            }
+            
+            Campaign campaign = campaignOpt.get();
+            if (!campaign.getUser().getId().equals(user.getId())) {
+                log.warn("[DeleteMessage] User {} not authorized for campaign {}", user.getUsername(), campaignId);
+                return ResponseEntity.status(403).build();
+            }
+            
+            // Find the message to delete
+            Optional<ChatMessageEntity> messageOpt = chatMessageRepository.findByCampaignAndMessageIndex(campaign, messageIndex);
+            if (messageOpt.isEmpty()) {
+                log.warn("[DeleteMessage] Message at index {} not found in campaign {}", messageIndex, campaignId);
+                return ResponseEntity.notFound().build();
+            }
+            
+            // Delete the message
+            chatMessageRepository.delete(messageOpt.get());
+            log.info("[DeleteMessage] Deleted message id={} at index {} from campaign {}", 
+                    messageOpt.get().getId(), messageIndex, campaignId);
+            
+            // Re-index remaining messages (decrement indices > deleted index)
+            List<ChatMessageEntity> toReindex = chatMessageRepository
+                    .findByCampaignAndMessageIndexGreaterThanOrderByMessageIndexAsc(campaign, messageIndex);
+            for (ChatMessageEntity msg : toReindex) {
+                msg.setMessageIndex(msg.getMessageIndex() - 1);
+                chatMessageRepository.save(msg);
+            }
+            log.info("[DeleteMessage] Re-indexed {} messages after deletion", toReindex.size());
+            
+            long remaining = chatMessageRepository.countByCampaign(campaign);
+            return ResponseEntity.ok(Map.of(
+                "success", true, 
+                "deletedIndex", messageIndex,
+                "remainingCount", remaining
+            ));
+        } catch (Exception e) {
+            log.error("[DeleteMessage] Failed to delete message", e);
+            return ResponseEntity.internalServerError().body(Map.of("success", false, "error", e.getMessage()));
+        }
+    }
+
+    /**
+     * Bulk delete messages from a specific index onwards (for regeneration - removes last N messages).
+     * Useful when regenerating: delete from the user's message index to the end.
+     */
+    @DeleteMapping("/saves/{campaignId}/messages")
+    @Transactional
+    public ResponseEntity<?> deleteMessagesFromIndex(
+            Authentication authentication,
+            @PathVariable Long campaignId,
+            @RequestParam Integer fromIndex) {
+        User user = (User) authentication.getPrincipal();
+        log.info("[DeleteMessages] User {} deleting messages from index {} in campaign {}", 
+                user.getUsername(), fromIndex, campaignId);
+        
+        try {
+            Optional<Campaign> campaignOpt = campaignService.getCampaignById(campaignId);
+            
+            if (campaignOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            
+            Campaign campaign = campaignOpt.get();
+            if (!campaign.getUser().getId().equals(user.getId())) {
+                return ResponseEntity.status(403).build();
+            }
+            
+            // Find and delete all messages from the specified index onwards
+            List<ChatMessageEntity> toDelete = chatMessageRepository
+                    .findByCampaignAndMessageIndexGreaterThanOrderByMessageIndexAsc(campaign, fromIndex - 1);
+            
+            int deletedCount = toDelete.size();
+            chatMessageRepository.deleteAll(toDelete);
+            log.info("[DeleteMessages] Deleted {} messages from index {} onwards in campaign {}", 
+                    deletedCount, fromIndex, campaignId);
+            
+            long remaining = chatMessageRepository.countByCampaign(campaign);
+            return ResponseEntity.ok(Map.of(
+                "success", true, 
+                "deletedCount", deletedCount,
+                "remainingCount", remaining
+            ));
+        } catch (Exception e) {
+            log.error("[DeleteMessages] Failed to delete messages", e);
+            return ResponseEntity.internalServerError().body(Map.of("success", false, "error", e.getMessage()));
+        }
     }
 }
 

@@ -8,8 +8,11 @@ import { PhaseTrackerService } from '../../services/phase-tracker.service';
 import { SavedGamesService } from '../../services/saved-games.service';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { sessionStorageKeys } from '../../shared/const/session-storage-keys';
-import { Observable, of } from 'rxjs';
+import { Observable, of, from } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 import { RollVisibilityService, RollVisibility, RollVisibilityOption } from '../../services/roll-visibility.service';
+import { CampaignBindingService } from '../../services/campaign-binding.service';
+import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
 
 type TriState = 'prefer' | 'okay' | 'avoid';
 type Alignment = 'Lawful Good'|'Neutral Good'|'Chaotic Good'|'Lawful Neutral'|'True Neutral'|'Chaotic Neutral'|'Lawful Evil'|'Neutral Evil'|'Chaotic Evil';
@@ -28,6 +31,8 @@ export class SessionZeroQuizComponent {
   private savedGames = inject(SavedGamesService);
   private sessionStorageService = inject(SessionStorageService);
   private rollVisibilityService = inject(RollVisibilityService);
+  private campaignBindingService = inject(CampaignBindingService);
+  private synopsisService = inject(AdventureSynopsisService);
   private forceNewCampaignOnSubmit = false;
 
   // Budget sliders (must sum to 10)
@@ -247,42 +252,75 @@ export class SessionZeroQuizComponent {
     this.persistQuizAndNavigate(block);
   }
 
+  /**
+   * Persist quiz preferences to backend.
+   * Uses backend-authoritative CampaignBindingService to determine if we need a new campaign.
+   * 
+   * Logic:
+   * - If CampaignBindingService has no binding for this session → create new campaign (id: '')
+   * - If CampaignBindingService has a binding → update existing campaign
+   */
   private persistQuizToBackend(block: string): Observable<any> {
-    try {
-      const slug = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ADVENTURE_SLUG) || '';
-      const embedded = this.embedPhaseMetadata(block, 'session0');
-      const now = Date.now();
-      const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
-      const newCampaignContext = this.getNewCampaignContext();
-      const forceNewCampaign = !!(newCampaignContext && newCampaignContext.sessionId && newCampaignContext.sessionId === sessionId);
-      if (forceNewCampaign) {
-        try { this.savedGames.setActiveSaveId(null); } catch {}
-      }
-      console.log('[SessionZeroQuiz] Persist payload decision', {
-        sessionId,
-        activeSaveId: this.savedGames.activeSaveId(),
-        hasContext: !!newCampaignContext,
-        contextMatchesSession: forceNewCampaign
-      });
-      this.forceNewCampaignOnSubmit = forceNewCampaign;
-      const heroSnapshot = this.getStoredHeroSnapshot();
-      const idForPayload = forceNewCampaign ? '' : (this.savedGames.activeSaveId() || '');
-      const payload = {
-        id: idForPayload,
-        name: this.buildPendingSaveName(slug),
-        adventureSlug: slug,
-        createdAt: now,
-        lastPlayed: now,
-        preferences: embedded,
-        playerCardJson: heroSnapshot,
-        messages: []
-      };
-      console.log('[SessionZeroQuiz] persistQuizToBackend payload', payload);
-      return this.savedGames.createOrUpdate(payload);
-    } catch (err) {
-      console.warn('[SessionZeroQuiz] Unexpected error while preparing preferences payload', err);
+    const slug = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.ADVENTURE_SLUG) || '';
+    const sessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || '';
+    
+    console.log('[SessionZeroQuiz] persistQuizToBackend starting - sessionId from storage:', sessionId);
+    
+    if (!sessionId) {
+      console.warn('[SessionZeroQuiz] No session ID available');
       return of(null);
     }
+
+    // Use CampaignBindingService to determine if campaign exists (backend-authoritative)
+    return from(this.campaignBindingService.resolveCampaignBinding(sessionId)).pipe(
+      switchMap(binding => {
+        const embedded = this.embedPhaseMetadata(block, 'session0');
+        const now = Date.now();
+        
+        // If no binding exists, this is a new campaign
+        const isNewCampaign = !binding;
+        const campaignId = binding?.campaignId || '';
+        
+        if (isNewCampaign) {
+          // Clear active save ID to ensure new campaign creation
+          try { this.savedGames.setActiveSaveId(null); } catch {}
+          this.campaignBindingService.clearBinding();
+        }
+        
+        console.log('[SessionZeroQuiz] Persist payload decision (backend-authoritative)', {
+          sessionId,
+          existingCampaignId: campaignId,
+          isNewCampaign,
+          method: 'CampaignBindingService'
+        });
+        
+        this.forceNewCampaignOnSubmit = isNewCampaign;
+        const heroSnapshot = this.getStoredHeroSnapshot();
+        const idForPayload = isNewCampaign ? '' : campaignId;
+        
+        // Include synopsis for custom scripts (it's already set in AdventureSynopsisService)
+        const currentSynopsis = this.synopsisService.getSynopsis();
+        console.log('[SYNOPSIS_TRACE] 9️⃣ SessionZeroQuiz - getSynopsis() returned length:', currentSynopsis?.length ?? 0);
+        console.log('[SYNOPSIS_TRACE] 9️⃣ SessionZeroQuiz - synopsis preview:', currentSynopsis?.substring(0, 100) ?? 'EMPTY');
+        console.log('[SessionZeroQuiz] Including synopsis in payload, len:', currentSynopsis?.length ?? 0);
+        
+        const payload = {
+          id: idForPayload,
+          sessionId: sessionId,  // CRITICAL: Include session ID so backend creates NEW campaign for this session
+          name: this.buildPendingSaveName(slug),
+          adventureSlug: slug,
+          createdAt: now,
+          lastPlayed: now,
+          preferences: embedded,
+          synopsis: currentSynopsis,  // Include synopsis for custom scripts
+          playerCardJson: heroSnapshot,
+          messages: []
+        };
+        
+        console.log('[SessionZeroQuiz] persistQuizToBackend payload', { ...payload, sessionId, isNewCampaign });
+        return this.savedGames.createOrUpdate(payload);
+      })
+    );
   }
 
   private persistQuizAndNavigate(block: string): void {
@@ -301,18 +339,49 @@ export class SessionZeroQuizComponent {
 
   private handleQuizPersistResult(save: any): void {
     console.log('[SessionZeroQuiz] handleQuizPersistResult', { save, forcedNew: this.forceNewCampaignOnSubmit });
-    const forced = this.forceNewCampaignOnSubmit;
+    const wasNewCampaign = this.forceNewCampaignOnSubmit;
     this.forceNewCampaignOnSubmit = false;
     this.phaseTracker.setPhase('session0');
     const campaignId = this.extractCampaignId(save);
+    
     if (campaignId) {
-      const sessionId = save?.sessionId ? String(save.sessionId) : undefined;
-      console.log('[SessionZeroQuiz] Syncing route', { campaignId, sessionId });
-      this.savedGames.syncFromRoute(campaignId, sessionId);
-      if (forced) {
-        console.log('[SessionZeroQuiz] Clearing new campaign context after successful save', { campaignId });
-        this.clearNewCampaignContext();
+      // IMPORTANT: For new campaigns, prefer the session ID we sent over what backend returns.
+      // This prevents the bug where backend returns an old campaign with its old session ID.
+      const currentSessionId = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || undefined;
+      const responseSessionId = save?.sessionId ? String(save.sessionId) : undefined;
+      
+      // Use current session ID for new campaigns, or response session ID for existing campaigns
+      const sessionId = wasNewCampaign ? (currentSessionId || responseSessionId) : (responseSessionId || currentSessionId);
+      
+      console.log('[SessionZeroQuiz] Syncing route and updating CampaignBindingService', { 
+        campaignId, 
+        sessionId, 
+        wasNewCampaign,
+        currentSessionId,
+        responseSessionId
+      });
+      
+      // Sanity check: if backend returned a different session ID for a NEW campaign, log a warning
+      if (wasNewCampaign && responseSessionId && currentSessionId && responseSessionId !== currentSessionId) {
+        console.warn('[SessionZeroQuiz] ⚠️ Backend returned different sessionId than what we sent!', {
+          sent: currentSessionId,
+          returned: responseSessionId,
+          campaignId
+        });
       }
+      
+      // Update SavedGamesService (for backward compatibility)
+      this.savedGames.syncFromRoute(campaignId, sessionId);
+      
+      // Update CampaignBindingService (backend-authoritative)
+      if (sessionId) {
+        this.campaignBindingService.setBinding({
+          campaignId,
+          sessionId,
+          adventureSlug: save?.adventureSlug
+        });
+      }
+      
       this.navigateToSessionZeroRoute(campaignId);
     } else {
       this.navigateToSessionZeroRoute();
@@ -331,8 +400,8 @@ export class SessionZeroQuizComponent {
 
   private navigateToSessionZeroRoute(campaignId?: string | null): void {
     if (campaignId) {
-      console.log('[SessionZeroQuiz] Navigating to session-zero route with id', campaignId);
-      void this.router.navigate(['/session-zero', campaignId]);
+      console.log('[SessionZeroQuiz] Navigating to session-zero/play route with id', campaignId);
+      void this.router.navigate(['/session-zero/play', campaignId]);
       return;
     }
     console.log('[SessionZeroQuiz] Navigating to legacy session-zero/chat route');
@@ -423,7 +492,7 @@ export class SessionZeroQuizComponent {
     if (headerExists) {
       return current;
     }
-    return (current + (current.endsWith('\n') ? '' : '\n') + '\n' + block).slice(0, 20000);
+    return (current + (current.endsWith('\n') ? '' : '\n') + '\n' + block).slice(0, 30000);
   }
 
   private difficultyLabel(v: number): string {
@@ -447,22 +516,22 @@ export class SessionZeroQuizComponent {
     return '{}';
   }
 
+  /**
+   * @deprecated Use CampaignBindingService instead.
+   * NEW_CAMPAIGN_CONTEXT is no longer needed - CampaignBindingService determines
+   * if a campaign exists for the session (backend-authoritative).
+   */
   private getNewCampaignContext(): { sessionId?: string; adventureSlug?: string } | null {
-    try {
-      const raw = this.sessionStorageService.getItemFromSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        console.log('[NewCampaignContext] quiz read context', parsed);
-        return parsed;
-      }
-    } catch {}
+    // No longer used - keeping for backward compatibility during migration
     return null;
   }
 
+  /**
+   * @deprecated No longer needed - CampaignBindingService manages campaign state.
+   */
   private clearNewCampaignContext(): void {
+    // Clean up legacy storage if present
     try {
-      console.log('[NewCampaignContext] quiz clearing context');
       this.sessionStorageService.removeItem(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
     } catch {}
   }

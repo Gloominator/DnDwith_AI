@@ -48,12 +48,28 @@ public class GeminiExplicitCacheService {
 			log.debug("Skipping explicit cache: estimatedTokens={} below minimum 1024", estimatedTokens);
 			return null;
 		}
-		boolean useProModel = false;
-		boolean useProStable = false;
-		try { 
-			useProModel = tariffService.isProEverywhere(sessionId);
-			useProStable = tariffService.isProStable(sessionId);
-		} catch (Exception ignore) {}
+		// First check if we can resolve the tariff at all - if not, skip caching to avoid model mismatch
+		String tariffName;
+		try {
+			tariffName = tariffService.getTariffName(sessionId);
+		} catch (Exception e) {
+			log.warn("[ExplicitCache] Failed to get tariff for session={}, skipping explicit cache. Error: {}", 
+					sessionId, e.getMessage());
+			return null;
+		}
+		
+		// If tariff is null, the campaign/user doesn't exist yet (race condition with /saves/upsert)
+		// Skip caching to avoid creating flash cache that conflicts with pro API calls later
+		if (tariffName == null) {
+			log.info("[ExplicitCache] Skipping cache for session={}: campaign/user not found yet (possible race condition)", sessionId);
+			return null;
+		}
+		
+		boolean useProModel = "pro-test".equals(tariffName) || "pro-stable".equals(tariffName);
+		boolean useProStable = "pro-stable".equals(tariffName);
+		log.debug("[ExplicitCache] Tariff check for session={}: tariff={}, proEverywhere={}, proStable={}", 
+				sessionId, tariffName, useProModel, useProStable);
+		
 		// pro-stable uses Gemini 2.5 Pro, pro-test uses Gemini 3 Pro Preview
 		String model;
 		if (useProStable) {
@@ -63,6 +79,8 @@ public class GeminiExplicitCacheService {
 		} else {
 			model = "models/gemini-2.5-flash";
 		}
+		log.info("[ExplicitCache] Selected model={} for session={} (tariff={}, proStable={}, proEverywhere={})", 
+				model, sessionId, tariffName, useProStable, useProModel);
 		String fingerprint = sha256Hex(compositeText);
 		String cacheKey = model + ":" + fingerprint;
 		long now = System.currentTimeMillis();

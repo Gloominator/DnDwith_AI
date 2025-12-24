@@ -431,6 +431,65 @@ public class AIService {
         }
     }
 
+    // ========== Script Writer Agent ==========
+
+    /**
+     * Calls the Script Writer AI to generate an adventure script based on quiz answers.
+     *
+     * @param sessionId The session identifier for logging/tracking
+     * @param userId The user ID for tariff resolution (since no campaign exists yet)
+     * @param quizAnswersJson JSON string containing the quiz answers
+     * @return The generated adventure script as markdown
+     */
+    public String callScriptWriterAI(String sessionId, Long userId, String quizAnswersJson) {
+        try {
+            String systemPrompt = promptLoader.loadScriptWriterSystemPrompt();
+            String userPrompt = buildScriptWriterUserPrompt(quizAnswersJson);
+
+            dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "SCRIPT_WRITER", systemPrompt, userPrompt, null);
+
+            LlmClient client = llmRouter.resolve(null, null);
+            var req = LlmRequest.builder()
+                .sessionId(sessionId)
+                .userId(userId)  // Pass userId for tariff resolution
+                .systemPrompt(systemPrompt)
+                .userPrompt(userPrompt)
+                .temperature(0.8)  // Higher temperature for creative script writing
+                .maxOutputTokens(16000)  // Long form output for adventure scripts
+                .responseSchema(null)  // No schema - output is markdown
+                .mimeJson(false)  // Output is markdown, not JSON
+                .agent(TokenUsageService.Agent.NARRATIVE)
+                .build();
+
+            LlmResponse llmResp;
+            try {
+                llmResp = client.generate(req);
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            String extractedContent = llmResp.getText();
+            if (extractedContent == null) {
+                throw new RuntimeException("Script Writer response was truncated or empty");
+            }
+            return extractedContent;
+        } catch (Exception e) {
+            log.error("Error calling script writer AI", e);
+            return "# Error\nFailed to generate adventure script. Please try again.";
+        }
+    }
+
+    private String buildScriptWriterUserPrompt(String quizAnswersJson) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("## Player Quiz Answers\n\n");
+        sb.append("The player has completed the adventure creation quiz with the following preferences:\n\n");
+        sb.append("```json\n");
+        sb.append(quizAnswersJson == null ? "{}" : quizAnswersJson);
+        sb.append("\n```\n\n");
+        sb.append("Based on these preferences, generate a complete adventure script following the skeleton template in your system instructions.\n");
+        sb.append("The output should be a well-structured markdown document that can be used as the adventure synopsis for an AI DM.\n");
+        return sb.toString();
+    }
+
     private String buildCreatorUserPrompt(String updatedPlayerCardJson, String furtherEditRequest, String summary) {
         StringBuilder sb = new StringBuilder();
         if (summary != null && !summary.isEmpty()) {

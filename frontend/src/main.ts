@@ -43,8 +43,9 @@ if (!environment.production) {
     originalWarn(...args);
   };
   const noisyInfoPatterns = [
-    /^\[Saves]/i,
-    /^\[SessionZeroQuiz]/i
+    // Temporarily enabled for debugging session/campaign overwrite issue:
+    // /^\[Saves]/i,
+    // /^\[SessionZeroQuiz]/i
   ];
 
   console.log = (...args: any[]) => {

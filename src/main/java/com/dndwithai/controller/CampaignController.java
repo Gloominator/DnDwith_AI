@@ -1,10 +1,13 @@
 package com.dndwithai.controller;
 
 import com.dndwithai.model.Campaign;
+import com.dndwithai.model.ChatMessage;
 import com.dndwithai.model.User;
 import com.dndwithai.model.dto.CampaignCreateRequest;
 import com.dndwithai.model.dto.CampaignResponse;
+import com.dndwithai.model.game.PlayerCard;
 import com.dndwithai.service.CampaignService;
+import com.dndwithai.service.OnboardingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +29,7 @@ import java.util.Optional;
 public class CampaignController {
 
     private final CampaignService campaignService;
+    private final OnboardingService onboardingService;
 
     @GetMapping
     public ResponseEntity<List<CampaignResponse>> getUserCampaigns(Authentication authentication) {
@@ -70,6 +75,228 @@ public class CampaignController {
         }
 
         return ResponseEntity.ok(convertToResponse(campaignOpt.get()));
+    }
+
+    // ==== Campaign Settings Endpoints (preferences, synopsis, notes) ====
+
+    @PatchMapping("/by-session/{sessionId}/preferences")
+    public ResponseEntity<Map<String, Object>> updatePreferences(
+            @PathVariable String sessionId,
+            @RequestBody Map<String, String> payload,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        String preferences = payload.get("preferences");
+        log.info("[Preferences] PATCH request for sessionId={}, prefsLen={}, user={}",
+                sessionId, preferences != null ? preferences.length() : "null", user.getUsername());
+
+        // Validate ownership
+        Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionIdAndUser(sessionId, user);
+        if (campaignOpt.isEmpty()) {
+            log.warn("[Preferences] Campaign not found or not owned: sessionId={}, user={}", sessionId, user.getUsername());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "error", "Campaign not found"));
+        }
+
+        try {
+            Campaign updated = campaignService.updatePreferences(sessionId, preferences != null ? preferences : "");
+            log.info("[Preferences] Successfully updated preferences for sessionId={}", sessionId);
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "preferences", updated.getPreferences() != null ? updated.getPreferences() : ""
+            ));
+        } catch (Exception e) {
+            log.error("[Preferences] Failed to update preferences for sessionId={}", sessionId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("success", false, "error", e.getMessage()));
+        }
+    }
+
+    @PatchMapping("/by-session/{sessionId}/synopsis")
+    public ResponseEntity<Map<String, Object>> updateSynopsis(
+            @PathVariable String sessionId,
+            @RequestBody Map<String, String> payload,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        String synopsis = payload.get("synopsis");
+        log.info("[Synopsis] PATCH request for sessionId={}, synopsisLen={}, user={}",
+                sessionId, synopsis != null ? synopsis.length() : "null", user.getUsername());
+
+        // Validate ownership
+        Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionIdAndUser(sessionId, user);
+        if (campaignOpt.isEmpty()) {
+            log.warn("[Synopsis] Campaign not found or not owned: sessionId={}, user={}", sessionId, user.getUsername());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "error", "Campaign not found"));
+        }
+
+        try {
+            Campaign updated = campaignService.updateSynopsis(sessionId, synopsis != null ? synopsis : "");
+            log.info("[Synopsis] Successfully updated synopsis for sessionId={}", sessionId);
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "synopsis", updated.getSynopsis() != null ? updated.getSynopsis() : ""
+            ));
+        } catch (Exception e) {
+            log.error("[Synopsis] Failed to update synopsis for sessionId={}", sessionId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("success", false, "error", e.getMessage()));
+        }
+    }
+
+    @PatchMapping("/by-session/{sessionId}/player-notes")
+    public ResponseEntity<Map<String, Object>> updatePlayerNotes(
+            @PathVariable String sessionId,
+            @RequestBody Map<String, String> payload,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        String playerNotes = payload.get("playerNotes");
+        log.info("[PlayerNotes] PATCH request for sessionId={}, notesLen={}, user={}",
+                sessionId, playerNotes != null ? playerNotes.length() : "null", user.getUsername());
+
+        // Validate ownership
+        Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionIdAndUser(sessionId, user);
+        if (campaignOpt.isEmpty()) {
+            log.warn("[PlayerNotes] Campaign not found or not owned: sessionId={}, user={}", sessionId, user.getUsername());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "error", "Campaign not found"));
+        }
+
+        try {
+            Campaign updated = campaignService.updatePlayerNotes(sessionId, playerNotes != null ? playerNotes : "");
+            log.info("[PlayerNotes] Successfully updated player notes for sessionId={}", sessionId);
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "playerNotes", updated.getPlayerNotes() != null ? updated.getPlayerNotes() : ""
+            ));
+        } catch (Exception e) {
+            log.error("[PlayerNotes] Failed to update player notes for sessionId={}", sessionId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("success", false, "error", e.getMessage()));
+        }
+    }
+
+    @PatchMapping("/by-session/{sessionId}/story-notes")
+    public ResponseEntity<Map<String, Object>> updateStoryNotes(
+            @PathVariable String sessionId,
+            @RequestBody Map<String, String> payload,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        String storyNotes = payload.get("storyNotes");
+        log.info("[StoryNotes] PATCH request for sessionId={}, notesLen={}, user={}",
+                sessionId, storyNotes != null ? storyNotes.length() : "null", user.getUsername());
+
+        // Validate ownership
+        Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionIdAndUser(sessionId, user);
+        if (campaignOpt.isEmpty()) {
+            log.warn("[StoryNotes] Campaign not found or not owned: sessionId={}, user={}", sessionId, user.getUsername());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "error", "Campaign not found"));
+        }
+
+        try {
+            Campaign updated = campaignService.updateStoryNotes(sessionId, storyNotes != null ? storyNotes : "");
+            log.info("[StoryNotes] Successfully updated story notes for sessionId={}", sessionId);
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "storyNotes", updated.getStoryNotes() != null ? updated.getStoryNotes() : ""
+            ));
+        } catch (Exception e) {
+            log.error("[StoryNotes] Failed to update story notes for sessionId={}", sessionId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("success", false, "error", e.getMessage()));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    @PatchMapping("/by-session/{sessionId}/messages")
+    public ResponseEntity<Map<String, Object>> updateChatMessages(
+            @PathVariable String sessionId,
+            @RequestBody Map<String, Object> payload,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        List<Map<String, String>> messagesRaw = (List<Map<String, String>>) payload.get("messages");
+        int messageCount = messagesRaw != null ? messagesRaw.size() : 0;
+        log.info("[ChatMessages] PATCH request for sessionId={}, messageCount={}, user={}",
+                sessionId, messageCount, user.getUsername());
+
+        // Validate ownership
+        Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionIdAndUser(sessionId, user);
+        if (campaignOpt.isEmpty()) {
+            log.warn("[ChatMessages] Campaign not found or not owned: sessionId={}, user={}", sessionId, user.getUsername());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "error", "Campaign not found"));
+        }
+
+        try {
+            // Convert raw maps to ChatMessage objects
+            List<ChatMessage> messages = new ArrayList<>();
+            if (messagesRaw != null) {
+                for (Map<String, String> msgMap : messagesRaw) {
+                    String role = msgMap.get("role");
+                    String content = msgMap.get("content");
+                    if (role != null && content != null) {
+                        messages.add(new ChatMessage(role, content));
+                    }
+                }
+            }
+
+            Campaign updated = campaignService.updateChatMessages(sessionId, messages);
+            log.info("[ChatMessages] Successfully updated {} messages for sessionId={}", messages.size(), sessionId);
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "messageCount", messages.size()
+            ));
+        } catch (Exception e) {
+            log.error("[ChatMessages] Failed to update chat messages for sessionId={}", sessionId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("success", false, "error", e.getMessage()));
+        }
+    }
+
+    @PatchMapping("/by-session/{sessionId}/player-card")
+    public ResponseEntity<Map<String, Object>> updatePlayerCard(
+            @PathVariable String sessionId,
+            @RequestBody Map<String, String> payload,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        String playerCardJson = payload.get("playerCardJson");
+        log.info("[PlayerCard] PATCH request for sessionId={}, jsonLen={}, user={}",
+                sessionId, playerCardJson != null ? playerCardJson.length() : "null", user.getUsername());
+
+        // Validate ownership
+        Optional<Campaign> campaignOpt = campaignService.getCampaignBySessionIdAndUser(sessionId, user);
+        if (campaignOpt.isEmpty()) {
+            log.warn("[PlayerCard] Campaign not found or not owned: sessionId={}, user={}", sessionId, user.getUsername());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "error", "Campaign not found"));
+        }
+
+        if (playerCardJson == null || playerCardJson.isBlank()) {
+            log.warn("[PlayerCard] Empty playerCardJson received for sessionId={}", sessionId);
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "error", "playerCardJson is required"));
+        }
+
+        try {
+            // Use OnboardingService to create/update the player card
+            Optional<PlayerCard> updated = onboardingService.ensureActivePlayerCardFromJson(user, sessionId, playerCardJson);
+            if (updated.isPresent()) {
+                log.info("[PlayerCard] Successfully updated player card for sessionId={}, playerCardId={}",
+                        sessionId, updated.get().getId());
+                return ResponseEntity.ok(Map.of(
+                        "success", true,
+                        "playerCardId", updated.get().getId()
+                ));
+            } else {
+                log.warn("[PlayerCard] Failed to update player card for sessionId={}", sessionId);
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .body(Map.of("success", false, "error", "Failed to update player card"));
+            }
+        } catch (Exception e) {
+            log.error("[PlayerCard] Exception updating player card for sessionId={}", sessionId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("success", false, "error", e.getMessage()));
+        }
     }
 
     @GetMapping("/{id}/validate")
@@ -386,6 +613,8 @@ public class CampaignController {
         response.setLastPlayed(campaign.getLastPlayed());
         response.setPreferences(campaign.getPreferences());
         response.setSynopsis(campaign.getSynopsis());
+        response.setPlayerNotes(campaign.getPlayerNotes());
+        response.setStoryNotes(campaign.getStoryNotes());
         response.setSessionZeroCompleted(campaign.getSessionZeroCompleted());
         response.setOnboardingCompleted(campaign.getOnboardingCompleted());
         response.setAdventureSummary(campaign.getAdventureSummary());

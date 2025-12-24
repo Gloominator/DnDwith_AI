@@ -1,9 +1,12 @@
 package com.dndwithai.service;
 
 import com.dndwithai.model.Campaign;
+import com.dndwithai.model.ChatMessage;
+import com.dndwithai.model.ChatMessageEntity;
 import com.dndwithai.model.User;
 import com.dndwithai.model.game.*;
 import com.dndwithai.repository.CampaignRepository;
+import com.dndwithai.repository.ChatMessageRepository;
 import com.dndwithai.repository.InventorySlotRepository;
 import com.dndwithai.repository.PlayerCardRepository;
 import com.dndwithai.repository.SpellSlotRepository;
@@ -29,6 +32,7 @@ public class CampaignServiceImpl implements CampaignService {
     private final PlayerCardRepository playerCardRepository;
     private final InventorySlotRepository inventorySlotRepository;
     private final SpellSlotRepository spellSlotRepository;
+    private final ChatMessageRepository chatMessageRepository;
     private final ItemService itemService;
 
     @Override
@@ -50,18 +54,18 @@ public class CampaignServiceImpl implements CampaignService {
             throw new IllegalArgumentException("Campaign with sessionId already exists: " + campaign.getSessionId());
         }
 
-        // Check for duplicate name for this user: if exists, convert to an update instead of throwing
+        // Check for duplicate name for this user: generate a unique name instead of updating existing
         if (campaign.getName() != null && existsByNameAndUser(campaign.getName(), user)) {
-            return campaignRepository.findTopByUserAndNameOrderByIdDesc(user, campaign.getName())
-                    .map(existing -> {
-                        existing.setAdventureSlug(campaign.getAdventureSlug());
-                        existing.setPreferences(campaign.getPreferences());
-                        existing.setSynopsis(campaign.getSynopsis());
-                        existing.setAdventureSummary(campaign.getAdventureSummary());
-                        existing.setLastPlayed(LocalDateTime.now());
-                        return campaignRepository.save(existing);
-                    })
-                    .orElseThrow(() -> new IllegalArgumentException("Campaign with this name already exists for user"));
+            // Different sessionId = different campaign, so create with a unique name
+            String baseName = campaign.getName();
+            int counter = 2;
+            String uniqueName = baseName + " (" + counter + ")";
+            while (existsByNameAndUser(uniqueName, user)) {
+                counter++;
+                uniqueName = baseName + " (" + counter + ")";
+            }
+            campaign.setName(uniqueName);
+            log.info("Duplicate name detected, renamed campaign to: '{}'", uniqueName);
         }
 
         campaign.setUser(user);
@@ -275,6 +279,35 @@ public class CampaignServiceImpl implements CampaignService {
             return campaignRepository.save(campaign);
         }
         return null;
+    }
+
+    @Override
+    public Campaign updateChatMessages(String sessionId, List<ChatMessage> messages) {
+        log.info("[ChatMessages] Updating chat messages for sessionId={}, count={}", sessionId, messages != null ? messages.size() : 0);
+        Optional<Campaign> campaignOpt = getCampaignBySessionId(sessionId);
+        if (campaignOpt.isEmpty()) {
+            log.warn("[ChatMessages] Campaign not found for sessionId={}", sessionId);
+            return null;
+        }
+        
+        Campaign campaign = campaignOpt.get();
+        
+        // Delete existing messages for this campaign
+        chatMessageRepository.deleteByCampaign(campaign);
+        log.debug("[ChatMessages] Deleted existing messages for campaign={}", campaign.getId());
+        
+        // Insert new messages with indices
+        if (messages != null && !messages.isEmpty()) {
+            for (int i = 0; i < messages.size(); i++) {
+                ChatMessage msg = messages.get(i);
+                ChatMessageEntity entity = ChatMessageEntity.fromDto(msg, campaign, i);
+                chatMessageRepository.save(entity);
+            }
+            log.info("[ChatMessages] Saved {} messages for campaign={}", messages.size(), campaign.getId());
+        }
+        
+        campaign.updateLastPlayed();
+        return campaignRepository.save(campaign);
     }
 
     @Override

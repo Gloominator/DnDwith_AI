@@ -364,7 +364,7 @@ export class PlayerCardComponent implements OnInit, AfterViewInit {
   // Synopsis bindings
   readonly adventureSynopsis = this.synopsisService.synopsis$();
 
-  private readonly COMBINED_MAX = 20000;
+  private readonly COMBINED_MAX = 30000;
   preferencesLength = () => (this.playerPreferences()?.length || 0);
   synopsisLength = () => (this.adventureSynopsis()?.length || 0);
   combinedLength = () => this.preferencesLength() + this.synopsisLength();

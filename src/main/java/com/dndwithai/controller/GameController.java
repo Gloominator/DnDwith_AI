@@ -51,7 +51,10 @@ public class GameController {
         }
         
         String jsonResponse = gameService.processGameChat(request, user.getUsername());
-
+        
+        log.debug("GameService returned response length: {}", jsonResponse.length());
+        log.debug("Response starts with error message: {}", jsonResponse.contains("Unfortunately, an error occurred"));
+        
         ChatMessage response = new ChatMessage("assistant", jsonResponse);
         log.info("Returning chat response for user: {}", user.getUsername());
         
@@ -263,10 +266,13 @@ public class GameController {
     @PostMapping("/summarize")
     public ResponseEntity<?> summarize(@RequestBody SummarizeRequest request, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
-        log.info("Received summarize request from user: {}, messages: {}", user.getUsername(), request.getMessages().size());
+        log.info("[Summary Debug] ========== INCOMING SUMMARIZE REQUEST ==========");
+        log.info("[Summary Debug] User: {}, SessionId: {}", user.getUsername(), request.getSessionId());
+        log.info("[Summary Debug] Frontend sent {} messages", request.getMessages() != null ? request.getMessages().size() : 0);
         
         // Validate campaign ownership
         if (!validateCampaignAccess(request.getSessionId(), user)) {
+            log.warn("[Summary Debug] ❌ Campaign access denied for sessionId: {}", request.getSessionId());
             return ResponseEntity.status(403).build();
         }
         
@@ -274,11 +280,12 @@ public class GameController {
         try {
             tariffService.assertNotBlocked(request.getSessionId());
         } catch (org.springframework.web.server.ResponseStatusException rse) {
+            log.warn("[Summary Debug] ❌ Tariff blocked for sessionId: {}", request.getSessionId());
             return ResponseEntity.status(rse.getStatusCode()).body(java.util.Map.of("error", rse.getReason()));
         }
 
         String jsonResponse = gameService.generateSummary(request.getSessionId(), request.getMessages());
-        log.info("Summary response length: {}", jsonResponse.length());
+        log.info("[Summary Debug] Summary response length: {} chars", jsonResponse.length());
 
         ChatMessage response = new ChatMessage("assistant", jsonResponse);
         return ResponseEntity.ok(response);

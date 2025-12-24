@@ -20,10 +20,11 @@ export interface ChatMessage {
       hp?: { old: { current: number; maximum: number; tempHP?: number }; next: { current: number; maximum: number; tempHP?: number }; logLine?: string };
       exp?: { old: number; next: number; logLine?: string };
       currency?: { old: number; next: number; logLine?: string };
+      quantity?: Array<{ itemId: string; name: string; oldQty: number; newQty: number; description?: string }>;
     };
     logs?: string[]; // informational lines like latest charges/consumables entries
     // Summarized entity changes from editor/itemcreator agents
-    changes?: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>;
+    changes?: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count?: number; oldQty?: number; newQty?: number; description?: string }>;
   };
 }
 
@@ -76,7 +77,7 @@ export class ChatService {
   public readonly localUiMessage$ = this.localUiMessageSubject.asObservable();
 
   // Emit a local assistant message with attachments.changes (no pending/accept)
-  emitLocalInventoryChanges(changes: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete'; name: string; count?: number }>, label?: string): void {
+  emitLocalInventoryChanges(changes: Array<{ kind: 'item' | 'spell'; op: 'add' | 'delete' | 'quantity'; name: string; count?: number; oldQty?: number; newQty?: number }>, label?: string): void {
     try {
       const safeChanges = Array.isArray(changes) ? changes.filter(c => !!c && !!c.name && !!c.kind && !!c.op) : [];
       if (!safeChanges.length) return;
@@ -353,8 +354,207 @@ export class ChatService {
   }
 
   // Get campaign by session ID to retrieve active player card ID
-  getCampaignBySessionId(sessionId: string): Observable<{ id: number; sessionId?: string; activePlayerCardId?: number }> {
-    return this.http.get<{ id: number; sessionId?: string; activePlayerCardId?: number }>(`${this.apiUrl}/campaigns/by-session/${sessionId}`);
+  getCampaignBySessionId(sessionId: string): Observable<{ id: number; sessionId?: string; activePlayerCardId?: number; preferences?: string; synopsis?: string; playerNotes?: string; storyNotes?: string }> {
+    return this.http.get<{ id: number; sessionId?: string; activePlayerCardId?: number; preferences?: string; synopsis?: string; playerNotes?: string; storyNotes?: string }>(`${this.apiUrl}/campaigns/by-session/${sessionId}`);
+  }
+
+  // ==== Campaign Settings API (backend-authoritative) ====
+
+  // Update preferences for the current session's campaign
+  updatePreferences(preferences: string): Observable<{ success: boolean; preferences?: string; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sessionId) {
+      console.warn('[PREFS_DEBUG] ❌ updatePreferences called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    return this.updatePreferencesForSession(preferences, sessionId);
+  }
+
+  // Update preferences for a specific session (used to prevent cross-campaign spillover)
+  updatePreferencesForSession(preferences: string, sessionId: string): Observable<{ success: boolean; preferences?: string; error?: string }> {
+    if (!sessionId) {
+      console.warn('[PREFS_DEBUG] ❌ updatePreferencesForSession called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    const url = `${this.apiUrl}/campaigns/by-session/${sessionId}/preferences`;
+    console.log('[PREFS_DEBUG] 🌐 PATCH', url, 'prefsLen:', preferences?.length);
+    return this.http.patch<{ success: boolean; preferences?: string; error?: string }>(
+      url,
+      { preferences }
+    ).pipe(
+      tap(res => console.log('[PREFS_DEBUG] ✅ HTTP response:', res)),
+      catchError((error) => {
+        console.error('[PREFS_DEBUG] ❌ HTTP error:', error?.status, error?.statusText, error?.error);
+        return of({ success: false, error: error?.error?.error || error?.message || 'Failed to update preferences' });
+      })
+    );
+  }
+
+  // Update synopsis for the current session's campaign
+  updateSynopsis(synopsis: string): Observable<{ success: boolean; synopsis?: string; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sessionId) {
+      console.warn('[ChatService] updateSynopsis called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    return this.updateSynopsisForSession(synopsis, sessionId);
+  }
+
+  // Update synopsis for a specific session (used to prevent cross-campaign spillover)
+  updateSynopsisForSession(synopsis: string, sessionId: string): Observable<{ success: boolean; synopsis?: string; error?: string }> {
+    if (!sessionId) {
+      console.warn('[ChatService] updateSynopsisForSession called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    console.log('[ChatService] updateSynopsisForSession - sessionId:', sessionId, 'synopsisLen:', synopsis?.length);
+    return this.http.patch<{ success: boolean; synopsis?: string; error?: string }>(
+      `${this.apiUrl}/campaigns/by-session/${sessionId}/synopsis`,
+      { synopsis }
+    ).pipe(
+      tap(res => console.log('[ChatService] updateSynopsisForSession response:', res)),
+      catchError((error) => {
+        console.error('[ChatService] updateSynopsisForSession error:', error);
+        return of({ success: false, error: error?.message || 'Failed to update synopsis' });
+      })
+    );
+  }
+
+  // Update player notes for the current session's campaign
+  updatePlayerNotes(playerNotes: string): Observable<{ success: boolean; playerNotes?: string; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sessionId) {
+      console.warn('[ChatService] updatePlayerNotes called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    return this.updatePlayerNotesForSession(playerNotes, sessionId);
+  }
+
+  // Update player notes for a specific session (used to prevent cross-campaign spillover)
+  updatePlayerNotesForSession(playerNotes: string, sessionId: string): Observable<{ success: boolean; playerNotes?: string; error?: string }> {
+    if (!sessionId) {
+      console.warn('[ChatService] updatePlayerNotesForSession called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    console.log('[ChatService] updatePlayerNotesForSession - sessionId:', sessionId, 'notesLen:', playerNotes?.length);
+    return this.http.patch<{ success: boolean; playerNotes?: string; error?: string }>(
+      `${this.apiUrl}/campaigns/by-session/${sessionId}/player-notes`,
+      { playerNotes }
+    ).pipe(
+      tap(res => console.log('[ChatService] updatePlayerNotesForSession response:', res)),
+      catchError((error) => {
+        console.error('[ChatService] updatePlayerNotesForSession error:', error);
+        return of({ success: false, error: error?.message || 'Failed to update player notes' });
+      })
+    );
+  }
+
+  // Update story notes for the current session's campaign
+  updateStoryNotes(storyNotes: string): Observable<{ success: boolean; storyNotes?: string; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sessionId) {
+      console.warn('[ChatService] updateStoryNotes called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    return this.updateStoryNotesForSession(storyNotes, sessionId);
+  }
+
+  // Update story notes for a specific session (used to prevent cross-campaign spillover)
+  updateStoryNotesForSession(storyNotes: string, sessionId: string): Observable<{ success: boolean; storyNotes?: string; error?: string }> {
+    if (!sessionId) {
+      console.warn('[ChatService] updateStoryNotesForSession called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    console.log('[ChatService] updateStoryNotesForSession - sessionId:', sessionId, 'notesLen:', storyNotes?.length);
+    return this.http.patch<{ success: boolean; storyNotes?: string; error?: string }>(
+      `${this.apiUrl}/campaigns/by-session/${sessionId}/story-notes`,
+      { storyNotes }
+    ).pipe(
+      tap(res => console.log('[ChatService] updateStoryNotes response:', res)),
+      catchError((error) => {
+        console.error('[ChatService] updateStoryNotes error:', error);
+        return of({ success: false, error: error?.message || 'Failed to update story notes' });
+      })
+    );
+  }
+
+  // Fetch campaign settings (preferences, synopsis, notes) from backend
+  fetchCampaignSettings(sessionId?: string): Observable<{ preferences?: string; synopsis?: string; playerNotes?: string; storyNotes?: string } | null> {
+    const sid = sessionId || this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    if (!sid) {
+      console.warn('[ChatService] fetchCampaignSettings called without session ID');
+      return of(null);
+    }
+    return this.getCampaignBySessionId(sid).pipe(
+      map(campaign => ({
+        preferences: campaign.preferences,
+        synopsis: campaign.synopsis,
+        playerNotes: campaign.playerNotes,
+        storyNotes: campaign.storyNotes
+      })),
+      catchError((error) => {
+        console.warn('[ChatService] fetchCampaignSettings error:', error);
+        return of(null);
+      })
+    );
+  }
+
+  // Update chat history for the current session's campaign (backend-authoritative)
+  updateChatHistory(messages: ChatMessage[]): Observable<{ success: boolean; messageCount?: number; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    console.log('[CHAT_HISTORY_DEBUG] ChatService.updateChatHistory - sessionId:', sessionId, 'messageCount:', messages?.length);
+    if (!sessionId) {
+      console.warn('[CHAT_HISTORY_DEBUG] ❌ updateChatHistory called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    return this.updateChatHistoryForSession(messages, sessionId);
+  }
+
+  // Update chat history for a specific session (used to prevent cross-campaign spillover)
+  updateChatHistoryForSession(messages: ChatMessage[], sessionId: string): Observable<{ success: boolean; messageCount?: number; error?: string }> {
+    if (!sessionId) {
+      console.warn('[CHAT_HISTORY_DEBUG] ❌ updateChatHistoryForSession called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    // Normalize messages to only include role and content
+    const normalized = (messages || []).map(m => ({ role: m.role, content: m.content }));
+    const url = `${this.apiUrl}/campaigns/by-session/${sessionId}/messages`;
+    console.log('[CHAT_HISTORY_DEBUG] 🌐 PATCH', url, 'with', normalized.length, 'messages for sessionId:', sessionId);
+    return this.http.patch<{ success: boolean; messageCount?: number; error?: string }>(
+      url,
+      { messages: normalized }
+    ).pipe(
+      tap(res => console.log('[CHAT_HISTORY_DEBUG] ✅ HTTP response:', res)),
+      catchError((error) => {
+        console.error('[CHAT_HISTORY_DEBUG] ❌ HTTP error:', error?.status, error?.statusText, error?.error);
+        return of({ success: false, error: error?.error?.error || error?.message || 'Failed to update chat history' });
+      })
+    );
+  }
+
+  // Update player card for the current session's campaign (backend-authoritative)
+  updatePlayerCard(playerCardJson: string): Observable<{ success: boolean; playerCardId?: number; error?: string }> {
+    const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
+    console.log('[PLAYER_CARD_DEBUG] ChatService.updatePlayerCard - sessionId:', sessionId, 'jsonLen:', playerCardJson?.length);
+    if (!sessionId) {
+      console.warn('[PLAYER_CARD_DEBUG] ❌ updatePlayerCard called without session ID');
+      return of({ success: false, error: 'No session ID' });
+    }
+    if (!playerCardJson || playerCardJson.trim() === '') {
+      console.warn('[PLAYER_CARD_DEBUG] ❌ updatePlayerCard called with empty playerCardJson');
+      return of({ success: false, error: 'playerCardJson is required' });
+    }
+    const url = `${this.apiUrl}/campaigns/by-session/${sessionId}/player-card`;
+    console.log('[PLAYER_CARD_DEBUG] 🌐 PATCH', url);
+    return this.http.patch<{ success: boolean; playerCardId?: number; error?: string }>(
+      url,
+      { playerCardJson }
+    ).pipe(
+      tap(res => console.log('[PLAYER_CARD_DEBUG] ✅ HTTP response:', res)),
+      catchError((error) => {
+        console.error('[PLAYER_CARD_DEBUG] ❌ HTTP error:', error?.status, error?.statusText, error?.error);
+        return of({ success: false, error: error?.error?.error || error?.message || 'Failed to update player card' });
+      })
+    );
   }
 
   private handleError(error: HttpErrorResponse | TimeoutError | Error): Observable<ChatTurnResponse> {
@@ -432,6 +632,43 @@ export class ChatService {
           throw new Error(message);
         }
         throw new Error('Transcription failed. Please try again.');
+      })
+    );
+  }
+
+  /**
+   * Delete a specific chat message from the backend database.
+   * @param campaignId The campaign ID
+   * @param messageIndex The 0-based index of the message to delete
+   */
+  deleteMessage(campaignId: string, messageIndex: number): Observable<{ success: boolean; deletedIndex: number; remainingCount: number }> {
+    console.log('[ChatService] Deleting message at index', messageIndex, 'from campaign', campaignId);
+    return this.http.delete<{ success: boolean; deletedIndex: number; remainingCount: number }>(
+      `${this.apiUrl}/saves/${campaignId}/messages/${messageIndex}`
+    ).pipe(
+      tap(res => console.log('[ChatService] Delete message response:', res)),
+      catchError((error) => {
+        console.error('[ChatService] Delete message error:', error);
+        throw error;
+      })
+    );
+  }
+
+  /**
+   * Delete all messages from a specific index onwards (for regeneration).
+   * @param campaignId The campaign ID
+   * @param fromIndex The starting index (inclusive) to delete from
+   */
+  deleteMessagesFromIndex(campaignId: string, fromIndex: number): Observable<{ success: boolean; deletedCount: number; remainingCount: number }> {
+    console.log('[ChatService] Deleting messages from index', fromIndex, 'in campaign', campaignId);
+    return this.http.delete<{ success: boolean; deletedCount: number; remainingCount: number }>(
+      `${this.apiUrl}/saves/${campaignId}/messages`,
+      { params: { fromIndex: fromIndex.toString() } }
+    ).pipe(
+      tap(res => console.log('[ChatService] Delete messages response:', res)),
+      catchError((error) => {
+        console.error('[ChatService] Delete messages error:', error);
+        throw error;
       })
     );
   }

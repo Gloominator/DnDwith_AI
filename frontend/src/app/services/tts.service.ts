@@ -151,6 +151,7 @@ export class TtsService {
   private streamingPlayer: AudioStreamPlayer | null = null;
   private currentEventSource: EventSource | null = null;
   private currentStreamSessionId: string | null = null;
+  private streamCompleteReceived = false;  // Track if 'complete' event was received
   
   // Cache for last generated audio (only keep ONE to save memory)
   private cachedAudio: { messageId: string; blob: Blob; url: string } | null = null;
@@ -396,6 +397,9 @@ export class TtsService {
     
     console.log('[TTS] Connecting to:', url);
     
+    // Reset completion flag
+    this.streamCompleteReceived = false;
+    
     // Get auth token for the request
     const token = this.authService.getAccessToken();
     const headers: Record<string, string> = {
@@ -471,6 +475,15 @@ export class TtsService {
       // Ignore abort errors (user cancelled)
       if (error.name === 'AbortError') {
         console.log('[TTS] Aborted');
+        return;
+      }
+      
+      // Ignore network errors if stream already completed successfully
+      // This can happen when server closes connection after sending all data
+      // (e.g., ERR_INCOMPLETE_CHUNKED_ENCODING from Spring async dispatch issues)
+      if (this.streamCompleteReceived) {
+        // Still finalize the player if we have chunks
+        this.streamingPlayer?.finalize();
         return;
       }
       
@@ -590,6 +603,8 @@ export class TtsService {
         case 'complete':
           const completeEvent = data as SseCompleteEvent;
           console.log('[TTS] Backend complete, chunks:', completeEvent.totalChunks);
+          // Mark stream as successfully completed to ignore subsequent network errors
+          this.streamCompleteReceived = true;
           this.ngZone.run(() => {
             this.isStreaming.set(false);
           });

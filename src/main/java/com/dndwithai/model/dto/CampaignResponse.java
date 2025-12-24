@@ -29,6 +29,10 @@ public class CampaignResponse {
 
     private String synopsis;
 
+    private String playerNotes;
+
+    private String storyNotes;
+
     private Boolean sessionZeroCompleted;
 
     private Boolean onboardingCompleted;

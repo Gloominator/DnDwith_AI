@@ -10,6 +10,14 @@ import { PlayerCardStateService } from '../../services/player-card-state.service
 import { RouteNames } from '../../shared/const/route-names';
 import { PhaseTrackerService } from '../../services/phase-tracker.service';
 import { SavedGamesService } from '../../services/saved-games.service';
+import { SessionIdService } from '../../services/session-id.service';
+import { CampaignBindingService } from '../../services/campaign-binding.service';
+import { PlayerPreferencesService } from '../../services/player-preferences.service';
+import { AdventureSynopsisService } from '../../services/adventure-synopsis.service';
+import { PlayerNotesService } from '../../services/player-notes.service';
+import { PlayerStoryNotesService } from '../../services/player-story-notes.service';
+import { ChatHistoryService } from '../../services/chat-history.service';
+import { CustomScriptsService } from '../../services/custom-scripts.service';
 
 type CharacterMeta = { id: string; name: string; cls: string; lvl: number; updatedAt: string; campaignId?: string };
 
@@ -28,6 +36,14 @@ export class SelectCharacterComponent implements OnInit {
   private playerState = inject(PlayerCardStateService);
   private phaseTracker = inject(PhaseTrackerService);
   private savedGames = inject(SavedGamesService);
+  private sessionIdService = inject(SessionIdService);
+  private campaignBindingService = inject(CampaignBindingService);
+  private prefs = inject(PlayerPreferencesService);
+  private synopsis = inject(AdventureSynopsisService);
+  private playerNotes = inject(PlayerNotesService);
+  private storyNotes = inject(PlayerStoryNotesService);
+  private chatHistory = inject(ChatHistoryService);
+  private customScripts = inject(CustomScriptsService);
 
   loading: WritableSignal<boolean> = signal(false);
   items: WritableSignal<CharacterMeta[]> = signal([]);
@@ -40,17 +56,17 @@ export class SelectCharacterComponent implements OnInit {
   adventureSlug: string | null = null;
 
   ngOnInit(): void {
-    // Ensure session id
-    let sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-    if (!sessionId) {
-      sessionId = Date.now().toString(36);
-      this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, sessionId);
-    }
-    this.route.queryParamMap.subscribe(params => {
-      this.adventureSlug = (params.get('adventure') || '').trim() || null;
-      try { if (this.adventureSlug) this.session.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, this.adventureSlug); } catch {}
-      this.load(sessionId);
-      this.loadPremades();
+    // Ensure session ID exists (backend-authoritative)
+    this.sessionIdService.ensureSessionId().then(sessionId => {
+      console.log('[SelectCharacter] Session ID ensured:', sessionId);
+      this.route.queryParamMap.subscribe(params => {
+        this.adventureSlug = (params.get('adventure') || '').trim() || null;
+        try { if (this.adventureSlug) this.session.saveItemToSessionStorage(sessionStorageKeys.ADVENTURE_SLUG, this.adventureSlug); } catch {}
+        this.load(sessionId);
+        this.loadPremades();
+      });
+    }).catch(err => {
+      console.error('[SelectCharacter] Failed to ensure session ID:', err);
     });
   }
 
@@ -151,7 +167,7 @@ export class SelectCharacterComponent implements OnInit {
     };
   }
 
-  keepCharacter(): void {
+  async keepCharacter(): Promise<void> {
     const id = this.selectedId();
     if (!id) return;
 
@@ -161,14 +177,27 @@ export class SelectCharacterComponent implements OnInit {
       void this.router.navigate([RouteNames.sessionZeroQuiz]);
     };
 
-    // Clean up previous session data
+    // Clean up previous session data - clear ALL service states for new campaign
+    // This is CRITICAL to prevent data from previous campaigns spilling over
     try {
       this.savedGames.setActiveSaveId(null);
       this.playerState.clearSummaryForNewSession();
+      this.playerState.clearForNewCampaign();
+      this.prefs.clearForNewCampaign();
+      this.synopsis.clearForNewCampaign();
+      this.playerNotes.clearForNewCampaign();
+      this.storyNotes.clearForNewCampaign();
+      this.chatHistory.clearForNewCampaign();
+      console.log('[SelectCharacter] Cleared all service states for new campaign (keepCharacter)');
+      
+      // IMPORTANT: Restore custom script synopsis if we're in a custom script flow
+      // The synopsis was set in startCustomScript but clearing above wiped it
+      this.restoreCustomScriptSynopsisIfNeeded();
+      
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
-    } catch {}
+    } catch (e) { console.error('[SelectCharacter] Error clearing state for new campaign:', e); }
 
     if (id.startsWith('premade:')) {
       const card = (window as any).__premadeCard;
@@ -195,7 +224,8 @@ export class SelectCharacterComponent implements OnInit {
     if (isNaN(shadowId)) return;
 
     this.loading.set(true);
-    const currentSessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID) || Date.now().toString(36);
+    // Get current session ID (backend-authoritative)
+    const currentSessionId = await this.sessionIdService.ensureSessionId();
 
     const hydrateShadowCardAndStartQuiz = (activeCardId?: string | null) => {
       if (!activeCardId) {
@@ -252,19 +282,28 @@ export class SelectCharacterComponent implements OnInit {
     });
   }
 
-  createNew(): void {
-    this.playerState.updatePlayerCard({
-      name: '', race: '', class: '', background: '', level: 1, exp: 0,
-      hp: { current: 8, maximum: 8 }, hpLog: '', currency: 0, currencyLog: '', chargesLog: '', consumablesLog: '',
-      abilities: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 },
-      skills: {}, loot: [], spells: [], expLog: '', isUpdated: false
-    } as any);
+  async createNew(): Promise<void> {
     // Begin New Game hygiene and request kickoff on chat screen
+    // Clear ALL service states for new campaign FIRST before setting new values
+    // This is CRITICAL to prevent data from previous campaigns spilling over
     try {
       // Clear any active save to avoid restore
       this.savedGames.setActiveSaveId(null);
       this.playerState.clearSummaryForNewSession();
-      // Clear histories and Session 0 artifacts
+      // Clear ALL service states for new campaign (resets in-memory state and hydration flags)
+      this.playerState.clearForNewCampaign();
+      this.prefs.clearForNewCampaign();
+      this.synopsis.clearForNewCampaign();
+      this.playerNotes.clearForNewCampaign();
+      this.storyNotes.clearForNewCampaign();
+      this.chatHistory.clearForNewCampaign();
+      console.log('[SelectCharacter] Cleared all service states for new campaign (createNew)');
+      
+      // IMPORTANT: Restore custom script synopsis if we're in a custom script flow
+      // The synopsis was set in startCustomScript but clearing above wiped it
+      this.restoreCustomScriptSynopsisIfNeeded();
+      
+      // Clear histories and Session 0 artifacts from storage
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_QUIZ_BLOCK as any);
@@ -279,32 +318,79 @@ export class SelectCharacterComponent implements OnInit {
         localStorage.removeItem(sessionStorageKeys.HERO as any);
         localStorage.removeItem(sessionStorageKeys.HERO_SCOPE as any);
         localStorage.removeItem(sessionStorageKeys.PLAYER_CARD_ID as any);
-     
       }
-      // Generate a fresh session id
-      const newSessionId = Date.now().toString(36);
-      this.session.saveItemToSessionStorage(sessionStorageKeys.SESSION_ID, newSessionId);
+    } catch (e) { console.error('[SelectCharacter] Error clearing state for new campaign:', e); }
+
+    // Now set up the blank player card for new character creation
+    this.playerState.updatePlayerCard({
+      name: '', race: '', class: '', background: '', level: 1, exp: 0,
+      hp: { current: 8, maximum: 8 }, hpLog: '', currency: 0, currencyLog: '', chargesLog: '', consumablesLog: '',
+      abilities: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 },
+      skills: {}, loot: [], spells: [], expLog: '', isUpdated: false
+    } as any);
+
+    // Generate a fresh session ID from backend (backend-authoritative)
+    try {
+      const newSessionId = await this.sessionIdService.createNewSessionId();
+      console.log('[SelectCharacter] Created new session ID for createNew:', newSessionId);
       // Flag the chat screen to auto-kickoff the conversation
       sessionStorage.setItem('NEW_CAMPAIGN_KICKOFF', '1');
-    } catch {}
+    } catch (err) {
+      console.error('[SelectCharacter] Failed to create session ID:', err);
+    }
+
     this.phaseTracker.setPhase('create');
     void this.router.navigate([RouteNames.newCharacter]);
   }
 
+  /**
+   * @deprecated No longer needed - CampaignBindingService is backend-authoritative.
+   * A new session ID with no campaign binding is the signal to create a new campaign.
+   * Kept for backward compatibility during migration.
+   */
   private ensureNewCampaignContext(): void {
+    // Clear campaign binding to ensure a new campaign will be created
+    // CampaignBindingService will return null for the new session until a campaign is created
+    this.campaignBindingService.clearBinding();
+    console.log('[SelectCharacter] Cleared campaign binding for new campaign intent');
+    
+    // Clean up legacy storage if present
     try {
-      const slug = this.adventureSlug;
-      const sessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
-      if (!slug || !sessionId) {
+      this.session.removeItem(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT);
+    } catch {}
+  }
+
+  /**
+   * Restores the synopsis for custom scripts after clearForNewCampaign() wipes all state.
+   * This is needed because custom scripts store their synopsis in CustomScriptsService (localStorage),
+   * and we need to reload it into AdventureSynopsisService after the clear.
+   */
+  private restoreCustomScriptSynopsisIfNeeded(): void {
+    try {
+      // Check if we're in a custom script flow by looking at the adventure slug
+      const adventureSlug = this.session.getItemFromSessionStorage(sessionStorageKeys.ADVENTURE_SLUG);
+      if (!adventureSlug) {
+        console.log('[SelectCharacter] No adventure slug found, skipping custom script synopsis restore');
         return;
       }
-      const context = {
-        sessionId,
-        adventureSlug: slug,
-        createdAt: Date.now()
-      };
-      console.log('[NewCampaignContext] select-character storing context', context);
-      this.session.saveItemToSessionStorage(sessionStorageKeys.NEW_CAMPAIGN_CONTEXT, JSON.stringify(context));
-    } catch {}
+
+      // Check if this slug corresponds to a custom script (not a premade adventure)
+      const customScript = this.customScripts.getBySlug(adventureSlug);
+      if (!customScript) {
+        console.log('[SelectCharacter] Adventure slug is not a custom script:', adventureSlug);
+        return;
+      }
+
+      // Restore the synopsis from the custom script
+      if (customScript.synopsis && customScript.synopsis.length > 0) {
+        console.log('[SelectCharacter] Restoring custom script synopsis, len:', customScript.synopsis.length);
+        this.synopsis.setSynopsis(customScript.synopsis, true);
+        console.log('[SYNOPSIS_TRACE] 🔄 Restored custom script synopsis after clear, len:', customScript.synopsis.length);
+      } else {
+        console.log('[SelectCharacter] Custom script has no synopsis to restore');
+      }
+    } catch (e) {
+      console.error('[SelectCharacter] Error restoring custom script synopsis:', e);
+    }
   }
 }

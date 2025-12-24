@@ -100,12 +100,12 @@ export class SummaryEditorComponent implements OnInit {
       // Build updated units with edited text
       const editedHistoryUnits: AdventureUnit[] = this.historyChunks.map((chunk, index) => ({
         ...chunk,
-        text: this.historyUnitsArray.at(index).value || ''
+        text: this.getControlValue(this.historyUnitsArray, index)
       }));
       
       const editedRelationshipsUnits: AdventureUnit[] = this.relationshipsChunks.map((chunk, index) => ({
         ...chunk,
-        text: this.relationshipsUnitsArray.at(index).value || ''
+        text: this.getControlValue(this.relationshipsUnitsArray, index)
       }));
       
       this.savedGamesService.updateSummaryUnits(
@@ -161,7 +161,7 @@ export class SummaryEditorComponent implements OnInit {
         .join('\n\n');
       
       const updatedSummary: AdventureSummary = {
-        ...this.initialData,
+        ...(this.initialData ?? ({} as AdventureSummary)),
         adventureHistory,
         keyRelationships,
         historyUnits: updatedHistoryUnits,
@@ -175,5 +175,14 @@ export class SummaryEditorComponent implements OnInit {
 
   close(): void {
     this.dialogRef.close({ wasSaved: false });
+  }
+
+  /**
+   * Safely read a control's value from a form array.
+   * FormArray.at can return null if the index is out of bounds.
+   */
+  private getControlValue(array: FormArray, index: number): string {
+    const control = array.at(index);
+    return (control?.value ?? '') as string;
   }
 }

@@ -36,6 +36,7 @@ public class SecurityConfig {
                 .requestMatchers("/auth/**").permitAll()
                 .requestMatchers("/ws/**").permitAll() // WebSocket - auth handled in handler via token param
                 .requestMatchers("/h2-console/**").permitAll() // Для разработки
+                .requestMatchers("/error").permitAll() // Allow error page for async dispatch handling
                 .requestMatchers("/api/db/**").hasRole("ADMIN")
                 .requestMatchers("/api/logs/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
@@ -54,7 +55,7 @@ public class SecurityConfig {
             "https://www.kkdk.org",
             "http://localhost:4200"  // For local development
         ));
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList("*"));
         configuration.setAllowCredentials(true);
 

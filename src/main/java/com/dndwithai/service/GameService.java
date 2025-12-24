@@ -711,6 +711,7 @@ public class GameService {
         appLogService.logSanitizedResponse(sessionId, kind, json);
     }
     
+    @Transactional
     public String generateSummary(String sessionId, List<ChatMessage> messages) {
         try {
             
@@ -776,20 +777,55 @@ public class GameService {
             if (current.getRelationshipsUnits() == null) current.setRelationshipsUnits(new java.util.ArrayList<>());
             if (current.getLastSummarizedMessageIndex() == null) current.setLastSummarizedMessageIndex(-1);
 
+            // CRITICAL FIX: Use DATABASE messages, not frontend-sent messages!
+            // Frontend only sends last 100 messages, but we need the full history with correct indices.
+            List<ChatMessageEntity> dbMessages = chatMessageRepository.findByCampaignOrderByMessageIndexAsc(campaignToUpdate);
+            
+            // Determine the highest message index in DB (this is the true total)
+            int maxDbIndex = dbMessages.isEmpty() ? -1 : dbMessages.get(dbMessages.size() - 1).getMessageIndex();
+            int dbMessageCount = dbMessages.size();
+            int frontendSentCount = messages != null ? messages.size() : 0;
+            
             int lastIdx = current.getLastSummarizedMessageIndex() == null ? -1 : current.getLastSummarizedMessageIndex();
-            int total = messages.size();
             int nextStart = lastIdx + 1;
             int nextEnd = nextStart + 9; // 10 messages slice
             if (nextStart < 0) nextStart = 0;
 
-            if (total - 1 < nextEnd) {
-                
+            log.info("[Summary Debug] ========== SUMMARY REQUEST ==========");
+            log.info("[Summary Debug] sessionId={}", sessionId);
+            log.info("[Summary Debug] Frontend sent {} messages", frontendSentCount);
+            log.info("[Summary Debug] Database has {} messages (maxIndex={})", dbMessageCount, maxDbIndex);
+            log.info("[Summary Debug] lastSummarizedMessageIndex={}", lastIdx);
+            log.info("[Summary Debug] Next slice to summarize: [{} - {}]", nextStart, nextEnd);
+            log.info("[Summary Debug] Discrepancy check: frontendCount={} vs dbCount={} vs lastSummarizedIdx+1={}", 
+                frontendSentCount, dbMessageCount, lastIdx + 1);
+            
+            boolean hasEnoughMessages = maxDbIndex >= nextEnd;
+            log.info("[Summary Debug] Has enough messages for next slice? {} (need index {}, have {})", 
+                hasEnoughMessages, nextEnd, maxDbIndex);
+
+            if (!hasEnoughMessages) {
+                log.info("[Summary Debug] ❌ NOT ENOUGH MESSAGES - need index {} but max DB index is {}, skipping AI call", nextEnd, maxDbIndex);
+                log.info("[Summary Debug] This means: {} more messages needed before next summary", nextEnd - maxDbIndex);
                 updated = aggregateAndCap(current);
             } else {
-                // Build slice messages
-                List<ChatMessage> slice = messages.subList(nextStart, nextEnd + 1);
-
-                // Build context from most recent history aggregated text (last 1000 chars)
+                log.info("[Summary Debug] ✅ ENOUGH MESSAGES - proceeding with AI summarization");
+                // Build slice from DB messages by filtering on messageIndex range
+                List<ChatMessage> slice = new java.util.ArrayList<>();
+                for (ChatMessageEntity entity : dbMessages) {
+                    int idx = entity.getMessageIndex();
+                    if (idx >= nextStart && idx <= nextEnd) {
+                        slice.add(new ChatMessage(entity.getRole(), entity.getContent()));
+                    }
+                }
+                log.info("[Summary Debug] Built slice with {} messages from range [{}, {}]", slice.size(), nextStart, nextEnd);
+                
+                // Safety check: if we couldn't find enough messages in the range, skip
+                if (slice.size() < 10) {
+                    log.warn("[Summary Debug] ⚠️ Could only find {} messages in range [{}, {}], need 10. Skipping.", slice.size(), nextStart, nextEnd);
+                    updated = aggregateAndCap(current);
+                } else {
+                    // Build context from most recent history aggregated text (last 1000 chars)
                 String context = current.getAdventureHistory() == null ? "" : current.getAdventureHistory();
                 if (context.length() > 1000) context = context.substring(context.length() - 1000);
                 // Build context for relationships (existing character summary, capped)
@@ -852,6 +888,8 @@ public class GameService {
                     }
 
                     current.setLastSummarizedMessageIndex(nextEnd);
+                    log.info("[Summary Debug] ✅ SUCCESS - summarized messages {}-{}, new lastIdx={}, historyUnits={}, relUnits={}", 
+                        nextStart, nextEnd, nextEnd, current.getHistoryUnits().size(), current.getRelationshipsUnits().size());
 
                     // Compress history if we have at least 10 units: compress oldest 5 into one unit
                     if (current.getHistoryUnits().size() >= 10) {
@@ -864,9 +902,10 @@ public class GameService {
                     }
 
                     updated = aggregateAndCap(current);
-                } else {
-                    // Leave untouched on error; return current aggregated state
-                    updated = aggregateAndCap(current);
+                    } else {
+                        // Leave untouched on error; return current aggregated state
+                        updated = aggregateAndCap(current);
+                    }
                 }
             }
 
@@ -909,12 +948,17 @@ public class GameService {
             }
             sNode.set("historyUnits", hu);
             sNode.set("relationshipsUnits", ru);
-            sNode.put("lastSummarizedMessageIndex", updated.getLastSummarizedMessageIndex() == null ? -1 : updated.getLastSummarizedMessageIndex());
+            int finalLastIdx = updated.getLastSummarizedMessageIndex() == null ? -1 : updated.getLastSummarizedMessageIndex();
+            sNode.put("lastSummarizedMessageIndex", finalLastIdx);
             // Emit canonical key 'summary' and legacy alias 'summery' for backward compatibility
             root.set("summary", sNode);
             root.set("summery", sNode.deepCopy());
             String jsonOut = objectMapper.writeValueAsString(root);
             String sanitized = responseSanitizer.sanitize(jsonOut, sessionId);
+            log.info("[Summary Debug] ========== SUMMARY RESPONSE ==========");
+            log.info("[Summary Debug] Returning lastSummarizedMessageIndex={}, historyUnits={}, relUnits={}", 
+                finalLastIdx, updated.getHistoryUnits().size(), updated.getRelationshipsUnits().size());
+            log.info("[Summary Debug] Response length: {} chars", sanitized.length());
             return dumpAndReturn(sessionId, false, sanitized, "summary");
             
         } catch (JsonProcessingException e) {
@@ -1610,6 +1654,9 @@ public class GameService {
                         } else if ("item_id_suggestion".equals(idField) && isChargesOnlyItemUpsert(upObj)) {
                             applyChargesOnlyToExistingItem(existingObj, upObj);
                             applied = true;
+                        } else if ("item_id_suggestion".equals(idField) && isQuantityOnlyItemUpsert(upObj)) {
+                            applyQuantityOnlyToExistingItem(existingObj, upObj);
+                            applied = true;
                         }
                         if (applied) {
                             arr.set(idx, existingObj);
@@ -1653,6 +1700,24 @@ public class GameService {
         while (pit.hasNext()) pkeys.add(pit.next());
         if (!(pkeys.size() == 1 && pkeys.contains("effects"))) return false;
         return isChargesOnlyEffectsArray(props.get("effects"));
+    }
+
+    private boolean isQuantityOnlyItemUpsert(com.fasterxml.jackson.databind.node.ObjectNode up) {
+        // Allowed top-level keys: item_id_suggestion, quantity
+        java.util.Iterator<String> it = up.fieldNames();
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        while (it.hasNext()) keys.add(it.next());
+        if (!keys.contains("item_id_suggestion") || !keys.contains("quantity")) return false;
+        if (!keys.stream().allMatch(k -> k.equals("item_id_suggestion") || k.equals("quantity"))) return false;
+        com.fasterxml.jackson.databind.JsonNode qty = up.get("quantity");
+        return qty != null && qty.canConvertToInt();
+    }
+
+    private void applyQuantityOnlyToExistingItem(com.fasterxml.jackson.databind.node.ObjectNode existing, com.fasterxml.jackson.databind.node.ObjectNode up) {
+        com.fasterxml.jackson.databind.JsonNode qty = up.get("quantity");
+        if (qty != null && qty.canConvertToInt()) {
+            existing.put("quantity", qty.asInt());
+        }
     }
 
     private boolean isChargesOnlyEffectsArray(com.fasterxml.jackson.databind.JsonNode node) {
@@ -2011,38 +2076,104 @@ public class GameService {
                 Item item;
                 String query;
                 int matchScore;
+                String candidateType; // "quoted", "caps", or "token"
                 
-                ItemMatch(Item item, String query) {
+                ItemMatch(Item item, String query, int score, String type) {
                     this.item = item;
                     this.query = query;
-                    this.matchScore = calculateMatchScore(item, query);
-                }
-                
-                int calculateMatchScore(Item item, String query) {
-                    String itemName = safe(item.getName()).toLowerCase();
-                    String queryLower = query.toLowerCase();
-                    
-                    // Exact match (case-insensitive) = highest priority
-                    if (itemName.equals(queryLower)) return 1000;
-                    
-                    // Item name starts with query = very high priority
-                    if (itemName.startsWith(queryLower)) return 500;
-                    
-                    // Query is a full word in item name = high priority
-                    if (itemName.matches(".*\\b" + java.util.regex.Pattern.quote(queryLower) + "\\b.*")) return 300;
-                    
-                    // Item name contains query = medium priority
-                    if (itemName.contains(queryLower)) return 100;
-                    
-                    // Partial match (from PostgreSQL search) = low priority
-                    return 10;
+                    this.matchScore = score;
+                    this.candidateType = type;
                 }
             }
             
-            // Collect ALL results first (no early break)
+            // Calculate match score for an item against a query
+            java.util.function.BiFunction<Item, String, Integer> calcScore = (item, query) -> {
+                String itemName = safe(item.getName()).toLowerCase();
+                String queryLower = query.toLowerCase();
+                if (itemName.equals(queryLower)) return 1000;           // Exact match
+                if (itemName.startsWith(queryLower)) return 500;        // Starts with
+                if (itemName.matches(".*\\b" + java.util.regex.Pattern.quote(queryLower) + "\\b.*")) return 300; // Full word
+                if (itemName.contains(queryLower)) return 100;          // Contains
+                return 10;                                               // Partial/fuzzy
+            };
+            
+            // PART 1: Shadow component words when their parent phrase isn't found
+            // First pass: search quoted and caps to find which multi-word phrases have 0 results
+            java.util.Set<String> shadowedWords = new java.util.HashSet<>();
+            java.util.List<String> notFoundCandidates = new java.util.ArrayList<>();
+            
+            for (String phrase : quoted) {
+                if (phrase.contains(" ")) { // Multi-word phrase
+                    java.util.List<Item> results = active != null 
+                        ? itemService.searchItemsByName(phrase, campaign, active)
+                        : new java.util.ArrayList<Item>() {{ 
+                            addAll(itemService.searchSystemItemsByName(phrase));
+                            addAll(itemService.searchCampaignItemsByName(phrase, campaign));
+                        }};
+                    if (results == null || results.isEmpty()) {
+                        // Shadow all component words
+                        for (String word : phrase.split("\\s+")) {
+                            if (word.length() >= 3) shadowedWords.add(word.toLowerCase());
+                        }
+                        notFoundCandidates.add(phrase);
+                        dump.append("Phrase '").append(phrase).append("' not found -> shadowing components: ")
+                            .append(java.util.Arrays.toString(phrase.split("\\s+"))).append("\n");
+                    }
+                }
+            }
+            for (String phrase : caps) {
+                if (phrase.contains(" ") && !quoted.contains(phrase)) { // Multi-word, not already checked
+                    java.util.List<Item> results = active != null 
+                        ? itemService.searchItemsByName(phrase, campaign, active)
+                        : new java.util.ArrayList<Item>() {{ 
+                            addAll(itemService.searchSystemItemsByName(phrase));
+                            addAll(itemService.searchCampaignItemsByName(phrase, campaign));
+                        }};
+                    if (results == null || results.isEmpty()) {
+                        for (String word : phrase.split("\\s+")) {
+                            if (word.length() >= 3) shadowedWords.add(word.toLowerCase());
+                        }
+                        notFoundCandidates.add(phrase);
+                        dump.append("Phrase '").append(phrase).append("' not found -> shadowing components: ")
+                            .append(java.util.Arrays.toString(phrase.split("\\s+"))).append("\n");
+                    }
+                }
+            }
+            if (!shadowedWords.isEmpty()) {
+                dump.append("Shadowed words (will skip): ").append(shadowedWords.toString()).append("\n\n");
+            }
+            
+            // PART 2 & 3: Search with caps per candidate type and quality requirements
+            // Caps: quoted=5, caps=3, tokens=1 (only high-quality)
             java.util.Map<String, ItemMatch> allMatches = new java.util.LinkedHashMap<>();
+            java.util.Map<String, Integer> candidateResultCount = new java.util.LinkedHashMap<>();
+            
             for (String q : candidates) {
-                int resultCount = 0;
+                // Skip shadowed single words
+                if (!q.contains(" ") && shadowedWords.contains(q.toLowerCase())) {
+                    dump.append("Candidate '").append(q).append("' -> SKIPPED (shadowed)\n");
+                    continue;
+                }
+                
+                // Determine candidate type and result cap
+                String candidateType;
+                int maxResults;
+                int minScoreRequired;
+                if (quoted.contains(q)) {
+                    candidateType = "quoted";
+                    maxResults = 5;
+                    minScoreRequired = 0; // Accept all matches for quoted
+                } else if (caps.contains(q)) {
+                    candidateType = "caps";
+                    maxResults = 3;
+                    minScoreRequired = 0; // Accept all matches for capitalized
+                } else {
+                    candidateType = "token";
+                    maxResults = 1;
+                    minScoreRequired = 500; // PART 2: Only exact/starts-with for single-word tokens
+                }
+                
+                int keptCount = 0;
                 java.util.List<String> tops = new java.util.ArrayList<>();
                 try {
                     java.util.List<Item> results;
@@ -2053,21 +2184,41 @@ public class GameService {
                         results.addAll(itemService.searchSystemItemsByName(q));
                         results.addAll(itemService.searchCampaignItemsByName(q, campaign));
                     }
-                    resultCount = results == null ? 0 : results.size();
-                    for (Item it : results) {
+                    int resultCount = results == null ? 0 : results.size();
+                    candidateResultCount.put(q, resultCount);
+                    
+                    // Sort results by score for this candidate before applying cap
+                    java.util.List<Item> sortedResults = new java.util.ArrayList<>(results);
+                    sortedResults.sort((a, b) -> Integer.compare(calcScore.apply(b, q), calcScore.apply(a, q)));
+                    
+                    for (Item it : sortedResults) {
+                        if (keptCount >= maxResults) break;
+                        
+                        int score = calcScore.apply(it, q);
+                        if (score < minScoreRequired) continue; // PART 2: Skip low-quality for tokens
+                        
                         String sugg = safe(it.getItemIdSuggestion());
                         if (!sugg.isEmpty() && !allMatches.containsKey(sugg)) {
-                            allMatches.put(sugg, new ItemMatch(it, q));
-                            tops.add(safe(it.getName()) + "|" + sugg + "|" + it.getId());
+                            allMatches.put(sugg, new ItemMatch(it, q, score, candidateType));
+                            tops.add(safe(it.getName()) + "|" + sugg + "|" + it.getId() + "|score=" + score);
+                            keptCount++;
                         }
+                    }
+                    
+                    // Track single-word quoted/caps with zero results (not already in notFoundCandidates)
+                    if (resultCount == 0 && !q.contains(" ") && (quoted.contains(q) || caps.contains(q))) {
+                        if (!notFoundCandidates.contains(q)) notFoundCandidates.add(q);
                     }
                 } catch (Exception ex) {
                     dump.append("Search error for candidate '").append(q).append("': ")
                         .append(ex.getClass().getSimpleName()).append(" -> ")
                         .append(String.valueOf(ex.getMessage())).append("\n");
                 }
-                dump.append("Candidate '").append(q).append("' -> results=").append(resultCount)
-                    .append(", kept=").append(tops.size()).append(" top=[").append(String.join(", ", tops)).append("]\n");
+                dump.append("Candidate '").append(q).append("' [").append(candidateType).append("] -> results=")
+                    .append(candidateResultCount.getOrDefault(q, 0))
+                    .append(", kept=").append(keptCount).append("/").append(maxResults)
+                    .append(minScoreRequired > 0 ? " (minScore=" + minScoreRequired + ")" : "")
+                    .append(" top=[").append(String.join(", ", tops)).append("]\n");
             }
             
             // Sort all matches by relevance score (descending) and take top 15
@@ -2093,23 +2244,36 @@ public class GameService {
             }
             dump.append("\n");
 
-            boolean appended = !foundBySuggestion.isEmpty();
-            if (!appended) {
-                dump.append("Reason: zero resolved suggestions. hints_appended=false\n");
+            // Check if we have anything to append (found items OR not-found warnings)
+            boolean hasFoundItems = !foundBySuggestion.isEmpty();
+            boolean hasNotFound = !notFoundCandidates.isEmpty();
+            if (!hasFoundItems && !hasNotFound) {
+                dump.append("Reason: zero resolved suggestions and no not-found candidates. hints_appended=false\n");
                 appLogService.logSanitizedResponse(sessionId, "db_hints", dump.toString());
                 return editRequestText;
             }
 
             StringBuilder hints = new StringBuilder();
-            hints.append("\n\nDatabase items found:\n");
-            for (Item it : foundBySuggestion.values()) {
-                hints.append("- ")
-                    .append(safe(it.getName()))
-                    .append(" | suggestion=")
-                    .append(safe(it.getItemIdSuggestion()))
-                    .append(" | id=")
-                    .append(String.valueOf(it.getId()))
-                    .append("\n");
+            if (hasFoundItems) {
+                hints.append("\n\nDatabase items found:\n");
+                for (Item it : foundBySuggestion.values()) {
+                    hints.append("- ")
+                        .append(safe(it.getName()))
+                        .append(" | suggestion=")
+                        .append(safe(it.getItemIdSuggestion()))
+                        .append(" | id=")
+                        .append(String.valueOf(it.getId()))
+                        .append("\n");
+                }
+            }
+            // Append "not found" warnings for likely entity names that had zero DB matches
+            if (hasNotFound) {
+                hints.append("\nNo matches found for:");
+                for (String nf : notFoundCandidates) {
+                    hints.append("\n- \"").append(nf).append("\" (use furtherEditRequest to create)");
+                }
+                hints.append("\n");
+                dump.append("Not found candidates: ").append(notFoundCandidates.toString()).append("\n");
             }
             String editRequestWithHints = (editRequestText + hints.toString()).trim();
             dump.append("hints_appended=true\n");

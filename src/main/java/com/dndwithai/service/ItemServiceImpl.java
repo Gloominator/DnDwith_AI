@@ -45,8 +45,10 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional(readOnly = true)
     public Optional<SystemItem> findSystemItemByIdSuggestion(String itemIdSuggestion) {
-        log.debug("Finding system item by itemIdSuggestion: {}", itemIdSuggestion);
-        return itemRepository.findSystemItemByIdSuggestion(itemIdSuggestion);
+        String normalized = itemIdSuggestion != null ? itemIdSuggestion.trim().toLowerCase() : "";
+        log.debug("Finding system item by itemIdSuggestion: {} -> {}", itemIdSuggestion, normalized);
+        if (normalized.isEmpty()) return Optional.empty();
+        return itemRepository.findSystemItemByIdSuggestion(normalized);
     }
 
     // ========== Campaign Items ==========
@@ -106,9 +108,11 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional(readOnly = true)
     public Optional<CampaignItem> findCampaignItemByIdSuggestion(String itemIdSuggestion, Campaign campaign) {
-        log.debug("Finding campaign item by itemIdSuggestion: {} in campaign: {}",
-                itemIdSuggestion, campaign.getId());
-        return itemRepository.findCampaignItemByIdSuggestionAndCampaign(itemIdSuggestion, campaign);
+        String normalized = itemIdSuggestion != null ? itemIdSuggestion.trim().toLowerCase() : "";
+        log.debug("Finding campaign item by itemIdSuggestion: {} -> {} in campaign: {}",
+                itemIdSuggestion, normalized, campaign.getId());
+        if (normalized.isEmpty()) return Optional.empty();
+        return itemRepository.findCampaignItemByIdSuggestionAndCampaign(normalized, campaign);
     }
 
     // ========== Custom Items ==========
@@ -157,9 +161,11 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional(readOnly = true)
     public Optional<CustomItem> findCustomItemByIdSuggestion(String itemIdSuggestion, PlayerCard playerCard) {
-        log.debug("Finding custom item by itemIdSuggestion: {} for player card: {}",
-                itemIdSuggestion, playerCard.getId());
-        return itemRepository.findCustomItemByIdSuggestionAndPlayerCard(itemIdSuggestion, playerCard);
+        String normalized = itemIdSuggestion != null ? itemIdSuggestion.trim().toLowerCase() : "";
+        log.debug("Finding custom item by itemIdSuggestion: {} -> {} for player card: {}",
+                itemIdSuggestion, normalized, playerCard.getId());
+        if (normalized.isEmpty()) return Optional.empty();
+        return itemRepository.findCustomItemByIdSuggestionAndPlayerCard(normalized, playerCard);
     }
 
     @Override
@@ -231,26 +237,29 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional(readOnly = true)
     public Optional<Item> findItemByIdSuggestion(String itemIdSuggestion, Campaign campaign, PlayerCard playerCard) {
-        log.debug("Finding item by itemIdSuggestion: {} (campaign: {}, player: {})",
-                itemIdSuggestion, campaign.getId(), playerCard.getId());
+        // Normalize to lowercase for case-insensitive matching (DB stores lowercase suggestions)
+        String normalizedSuggestion = itemIdSuggestion != null ? itemIdSuggestion.trim().toLowerCase() : "";
+        log.debug("Finding item by itemIdSuggestion: {} -> normalized: {} (campaign: {}, player: {})",
+                itemIdSuggestion, normalizedSuggestion, campaign.getId(), playerCard.getId());
+        if (normalizedSuggestion.isEmpty()) return Optional.empty();
 
         // Search priority: System -> Campaign -> Custom
-        Optional<Item> systemItem = itemRepository.findSystemItemByIdSuggestion(itemIdSuggestion)
+        Optional<Item> systemItem = itemRepository.findSystemItemByIdSuggestion(normalizedSuggestion)
                 .map(item -> (Item) item);
         if (systemItem.isPresent()) {
-            log.debug("[Service] Found system item '{}' with id {}", itemIdSuggestion, systemItem.get().getId());
+            log.debug("[Service] Found system item '{}' with id {}", normalizedSuggestion, systemItem.get().getId());
             return systemItem;
         }
 
         Optional<Item> campaignItem = itemRepository.findCampaignItemByIdSuggestionAndCampaign(
-                        itemIdSuggestion, campaign)
+                        normalizedSuggestion, campaign)
                 .map(item -> (Item) item);
         if (campaignItem.isPresent()) {
-            log.debug("[Service] Found campaign item '{}' with id {}", itemIdSuggestion, campaignItem.get().getId());
+            log.debug("[Service] Found campaign item '{}' with id {}", normalizedSuggestion, campaignItem.get().getId());
             return campaignItem;
         }
 
-        return itemRepository.findCustomItemByIdSuggestionAndPlayerCard(itemIdSuggestion, playerCard)
+        return itemRepository.findCustomItemByIdSuggestionAndPlayerCard(normalizedSuggestion, playerCard)
                 .map(item -> (Item) item);
     }
 

@@ -22,7 +22,7 @@ export class TtsSettingsService {
   static readonly DEFAULT_ENABLED = true;
   static readonly DEFAULT_SPEED = 1.0;
   static readonly MIN_SPEED = 0.5;
-  static readonly MAX_SPEED = 3.0;
+  static readonly MAX_SPEED = 1.5; // Capped at 1.5x for better quality/stability
 
   // Available voices - matches backend TextToSpeechService.getAvailableVoices()
   static readonly AVAILABLE_VOICES: TtsVoice[] = [
