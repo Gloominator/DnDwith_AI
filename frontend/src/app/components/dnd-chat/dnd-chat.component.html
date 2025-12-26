@@ -712,7 +712,8 @@
           </div>
 
           <!-- Old player-card UI (hidden by default, toggle for dev) -->
-          <div class="player-card-container" *ngIf="showOldPlayerCard()">
+          <!-- Using [hidden] instead of *ngIf to keep PlayerCardComponent alive for roll bus subscriptions -->
+          <div class="player-card-container" [hidden]="!showOldPlayerCard()">
             <div class="card-header-row" *ngIf="sessionZeroActive() || !onboardingCompleted()">
               <h4 *ngIf="sessionZeroActive()">Session 0</h4>
               <h4 *ngIf="!sessionZeroActive() && !onboardingCompleted()">Character Creation</h4>

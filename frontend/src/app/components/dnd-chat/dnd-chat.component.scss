@@ -123,6 +123,11 @@
   flex: 1;
   overflow-y: auto;
   padding: 1rem;
+  
+  // Ensure [hidden] attribute works even with flex parent
+  &[hidden] {
+    display: none !important;
+  }
 }
 
 // =============================================================================
