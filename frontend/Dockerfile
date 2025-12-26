@@ -16,7 +16,7 @@ RUN npm ci
 COPY . .
 
 # Build Angular app for production
-RUN npm run build -- --configuration production
+RUN npx ng build -c production
 
 # Production stage - serve with nginx
 FROM nginx:alpine
