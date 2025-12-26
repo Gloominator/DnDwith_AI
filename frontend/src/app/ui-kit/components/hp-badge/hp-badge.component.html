@@ -4,13 +4,14 @@
   <div class="hp-content">
     <!-- Row 1: Labels -->
     <span class="hp-sublabel" *ngIf="temp > 0">tmp</span>
+    <span class="hp-sublabel-placeholder" *ngIf="!temp"></span>
     <span class="hp-sublabel">current</span>
-    <span class="hp-sublabel hp-sublabel-slash" *ngIf="temp > 0"></span>
-    <span class="hp-sublabel hp-sublabel-slash" *ngIf="!temp"></span>
+    <span class="hp-sublabel hp-sublabel-slash"></span>
     <span class="hp-sublabel">max</span>
 
     <!-- Row 2: Values -->
     <span class="hp-value temp" *ngIf="temp > 0">{{ temp }}</span>
+    <span class="hp-value-placeholder" *ngIf="!temp"></span>
     <span class="hp-value current">{{ current }}</span>
     <span class="hp-slash">/</span>
     <span class="hp-value max">{{ max }}</span>

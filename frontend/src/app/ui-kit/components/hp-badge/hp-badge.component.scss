@@ -51,6 +51,11 @@
   }
 }
 
+.hp-sublabel-placeholder,
+.hp-value-placeholder {
+  // Empty placeholders to maintain grid structure when temp HP is 0
+}
+
 .hp-value {
   font-family: 'Lato', sans-serif;
   font-style: normal;
