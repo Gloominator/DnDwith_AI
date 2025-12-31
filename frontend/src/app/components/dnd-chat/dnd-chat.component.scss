@@ -1903,3 +1903,52 @@ ui-icon-button {
     }
   }
 }
+
+// =============================================================================
+// SESSION ZERO FINISH LOADING OVERLAY
+// =============================================================================
+
+.session0-finish-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(15, 23, 42, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  backdrop-filter: blur(4px);
+  
+  .loading-content {
+    text-align: center;
+    color: #F5F5F5;
+  }
+  
+  .loading-spinner {
+    width: 56px;
+    height: 56px;
+    border: 3px solid rgba(104, 137, 147, 0.3);
+    border-top-color: #0DDF9D;
+    border-radius: 50%;
+    margin: 0 auto 1.5rem;
+    animation: session0-spin 1s linear infinite;
+  }
+  
+  .loading-text {
+    font-size: 1.25rem;
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+    color: #F5F5F5;
+  }
+  
+  .loading-hint {
+    font-size: 0.9rem;
+    color: rgba(245, 245, 245, 0.6);
+  }
+}
+
+@keyframes session0-spin {
+  to { transform: rotate(360deg); }
+}

@@ -1008,4 +1008,13 @@
       (modeSelected)="onRollModeSelected($event)"
       (closed)="closeRollModePopup()">
     </ui-roll-mode-popup>
+
+    <!-- Session Zero Finish Loading Overlay -->
+    <div class="session0-finish-overlay" *ngIf="sessionZeroFinishPending">
+      <div class="loading-content">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Starting your adventure...</div>
+        <div class="loading-hint">Preparing the opening scene</div>
+      </div>
+    </div>
   </div>

@@ -2859,6 +2859,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.pendingStats.acceptAll();
 
     this.isLoading.set(true);
+    // Dismiss the session0 finish overlay - normal loading state takes over
+    this.sessionZeroFinishPending = false;
 
     const userPrompt = `
       **Game Context (History):**
