@@ -10,6 +10,7 @@ export interface TtsSettings {
   voice: string;
   prompt: string;
   speed: number;
+  autoplay: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -21,6 +22,7 @@ export class TtsSettingsService {
   static readonly DEFAULT_PROMPT = 'Speak as a dungeon master narrating an adventure';
   static readonly DEFAULT_ENABLED = true;
   static readonly DEFAULT_SPEED = 1.0;
+  static readonly DEFAULT_AUTOPLAY = false;
   static readonly MIN_SPEED = 0.5;
   static readonly MAX_SPEED = 1.5; // Capped at 1.5x for better quality/stability
 
@@ -63,19 +65,22 @@ export class TtsSettingsService {
   private readonly voiceState = signal(TtsSettingsService.DEFAULT_VOICE);
   private readonly promptState = signal(TtsSettingsService.DEFAULT_PROMPT);
   private readonly speedState = signal(TtsSettingsService.DEFAULT_SPEED);
+  private readonly autoplayState = signal(TtsSettingsService.DEFAULT_AUTOPLAY);
 
   // Public readonly signals
   readonly enabled = this.enabledState.asReadonly();
   readonly voice = this.voiceState.asReadonly();
   readonly prompt = this.promptState.asReadonly();
   readonly speed = this.speedState.asReadonly();
+  readonly autoplay = this.autoplayState.asReadonly();
 
   // Computed settings object
   readonly settings = computed<TtsSettings>(() => ({
     enabled: this.enabledState(),
     voice: this.voiceState(),
     prompt: this.promptState(),
-    speed: this.speedState()
+    speed: this.speedState(),
+    autoplay: this.autoplayState()
   }));
 
   constructor() {
@@ -100,6 +105,10 @@ export class TtsSettingsService {
 
   getSpeed(): number {
     return this.speedState();
+  }
+
+  isAutoplay(): boolean {
+    return this.autoplayState();
   }
 
   setEnabled(enabled: boolean): void {
@@ -130,6 +139,11 @@ export class TtsSettingsService {
     this.saveToStorage();
   }
 
+  setAutoplay(autoplay: boolean): void {
+    this.autoplayState.set(autoplay);
+    this.saveToStorage();
+  }
+
   updateSettings(settings: Partial<TtsSettings>): void {
     if (settings.enabled !== undefined) {
       this.enabledState.set(settings.enabled);
@@ -147,6 +161,9 @@ export class TtsSettingsService {
       const clamped = Math.max(TtsSettingsService.MIN_SPEED, Math.min(TtsSettingsService.MAX_SPEED, settings.speed));
       this.speedState.set(clamped);
     }
+    if (settings.autoplay !== undefined) {
+      this.autoplayState.set(settings.autoplay);
+    }
     this.saveToStorage();
   }
 
@@ -155,6 +172,7 @@ export class TtsSettingsService {
     this.voiceState.set(TtsSettingsService.DEFAULT_VOICE);
     this.promptState.set(TtsSettingsService.DEFAULT_PROMPT);
     this.speedState.set(TtsSettingsService.DEFAULT_SPEED);
+    this.autoplayState.set(TtsSettingsService.DEFAULT_AUTOPLAY);
     this.saveToStorage();
   }
 
@@ -180,6 +198,9 @@ export class TtsSettingsService {
         const clamped = Math.max(TtsSettingsService.MIN_SPEED, Math.min(TtsSettingsService.MAX_SPEED, settings.speed));
         this.speedState.set(clamped);
       }
+      if (typeof settings.autoplay === 'boolean') {
+        this.autoplayState.set(settings.autoplay);
+      }
     } catch (e) {
       console.warn('[TtsSettings] Failed to load settings from storage:', e);
     }
@@ -193,7 +214,8 @@ export class TtsSettingsService {
         enabled: this.enabledState(),
         voice: this.voiceState(),
         prompt: this.promptState(),
-        speed: this.speedState()
+        speed: this.speedState(),
+        autoplay: this.autoplayState()
       };
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(settings));
     } catch (e) {

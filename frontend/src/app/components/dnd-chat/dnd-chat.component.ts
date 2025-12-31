@@ -435,6 +435,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private audioService = inject(AudioRecordingService);
   isRecording = this.audioService.isRecording;
   isTranscribing = signal(false);
+  
+  // TTS autoplay state
+  private autoplayTimeoutId: ReturnType<typeof setTimeout> | null = null;
   recordingTimeDisplay = computed(() => {
     const ms = this.audioService.durationMs();
     const seconds = Math.floor(ms / 1000);
@@ -1052,6 +1055,11 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     try {
       window.removeEventListener('beforeunload', this.onBeforeUnload);
     } catch {}
+    // Clear autoplay timeout
+    if (this.autoplayTimeoutId) {
+      clearTimeout(this.autoplayTimeoutId);
+      this.autoplayTimeoutId = null;
+    }
     // Stop TTS if playing
     this.ttsService.stop();
     // Disconnect WebSocket
@@ -2484,6 +2492,8 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     if (this.isLoading() || this.isChainInFlight() || this.isTranscribing()) {
       return;
     }
+    // Stop any TTS autoplay when user starts recording
+    this.cancelAutoplay();
     this.audioService.startRecording().then(started => {
       if (!started) {
         const error = this.audioService.error();
@@ -2651,6 +2661,56 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       return 'pi-stop';
     }
     return 'pi-volume-up';
+  }
+  
+  /**
+   * Trigger TTS autoplay for a newly arrived assistant message.
+   * Stops any current playback, waits 2 seconds, then starts the new message.
+   */
+  private triggerAutoplay(message: ChatMessage): void {
+    // Check if autoplay is enabled
+    if (!this.ttsSettings.isEnabled() || !this.ttsSettings.isAutoplay()) {
+      return;
+    }
+    
+    // Only autoplay assistant messages
+    if (message.role !== 'assistant') {
+      return;
+    }
+    
+    // Clear any pending autoplay timeout
+    if (this.autoplayTimeoutId) {
+      clearTimeout(this.autoplayTimeoutId);
+      this.autoplayTimeoutId = null;
+    }
+    
+    // Check if currently playing something
+    const wasPlaying = this.ttsService.isPlaying() || this.ttsService.isSynthesizing() || this.ttsService.isStreaming();
+    
+    if (wasPlaying) {
+      // Stop current playback
+      this.ttsService.stop();
+      // Wait 2 seconds before starting new autoplay
+      this.autoplayTimeoutId = setTimeout(() => {
+        this.autoplayTimeoutId = null;
+        this.speakMessage(message);
+      }, 2000);
+    } else {
+      // No current playback, start immediately
+      this.speakMessage(message);
+    }
+  }
+  
+  /**
+   * Cancel any pending autoplay (e.g., when user starts recording).
+   */
+  private cancelAutoplay(): void {
+    if (this.autoplayTimeoutId) {
+      clearTimeout(this.autoplayTimeoutId);
+      this.autoplayTimeoutId = null;
+    }
+    // Also stop any current TTS playback
+    this.ttsService.stop();
   }
   
   // ===== END TEXT-TO-SPEECH =====
@@ -3021,6 +3081,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
           content: displayMessage,
           role
         });
+        // Trigger TTS autoplay for new assistant messages
+        if (role === 'assistant') {
+          const newMessage = this.messages[this.messages.length - 1];
+          if (newMessage) {
+            this.triggerAutoplay(newMessage);
+          }
+        }
       }
       this.saveMessageToHistory(JSON.stringify(this.messages));
       if (shouldUpdateState) {

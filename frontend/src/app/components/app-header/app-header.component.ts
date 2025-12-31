@@ -91,6 +91,7 @@ export class AppHeaderComponent {
   ttsVoice = this.ttsSettings.getVoice();
   ttsPrompt = this.ttsSettings.getPrompt();
   ttsSpeed = this.ttsSettings.getSpeed();
+  ttsAutoplay = this.ttsSettings.isAutoplay();
   
   // Speed slider constraints
   readonly minSpeed = TtsSettingsServiceStatic.MIN_SPEED;
@@ -124,6 +125,7 @@ export class AppHeaderComponent {
     this.ttsVoice = this.ttsSettings.getVoice();
     this.ttsPrompt = this.ttsSettings.getPrompt();
     this.ttsSpeed = this.ttsSettings.getSpeed();
+    this.ttsAutoplay = this.ttsSettings.isAutoplay();
     this.ttsSettingsOpen = true;
   }
 
@@ -132,7 +134,8 @@ export class AppHeaderComponent {
       enabled: this.ttsEnabled,
       voice: this.ttsVoice,
       prompt: this.ttsPrompt,
-      speed: this.ttsSpeed
+      speed: this.ttsSpeed,
+      autoplay: this.ttsAutoplay
     });
     this.ttsSettingsOpen = false;
   }
@@ -143,6 +146,7 @@ export class AppHeaderComponent {
     this.ttsVoice = this.ttsSettings.getVoice();
     this.ttsPrompt = this.ttsSettings.getPrompt();
     this.ttsSpeed = this.ttsSettings.getSpeed();
+    this.ttsAutoplay = this.ttsSettings.isAutoplay();
   }
 
   openSettings(): void {

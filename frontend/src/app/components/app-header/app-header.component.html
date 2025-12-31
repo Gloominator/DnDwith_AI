@@ -132,6 +132,17 @@
       </p-inputSwitch>
     </div>
 
+    <!-- Autoplay Toggle -->
+    <div class="tts-setting-row">
+      <label for="tts-autoplay">Autoplay</label>
+      <p-inputSwitch 
+        id="tts-autoplay"
+        [(ngModel)]="ttsAutoplay"
+        [disabled]="!ttsEnabled">
+      </p-inputSwitch>
+      <small class="autoplay-hint">Automatically read AI responses aloud as they arrive</small>
+    </div>
+
     <!-- Voice Selection -->
     <div class="tts-setting-row">
       <label for="tts-voice">Voice</label>
