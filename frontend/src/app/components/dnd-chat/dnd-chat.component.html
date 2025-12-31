@@ -290,6 +290,7 @@
       <p-confirmDialog key="deleteMessageDialog"></p-confirmDialog>
           <div class="input-area">
             <textarea
+              #chatInput
               [(ngModel)]="userInput"
               (keydown.enter)="handleTextareaEnter($event)"
               placeholder="What is your next move?"

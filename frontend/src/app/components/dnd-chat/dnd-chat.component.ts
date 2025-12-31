@@ -828,6 +828,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   @ViewChild('messagesArea') private messagesArea!: ElementRef<HTMLDivElement>;
   @ViewChild('inventoryActions') inventoryActions!: InventoryDisplayComponent;
   @ViewChild('playerCardRef') playerCardRef!: PlayerCardComponent;
+  @ViewChild('chatInput') private chatInput!: ElementRef<HTMLTextAreaElement>;
 
   private pendingInlineRoll: { kind: 'skill'|'ability'|'savingThrow'; key: string } | null = null;
 
@@ -1035,8 +1036,16 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   ngAfterViewInit(): void {
     this.scrollToBottom();
-    
     this.setupInlineRollHandlers();
+    this.focusChatInput();
+  }
+
+  /** Focus the chat input textarea */
+  private focusChatInput(): void {
+    // Use setTimeout to ensure DOM is ready and avoid ExpressionChangedAfterItHasBeenCheckedError
+    setTimeout(() => {
+      this.chatInput?.nativeElement?.focus();
+    }, 0);
   }
 
   ngOnDestroy(): void {
@@ -2729,6 +2738,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     this.pendingRolls.set([]);
     this.expandedRollIds.set(new Set());
     this.isLoading.set(true);
+    
+    // Retain focus on chat input so user can pre-type next message
+    this.focusChatInput();
     this.isNarrativeStreaming.set(true);
     this.chainError.set(null);
 
