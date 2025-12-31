@@ -685,6 +685,12 @@
             </div>
 
             <div class="tab-content preferences-content" *ngIf="activeTab() === 'preferences'">
+              <button
+                pButton
+                label="Edit"
+                class="p-button-sm p-button-outlined preferences-edit-btn"
+                (click)="openPreferencesModal()">
+              </button>
               <p-tabs [value]="preferencesTabsSelected()" (valueChange)="onPrefTabChange($event)">
                 <p-tablist>
                   <p-tab value="preferences">Preferences</p-tab>
@@ -692,7 +698,7 @@
                 </p-tablist>
                 <p-tabpanels>
                   <p-tabpanel value="preferences">
-                    <p class="preferences-text">{{ playerPreferences() || 'No preferences set. Use the old player card to edit preferences.' }}</p>
+                    <p class="preferences-text">{{ playerPreferences() || 'No preferences set. Use Edit to add your preferences for the DM.' }}</p>
                   </p-tabpanel>
                   <p-tabpanel value="synopsis">
                     <ng-container *ngIf="!synopsisRevealed(); else synopsisReadArea">
@@ -703,7 +709,7 @@
                       </div>
                     </ng-container>
                     <ng-template #synopsisReadArea>
-                      <p class="preferences-text">{{ adventureSynopsis() || 'No synopsis available.' }}</p>
+                      <p class="preferences-text">{{ adventureSynopsis() || 'No synopsis set. Use Edit to outline the adventure.' }}</p>
                     </ng-template>
                   </p-tabpanel>
                 </p-tabpanels>

@@ -87,6 +87,8 @@ import { RollModePopupComponent, RollMode as UiRollMode } from '../../ui-kit/com
 import { DefensesBadgeComponent } from '../../ui-kit/components/defenses-badge/defenses-badge.component';
 import { SessionIdService } from '../../services/session-id.service';
 import { CampaignBindingService } from '../../services/campaign-binding.service';
+import { DialogService } from 'primeng/dynamicdialog';
+import { PreferencesEditorComponent } from '../player-card/preferences-editor/preferences-editor.component';
 
 // Pending roll message interface for rolls queued before sending
 export interface PendingRoll {
@@ -140,7 +142,7 @@ export interface PendingRoll {
   ],
   encapsulation: ViewEncapsulation.None,
   standalone: true,
-  providers: [ConfirmationService, MessageService]
+  providers: [ConfirmationService, MessageService, DialogService]
 })
 export class DndChatComponent implements OnInit, AfterViewInit {
   private chatService = inject(ChatService);
@@ -191,6 +193,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private playerNotesService = inject(PlayerNotesService);
   private preferencesService = inject(PlayerPreferencesService);
   private synopsisService = inject(AdventureSynopsisService);
+  private dialogService = inject(DialogService);
 
   // Expose pending state to template for the latest assistant message controls
   pending = this.pendingStats.pending$;
@@ -4155,6 +4158,30 @@ export class DndChatComponent implements OnInit, AfterViewInit {
 
   revealSynopsis(): void {
     this.synopsisRevealed.set(true);
+  }
+
+  openPreferencesModal(): void {
+    const ref = this.dialogService.open(PreferencesEditorComponent, {
+      header: 'Edit Player Preferences',
+      width: '70vw',
+      maximizable: true,
+      data: {
+        preferences: this.preferencesService.getPreferences(),
+        synopsis: this.synopsisService.getSynopsis(),
+        defaultTemplate: this.preferencesService.getDefaultTemplate()
+      }
+    });
+
+    ref.onClose.subscribe((result: { wasSaved: boolean; preferences?: string; synopsis?: string } | undefined) => {
+      if (result && result.wasSaved) {
+        if (result.preferences !== undefined) {
+          this.preferencesService.setPreferences(result.preferences);
+        }
+        if (result.synopsis !== undefined) {
+          this.synopsisService.setSynopsis(result.synopsis);
+        }
+      }
+    });
   }
 
   // === New UI Roll Handlers ===

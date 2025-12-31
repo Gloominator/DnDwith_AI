@@ -1050,6 +1050,17 @@ ui-icon-button {
   height: 100%;
 }
 
+.preferences-content {
+  position: relative;
+
+  .preferences-edit-btn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 1;
+  }
+}
+
 // =============================================================================
 // STATS BAR (Prof. bonus, Speed, Initiative)
 // =============================================================================
