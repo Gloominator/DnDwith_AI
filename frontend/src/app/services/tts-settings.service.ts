@@ -18,7 +18,7 @@ export class TtsSettingsService {
   private readonly STORAGE_KEY = 'TTS_SETTINGS';
   
   // Default values
-  static readonly DEFAULT_VOICE = 'Kore';
+  static readonly DEFAULT_VOICE = 'Algieba';
   static readonly DEFAULT_PROMPT = 'Speak as a dungeon master narrating an adventure';
   static readonly DEFAULT_ENABLED = true;
   static readonly DEFAULT_SPEED = 1.0;

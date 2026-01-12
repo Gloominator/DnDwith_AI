@@ -85,8 +85,8 @@ export class AppHeaderComponent {
     }
   ];
 
-  // TTS voice options for dropdown
-  ttsVoiceOptions: TtsVoice[] = this.ttsSettings.getVoices();
+  // TTS voice options for dropdown (sorted alphabetically)
+  ttsVoiceOptions: TtsVoice[] = [...this.ttsSettings.getVoices()].sort((a, b) => a.name.localeCompare(b.name));
   
   // Local bound values for the dialog (two-way binding)
   ttsEnabled = this.ttsSettings.isEnabled();
