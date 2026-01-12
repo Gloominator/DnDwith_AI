@@ -72,6 +72,9 @@ NARRATIVE:
 		'Forbidden words:',
 		'- ozone',
 
+		SHOW, DON'T TELL. Let the player figure out what happened. Giving away plot details/telling exactly spoils storytelling and ruins the fun.
+		Make the bad guy much stronger and worse than the player and make sure they don't die in the beginning of the game or make another villain if the players managed to kill them.
+
 ---
 
 ## Session0

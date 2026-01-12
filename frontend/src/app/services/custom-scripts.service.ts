@@ -99,6 +99,8 @@ export class CustomScriptsService {
   
   /**
    * Create a new custom script
+   * Waits for backend sync to complete before returning to avoid race conditions
+   * with refresh() on the start-journey page.
    */
   create(payload: CustomScriptPayload): Observable<CustomScript> {
     console.log('[SYNOPSIS_TRACE] 4️⃣ CustomScriptsService.create called - payload.synopsis length:', payload.synopsis?.length ?? 0);
@@ -119,18 +121,25 @@ export class CustomScriptsService {
     
     console.log('[SYNOPSIS_TRACE] 5️⃣ CustomScript object created - synopsis length:', script.synopsis?.length ?? 0, 'id:', id, 'slug:', slug);
     
-    // Add to local state
+    // Add to local state immediately (optimistic update)
     this.scriptsState.update(scripts => [...scripts, script]);
     this.persistToStorage();
     
     console.log('[SYNOPSIS_TRACE] 6️⃣ Persisted to localStorage, scriptsState count:', this.scriptsState().length);
     
-    // Try to sync with backend (fire and forget for now)
-    this.syncToBackend(script).subscribe({
-      error: (err) => console.warn('[CustomScripts] Backend sync failed:', err)
-    });
-    
-    return of(script);
+    // Wait for backend sync to complete before returning
+    // This prevents race condition where navigation triggers refresh() before sync completes
+    return this.syncToBackend(script).pipe(
+      map(() => {
+        console.log('[CustomScripts] Backend sync completed for script:', id);
+        return script;
+      }),
+      catchError((err) => {
+        // Backend sync failed, but local state is already updated - proceed anyway
+        console.warn('[CustomScripts] Backend sync failed, using local state:', err);
+        return of(script);
+      })
+    );
   }
   
   /**
