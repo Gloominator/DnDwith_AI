@@ -1,70 +1,147 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environment/environment';
 import { DialogModule } from 'primeng/dialog';
+import { TabsModule } from 'primeng/tabs';
+import { VoiceSamplesService, VoiceSampleInfo } from '../../services/voice-samples.service';
 
 @Component({
   standalone: true,
   selector: 'app-db-admin',
-  imports: [CommonModule, FormsModule, DialogModule],
+  imports: [CommonModule, FormsModule, DialogModule, TabsModule],
   template: `
   <div class="page">
     <h2>DB Admin</h2>
-    <div class="filters">
-      <label>Scope:
-        <select [(ngModel)]="scope" (ngModelChange)="load()">
-          <option value="system">System</option>
-          <option value="campaign">Campaign</option>
-        </select>
-      </label>
-      <label>Type:
-        <input [(ngModel)]="type" (ngModelChange)="load()" placeholder="WEAPON|ARMOR|SPELL|ABILITY" />
-      </label>
-      <label>Search:
-        <input [(ngModel)]="q" (ngModelChange)="load()" placeholder="Search by name" />
-      </label>
-      <label style="display:flex; align-items:center; gap:6px">
-        <input type="checkbox" [(ngModel)]="skipDeleteConfirm" (ngModelChange)="saveSkipDeletePref($event)"/>
-        No delete confirm
-      </label>
-      <button (click)="load()">Refresh</button>
-      <button (click)="addNew()">Add</button>
-      <button (click)="openBulk()">Bulk Import</button>
-    </div>
-    <div *ngIf="success" class="success">{{success}}</div>
-    <div *ngIf="error" class="error">{{error}}</div>
-    <div *ngIf="bulkFailedNames.length" class="error" style="margin-top:4px">
-      <div>error in:</div>
-      <ul class="error-list">
-        <li *ngFor="let n of bulkFailedNames">{{n}}</li>
-      </ul>
-    </div>
-    <table class="grid" *ngIf="items.length">
-      <thead>
-        <tr>
-          <th (click)="sort('name')" style="cursor:pointer">Name <span *ngIf="sortBy==='name'">{{ sortDir==='asc' ? '▲' : '▼' }}</span></th>
-          <th (click)="sort('id')" style="cursor:pointer">DB ID <span *ngIf="sortBy==='id'">{{ sortDir==='asc' ? '▲' : '▼' }}</span></th>
-          <th>Suggestion</th>
-          <th>Type</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let it of items">
-          <td>{{it.name}}</td>
-          <td>{{it.id}}</td>
-          <td>{{it.itemIdSuggestion}}</td>
-          <td>{{it.type}}</td>
-          <td>
-            <button (click)="edit(it)">Edit</button>
-            <button (click)="duplicate(it)">Duplicate</button>
-            <button (click)="remove(it)">Delete</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    
+    <p-tabs [value]="activeTab" (valueChange)="onTabChange($event)">
+      <p-tablist>
+        <p-tab value="items">Items</p-tab>
+        <p-tab value="voices">Voice Samples</p-tab>
+      </p-tablist>
+      
+      <p-tabpanels>
+        <!-- Items Tab -->
+        <p-tabpanel value="items">
+          <div class="tab-content">
+            <div class="filters">
+              <label>Scope:
+                <select [(ngModel)]="scope" (ngModelChange)="load()">
+                  <option value="system">System</option>
+                  <option value="campaign">Campaign</option>
+                </select>
+              </label>
+              <label>Type:
+                <input [(ngModel)]="type" (ngModelChange)="load()" placeholder="WEAPON|ARMOR|SPELL|ABILITY" />
+              </label>
+              <label>Search:
+                <input [(ngModel)]="q" (ngModelChange)="load()" placeholder="Search by name" />
+              </label>
+              <label style="display:flex; align-items:center; gap:6px">
+                <input type="checkbox" [(ngModel)]="skipDeleteConfirm" (ngModelChange)="saveSkipDeletePref($event)"/>
+                No delete confirm
+              </label>
+              <button (click)="load()">Refresh</button>
+              <button (click)="addNew()">Add</button>
+              <button (click)="openBulk()">Bulk Import</button>
+            </div>
+            <div *ngIf="success" class="success">{{success}}</div>
+            <div *ngIf="error" class="error">{{error}}</div>
+            <div *ngIf="bulkFailedNames.length" class="error" style="margin-top:4px">
+              <div>error in:</div>
+              <ul class="error-list">
+                <li *ngFor="let n of bulkFailedNames">{{n}}</li>
+              </ul>
+            </div>
+            <table class="grid" *ngIf="items.length">
+              <thead>
+                <tr>
+                  <th (click)="sort('name')" style="cursor:pointer">Name <span *ngIf="sortBy==='name'">{{ sortDir==='asc' ? '▲' : '▼' }}</span></th>
+                  <th (click)="sort('id')" style="cursor:pointer">DB ID <span *ngIf="sortBy==='id'">{{ sortDir==='asc' ? '▲' : '▼' }}</span></th>
+                  <th>Suggestion</th>
+                  <th>Type</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let it of items">
+                  <td>{{it.name}}</td>
+                  <td>{{it.id}}</td>
+                  <td>{{it.itemIdSuggestion}}</td>
+                  <td>{{it.type}}</td>
+                  <td>
+                    <button (click)="edit(it)">Edit</button>
+                    <button (click)="duplicate(it)">Duplicate</button>
+                    <button (click)="remove(it)">Delete</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </p-tabpanel>
+
+        <!-- Voice Samples Tab -->
+        <p-tabpanel value="voices">
+          <div class="tab-content">
+            <div class="filters">
+              <button (click)="loadVoiceSamples()">Refresh</button>
+            </div>
+            <div *ngIf="voiceSuccess" class="success">{{voiceSuccess}}</div>
+            <div *ngIf="voiceError" class="error">{{voiceError}}</div>
+            
+            <table class="grid voice-grid" *ngIf="voiceSamples().length">
+              <thead>
+                <tr>
+                  <th>Voice Name</th>
+                  <th>Description</th>
+                  <th>Sample</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let voice of voiceSamples()">
+                  <td class="voice-name">{{voice.name}}</td>
+                  <td class="voice-desc">{{voice.description}}</td>
+                  <td class="voice-status">
+                    <span *ngIf="voice.hasSample" class="has-sample">✓ Uploaded</span>
+                    <span *ngIf="!voice.hasSample" class="no-sample">—</span>
+                  </td>
+                  <td class="voice-actions">
+                    <!-- Play button -->
+                    <button 
+                      *ngIf="voice.hasSample"
+                      (click)="togglePlayVoice(voice.name)"
+                      class="action-btn play-btn"
+                      [class.playing]="voiceSamplesService.isPlaying(voice.name)">
+                      {{ voiceSamplesService.isPlaying(voice.name) ? '⏹' : '▶' }}
+                    </button>
+                    
+                    <!-- Upload button -->
+                    <label class="action-btn upload-btn">
+                      {{ voice.hasSample ? '↻' : '↑' }}
+                      <input 
+                        type="file" 
+                        accept="audio/wav,audio/*"
+                        (change)="onFileSelected($event, voice.name)"
+                        style="display:none" />
+                    </label>
+                    
+                    <!-- Delete button -->
+                    <button 
+                      *ngIf="voice.hasSample"
+                      (click)="deleteVoiceSample(voice.name)"
+                      class="action-btn delete-btn">
+                      ✕
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </p-tabpanel>
+      </p-tabpanels>
+    </p-tabs>
   </div>
 
   <p-dialog
@@ -93,18 +170,59 @@ import { DialogModule } from 'primeng/dialog';
   `,
   styles: [`
     .page{ padding:16px }
+    .tab-content { padding-top: 16px; }
     .filters{ display:flex; gap:12px; align-items:center; margin-bottom:12px }
     .grid{ width:100%; border-collapse: collapse }
     .grid th,.grid td{ border:1px solid #ddd; padding:6px }
     .error{ color:#b00 }
     .success{ color:#070 }
     .error-list{ margin:4px 0 0 16px; }
+    
+    /* Voice samples specific styles */
+    .voice-grid .voice-name { font-weight: 600; }
+    .voice-grid .voice-desc { color: #666; font-size: 0.9em; }
+    .voice-grid .voice-status { text-align: center; }
+    .voice-grid .has-sample { color: #070; }
+    .voice-grid .no-sample { color: #999; }
+    .voice-grid .voice-actions { 
+      display: flex; 
+      gap: 6px; 
+      justify-content: center;
+    }
+    
+    .action-btn {
+      width: 32px;
+      height: 32px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background: #f5f5f5;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+    .action-btn:hover { background: #e5e5e5; }
+    
+    .play-btn { color: #070; }
+    .play-btn.playing { background: #d4edda; border-color: #28a745; }
+    
+    .upload-btn { color: #007bff; }
+    .upload-btn:hover { background: #e7f1ff; }
+    
+    .delete-btn { color: #dc3545; }
+    .delete-btn:hover { background: #f8d7da; }
   `]
 })
 export class DbAdminComponent {
   private http = inject(HttpClient);
+  voiceSamplesService = inject(VoiceSamplesService);
   private apiUrl = environment.apiUrl;
 
+  // Tab state
+  activeTab: string = 'items';
+
+  // Items tab state
   items: any[] = [];
   q: string = '';
   type: string = '';
@@ -122,10 +240,24 @@ export class DbAdminComponent {
   editTargetId: number | null = null;
   skipDeleteConfirm: boolean = false;
 
+  // Voice samples tab state
+  voiceSamples = this.voiceSamplesService.voiceSamples;
+  voiceError: string = '';
+  voiceSuccess: string = '';
+
   constructor(){
     try { this.skipDeleteConfirm = localStorage.getItem('db.skipDeleteConfirm') === '1'; } catch {}
     this.load();
   }
+
+  onTabChange(tab: string | number) {
+    this.activeTab = String(tab);
+    if (tab === 'voices' && this.voiceSamples().length === 0) {
+      this.loadVoiceSamples();
+    }
+  }
+
+  // ============ Items Tab Methods ============
 
   load(){
     const params: any = {};
@@ -358,6 +490,67 @@ export class DbAdminComponent {
   saveSkipDeletePref(on: boolean){
     try { localStorage.setItem('db.skipDeleteConfirm', on ? '1' : '0'); } catch {}
   }
+
+  // ============ Voice Samples Tab Methods ============
+
+  loadVoiceSamples() {
+    this.voiceError = '';
+    this.voiceSuccess = '';
+    this.voiceSamplesService.listVoiceSamples().subscribe({
+      next: () => {},
+      error: () => { this.voiceError = 'Failed to load voice samples'; }
+    });
+  }
+
+  togglePlayVoice(voiceName: string) {
+    if (this.voiceSamplesService.isPlaying(voiceName)) {
+      this.voiceSamplesService.stopPlayback();
+    } else {
+      this.voiceSamplesService.playSample(voiceName);
+    }
+  }
+
+  onFileSelected(event: Event, voiceName: string) {
+    const input = event.target as HTMLInputElement;
+    if (!input.files?.length) return;
+
+    const file = input.files[0];
+    this.voiceError = '';
+    this.voiceSuccess = '';
+
+    this.voiceSamplesService.uploadVoiceSample(voiceName, file).subscribe({
+      next: (res) => {
+        this.voiceSuccess = `Uploaded sample for ${voiceName}`;
+        this.voiceSamplesService.updateCacheForVoice(voiceName, true);
+        // Clear input so same file can be re-selected
+        input.value = '';
+      },
+      error: (err) => {
+        this.voiceError = err?.error?.error || `Failed to upload sample for ${voiceName}`;
+        input.value = '';
+      }
+    });
+  }
+
+  deleteVoiceSample(voiceName: string) {
+    if (!confirm(`Delete sample for ${voiceName}?`)) return;
+
+    this.voiceError = '';
+    this.voiceSuccess = '';
+
+    // Stop playback if this voice is playing
+    if (this.voiceSamplesService.isPlaying(voiceName)) {
+      this.voiceSamplesService.stopPlayback();
+    }
+
+    this.voiceSamplesService.deleteVoiceSample(voiceName).subscribe({
+      next: () => {
+        this.voiceSuccess = `Deleted sample for ${voiceName}`;
+        this.voiceSamplesService.updateCacheForVoice(voiceName, false);
+      },
+      error: (err) => {
+        this.voiceError = err?.error?.error || `Failed to delete sample for ${voiceName}`;
+      }
+    });
+  }
 }
-
-

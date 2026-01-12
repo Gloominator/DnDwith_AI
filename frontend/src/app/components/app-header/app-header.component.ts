@@ -23,6 +23,7 @@ import { SavedGamesService } from '../../services/saved-games.service';
 import { TtsSettingsService, TtsVoice } from '../../services/tts-settings.service';
 import { ThemeSettingsService } from '../../services/theme-settings.service';
 import { RollVisibilityService, RollVisibility, RollVisibilityOption } from '../../services/roll-visibility.service';
+import { VoiceSamplesService } from '../../services/voice-samples.service';
 
 const BACK_BUTTON_ROUTE_PREFIXES = [
   `/${RouteNames.campaign}`,
@@ -51,6 +52,7 @@ export class AppHeaderComponent {
   ttsSettings = inject(TtsSettingsService);
   themeSettings = inject(ThemeSettingsService);
   rollVisibilityService = inject(RollVisibilityService);
+  voiceSamples = inject(VoiceSamplesService);
 
   isSidebarVisible: boolean = false;
   activeSection: WritableSignal<string> = signal('HOME');
@@ -127,6 +129,28 @@ export class AppHeaderComponent {
     this.ttsSpeed = this.ttsSettings.getSpeed();
     this.ttsAutoplay = this.ttsSettings.isAutoplay();
     this.ttsSettingsOpen = true;
+    // Load voice samples for play buttons
+    if (this.voiceSamples.voiceSamples().length === 0) {
+      this.voiceSamples.listVoiceSamples().subscribe();
+    }
+  }
+
+  playVoiceSample(voiceName: string, event: Event): void {
+    event.stopPropagation();
+    event.preventDefault();
+    if (this.voiceSamples.isPlaying(voiceName)) {
+      this.voiceSamples.stopPlayback();
+    } else {
+      this.voiceSamples.playSample(voiceName);
+    }
+  }
+
+  hasVoiceSample(voiceName: string): boolean {
+    return this.voiceSamples.hasSample(voiceName);
+  }
+
+  isVoicePlaying(voiceName: string): boolean {
+    return this.voiceSamples.isPlaying(voiceName);
   }
 
   saveTtsSettings(): void {

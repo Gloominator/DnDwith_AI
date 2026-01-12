@@ -311,9 +311,19 @@
   
   .tts-voice-option {
     display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
     padding: 0.25rem 0;
+    width: 100%;
+
+    .voice-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      flex: 1;
+      min-width: 0;
+    }
 
     .voice-name {
       font-weight: 500;
@@ -322,6 +332,43 @@
     .voice-desc {
       font-size: 0.8rem;
       color: var(--text-color-secondary);
+    }
+
+    .voice-sample-btn {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--surface-border);
+      border-radius: 50%;
+      background: var(--surface-ground);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+      
+      i {
+        font-size: 0.75rem;
+        color: var(--text-color-secondary);
+      }
+      
+      &:hover {
+        background: var(--surface-hover);
+        border-color: var(--primary-color);
+        
+        i {
+          color: var(--primary-color);
+        }
+      }
+      
+      &.playing {
+        background: var(--primary-color);
+        border-color: var(--primary-color);
+        
+        i {
+          color: white;
+        }
+      }
     }
   }
 

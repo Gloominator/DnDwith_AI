@@ -158,8 +158,19 @@
         styleClass="tts-voice-select">
         <ng-template let-voice pTemplate="item">
           <div class="tts-voice-option">
-            <span class="voice-name">{{ voice.name }}</span>
-            <span class="voice-desc">{{ voice.description }}</span>
+            <div class="voice-info">
+              <span class="voice-name">{{ voice.name }}</span>
+              <span class="voice-desc">{{ voice.description }}</span>
+            </div>
+            <button 
+              *ngIf="hasVoiceSample(voice.name)"
+              type="button"
+              class="voice-sample-btn"
+              [class.playing]="isVoicePlaying(voice.name)"
+              (click)="playVoiceSample(voice.name, $event)"
+              title="Play voice sample">
+              <i class="pi" [ngClass]="isVoicePlaying(voice.name) ? 'pi-stop' : 'pi-play'"></i>
+            </button>
           </div>
         </ng-template>
         <ng-template let-voice pTemplate="selectedItem">
