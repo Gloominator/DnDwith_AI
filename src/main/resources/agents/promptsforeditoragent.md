@@ -57,7 +57,7 @@ Top-of-card fields to consider:
 - hp: { current, maximum }
 - tempHP
 - hpLog (e.g., "14->9; goblin spear hit; Day 2 11:15; Neverwinter Road")
-- currency, currencyLog
+- currency (stored in copper: 1pp=1000, 1gp=100, 1sp=10). Use mixed notation in logs: "0->5300; +5pp 3gp reward; Day 2; Tavern"
 - exp, expLog
 - chargesLog
 - name, race, class, level

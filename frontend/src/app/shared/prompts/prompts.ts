@@ -190,8 +190,8 @@ To determine if the inventory (playerCard.loot) or spellbook (playerCard.spells)
     "hp": { "current": "number", "maximum": "number" },
     "tempHP": "number", // temporary hit points; default 0; include when non-zero or changed
     "hpLog": "string", // "14->9; goblin spear hit; March 14 11:15; Neverwinter Road"
-    "currency": "number", // keep track of player gold here
-    "currencyLog": "string", // "100g->50g; bought healing potion; October 14 11:15; Neverwinter Alchemist Shop"
+    "currency": "number", // total copper pieces (1pp=1000cp, 1gp=100cp, 1sp=10cp, 1cp=1). To add 5 gold, add 500.
+    "currencyLog": "string", // "0->500; +5gp quest reward; October 14 11:15; Neverwinter Tavern"
     "chargesLog": "string", // "Ki 3->2; used Flurry of Blows; October 14 11:15; Neverwinter Monastery"
     "name": "string",
     "race": "string",

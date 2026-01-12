@@ -372,11 +372,25 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       this.messageService.add({ severity: 'error', summary: 'Retry failed', detail: 'Could not reconstruct the previous request.' });
     }
   }
+  formatCopperDelta(copper: number): string {
+    const sign = copper >= 0 ? '+' : '-';
+    const abs = Math.abs(copper);
+    const pp = Math.floor(abs / 1000);
+    const gp = Math.floor((abs % 1000) / 100);
+    const sp = Math.floor((abs % 100) / 10);
+    const cp = abs % 10;
+    const parts: string[] = [];
+    if (pp) parts.push(`${pp}pp`);
+    if (gp) parts.push(`${gp}gp`);
+    if (sp) parts.push(`${sp}sp`);
+    if (cp || parts.length === 0) parts.push(`${cp}cp`);
+    return `${sign}${parts.join(' ')}`;
+  }
+
   getCurrencyAttachmentText(entry: { old: number; next: number; logLine?: string } | undefined): string {
     if (!entry) return '';
     const delta = entry.next - entry.old;
-    const sign = delta > 0 ? '+' : '';
-    const base = `${sign}${delta}g`;
+    const base = this.formatCopperDelta(delta);
     const log = String(entry.logLine || '').trim();
     return log ? `${base} (${log})` : base;
   }
