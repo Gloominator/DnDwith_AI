@@ -18,7 +18,7 @@ export class TtsSettingsService {
   private readonly STORAGE_KEY = 'TTS_SETTINGS';
   
   // Default values
-  static readonly DEFAULT_VOICE = 'Algieba';
+  static readonly DEFAULT_VOICE = 'Algenib';
   static readonly DEFAULT_PROMPT = 'Speak as a dungeon master narrating an adventure';
   static readonly DEFAULT_ENABLED = true;
   static readonly DEFAULT_SPEED = 1.0;
@@ -41,6 +41,7 @@ export class TtsSettingsService {
     { name: 'Enceladus', description: 'Powerful, deep - imposing characters' },
     { name: 'Iapetus', description: 'Grave, serious - dark themes' },
     { name: 'Umbriel', description: 'Shadowy, hushed - suspenseful moments' },
+    { name: 'Algenib', description: 'Gravelly, lower pitch - deep narration' },
     { name: 'Algieba', description: 'Warm, friendly - welcoming tone' },
     { name: 'Despina', description: 'Quick, energetic - action sequences' },
     { name: 'Erinome', description: 'Mysterious, alluring - intrigue' },

@@ -292,6 +292,7 @@ public class TextToSpeechService {
             new VoiceInfo("Enceladus", "Powerful, deep - imposing characters"),
             new VoiceInfo("Iapetus", "Grave, serious - dark themes"),
             new VoiceInfo("Umbriel", "Shadowy, hushed - suspenseful moments"),
+            new VoiceInfo("Algenib", "Gravelly, lower pitch - deep narration"),
             new VoiceInfo("Algieba", "Warm, friendly - welcoming tone"),
             new VoiceInfo("Despina", "Quick, energetic - action sequences"),
             new VoiceInfo("Erinome", "Mysterious, alluring - intrigue"),
