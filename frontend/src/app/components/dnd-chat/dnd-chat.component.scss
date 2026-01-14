@@ -2050,13 +2050,6 @@ ui-icon-button {
     padding: 8px 12px;
   }
 
-  // Character header adjustments if visible
-  .character-header {
-    padding: 12px 16px 0 16px;
-    height: auto;
-    flex-wrap: wrap;
-  }
-
   // =========================================================================
   // MOBILE CHARACTER SHEET DRAWER
   // =========================================================================
@@ -2065,7 +2058,7 @@ ui-icon-button {
   .mobile-sheet-fab {
     position: fixed;
     right: 16px;
-    bottom: 140px; // Above input area
+    bottom: 140px;
     z-index: 100;
     width: 56px;
     height: 56px;
@@ -2079,11 +2072,6 @@ ui-icon-button {
     box-shadow: 0 4px 12px rgba(13, 223, 157, 0.4);
     cursor: pointer;
     transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
-
-    &:hover {
-      transform: scale(1.05);
-      box-shadow: 0 6px 16px rgba(13, 223, 157, 0.5);
-    }
 
     &:active {
       transform: scale(0.95);
@@ -2119,14 +2107,15 @@ ui-icon-button {
     top: 0;
     right: 0;
     bottom: 0;
+    left: 0;
     width: 100%;
-    max-width: 100%;
     z-index: 200;
     transform: translateX(100%);
     transition: transform 0.3s ease;
     background: #15191B;
     display: flex;
     flex-direction: column;
+    overflow-x: hidden;
     overflow-y: auto;
 
     &.mobile-drawer-open {
@@ -2136,46 +2125,211 @@ ui-icon-button {
 
   // Close button inside drawer
   .mobile-sheet-close {
-    position: absolute;
-    top: 16px;
-    left: 16px;
-    z-index: 210;
-    width: 40px;
-    height: 40px;
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    z-index: 220;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #C2D0D4;
+    background: #1C2930;
+    border: 2px solid #0DDF9D;
+    color: #0DDF9D;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     transition: background 0.2s ease;
 
-    &:hover {
-      background: rgba(255, 255, 255, 0.2);
+    &:active {
+      background: #0DDF9D;
+      color: #15191B;
     }
 
     i {
-      font-size: 18px;
+      font-size: 20px;
+      font-weight: bold;
     }
   }
 
-  // Adjust character header for mobile drawer
-  .info-column .character-header {
-    padding-top: 70px; // Make room for close button
-    padding-left: 16px;
-    padding-right: 16px;
+  // =========================================================================
+  // CHARACTER HEADER - MOBILE LAYOUT
+  // =========================================================================
+  
+  .character-header {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    height: auto;
+    padding: 70px 16px 16px 16px;
+    gap: 12px;
   }
 
-  // Tabs bar adjustments
+  .character-info {
+    align-items: center;
+    width: 100%;
+  }
+
+  .character-name {
+    font-size: 24px;
+  }
+
+  .character-details {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  // Header badges row
+  .character-header {
+    ui-level-badge,
+    ui-hp-badge,
+    ui-ac-badge {
+      // They will stack naturally due to flex-wrap
+    }
+  }
+
+  .header-actions {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  // =========================================================================
+  // TABS BAR - MOBILE
+  // =========================================================================
+
   .tabs-bar {
-    padding: 8px 16px;
+    height: auto;
+    padding: 12px 16px;
+    gap: 4px;
+    justify-content: center;
+    flex-wrap: wrap;
   }
 
-  // Content area padding
+  .tab {
+    width: 44px;
+    height: 44px;
+    padding: 8px;
+  }
+
+  // =========================================================================
+  // CONTENT AREA - MOBILE
+  // =========================================================================
+
   .content-area {
-    padding: 0 16px 16px 16px;
+    padding: 0 12px 100px 12px;
+    overflow-x: hidden;
+  }
+
+  // =========================================================================
+  // STATS BAR - MOBILE
+  // =========================================================================
+
+  .stats-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+    padding: 16px 12px;
+  }
+
+  .stat-item {
+    min-width: 70px;
+  }
+
+  // =========================================================================
+  // SKILLS GRID - MOBILE (single column layout)
+  // =========================================================================
+
+  .skills-content {
+    overflow-x: hidden;
+  }
+
+  .skills-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 16px 0;
+  }
+
+  .stats-column {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    width: 100%;
+    
+    app-stat-block {
+      width: 100%;
+    }
+  }
+
+  .skills-column {
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .saves-column {
+    width: 100%;
+  }
+
+  // Skill rows
+  app-skill-row {
+    width: 100%;
+  }
+
+  // =========================================================================
+  // BACKPACK TAB - MOBILE
+  // =========================================================================
+
+  .backpack-content {
+    overflow-x: hidden;
+  }
+
+  .currency-bar {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 16px;
+    margin: 12px 0 0 0;
+  }
+
+  .inventory-tabs {
+    grid-template-columns: repeat(3, 1fr);
+    padding: 12px 0;
+  }
+
+  .inventory-list {
+    padding: 12px 0;
+  }
+
+  // =========================================================================
+  // SPELLS TAB - MOBILE
+  // =========================================================================
+
+  app-spellbook-display {
+    overflow-x: hidden;
+    
+    ::ng-deep {
+      .spellbook-container {
+        padding: 0;
+      }
+    }
+  }
+
+  // =========================================================================
+  // SUMMARY TAB - MOBILE
+  // =========================================================================
+
+  app-adventure-summary {
+    overflow-x: hidden;
+  }
+
+  // =========================================================================
+  // PREFERENCES TAB - MOBILE
+  // =========================================================================
+
+  .preferences-content {
+    padding: 12px 0;
   }
 
   @keyframes fadeIn {
