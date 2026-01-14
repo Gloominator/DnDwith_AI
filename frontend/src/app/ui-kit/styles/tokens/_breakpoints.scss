@@ -1,0 +1,138 @@
+// =============================================================================
+// BREAKPOINT TOKENS
+// Responsive design breakpoints and mixins
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// BREAKPOINT VALUES
+// -----------------------------------------------------------------------------
+$breakpoint-mobile-sm: 320px;   // Small phones (iPhone SE)
+$breakpoint-mobile: 480px;      // Standard phones
+$breakpoint-tablet: 768px;      // Tablets (iPad portrait)
+$breakpoint-desktop: 1024px;    // Small desktops / tablets landscape
+$breakpoint-desktop-lg: 1200px; // Standard desktops
+$breakpoint-wide: 1400px;       // Wide screens
+
+// -----------------------------------------------------------------------------
+// RESPONSIVE MIXINS
+// Usage: @include mobile { ... }
+// -----------------------------------------------------------------------------
+
+// Mobile only (up to 767px)
+@mixin mobile {
+  @media (max-width: #{$breakpoint-tablet - 1px}) {
+    @content;
+  }
+}
+
+// Small mobile only (up to 479px)
+@mixin mobile-sm {
+  @media (max-width: #{$breakpoint-mobile - 1px}) {
+    @content;
+  }
+}
+
+// Tablet only (768px - 1023px)
+@mixin tablet {
+  @media (min-width: #{$breakpoint-tablet}) and (max-width: #{$breakpoint-desktop - 1px}) {
+    @content;
+  }
+}
+
+// Tablet and below (up to 1023px)
+@mixin tablet-down {
+  @media (max-width: #{$breakpoint-desktop - 1px}) {
+    @content;
+  }
+}
+
+// Tablet and above (768px+)
+@mixin tablet-up {
+  @media (min-width: #{$breakpoint-tablet}) {
+    @content;
+  }
+}
+
+// Desktop only (1024px - 1199px)
+@mixin desktop {
+  @media (min-width: #{$breakpoint-desktop}) and (max-width: #{$breakpoint-desktop-lg - 1px}) {
+    @content;
+  }
+}
+
+// Desktop and above (1024px+)
+@mixin desktop-up {
+  @media (min-width: #{$breakpoint-desktop}) {
+    @content;
+  }
+}
+
+// Large desktop (1200px+)
+@mixin desktop-lg {
+  @media (min-width: #{$breakpoint-desktop-lg}) {
+    @content;
+  }
+}
+
+// Wide screens (1400px+)
+@mixin wide {
+  @media (min-width: #{$breakpoint-wide}) {
+    @content;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// TOUCH DEVICE DETECTION
+// Detects devices with touch as primary input (phones, tablets)
+// -----------------------------------------------------------------------------
+
+@mixin touch-device {
+  @media (hover: none) and (pointer: coarse) {
+    @content;
+  }
+}
+
+@mixin mouse-device {
+  @media (hover: hover) and (pointer: fine) {
+    @content;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// ORIENTATION
+// -----------------------------------------------------------------------------
+
+@mixin landscape {
+  @media (orientation: landscape) {
+    @content;
+  }
+}
+
+@mixin portrait {
+  @media (orientation: portrait) {
+    @content;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// CUSTOM BREAKPOINT
+// Usage: @include breakpoint-up(600px) { ... }
+// -----------------------------------------------------------------------------
+
+@mixin breakpoint-up($min) {
+  @media (min-width: #{$min}) {
+    @content;
+  }
+}
+
+@mixin breakpoint-down($max) {
+  @media (max-width: #{$max}) {
+    @content;
+  }
+}
+
+@mixin breakpoint-between($min, $max) {
+  @media (min-width: #{$min}) and (max-width: #{$max}) {
+    @content;
+  }
+}
