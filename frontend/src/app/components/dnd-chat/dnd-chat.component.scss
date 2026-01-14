@@ -1959,6 +1959,11 @@ ui-icon-button {
 // MOBILE RESPONSIVE STYLES
 // =============================================================================
 
+// Hide mobile-only elements on desktop
+.mobile-header-text {
+  display: none;
+}
+
 @include mobile {
   // Hide sidebar on mobile
   .sidebar {
@@ -2115,15 +2120,72 @@ ui-icon-button {
     overflow-y: auto;
   }
 
-  // Close button - fixed position so it stays visible when scrolling
+  // Hide the absolute positioned close button
   .mobile-sheet-close {
-    position: fixed;
-    top: 70px;
-    left: 12px;
-    z-index: 1000;
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
+    display: none;
+  }
+
+  // =========================================================================
+  // CHARACTER HEADER - MOBILE (simple text)
+  // =========================================================================
+  
+  // Hide desktop elements on mobile
+  .desktop-only {
+    display: none !important;
+  }
+  
+  .character-header {
+    display: block;
+    padding: 12px 16px;
+    background: #1a2228;
+    border-bottom: 1px solid #2a3540;
+  }
+
+  // Mobile text header - override desktop hide
+  .mobile-header-text {
+    display: block !important;
+    text-align: center;
+  }
+
+  .mobile-name {
+    font-family: 'Libre Bodoni', serif;
+    font-size: 22px;
+    font-weight: 400;
+    color: #C2D0D4;
+    margin-bottom: 4px;
+  }
+
+  .mobile-stats {
+    font-family: 'Lato', sans-serif;
+    font-size: 13px;
+    color: #8D9A9D;
+    line-height: 1.4;
+  }
+
+  // =========================================================================
+  // TABS BAR - MOBILE (with back button)
+  // =========================================================================
+
+  .tabs-bar {
+    height: auto;
+    padding: 8px 12px;
+    gap: 6px;
+    justify-content: center;
+    flex-wrap: nowrap;
+    background: #15191B;
+  }
+
+  .tab {
+    width: 38px;
+    height: 38px;
+    padding: 6px;
+  }
+
+  // Back button in tabs row
+  .mobile-back-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
     background: #0DDF9D;
     border: none;
     color: #15191B;
@@ -2131,82 +2193,16 @@ ui-icon-button {
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    flex-shrink: 0;
 
     &:active {
       transform: scale(0.95);
     }
 
     i {
-      font-size: 20px;
+      font-size: 16px;
       font-weight: bold;
     }
-  }
-
-  // =========================================================================
-  // CHARACTER HEADER - MOBILE LAYOUT (compact)
-  // =========================================================================
-  
-  .character-header {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    height: auto;
-    padding: 60px 12px 8px 12px; // Top padding for close button
-    gap: 8px;
-    background: #15191B;
-  }
-
-  .character-info {
-    text-align: center;
-    width: 100%;
-  }
-
-  .character-name {
-    font-size: 18px;
-    margin-bottom: 2px;
-  }
-
-  .character-details {
-    justify-content: center;
-    flex-wrap: wrap;
-    font-size: 12px;
-    gap: 6px;
-  }
-
-  // Compact badges - in a row
-  .character-header {
-    ui-level-badge,
-    ui-hp-badge,
-    ui-ac-badge {
-      transform: scale(0.75);
-      transform-origin: center;
-      margin: -4px;
-    }
-  }
-
-  // Hide action buttons on mobile (already in tabs)
-  .header-actions {
-    display: none;
-  }
-
-  // =========================================================================
-  // TABS BAR - MOBILE
-  // =========================================================================
-
-  .tabs-bar {
-    height: auto;
-    padding: 12px 16px;
-    gap: 4px;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-
-  .tab {
-    width: 44px;
-    height: 44px;
-    padding: 8px;
   }
 
   // =========================================================================

@@ -378,7 +378,8 @@
           }
           <!-- Character header -->
           <div class="character-header">
-            <div class="character-info">
+            <!-- Desktop: original layout with badges -->
+            <div class="character-info desktop-only">
               <div class="character-name">{{ playerCard()?.name || 'Character' }}</div>
               <div class="character-details">
                 <span class="detail-item">{{ playerCard()?.race || 'Race' }}</span>
@@ -386,12 +387,20 @@
                 <span class="detail-item" *ngIf="playerCard()?.background">{{ playerCard()?.background }}</span>
               </div>
             </div>
-            <ui-level-badge [level]="playerCard()?.level || 1"></ui-level-badge>
-            <ui-hp-badge [current]="playerCard()?.hp?.current || 0" [max]="playerCard()?.hp?.maximum || 1" [temp]="playerCard()?.tempHP || 0"></ui-hp-badge>
-            <ui-ac-badge [ac]="armorClass()"></ui-ac-badge>
+            <ui-level-badge class="desktop-only" [level]="playerCard()?.level || 1"></ui-level-badge>
+            <ui-hp-badge class="desktop-only" [current]="playerCard()?.hp?.current || 0" [max]="playerCard()?.hp?.maximum || 1" [temp]="playerCard()?.tempHP || 0"></ui-hp-badge>
+            <ui-ac-badge class="desktop-only" [ac]="armorClass()"></ui-ac-badge>
+            
+            <!-- Mobile: simple text layout -->
+            <div class="mobile-header-text">
+              <div class="mobile-name">{{ playerCard()?.name || 'Character' }}</div>
+              <div class="mobile-stats">
+                {{ playerCard()?.race }} {{ playerCard()?.class }} • Lv {{ playerCard()?.level || 1 }} • HP {{ playerCard()?.hp?.current || 0 }}/{{ playerCard()?.hp?.maximum || 1 }} • AC {{ armorClass() }}
+              </div>
+            </div>
             
             <!-- Quick action buttons -->
-            <div class="header-actions">
+            <div class="header-actions desktop-only">
               <button 
                 class="header-action-btn" 
                 (click)="toggleEditMode()"
@@ -429,6 +438,14 @@
 
           <!-- Tabs bar -->
           <div class="tabs-bar">
+            @if (responsive.isMobile()) {
+              <button 
+                class="mobile-back-btn"
+                (click)="closeMobileSheet()"
+                title="Back to Chat">
+                <i class="pi pi-arrow-left"></i>
+              </button>
+            }
             <button class="tab" [class.active]="activeTab() === 'skills'" (click)="setActiveTab('skills')" title="Skills">
               <svg width="21" height="26" viewBox="0 0 21 26" xmlns="http://www.w3.org/2000/svg">
                 <path d="M7.33687 14.7452C7.33687 14.278 7.55836 13.6734 7.43377 13.2199C7.40609 13.1374 6.64472 12.2854 6.4786 11.9831C6.20174 11.4746 6.03562 10.6226 5.82797 10.2791C5.75876 10.1554 5.35731 9.97674 5.21888 9.82558C4.56825 9.13847 4.23602 7.73678 4.58209 6.84355C4.69284 6.56871 5.01123 6.30761 5.0666 6.08773C5.13582 5.70296 4.9697 5.27695 4.9697 4.86469C5.02507 0.659616 9.02573 -0.673365 12.6111 0.302322C14.563 0.838262 15.7396 2.40486 15.9196 4.39746C15.9611 4.80972 15.795 5.99154 15.8365 6.17019C15.8781 6.32135 16.3487 6.71987 16.4456 7.09091C16.6671 7.92917 16.3211 9.15222 15.7258 9.79809C15.5458 9.99048 15.2136 10.1554 15.1029 10.3203C14.8952 10.6226 14.7429 11.4197 14.5353 11.8319C14.3553 12.1755 13.5801 13.0137 13.5524 13.1237C13.4417 13.4947 13.5801 14.1818 13.5524 14.6078C13.6909 15.0063 17.7607 16.037 18.4667 16.3531C20.9447 17.4937 20.8201 19.8435 20.8754 22.1934C20.8754 22.482 21.0831 22.7981 20.917 23.1004C20.6539 23.6226 16.7363 24.9968 15.9888 25.203C11.4621 26.4947 7.41993 26.2336 3.03167 24.5846C2.54716 24.4059 0.207671 23.4302 0.0553964 23.0867C-0.0276623 22.6194 -0.0138192 22.0972 0.0138671 21.6163C0.0830826 19.4725 0.2492 17.3837 2.42257 16.3531C3.10088 16.037 7.19844 14.9651 7.33687 14.7452Z"/>
