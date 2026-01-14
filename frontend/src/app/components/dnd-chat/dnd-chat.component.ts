@@ -89,6 +89,7 @@ import { SessionIdService } from '../../services/session-id.service';
 import { CampaignBindingService } from '../../services/campaign-binding.service';
 import { DialogService } from 'primeng/dynamicdialog';
 import { PreferencesEditorComponent } from '../player-card/preferences-editor/preferences-editor.component';
+import { ResponsiveService } from '../../services/responsive.service';
 
 // Pending roll message interface for rolls queued before sending
 export interface PendingRoll {
@@ -164,6 +165,18 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   
   // Dev toggle: show old player-card UI (false = new UI only)
   showOldPlayerCard = signal(false);
+  
+  // Mobile responsive
+  responsive = inject(ResponsiveService);
+  mobileSheetOpen = signal(false);
+  
+  openMobileSheet() {
+    this.mobileSheetOpen.set(true);
+  }
+  
+  closeMobileSheet() {
+    this.mobileSheetOpen.set(false);
+  }
   
   // Computed signal for TTS state - helps Angular track changes
   ttsActiveMessageId = computed(() => {
