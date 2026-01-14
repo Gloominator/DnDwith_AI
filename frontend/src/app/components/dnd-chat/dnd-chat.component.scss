@@ -1998,7 +1998,7 @@ ui-icon-button {
   // Messages area - leave room for fixed input at bottom
   .messages-area {
     min-height: calc(100dvh - 140px); // Account for input area height
-    padding: 16px 0 160px 0; // More bottom padding for input area
+    padding: 16px 0 calc(200px + env(safe-area-inset-bottom, 0px)) 0; // More bottom padding for input area + iOS safe area
   }
 
   // Hide character sheet column on mobile (will be shown via drawer later)
@@ -2024,14 +2024,25 @@ ui-icon-button {
     max-height: 100px;
   }
 
-  // Message bubbles - full width
+  // Message bubbles - full width, smaller padding for mobile
   .message {
     max-width: 100%;
+    margin-bottom: 12px;
     
-    .message-content {
+    &.user .message-content,
+    &.assistant .message-content {
+      padding: 16px 20px; // Much smaller padding for mobile
+      border-radius: 16px; // Slightly smaller radius
+      
       p {
+        font-size: 16px; // Slightly smaller font for mobile
         word-wrap: break-word;
         overflow-wrap: break-word;
+      }
+      
+      .role-label {
+        font-size: 11px;
+        margin-bottom: 6px;
       }
     }
   }
@@ -2063,18 +2074,18 @@ ui-icon-button {
   .mobile-sheet-fab {
     position: fixed;
     right: 16px;
-    bottom: 140px;
+    bottom: 180px;
     z-index: 100;
     width: 56px;
     height: 56px;
     border-radius: 50%;
-    background: #0DDF9D;
+    background: rgba(13, 223, 157, 0.1); // 30% opacity
     border: none;
-    color: #15191B;
+    color: rgba(21, 25, 27, 0.7);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 12px rgba(13, 223, 157, 0.4);
+    box-shadow: 0 4px 12px rgba(13, 223, 157, 0.15);
     cursor: pointer;
     transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 
