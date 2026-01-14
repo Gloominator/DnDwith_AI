@@ -2115,15 +2115,15 @@ ui-icon-button {
     overflow-y: auto;
   }
 
-  // Close button - inside the drawer, only visible when drawer is open
+  // Close button - fixed position so it stays visible when scrolling
   .mobile-sheet-close {
-    position: absolute;
-    top: 12px;
+    position: fixed;
+    top: 70px;
     left: 12px;
-    z-index: 10;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
+    z-index: 1000;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
     background: #0DDF9D;
     border: none;
     color: #15191B;
@@ -2131,14 +2131,14 @@ ui-icon-button {
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 
     &:active {
       transform: scale(0.95);
     }
 
     i {
-      font-size: 22px;
+      font-size: 20px;
       font-weight: bold;
     }
   }
@@ -2214,7 +2214,7 @@ ui-icon-button {
   // =========================================================================
 
   .content-area {
-    padding: 0 12px 100px 12px;
+    padding: 0 12px 24px 12px;
     overflow-x: hidden;
   }
 
@@ -2225,8 +2225,8 @@ ui-icon-button {
   .stats-bar {
     flex-wrap: wrap;
     justify-content: center;
-    gap: 16px;
-    padding: 16px 12px;
+    gap: 12px;
+    padding: 8px 12px;
   }
 
   .stat-item {
@@ -2244,8 +2244,8 @@ ui-icon-button {
   .skills-grid {
     display: flex;
     flex-direction: column;
-    gap: 24px;
-    padding: 16px 0;
+    gap: 16px;
+    padding: 8px 0;
   }
 
   .stats-column {
