@@ -494,6 +494,13 @@
           <div class="content-area">
             <!-- Skills Tab -->
             <div *ngIf="activeTab() === 'skills'" class="skills-content">
+              <!-- Mobile: character info (only visible on mobile) -->
+              @if (responsive.isMobile()) {
+                <div class="mobile-char-info">
+                  <span class="char-name">{{ playerCard()?.name || 'Character' }}</span>
+                  <span class="char-details">{{ playerCard()?.race }} {{ playerCard()?.class }} • Lv {{ playerCard()?.level || 1 }} • HP {{ playerCard()?.hp?.current || 0 }}/{{ playerCard()?.hp?.maximum || 1 }} • AC {{ armorClass() }}</span>
+                </div>
+              }
               <!-- Horizontal stats bar -->
               <div class="stats-bar">
                 <div class="stat-item">

@@ -2135,9 +2135,10 @@ ui-icon-button {
   }
   
   .character-header {
-    display: block;
-    padding: 12px 16px;
-    background: #1a2228;
+    display: block !important;
+    height: auto !important;
+    padding: 12px 16px !important;
+    background: #1a2228 !important;
     border-bottom: 1px solid #2a3540;
   }
 
@@ -2145,20 +2146,22 @@ ui-icon-button {
   .mobile-header-text {
     display: block !important;
     text-align: center;
+    visibility: visible !important;
+    opacity: 1 !important;
   }
 
   .mobile-name {
     font-family: 'Libre Bodoni', serif;
     font-size: 22px;
     font-weight: 400;
-    color: #C2D0D4;
+    color: #fff !important;
     margin-bottom: 4px;
   }
 
   .mobile-stats {
     font-family: 'Lato', sans-serif;
     font-size: 13px;
-    color: #8D9A9D;
+    color: #aaa !important;
     line-height: 1.4;
   }
 
@@ -2326,5 +2329,33 @@ ui-icon-button {
   @keyframes fadeIn {
     from { opacity: 0; }
     to { opacity: 1; }
+  }
+
+  // =========================================================================
+  // MOBILE CHARACTER INFO (in skills tab)
+  // =========================================================================
+  
+  .mobile-char-info {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 12px 16px;
+    background: #1a2228;
+    border-radius: 8px;
+    margin-bottom: 12px;
+  }
+
+  .char-name {
+    font-family: 'Libre Bodoni', serif;
+    font-size: 20px;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+
+  .char-details {
+    font-family: 'Lato', sans-serif;
+    font-size: 12px;
+    color: #8D9A9D;
   }
 }
