@@ -2089,111 +2089,106 @@ ui-icon-button {
     }
   }
 
-  // Backdrop overlay
+  // NO backdrop - drawer covers everything
   .mobile-sheet-backdrop {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.6);
-    z-index: 199;
-    animation: fadeIn 0.2s ease;
+    display: none;
   }
 
-  // Info column as drawer
+  // Info column as drawer - hidden by default, visible when open
   .info-column {
+    display: none; // Hidden by default on mobile
+  }
+  
+  .info-column.mobile-drawer-open {
+    display: flex;
     position: fixed;
     top: 0;
     right: 0;
     bottom: 0;
     left: 0;
     width: 100%;
-    z-index: 200;
-    transform: translateX(100%);
-    transition: transform 0.3s ease;
+    height: 100%;
+    z-index: 999;
     background: #15191B;
-    display: flex;
     flex-direction: column;
     overflow-x: hidden;
     overflow-y: auto;
-
-    &.mobile-drawer-open {
-      transform: translateX(0);
-    }
   }
 
-  // Close button inside drawer
+  // Close button - inside the drawer, only visible when drawer is open
   .mobile-sheet-close {
-    position: fixed;
+    position: absolute;
     top: 12px;
     left: 12px;
-    z-index: 220;
-    width: 44px;
-    height: 44px;
+    z-index: 10;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
-    background: #1C2930;
-    border: 2px solid #0DDF9D;
-    color: #0DDF9D;
+    background: #0DDF9D;
+    border: none;
+    color: #15191B;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: background 0.2s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 
     &:active {
-      background: #0DDF9D;
-      color: #15191B;
+      transform: scale(0.95);
     }
 
     i {
-      font-size: 20px;
+      font-size: 22px;
       font-weight: bold;
     }
   }
 
   // =========================================================================
-  // CHARACTER HEADER - MOBILE LAYOUT
+  // CHARACTER HEADER - MOBILE LAYOUT (compact)
   // =========================================================================
   
   .character-header {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
-    text-align: center;
+    justify-content: center;
     height: auto;
-    padding: 70px 16px 16px 16px;
-    gap: 12px;
+    padding: 60px 12px 8px 12px; // Top padding for close button
+    gap: 8px;
+    background: #15191B;
   }
 
   .character-info {
-    align-items: center;
+    text-align: center;
     width: 100%;
   }
 
   .character-name {
-    font-size: 24px;
+    font-size: 18px;
+    margin-bottom: 2px;
   }
 
   .character-details {
     justify-content: center;
     flex-wrap: wrap;
+    font-size: 12px;
+    gap: 6px;
   }
 
-  // Header badges row
+  // Compact badges - in a row
   .character-header {
     ui-level-badge,
     ui-hp-badge,
     ui-ac-badge {
-      // They will stack naturally due to flex-wrap
+      transform: scale(0.75);
+      transform-origin: center;
+      margin: -4px;
     }
   }
 
+  // Hide action buttons on mobile (already in tabs)
   .header-actions {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    flex-wrap: wrap;
+    display: none;
   }
 
   // =========================================================================

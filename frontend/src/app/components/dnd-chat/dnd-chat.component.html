@@ -366,22 +366,16 @@
           </button>
         }
 
-        <!-- Mobile drawer overlay -->
-        @if (responsive.isMobile() && mobileSheetOpen()) {
-          <div class="mobile-sheet-backdrop" (click)="closeMobileSheet()"></div>
-        }
-
         <div class="info-column" [class.mobile-drawer-open]="responsive.isMobile() && mobileSheetOpen()">
-          <!-- Mobile close button -->
+          <!-- Mobile close button - inside drawer -->
           @if (responsive.isMobile()) {
             <button 
               class="mobile-sheet-close"
               (click)="closeMobileSheet()"
-              title="Close Character Sheet">
-              <i class="pi pi-times"></i>
+              title="Back to Chat">
+              <i class="pi pi-arrow-left"></i>
             </button>
           }
-          
           <!-- Character header -->
           <div class="character-header">
             <div class="character-info">
@@ -1046,3 +1040,4 @@
       </div>
     </div>
   </div>
+
