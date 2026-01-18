@@ -1526,15 +1526,31 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     return this.messages.map(({content, role}) => ({content, role}))
   }
 
+  /**
+   * Returns a trimmed version of the campaign summary for the narrative agent.
+   * Removes metadata (version, lastSummarizedMessageIndex) and unit arrays
+   * (historyUnits, relationshipsUnits) which contain UUIDs, timestamps, and ranges.
+   * The narrative agent only needs the text summaries, not the technical tracking data.
+   */
+  private buildLightSummary(): { adventureHistory: string; keyRelationships: string } | null {
+    const full = this.campaignSummary();
+    if (!full) return null;
+    return {
+      adventureHistory: full.adventureHistory ?? '',
+      keyRelationships: full.keyRelationships ?? ''
+    };
+  }
+
   private buildOutgoingHistory(): ChatMessage[] {
     if (this.sessionZeroMode()) {
       // No summary injection during Session 0
       return this.wipeMessagesIds();
     }
-    if (!this.campaignSummary()) {
+    const lightSummary = this.buildLightSummary();
+    if (!lightSummary) {
       return this.wipeMessagesIds();
     }
-    const stringifySummery = JSON.stringify(this.campaignSummary());
+    const stringifySummery = JSON.stringify(lightSummary);
     const preparedMessages = this.wipeMessagesIds();
     const unsummarised = Math.min(15, preparedMessages.length); // Always send up to last 15 messages
     const tail = preparedMessages.slice(-unsummarised);
@@ -2837,7 +2853,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       **Game Context (History):**
       ${JSON.stringify(this.buildOutgoingHistory())}
       ---
-      Previous summary: ${JSON.stringify(this.campaignSummary())}
+      Previous summary: ${JSON.stringify(this.buildLightSummary())}
     `;
 
     const messages: ChatMessage[] = [];
@@ -2894,7 +2910,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       ${JSON.stringify(this.buildOutgoingHistory())}
       ---
       Kickoff: ${kickoff}
-      Previous summary: ${JSON.stringify(this.campaignSummary())}
+      Previous summary: ${JSON.stringify(this.buildLightSummary())}
     `;
 
     const messages: ChatMessage[] = [{ role: 'user', content: userPrompt }];
@@ -2965,7 +2981,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       ${JSON.stringify(this.buildOutgoingHistory())}
       ---
       Kickoff: ${kickoff}
-      Previous summary: ${JSON.stringify(this.campaignSummary())}
+      Previous summary: ${JSON.stringify(this.buildLightSummary())}
     `;
 
     const messages: ChatMessage[] = [{ role: 'user', content: userPrompt }];
@@ -3944,7 +3960,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       **Game Context (History):**
       ${JSON.stringify(this.buildOutgoingHistory())}
       ---
-      Previous summary: ${JSON.stringify(this.campaignSummary())}
+      Previous summary: ${JSON.stringify(this.buildLightSummary())}
     `;
 
     const messages: ChatMessage[] = [];
