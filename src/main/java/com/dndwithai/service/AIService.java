@@ -919,6 +919,100 @@ public class AIService {
         return prompt.toString();
     }
 
+    /**
+     * Call the multiplayer guest Session 0 AI.
+     * This helps guests adapt their existing character to the host's adventure.
+     */
+    public String callMultiplayerSession0AI(String sessionId, List<ChatMessage> messages, 
+            String hostSynopsis, String hostPreferences, String hostSummary, String lightPlayerCardJson) {
+        try {
+            String systemPrompt = buildMultiplayerSession0SystemPrompt(hostSynopsis, hostSummary);
+            String userPrompt = buildMultiplayerSession0UserPrompt(messages, lightPlayerCardJson, hostPreferences);
+
+            // Try EXPLICIT cache first
+            try {
+                LlmClient client = llmRouter.resolve(null, null);
+                String cacheName = client.supportsExplicitCache()
+                        ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
+                        : null;
+                if (cacheName != null && !cacheName.isEmpty()) {
+                    dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "EXPLICIT", systemPrompt, userPrompt, cacheName);
+                    return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.0, buildNarrativeResponseSchema(), TokenUsageService.Agent.NARRATIVE);
+                }
+            } catch (Exception ex) {
+                log.error("Failed to use explicit cache for Multiplayer Session 0, falling back to implicit path", ex);
+            }
+
+            // Implicit path
+            dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT", systemPrompt, userPrompt, null);
+            LlmClient client = llmRouter.resolve(null, null);
+            var req = LlmRequest.builder()
+                .sessionId(sessionId)
+                .systemPrompt(systemPrompt)
+                .userPrompt(userPrompt)
+                .temperature(1.0)
+                .maxOutputTokens(safeMaxOutputTokensForChat())
+                .responseSchema(buildNarrativeResponseSchema())
+                .mimeJson(true)
+                .agent(TokenUsageService.Agent.NARRATIVE)
+                .build();
+            LlmResponse llmResp;
+            try {
+                llmResp = client.generate(req);
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            return llmResp.getText();
+        } catch (IOException e) {
+            log.error("Multiplayer Session 0 AI call failed", e);
+            return getFallbackNarrativeResponse();
+        }
+    }
+
+    private String getFallbackNarrativeResponse() {
+        return """
+            {
+                "message": "I apologize, but I'm having trouble connecting right now. Please try again in a moment.",
+                "editRequest": ""
+            }
+            """;
+    }
+
+    private String buildMultiplayerSession0SystemPrompt(String hostSynopsis, String hostSummary) {
+        StringBuilder prompt = new StringBuilder();
+        String base = promptLoader.loadNarrativeSession0MultiplayerPrompt();
+        if (base != null && !base.isBlank()) {
+            prompt.append(base).append("\n\n");
+        }
+        prompt.append("=== HOST'S ADVENTURE CONTEXT ===\n\n");
+        if (hostSynopsis != null && !hostSynopsis.isEmpty()) {
+            prompt.append("ADVENTURE SYNOPSIS:\n");
+            prompt.append(hostSynopsis).append("\n\n");
+        }
+        if (hostSummary != null && !hostSummary.isEmpty()) {
+            prompt.append("STORY SO FAR (what has happened in this adventure):\n");
+            prompt.append(hostSummary).append("\n\n");
+        }
+        return prompt.toString();
+    }
+
+    private String buildMultiplayerSession0UserPrompt(List<ChatMessage> messages, String lightPlayerCardJson, String hostPreferences) {
+        StringBuilder sb = new StringBuilder();
+        if (hostPreferences != null && !hostPreferences.isEmpty()) {
+            sb.append("HOST'S GAME PREFERENCES:\n");
+            sb.append(hostPreferences).append("\n---\n");
+        }
+        sb.append("GUEST'S CHARACTER (JSON, LIGHT):\n");
+        sb.append(lightPlayerCardJson == null || lightPlayerCardJson.isBlank() ? "{}" : lightPlayerCardJson).append("\n---\n");
+        sb.append("Conversation:\n");
+        int maxMessages = 8;
+        List<ChatMessage> recent = messages.size() > maxMessages ? messages.subList(messages.size() - maxMessages, messages.size()) : messages;
+        for (ChatMessage m : recent) {
+            sb.append(m.getRole()).append(": ").append(m.getContent()).append("\n");
+        }
+        return sb.toString();
+    }
+
     private String buildSessionZeroUserPrompt(List<ChatMessage> messages, String lightPlayerCardJson, String cachedPreferences, String storyNotes) {
         StringBuilder sb = new StringBuilder();
         if (cachedPreferences != null && !cachedPreferences.isEmpty()) {

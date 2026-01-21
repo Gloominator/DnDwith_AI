@@ -108,6 +108,13 @@ export class ChatWebSocketService implements OnDestroy {
   private _connected = new BehaviorSubject<boolean>(false);
   public connected$ = this._connected.asObservable();
 
+  // Reconnection state for UI feedback
+  private _reconnecting = new BehaviorSubject<boolean>(false);
+  public reconnecting$ = this._reconnecting.asObservable();
+
+  private _reconnectAttempt = new BehaviorSubject<{ attempt: number; maxAttempts: number } | null>(null);
+  public reconnectAttempt$ = this._reconnectAttempt.asObservable();
+
   // Single-player message subjects
   private _editorResult = new Subject<{ jobId: string; data: AssistantPayload }>();
   public editorResult$ = this._editorResult.asObservable();
@@ -304,6 +311,8 @@ export class ChatWebSocketService implements OnDestroy {
         console.log('[WS] Connected', gameId ? `to game ${gameId}` : '');
         this.reconnectAttempts = 0;
         this._connected.next(true);
+        this._reconnecting.next(false);
+        this._reconnectAttempt.next(null);
         this.startPingInterval();
       };
 
@@ -545,14 +554,22 @@ export class ChatWebSocketService implements OnDestroy {
   private scheduleReconnect(): void {
     if (this.reconnectAttempts >= this.maxReconnectAttempts) {
       console.warn('[WS] Max reconnect attempts reached, giving up');
-      this._error.next('Unable to reconnect to server');
+      this._error.next('Connection lost. Please refresh the page to reconnect.');
+      this._reconnecting.next(false);
+      this._reconnectAttempt.next(null);
       return;
     }
 
     this.cancelReconnect();
+    this._reconnecting.next(true);
 
     const delay = this.baseReconnectDelay * Math.pow(2, this.reconnectAttempts);
     this.reconnectAttempts++;
+
+    this._reconnectAttempt.next({ 
+      attempt: this.reconnectAttempts, 
+      maxAttempts: this.maxReconnectAttempts 
+    });
 
     console.log(`[WS] Scheduling reconnect in ${delay}ms (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})`);
 
@@ -561,6 +578,10 @@ export class ChatWebSocketService implements OnDestroy {
       const token = this.authService.getAccessToken();
       if (sessionId && token) {
         this.doConnect(sessionId, token, this.currentGameId ?? undefined);
+      } else {
+        this._reconnecting.next(false);
+        this._reconnectAttempt.next(null);
+        this._error.next('Session expired. Please log in again.');
       }
     });
   }

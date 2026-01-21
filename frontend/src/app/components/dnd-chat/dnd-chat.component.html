@@ -289,6 +289,18 @@
       </p-confirmpopup>
       <p-confirmDialog key="deleteMessageDialog"></p-confirmDialog>
 
+          <!-- WebSocket reconnecting banner -->
+          @if (wsReconnecting()) {
+            <div class="ws-reconnecting-banner">
+              <i class="pi pi-spin pi-spinner"></i>
+              @if (wsReconnectAttempt()) {
+                <span>Reconnecting... (attempt {{ wsReconnectAttempt()!.attempt }}/{{ wsReconnectAttempt()!.maxAttempts }})</span>
+              } @else {
+                <span>Reconnecting...</span>
+              }
+            </div>
+          }
+
           <!-- Multiplayer: Host disconnected banner -->
           @if (multiplayerState.isMultiplayer() && !multiplayerState.isHost() && !multiplayerState.hostConnected()) {
             <div class="host-disconnected-banner">

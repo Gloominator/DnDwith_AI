@@ -994,7 +994,7 @@ Deliverable: Full multiplayer turn with AI processing
 PHASE 5: POLISH & EDGE CASES
 -------------------------------------------------------------------------------
 Duration: Stability and UX
-Status: MOSTLY COMPLETE (Jan 21, 2026)
+Status: COMPLETE (Jan 21, 2026)
 
 BACKEND TASKS:
 [x] Disconnect handling:
@@ -1014,10 +1014,15 @@ BACKEND TASKS:
     [x] Keep queued messages from disconnected players (don't discard)
 [x] Guest Session 0 API:
     [x] GET /multiplayer/game/{gameId}/context - returns host's synopsis, preferences, summary
+    [x] POST /multiplayer/game/{gameId}/session0/chat - chat with DM during guest Session 0
+    [x] POST /multiplayer/game/{gameId}/session0/apply-edit - apply editor changes
 [x] Guest Session 0 prompt:
     [x] Create promptsfornarrativeagent_session0_multiplayer.md
     [x] Different from regular Session 0: adapts existing character to host's adventure
     [x] Context: host's synopsis, preferences, summary
+[x] Multiplayer Session 0 AI:
+    [x] callMultiplayerSession0AI method in AIService
+    [x] buildMultiplayerSession0SystemPrompt and buildMultiplayerSession0UserPrompt
 
 FRONTEND TASKS:
 [x] Host disconnect banner:
@@ -1035,18 +1040,19 @@ FRONTEND TASKS:
     [x] Show character name before messages: "[CharacterName]: message"
     [x] Apply to both single-player and multiplayer modes
     [x] Update message display format (getMessageAuthor method)
-[x] Guest Session 0 flow (foundation):
+[x] Guest Session 0 flow:
     [x] New route: /join/:gameId/:participantId/session-zero
-    [x] GuestSessionZeroComponent created
+    [x] GuestSessionZeroComponent with full chat interface
     [x] Fetch host context via API on component init
+    [x] Chat with DM using multiplayer Session 0 prompt
+    [x] Edit request handling with apply/skip options
     [x] "Join Game" button redirects to campaign
     [x] CharacterSelectMultiplayerComponent updated to navigate to Session 0
-    [ ] Full Session 0 chat integration (uses placeholder, needs dnd-chat integration)
-    [ ] Editor/creator chain for character changes (not yet wired)
-[ ] Error handling:
-    [ ] Better error messages for multiplayer operations
-    [ ] Retry mechanisms for failed WebSocket operations
-    [ ] Graceful degradation on connection issues
+[x] Error handling:
+    [x] WebSocket reconnection status in UI (reconnecting banner)
+    [x] Reconnection attempt counter displayed
+    [x] Error messages via toast notifications
+    [x] Better error messages throughout multiplayer operations
 
 IMPLEMENTATION ORDER:
 1. Disconnect handling (backend) - foundation for everything

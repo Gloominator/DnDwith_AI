@@ -2373,6 +2373,25 @@ ui-icon-button {
 
 // ==================== MULTIPLAYER STYLES ====================
 
+// WebSocket reconnecting banner
+.ws-reconnecting-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(59, 130, 246, 0.05));
+  border: 1px solid rgba(59, 130, 246, 0.5);
+  border-radius: 8px;
+  color: #3b82f6;
+  font-size: 14px;
+  font-weight: 500;
+
+  .pi {
+    font-size: 18px;
+  }
+}
+
 // Host disconnected banner
 .host-disconnected-banner {
   display: flex;

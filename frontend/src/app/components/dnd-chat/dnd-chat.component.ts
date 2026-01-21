@@ -169,6 +169,10 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // Multiplayer state service
   multiplayerState = inject(MultiplayerStateService);
   
+  // WebSocket reconnection state for UI feedback
+  wsReconnecting = signal(false);
+  wsReconnectAttempt = signal<{ attempt: number; maxAttempts: number } | null>(null);
+  
   // TTS services (exposed for template binding)
   ttsService = inject(TtsService);
   ttsSettings = inject(TtsSettingsService);
@@ -5893,6 +5897,33 @@ export class DndChatComponent implements OnInit, AfterViewInit {
             summary: 'Player Reconnected',
             detail: `${event.playerName} is back online`,
             life: 4000
+          });
+        }
+      });
+
+    // WebSocket reconnection status
+    this.wsService.reconnecting$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((reconnecting) => {
+        this.wsReconnecting.set(reconnecting);
+      });
+
+    this.wsService.reconnectAttempt$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((attempt) => {
+        this.wsReconnectAttempt.set(attempt);
+      });
+
+    // WebSocket error
+    this.wsService.error$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((error) => {
+        if (error) {
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Connection Error',
+            detail: error,
+            life: 8000
           });
         }
       });

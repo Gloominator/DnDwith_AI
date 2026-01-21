@@ -1,14 +1,20 @@
 package com.dndwithai.controller;
 
 import com.dndwithai.model.Campaign;
+import com.dndwithai.model.ChatMessage;
 import com.dndwithai.model.User;
 import com.dndwithai.model.game.PlayerCard;
 import com.dndwithai.model.multiplayer.MultiplayerParticipant;
 import com.dndwithai.model.multiplayer.ParticipantStatus;
 import com.dndwithai.repository.CampaignRepository;
+import com.dndwithai.repository.PlayerCardRepository;
 import com.dndwithai.repository.UserRepository;
+import com.dndwithai.service.AIService;
 import com.dndwithai.service.CharacterLibraryService;
+import com.dndwithai.service.LightPlayerCardService;
 import com.dndwithai.service.MultiplayerService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +22,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +42,10 @@ public class MultiplayerController {
     private final CharacterLibraryService characterLibraryService;
     private final CampaignRepository campaignRepository;
     private final UserRepository userRepository;
+    private final PlayerCardRepository playerCardRepository;
+    private final AIService aiService;
+    private final LightPlayerCardService lightPlayerCardService;
+    private final ObjectMapper objectMapper;
 
     // ==================== GAME MANAGEMENT ====================
 
@@ -206,10 +217,192 @@ public class MultiplayerController {
         context.put("hostName", game.getUser().getUsername());
         context.put("synopsis", game.getSynopsis() != null ? game.getSynopsis() : "");
         context.put("preferences", game.getPreferences() != null ? game.getPreferences() : "");
-        context.put("adventureSummary", game.getAdventureSummary() != null ? game.getAdventureSummary() : "");
+        // Serialize adventure summary to JSON string for consistency
+        String summaryStr = "";
+        if (game.getAdventureSummary() != null) {
+            try {
+                summaryStr = objectMapper.writeValueAsString(game.getAdventureSummary());
+            } catch (Exception e) {
+                log.warn("[Multiplayer] Failed to serialize adventure summary for context", e);
+            }
+        }
+        context.put("adventureSummary", summaryStr);
         context.put("adventureSlug", game.getAdventureSlug());
 
         return ResponseEntity.ok(context);
+    }
+
+    /**
+     * Guest Session 0 chat endpoint.
+     * Allows guests to chat with the DM to adapt their character to the host's adventure.
+     * POST /api/multiplayer/game/{gameId}/session0/chat
+     */
+    @PostMapping("/game/{gameId}/session0/chat")
+    public ResponseEntity<?> guestSession0Chat(
+            @PathVariable Long gameId,
+            @RequestBody GuestSession0ChatRequest request,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        // Get the game
+        Optional<Campaign> gameOpt = multiplayerService.getGameDetails(gameId);
+        if (gameOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        Campaign game = gameOpt.get();
+
+        // Verify user is a participant
+        Optional<MultiplayerParticipant> participantOpt = multiplayerService.getParticipant(gameId, user.getId());
+        if (participantOpt.isEmpty()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Not a participant in this game"));
+        }
+        MultiplayerParticipant participant = participantOpt.get();
+
+        // Get the guest's character
+        PlayerCard playerCard = participant.getPlayerCard();
+        if (playerCard == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "No character selected"));
+        }
+
+        try {
+            // Build light player card JSON
+            String playerCardJson = objectMapper.writeValueAsString(playerCard);
+            JsonNode lightNode = lightPlayerCardService.buildLightNode(playerCardJson);
+            String lightPlayerCardJson = lightPlayerCardService.toMinified(lightNode);
+
+            // Get host context
+            String hostSynopsis = game.getSynopsis() != null ? game.getSynopsis() : "";
+            String hostPreferences = game.getPreferences() != null ? game.getPreferences() : "";
+            String hostSummary = "";
+            if (game.getAdventureSummary() != null) {
+                try {
+                    hostSummary = objectMapper.writeValueAsString(game.getAdventureSummary());
+                } catch (Exception e) {
+                    log.warn("[Multiplayer] Failed to serialize adventure summary", e);
+                }
+            }
+
+            // Convert request messages to ChatMessage list
+            List<ChatMessage> messages = new ArrayList<>();
+            if (request.messages != null) {
+                for (var msg : request.messages) {
+                    messages.add(new ChatMessage(msg.role(), msg.content()));
+                }
+            }
+
+            // Create a unique session ID for this guest's Session 0
+            String sessionId = "mp-s0-" + gameId + "-" + user.getId();
+
+            // Call the multiplayer Session 0 AI
+            String aiResponseJson = aiService.callMultiplayerSession0AI(
+                    sessionId, messages, hostSynopsis, hostPreferences, hostSummary, lightPlayerCardJson
+            );
+
+            // Parse response
+            String narrativeFixed = attemptJsonFix(aiResponseJson);
+            JsonNode responseNode = objectMapper.readTree(narrativeFixed);
+            String message = responseNode.path("message").asText("");
+            String editRequest = responseNode.has("editRequest") && !responseNode.get("editRequest").isNull()
+                    ? responseNode.get("editRequest").asText("")
+                    : "";
+
+            // Build response
+            Map<String, Object> response = new HashMap<>();
+            response.put("message", message);
+            response.put("editRequest", editRequest);
+            response.put("hasEditRequest", editRequest != null && !editRequest.isBlank() && !"none".equalsIgnoreCase(editRequest.trim()));
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            log.error("[Multiplayer] Guest Session 0 chat error for game {} user {}", gameId, user.getId(), e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to process chat"));
+        }
+    }
+
+    /**
+     * Apply edit request to guest's character during Session 0.
+     * POST /api/multiplayer/game/{gameId}/session0/apply-edit
+     */
+    @PostMapping("/game/{gameId}/session0/apply-edit")
+    public ResponseEntity<?> applyGuestSession0Edit(
+            @PathVariable Long gameId,
+            @RequestBody ApplyEditRequest request,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        // Verify user is a participant
+        Optional<MultiplayerParticipant> participantOpt = multiplayerService.getParticipant(gameId, user.getId());
+        if (participantOpt.isEmpty()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Not a participant in this game"));
+        }
+        MultiplayerParticipant participant = participantOpt.get();
+
+        // Get the guest's character
+        PlayerCard playerCard = participant.getPlayerCard();
+        if (playerCard == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "No character selected"));
+        }
+
+        try {
+            // Build light player card for editor context
+            String playerCardJson = objectMapper.writeValueAsString(playerCard);
+            JsonNode lightNode = lightPlayerCardService.buildLightNode(playerCardJson);
+            String lightPlayerCardJson = lightPlayerCardService.toMinified(lightNode);
+
+            // Create a unique session ID
+            String sessionId = "mp-s0-" + gameId + "-" + user.getId();
+
+            // Call the editor AI
+            String editorResponseJson = aiService.callCharacterEditorAI(
+                    sessionId, lightPlayerCardJson, request.editRequest, "Multiplayer Session 0 character adaptation"
+            );
+
+            // Parse editor response
+            String editorFixed = attemptJsonFix(editorResponseJson);
+            JsonNode editorResult = objectMapper.readTree(editorFixed);
+
+            // Build response
+            Map<String, Object> response = new HashMap<>();
+            if (editorResult.has("playerCard")) {
+                response.put("playerCard", editorResult.get("playerCard"));
+            }
+            if (editorResult.has("playerCardDelta")) {
+                response.put("playerCardDelta", editorResult.get("playerCardDelta"));
+            }
+            response.put("success", true);
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            log.error("[Multiplayer] Guest Session 0 apply edit error for game {} user {}", gameId, user.getId(), e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to apply edit"));
+        }
+    }
+
+    /**
+     * Attempt to fix common JSON issues (markdown fences, etc).
+     */
+    private String attemptJsonFix(String json) {
+        if (json == null) return "{}";
+        String s = json.strip();
+        if (s.startsWith("```json")) {
+            s = s.substring(7);
+        } else if (s.startsWith("```")) {
+            s = s.substring(3);
+        }
+        if (s.endsWith("```")) {
+            s = s.substring(0, s.length() - 3);
+        }
+        return s.strip();
     }
 
     // ==================== JOIN / LEAVE ====================
@@ -639,4 +832,9 @@ public class MultiplayerController {
     public record EditMessageRequest(Long gameId, String messageId, String text) {}
     public record DeleteMessageRequest(Long gameId, String messageId) {}
     public record DiceRollRequest(String type, int result, String description) {}
+
+    // Guest Session 0 requests
+    public record GuestSession0ChatRequest(List<ChatMessageDto> messages) {}
+    public record ChatMessageDto(String role, String content) {}
+    public record ApplyEditRequest(String editRequest, String currentPlayerCard) {}
 }

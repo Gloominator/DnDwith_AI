@@ -1,4 +1,6 @@
 <div class="guest-session-zero">
+  <p-toast></p-toast>
+  
   <div class="guest-session-zero__header">
     <button pButton type="button" 
             class="p-button-text p-button-secondary back-btn"
@@ -11,12 +13,12 @@
 
   @if (isLoading()) {
     <div class="loading-container">
-      <p-progressSpinner></p-progressSpinner>
+      <div class="loading-spinner"></div>
       <p>Loading adventure context...</p>
     </div>
   }
 
-  @if (error()) {
+  @if (error() && !isLoading()) {
     <div class="error-container">
       <i class="pi pi-exclamation-triangle"></i>
       <p>{{ error() }}</p>
@@ -30,55 +32,114 @@
 
   @if (!isLoading() && !error() && hostContext()) {
     <div class="content">
-      <!-- Adventure Info -->
-      <div class="adventure-info card">
-        <h2>{{ hostContext()!.gameName }}</h2>
-        <p class="host-name">Hosted by {{ hostContext()!.hostName }}</p>
-        
-        @if (hostContext()!.synopsis) {
-          <div class="section">
-            <h3>Adventure Synopsis</h3>
-            <p class="synopsis">{{ hostContext()!.synopsis }}</p>
+      <!-- Adventure Context Sidebar -->
+      <div class="sidebar">
+        <div class="adventure-info card">
+          <h2>{{ hostContext()!.gameName }}</h2>
+          <p class="host-name">Hosted by {{ hostContext()!.hostName }}</p>
+          
+          @if (hostContext()!.synopsis) {
+            <div class="section">
+              <h3>Synopsis</h3>
+              <p class="synopsis">{{ hostContext()!.synopsis }}</p>
+            </div>
+          }
+
+          @if (hostContext()!.adventureSummary) {
+            <div class="section">
+              <h3>Story So Far</h3>
+              <p class="summary">{{ hostContext()!.adventureSummary }}</p>
+            </div>
+          }
+        </div>
+
+        <!-- Join Game Button -->
+        <div class="join-section">
+          <button pButton type="button"
+                  class="p-button-lg p-button-success join-btn"
+                  label="Join Game"
+                  icon="pi pi-play"
+                  (click)="joinGame()">
+          </button>
+          <p class="join-hint">Ready? Click to enter the adventure!</p>
+        </div>
+      </div>
+
+      <!-- Chat Area -->
+      <div class="chat-area card">
+        <div class="chat-header">
+          <h3>Session 0 - Character Preparation</h3>
+          <p>Chat with the DM to adapt your character to this adventure</p>
+        </div>
+
+        <!-- Messages -->
+        <div class="chat-messages" #chatContainer>
+          @for (msg of messages(); track $index) {
+            <div class="chat-message" [class.user]="msg.role === 'user'" [class.assistant]="msg.role === 'assistant'">
+              <div class="message-header">
+                <span class="role">{{ msg.role === 'user' ? 'You' : 'DM' }}</span>
+              </div>
+              <div class="message-content">{{ msg.content }}</div>
+            </div>
+          }
+          
+          @if (isSending()) {
+            <div class="chat-message assistant typing">
+              <div class="message-header">
+                <span class="role">DM</span>
+              </div>
+              <div class="message-content">
+                <span class="typing-indicator">
+                  <span></span><span></span><span></span>
+                </span>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Edit Request Banner -->
+        @if (pendingEditRequest()) {
+          <div class="edit-request-banner">
+            <div class="edit-request-text">
+              <i class="pi pi-pencil"></i>
+              <span>Character update suggested</span>
+            </div>
+            <div class="edit-request-actions">
+              <button pButton type="button"
+                      class="p-button-sm p-button-success"
+                      label="Apply Changes"
+                      [loading]="isApplyingEdit()"
+                      (click)="applyEditRequest()">
+              </button>
+              <button pButton type="button"
+                      class="p-button-sm p-button-text p-button-secondary"
+                      label="Skip"
+                      [disabled]="isApplyingEdit()"
+                      (click)="skipEditRequest()">
+              </button>
+            </div>
           </div>
         }
 
-        @if (hostContext()!.adventureSummary) {
-          <div class="section">
-            <h3>Story So Far</h3>
-            <p class="summary">{{ hostContext()!.adventureSummary }}</p>
-          </div>
-        }
-      </div>
-
-      <!-- Session 0 Chat Placeholder -->
-      <div class="session0-placeholder card">
-        <h3>Character Preparation</h3>
-        <p>
-          In the full implementation, this area will contain a Session 0 chat 
-          where you can adapt your character to fit into this adventure's world.
-        </p>
-        <p>
-          The DM will help you:
-        </p>
-        <ul>
-          <li>Integrate your character's backstory</li>
-          <li>Adjust equipment if needed</li>
-          <li>Answer questions about the world</li>
-          <li>Ensure your character fits the adventure's tone</li>
-        </ul>
-      </div>
-
-      <!-- Actions -->
-      <div class="actions">
-        <button pButton type="button"
-                class="p-button-lg p-button-success join-btn"
-                label="Join Game"
-                icon="pi pi-play"
-                (click)="joinGame()">
-        </button>
-        <p class="action-hint">
-          Click "Join Game" to enter the adventure
-        </p>
+        <!-- Input Area -->
+        <div class="chat-input-area">
+          <textarea pInputTextarea
+                    [autoResize]="true"
+                    [rows]="1"
+                    [maxlength]="1000"
+                    placeholder="Type your message... (Enter to send, Shift+Enter for new line)"
+                    [(ngModel)]="userInput"
+                    (keydown)="onKeyDown($event)"
+                    [disabled]="isSending()">
+          </textarea>
+          <button pButton type="button"
+                  class="p-button-primary send-btn"
+                  icon="pi pi-send"
+                  [loading]="isSending()"
+                  [disabled]="!userInput().trim() || isSending()"
+                  (click)="sendMessage()">
+          </button>
+        </div>
       </div>
     </div>
   }
