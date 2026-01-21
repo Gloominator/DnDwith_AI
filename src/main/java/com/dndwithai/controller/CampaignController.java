@@ -118,6 +118,7 @@ public class CampaignController {
             Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         String synopsis = payload.get("synopsis");
+        String incomingTrimmed = synopsis != null ? synopsis.trim() : "";
         log.info("[Synopsis] PATCH request for sessionId={}, synopsisLen={}, user={}",
                 sessionId, synopsis != null ? synopsis.length() : "null", user.getUsername());
 
@@ -129,9 +130,19 @@ public class CampaignController {
                     .body(Map.of("success", false, "error", "Campaign not found"));
         }
 
+        // PROTECTION: Log warning if trying to clear non-empty synopsis
+        // The actual blocking happens in CampaignServiceImpl.updateSynopsis
+        Campaign existing = campaignOpt.get();
+        String existingSynopsis = existing.getSynopsis();
+        if (incomingTrimmed.isEmpty() && existingSynopsis != null && !existingSynopsis.trim().isEmpty()) {
+            log.warn("[Synopsis] ⚠️ Received empty synopsis for campaign with existing content! sessionId={}, existingLen={}. Will be blocked by service layer.",
+                    sessionId, existingSynopsis.length());
+        }
+
         try {
             Campaign updated = campaignService.updateSynopsis(sessionId, synopsis != null ? synopsis : "");
-            log.info("[Synopsis] Successfully updated synopsis for sessionId={}", sessionId);
+            log.info("[Synopsis] Synopsis update completed for sessionId={}, finalLen={}", 
+                    sessionId, updated.getSynopsis() != null ? updated.getSynopsis().length() : 0);
             return ResponseEntity.ok(Map.of(
                     "success", true,
                     "synopsis", updated.getSynopsis() != null ? updated.getSynopsis() : ""

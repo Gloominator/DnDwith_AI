@@ -91,21 +91,33 @@ public class GameService {
             }
 
             // Handle synopsis update/clear (narrative-only context)
+            // PROTECTION: Synopsis should only change via explicit user edits, never mid-game
             if (Boolean.TRUE.equals(request.getSynopsisUpdated())) {
                 String incoming = request.getSynopsis() == null ? "" : request.getSynopsis();
                 String normalized = normalizeSynopsis(incoming);
                 log.info("[Chat] sessionId={}, synopsisUpdated=true, incomingLen={}, normalizedLen={}",
                         sessionId, incoming == null ? "null" : incoming.length(), normalized.length());
-                if (normalized.isEmpty()) {
-                    synopsisCache.remove(sessionId);
+                
+                // PROTECTION: Never clear synopsis if it already has content
+                // This prevents accidental erasure via race conditions or bugs
+                String existingCached = synopsisCache.get(sessionId);
+                if (normalized.isEmpty() && existingCached != null && !existingCached.isEmpty()) {
+                    log.warn("[Chat] BLOCKED attempt to clear non-empty synopsis from cache for sessionId={}, existingLen={}", 
+                            sessionId, existingCached.length());
+                    // Don't clear cache or persist - keep existing synopsis
                 } else {
-                    synopsisCache.put(sessionId, normalized);
-                }
-                // Persist to campaign immediately to avoid losing synopsis between saves
-                try {
-                    campaignService.updateSynopsis(sessionId, normalized);
-                } catch (Exception e) {
-                    log.warn("[Chat] Failed to persist synopsis for session {}", sessionId, e);
+                    if (normalized.isEmpty()) {
+                        synopsisCache.remove(sessionId);
+                    } else {
+                        synopsisCache.put(sessionId, normalized);
+                    }
+                    // Persist to campaign immediately to avoid losing synopsis between saves
+                    // Note: CampaignServiceImpl.updateSynopsis also has protection against empty overwrites
+                    try {
+                        campaignService.updateSynopsis(sessionId, normalized);
+                    } catch (Exception e) {
+                        log.warn("[Chat] Failed to persist synopsis for session {}", sessionId, e);
+                    }
                 }
             }
 

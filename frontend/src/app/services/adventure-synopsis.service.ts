@@ -44,17 +44,26 @@ export class AdventureSynopsisService {
   private setupBackendSync(): void {
     this.saveSubject.pipe(
       debounceTime(this.DEBOUNCE_MS),
-      filter(({ sessionId }) => {
+      filter(({ synopsis, sessionId }) => {
         const currentSessionId = this.session.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
         const isValid = !!sessionId && sessionId.length > 0;
         const isSameSession = sessionId === currentSessionId;
-        console.log('[SYNOPSIS_DEBUG] Backend sync filter - capturedSessionId:', sessionId, 'currentSessionId:', currentSessionId, 'isSameSession:', isSameSession);
+        const synopsisTrimmed = (synopsis || '').trim();
+        
+        console.log('[SYNOPSIS_DEBUG] Backend sync filter - capturedSessionId:', sessionId, 'currentSessionId:', currentSessionId, 'isSameSession:', isSameSession, 'synopsisLen:', synopsisTrimmed.length);
+        
         if (!isValid) {
           console.warn('[SYNOPSIS_DEBUG] ⚠️ Skipping backend save - no valid session captured');
           return false;
         }
         if (!isSameSession) {
           console.warn('[SYNOPSIS_DEBUG] ⚠️ Skipping backend save - session changed (would save to wrong campaign)');
+          return false;
+        }
+        // PROTECTION: Never save empty synopsis - this prevents accidental erasure
+        // Synopsis is set at campaign start and should only change via explicit edits
+        if (synopsisTrimmed.length === 0) {
+          console.warn('[SYNOPSIS_DEBUG] ⚠️ Skipping backend save - synopsis is empty (protection against erasure)');
           return false;
         }
         return true;
@@ -155,11 +164,22 @@ export class AdventureSynopsisService {
   /**
    * Legacy: Consume dirty payload for piggybacking on chat messages.
    * @deprecated Use backend sync instead
+   * 
+   * PROTECTION: Never sends empty synopsis to prevent accidental erasure.
+   * Synopsis should only change via explicit user edits.
    */
   consumeDirtyPayload(): { synopsisUpdated: boolean; synopsis: string } | null {
     if (!this.isDirty) return null;
+    const current = this.synopsisState();
+    // PROTECTION: Never send empty synopsis - this prevents accidental erasure
+    // Synopsis is set at campaign start and should only change via explicit edits
+    if (!current || current.trim().length === 0) {
+      console.warn('[SYNOPSIS_DEBUG] ⚠️ consumeDirtyPayload called with empty synopsis - SKIPPING to prevent erasure');
+      this.isDirty = false;
+      return null;
+    }
     this.isDirty = false;
-    return { synopsisUpdated: true, synopsis: this.synopsisState() };
+    return { synopsisUpdated: true, synopsis: current };
   }
 
   async forceSaveToBackend(): Promise<boolean> {

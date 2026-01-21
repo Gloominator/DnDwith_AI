@@ -250,6 +250,17 @@ public class CampaignServiceImpl implements CampaignService {
         Optional<Campaign> campaignOpt = getCampaignBySessionId(sessionId);
         if (campaignOpt.isPresent()) {
             Campaign campaign = campaignOpt.get();
+            String existing = campaign.getSynopsis();
+            String incoming = synopsis != null ? synopsis.trim() : "";
+            
+            // PROTECTION: Never overwrite non-empty synopsis with empty string
+            // Synopsis is set at campaign start and should only change via explicit user edits
+            if (incoming.isEmpty() && existing != null && !existing.trim().isEmpty()) {
+                log.warn("[Synopsis] BLOCKED attempt to overwrite non-empty synopsis with empty string for sessionId={}, existingLen={}", 
+                        sessionId, existing.length());
+                return campaign; // Return unchanged
+            }
+            
             campaign.setSynopsis(synopsis);
             campaign.updateLastPlayed();
             return campaignRepository.save(campaign);
