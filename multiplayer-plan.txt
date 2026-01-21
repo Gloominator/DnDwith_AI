@@ -5,6 +5,9 @@
 
 Last Updated: January 21, 2026
 
+CURRENT STATUS: Phase 1-4 COMPLETE.
+Next: Phase 5 - Polish & Edge Cases
+
 ================================================================================
                               TABLE OF CONTENTS
 ================================================================================
@@ -795,35 +798,53 @@ Happy path: Host opens game → Guest joins with existing character → Session 
 PHASE 1-2 COMBINED: DATA MODEL + JOIN GAME FLOW (HAPPY PATH)
 -------------------------------------------------------------------------------
 Duration: Core multiplayer foundation
+Status: COMPLETE (Jan 21, 2026)
 
 BACKEND TASKS:
-[ ] Add multiplayer fields to Campaign entity (isMultiplayer, multiplayerName, 
+[x] Add multiplayer fields to Campaign entity (isMultiplayer, multiplayerName, 
     multiplayerPasswordHash, maxPlayers)
-[ ] Create MultiplayerParticipant entity
-[ ] Add multiplayer fields to PlayerCard (isMultiplayerCharacter, lastPlayedGameId,
+[x] Create MultiplayerParticipant entity + ParticipantStatus enum
+[x] Add multiplayer fields to PlayerCard (isMultiplayerCharacter, lastPlayedGameId,
     lastPlayedAt)
-[ ] Create "Character Library" campaign logic (hidden campaign per user)
-[ ] Basic API endpoints:
-    [ ] POST /api/multiplayer/open - host opens game to multiplayer
-    [ ] POST /api/multiplayer/close - host closes game
-    [ ] GET /api/multiplayer/games - list joinable games
-    [ ] GET /api/multiplayer/game/{gameId} - get game details for join screen
-    [ ] POST /api/multiplayer/join - guest joins game with character
-    [ ] POST /api/multiplayer/leave - guest leaves game
-[ ] Character API endpoints:
-    [ ] GET /api/characters/multiplayer - list user's free characters
-    [ ] POST /api/characters/multiplayer - save new multiplayer character
-[ ] WebSocket extension: add gameId support and game registry
-[ ] Basic presence tracking (who's in the game)
+[x] Create "Character Library" campaign logic (CharacterLibraryService)
+[x] Create MultiplayerService for game management logic
+[x] Basic API endpoints (MultiplayerController at /multiplayer):
+    [x] POST /multiplayer/open - host opens game to multiplayer
+    [x] POST /multiplayer/close - host closes game
+    [x] GET /multiplayer/games - list joinable games
+    [x] GET /multiplayer/game/{gameId} - get game details for join screen
+    [x] POST /multiplayer/join - guest joins game with character
+    [x] POST /multiplayer/leave - guest leaves game
+    [x] POST /multiplayer/kick - host kicks a player
+    [x] GET /multiplayer/state/{gameId} - get current game state
+    [x] POST /multiplayer/ready - set ready status
+[x] Character API endpoints (CharacterLibraryController at /characters/multiplayer):
+    [x] GET /characters/multiplayer - list user's free characters
+    [x] GET /characters/multiplayer/{id} - get single character
+    [x] POST /characters/multiplayer - save new multiplayer character
+    [x] PUT /characters/multiplayer/{id} - update character
+    [x] DELETE /characters/multiplayer/{id} - delete character
+    [x] POST /characters/multiplayer/copy - copy campaign character to library
+[x] WebSocket extension: add gameId support and game registry
+    [x] WebSocketSessionRegistry: added gameParticipants map and game methods
+    [x] ChatWebSocketHandler: extract gameId from URL, register on connect
+[x] CampaignRepository: added multiplayer game queries
 
 FRONTEND TASKS:
-[ ] "Join Game" button in main menu (start-journey)
-[ ] JoinGameComponent - search/browse joinable games, enter game ID
-[ ] MyCharactersComponent - list of free multiplayer characters
-[ ] CharacterSelectForMultiplayerComponent - pick character or create new
-[ ] Host: "Open to multiplayer" settings in game settings panel
+[x] "Join Game" button in main menu (start-journey)
+[x] "My Characters" button in main menu (start-journey)
+[x] JoinGameComponent - search/browse joinable games, enter game ID
+[x] MyCharactersComponent - list of free multiplayer characters
+[x] CharacterSelectMultiplayerComponent - pick character for joining
+[x] MultiplayerSettingsComponent - host settings in game preferences panel
+[x] MultiplayerService (frontend) - API calls for all multiplayer endpoints
+[x] Routing: /join-game, /my-characters, /join/:gameId
 [ ] Guest Session 0 flow (receives host's synopsis/preferences/summary)
-[ ] Routing: /join-game, /my-characters, /join/:gameId
+[ ] Create new character flow for multiplayer (character creator integration)
+
+KNOWN ISSUES (to fix):
+- Hibernate lazy loading issues with @Transactional on controllers (fixed)
+- Path convention: using /multiplayer not /api/multiplayer (matches existing style)
 
 Deliverable: End-to-end flow where host opens game and guest joins with character
 
@@ -853,29 +874,111 @@ Tasks:
 PHASE 3: READY SYSTEM & TURN FLOW
 -------------------------------------------------------------------------------
 Duration: Core gameplay loop
+Status: COMPLETE (Jan 21, 2026)
 
-Tasks:
-[ ] Ready button component
-[ ] Message queue system
-[ ] "All ready" detection
-[ ] Player list with ready status
-[ ] WebSocket messages for ready state
-[ ] Turn processing trigger on all ready
+BACKEND TASKS:
+[x] Message queue methods in MultiplayerService:
+    - queueMessage(), editQueuedMessage(), deleteQueuedMessage()
+    - getAllQueuedMessages(), clearAllQueuedMessages()
+    - QueuedMessage and DiceRoll DTOs
+[x] Message queue REST endpoints in MultiplayerController:
+    - POST /multiplayer/message - queue a message
+    - PUT /multiplayer/message - edit a message
+    - DELETE /multiplayer/message - delete a message
+    - GET /multiplayer/messages - get all queued messages
+[x] MultiplayerBroadcastService (new) - WebSocket broadcasting:
+    - broadcastPlayerReady(), broadcastAllReady()
+    - broadcastMessageQueued/Edited/Deleted()
+    - broadcastTurnProcessing/Complete()
+    - broadcastGameStateSync(), sendGameStateSyncToSession()
+[x] MultiplayerTurnService (new) - Turn processing:
+    - processTurn() - collect messages, stub response, reset state
+    - canProcessTurn() - verify host and all ready
+[x] ChatWebSocketHandler extended for multiplayer:
+    - New handlers: queueMessage, editMessage, deleteMessage, setReady
+    - Game state sync on WebSocket connect
+    - Turn trigger when host ready and all players ready
+
+FRONTEND TASKS:
+[x] ChatWebSocketService extended for multiplayer:
+    - New interfaces: MultiplayerPlayer, QueuedMessage, DiceRoll, etc.
+    - New observables: playerReady$, allReady$, messageQueued$, turnComplete$
+    - New methods: queueMessage(), editMessage(), deleteMessage(), setReady()
+    - connect(gameId?) accepts optional gameId for multiplayer
+[x] MultiplayerStateService (new) - Reactive state management:
+    - Tracks: players, queuedMessages, allReady, turnProcessing
+    - Computed signals: waitingForPlayers, myReadyStatus, allReady
+    - Subscribes to WebSocket events and maintains state
+[x] PlayerListComponent (new):
+    - Shows all players with ready status indicators
+    - Host badge, connection status dots
+    - Real-time updates via signals
+[x] ReadyButtonComponent (new):
+    - States: not-ready, ready, start-turn (host), waiting-for-host, processing
+    - Shows "Waiting for: X, Y" message
+    - Triggers turn when host ready and all players ready
+[x] DndChatComponent integration:
+    - sendMessage() queues messages in multiplayer mode
+    - Pending messages display with edit/delete
+    - Player list in info-column
+    - Ready button next to send button
 
 Deliverable: Coordinated turns work with ready system
+Note: Phase 4 replaced the stub with actual narrative agent integration
 
 -------------------------------------------------------------------------------
 PHASE 4: AGENT CHAIN MULTIPLAYER
 -------------------------------------------------------------------------------
 Duration: AI integration
+Status: COMPLETE (Jan 21, 2026)
 
-Tasks:
-[ ] Modify narrative agent prompt for multiple players
-[ ] Pass all player sheets to narrative agent
-[ ] Parse editRequests array format
-[ ] Route editRequests to correct player's agents
-[ ] Each player's editor/creator agents process their requests
-[ ] Broadcast results to all players
+BACKEND TASKS:
+[x] New multiplayer narrative agent prompt (promptsfornarrativeagent_multiplayer.md)
+    - Addresses multiple players by character name
+    - Returns editRequests array instead of single editRequest
+    - Format: [{"playerId": "participantId", "editRequest": "..."}]
+[x] PromptLoader: loadNarrativeMultiplayerSystemPrompt() method
+[x] AIService: callMultiplayerNarrativeAI() method
+    - MultiplayerPlayerInfo record (participantId, characterName, playerCardJson)
+    - MultiplayerMessage record (characterName, text, diceRollInfo)
+    - buildMultiplayerNarrativeSystemPrompt()
+    - buildMultiplayerNarrativeUserPrompt()
+    - buildMultiplayerNarrativeResponseSchema()
+[x] MultiplayerNarrativeResponse DTO (model/multiplayer/)
+    - PlayerEditRequest record with getParticipantId() and hasEditContent()
+[x] WebSocketSessionRegistry: userId tracking for games
+    - joinGame(gameId, sessionId, userId) overload
+    - getSessionForUserInGame(gameId, userId)
+    - sendMessageToUserInGame(gameId, userId, message)
+[x] MultiplayerBroadcastService: individual player messages
+    - sendEditorResultToPlayer(gameId, userId, jobId, resultJson)
+    - sendCreatorResultToPlayer(gameId, userId, jobId, resultJson)
+    - sendStageFailedToPlayer(gameId, userId, jobId, stage, error, canRetry)
+    - broadcastAllEditorChainsComplete(gameId)
+[x] MultiplayerTurnService: full turn processing
+    - Collect all player cards and build light versions
+    - Call multiplayer narrative AI
+    - Parse editRequests for each player
+    - Run editor chains in parallel (ExecutorService with 6 threads)
+    - Track completion and broadcast allEditorChainsComplete
+
+FRONTEND TASKS:
+[x] ChatWebSocketService: allEditorChainsComplete$ observable
+[x] MultiplayerStateService:
+    - editorChainsProcessing signal
+    - canSetReady computed signal
+    - handleAllEditorChainsComplete handler
+[x] ReadyButtonComponent:
+    - editor-processing state ("Updating characters...")
+    - Disabled during editor chain processing
+
+DESIGN DECISIONS:
+- Editor chains run in parallel (faster, ~6 concurrent)
+- Narrative response is broadcast to ALL players immediately
+- Editor results are sent to EACH player individually
+- Ready button disabled until all editor chains complete
+- Failed editor chains allow independent retry
+- Item creator not yet integrated (Phase 5)
 
 Deliverable: Full multiplayer turn with AI processing
 

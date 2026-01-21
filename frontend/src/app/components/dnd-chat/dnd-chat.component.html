@@ -288,6 +288,35 @@
         </ng-template>
       </p-confirmpopup>
       <p-confirmDialog key="deleteMessageDialog"></p-confirmDialog>
+          
+          <!-- Multiplayer: Pending messages display -->
+          @if (multiplayerState.isMultiplayer() && multiplayerState.queuedMessages().length > 0) {
+            <div class="multiplayer-pending-messages">
+              <div class="pending-messages-header">
+                <span class="pending-label">Pending Messages</span>
+                <span class="pending-count">{{ multiplayerState.queuedMessages().length }}</span>
+              </div>
+              @for (msg of multiplayerState.queuedMessages(); track msg.id) {
+                <div class="pending-message" [class.pending-message--mine]="multiplayerState.isMyMessage(msg)">
+                  <span class="pending-message__player">{{ msg.playerName }}</span>
+                  <span class="pending-message__text">{{ msg.text }}</span>
+                  @if (msg.diceRoll) {
+                    <span class="pending-message__roll">
+                      ({{ msg.diceRoll.type }}: {{ msg.diceRoll.result }})
+                    </span>
+                  }
+                  @if (multiplayerState.isMyMessage(msg)) {
+                    <button class="pending-message__delete" 
+                            (click)="deleteQueuedMessage(msg.id)"
+                            title="Delete message">
+                      <i class="pi pi-times"></i>
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+          
           <div class="input-area">
             <textarea
               #chatInput
@@ -322,12 +351,16 @@
               [class.btn-icon-secondary]="isLoading() || isChainInFlight() || (!userInput.trim() && !hasPendingRolls())"
               [disabled]="isLoading() || isChainInFlight() || (!userInput.trim() && !hasPendingRolls())"
               (click)="sendMessage()"
-              title="Send message"
+              [title]="multiplayerState.isMultiplayer() ? 'Queue message' : 'Send message'"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="18 15 12 9 6 15"></polyline>
               </svg>
             </button>
+            <!-- Multiplayer: Ready button -->
+            @if (multiplayerState.isMultiplayer()) {
+              <app-ready-button></app-ready-button>
+            }
             <!-- Session 0: Finish and start game -->
             <button
               *ngIf="sessionZeroActive()"
@@ -376,6 +409,12 @@
               <i class="pi pi-arrow-left"></i>
             </button>
           }
+          
+          <!-- Multiplayer: Player list -->
+          @if (multiplayerState.isMultiplayer()) {
+            <app-player-list></app-player-list>
+          }
+          
           <!-- Character header -->
           <div class="character-header">
             <!-- Desktop: original layout with badges -->

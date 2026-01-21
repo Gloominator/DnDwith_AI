@@ -21,6 +21,7 @@ public class PromptLoader {
     private static final String EDITOR_ZERO_PATH = "docs/agents/promptsforeditoragent_zerotemp.md";
     private static final String CREATOR_ZERO_PATH = "docs/agents/promptsforcreatoragent_zerotemp.md";
     private static final String NARRATIVE_DOCS_PATH = "docs/agents/promptsfornarrativeagent.md";
+    private static final String NARRATIVE_MULTIPLAYER_DOCS_PATH = "docs/agents/promptsfornarrativeagent_multiplayer.md";
     private static final String SCRIPT_WRITER_DOCS_PATH = "docs/agents/promptsforscriptwriteragent.md";
 
     public String loadEditorSystemPrompt() {
@@ -51,6 +52,15 @@ public class PromptLoader {
         String md = loadFirstAvailable(
                 "agents/promptsfornarrativeagent.md",
                 NARRATIVE_DOCS_PATH
+        );
+        String section = extractSection(md, "Narrative");
+        return section == null || section.isBlank() ? md : section;
+    }
+
+    public String loadNarrativeMultiplayerSystemPrompt() {
+        String md = loadFirstAvailable(
+                "agents/promptsfornarrativeagent_multiplayer.md",
+                NARRATIVE_MULTIPLAYER_DOCS_PATH
         );
         String section = extractSection(md, "Narrative");
         return section == null || section.isBlank() ? md : section;

@@ -8,6 +8,9 @@ import com.dndwithai.model.multiplayer.ParticipantStatus;
 import com.dndwithai.repository.CampaignRepository;
 import com.dndwithai.repository.MultiplayerParticipantRepository;
 import com.dndwithai.repository.PlayerCardRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,9 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Service for managing multiplayer game sessions.
@@ -33,6 +34,32 @@ public class MultiplayerService {
     private final CampaignRepository campaignRepository;
     private final MultiplayerParticipantRepository participantRepository;
     private final PlayerCardRepository playerCardRepository;
+    private final ObjectMapper objectMapper;
+
+    // ==================== QUEUED MESSAGE DTOs ====================
+
+    /**
+     * A single queued message from a player for the current turn.
+     */
+    public record QueuedMessage(
+            String id,
+            Long odPlayerId,      // participant ID
+            Long userId,
+            String playerName,
+            String characterName,
+            String text,
+            DiceRoll diceRoll,    // optional
+            LocalDateTime timestamp
+    ) {}
+
+    /**
+     * A dice roll attached to a message.
+     */
+    public record DiceRoll(
+            String type,          // e.g., "d20", "2d6+3"
+            int result,
+            String description    // optional, e.g., "Attack roll"
+    ) {}
 
     /**
      * Open a campaign for multiplayer play.
@@ -355,6 +382,241 @@ public class MultiplayerService {
             participant.markDisconnected();
         }
         participantRepository.save(participant);
+    }
+
+    // ==================== MESSAGE QUEUE MANAGEMENT ====================
+
+    /**
+     * Queue a message from a player for the current turn.
+     *
+     * @param campaign The game
+     * @param user The user sending the message
+     * @param text Message text
+     * @param diceRoll Optional dice roll to attach
+     * @return The created message with ID
+     */
+    @Transactional
+    public QueuedMessage queueMessage(Campaign campaign, User user, String text, DiceRoll diceRoll) {
+        Optional<MultiplayerParticipant> participantOpt = participantRepository.findByCampaignIdAndUserId(campaign.getId(), user.getId());
+        if (participantOpt.isEmpty()) {
+            throw new IllegalStateException("User not in game");
+        }
+
+        MultiplayerParticipant participant = participantOpt.get();
+        if (participant.getStatus() == ParticipantStatus.LEFT) {
+            throw new IllegalStateException("User has left the game");
+        }
+
+        // Parse existing messages
+        List<QueuedMessage> messages = parseQueuedMessages(participant.getQueuedMessages());
+
+        // If dice roll and player already has messages, append roll to first message
+        if (diceRoll != null && !messages.isEmpty() && (text == null || text.isBlank())) {
+            QueuedMessage firstMsg = messages.get(0);
+            QueuedMessage updatedMsg = new QueuedMessage(
+                    firstMsg.id(),
+                    firstMsg.odPlayerId(),
+                    firstMsg.userId(),
+                    firstMsg.playerName(),
+                    firstMsg.characterName(),
+                    firstMsg.text(),
+                    diceRoll,  // Add/replace dice roll
+                    firstMsg.timestamp()
+            );
+            messages.set(0, updatedMsg);
+            participant.setQueuedMessages(serializeMessages(messages));
+            participant.touch();
+            participantRepository.save(participant);
+            log.info("[Multiplayer] Appended dice roll to first message for user {} in game {}", user.getUsername(), campaign.getId());
+            return updatedMsg;
+        }
+
+        // Create new message
+        String characterName = participant.getPlayerCard() != null ? participant.getPlayerCard().getName() : null;
+        QueuedMessage newMessage = new QueuedMessage(
+                UUID.randomUUID().toString(),
+                participant.getId(),
+                user.getId(),
+                participant.getDisplayName() != null ? participant.getDisplayName() : user.getUsername(),
+                characterName,
+                text != null ? text : "",
+                diceRoll,
+                LocalDateTime.now()
+        );
+
+        messages.add(newMessage);
+        participant.setQueuedMessages(serializeMessages(messages));
+        participant.touch();
+        participantRepository.save(participant);
+
+        log.info("[Multiplayer] User {} queued message in game {}, total messages: {}", 
+                user.getUsername(), campaign.getId(), messages.size());
+        return newMessage;
+    }
+
+    /**
+     * Edit a queued message (only own messages).
+     *
+     * @param campaign The game
+     * @param user The user
+     * @param messageId Message ID to edit
+     * @param newText New text
+     * @return Updated message
+     */
+    @Transactional
+    public QueuedMessage editQueuedMessage(Campaign campaign, User user, String messageId, String newText) {
+        Optional<MultiplayerParticipant> participantOpt = participantRepository.findByCampaignIdAndUserId(campaign.getId(), user.getId());
+        if (participantOpt.isEmpty()) {
+            throw new IllegalStateException("User not in game");
+        }
+
+        MultiplayerParticipant participant = participantOpt.get();
+        List<QueuedMessage> messages = parseQueuedMessages(participant.getQueuedMessages());
+
+        for (int i = 0; i < messages.size(); i++) {
+            QueuedMessage msg = messages.get(i);
+            if (msg.id().equals(messageId)) {
+                // Verify ownership
+                if (!msg.userId().equals(user.getId())) {
+                    throw new IllegalStateException("Cannot edit another player's message");
+                }
+                QueuedMessage updated = new QueuedMessage(
+                        msg.id(),
+                        msg.odPlayerId(),
+                        msg.userId(),
+                        msg.playerName(),
+                        msg.characterName(),
+                        newText,
+                        msg.diceRoll(),
+                        msg.timestamp()
+                );
+                messages.set(i, updated);
+                participant.setQueuedMessages(serializeMessages(messages));
+                participant.touch();
+                participantRepository.save(participant);
+                log.info("[Multiplayer] User {} edited message {} in game {}", user.getUsername(), messageId, campaign.getId());
+                return updated;
+            }
+        }
+        throw new IllegalArgumentException("Message not found");
+    }
+
+    /**
+     * Delete a queued message (only own messages).
+     *
+     * @param campaign The game
+     * @param user The user
+     * @param messageId Message ID to delete
+     */
+    @Transactional
+    public void deleteQueuedMessage(Campaign campaign, User user, String messageId) {
+        Optional<MultiplayerParticipant> participantOpt = participantRepository.findByCampaignIdAndUserId(campaign.getId(), user.getId());
+        if (participantOpt.isEmpty()) {
+            throw new IllegalStateException("User not in game");
+        }
+
+        MultiplayerParticipant participant = participantOpt.get();
+        List<QueuedMessage> messages = parseQueuedMessages(participant.getQueuedMessages());
+
+        boolean removed = messages.removeIf(msg -> {
+            if (msg.id().equals(messageId)) {
+                if (!msg.userId().equals(user.getId())) {
+                    throw new IllegalStateException("Cannot delete another player's message");
+                }
+                return true;
+            }
+            return false;
+        });
+
+        if (!removed) {
+            throw new IllegalArgumentException("Message not found");
+        }
+
+        participant.setQueuedMessages(serializeMessages(messages));
+        participant.touch();
+        participantRepository.save(participant);
+        log.info("[Multiplayer] User {} deleted message {} in game {}", user.getUsername(), messageId, campaign.getId());
+    }
+
+    /**
+     * Get all queued messages for a game from all players.
+     *
+     * @param campaignId Game ID
+     * @return All queued messages sorted by timestamp
+     */
+    public List<QueuedMessage> getAllQueuedMessages(Long campaignId) {
+        List<MultiplayerParticipant> participants = participantRepository.findByCampaignIdAndStatus(campaignId, ParticipantStatus.CONNECTED);
+        List<QueuedMessage> allMessages = new ArrayList<>();
+
+        for (MultiplayerParticipant p : participants) {
+            allMessages.addAll(parseQueuedMessages(p.getQueuedMessages()));
+        }
+
+        // Sort by timestamp
+        allMessages.sort(Comparator.comparing(QueuedMessage::timestamp));
+        return allMessages;
+    }
+
+    /**
+     * Get queued messages for a specific user.
+     *
+     * @param campaignId Game ID
+     * @param userId User ID
+     * @return User's queued messages
+     */
+    public List<QueuedMessage> getUserQueuedMessages(Long campaignId, Long userId) {
+        Optional<MultiplayerParticipant> participantOpt = participantRepository.findByCampaignIdAndUserId(campaignId, userId);
+        if (participantOpt.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return parseQueuedMessages(participantOpt.get().getQueuedMessages());
+    }
+
+    /**
+     * Clear all queued messages for all players in a game (after turn processes).
+     *
+     * @param campaignId Game ID
+     */
+    @Transactional
+    public void clearAllQueuedMessages(Long campaignId) {
+        List<MultiplayerParticipant> participants = participantRepository.findByCampaignId(campaignId);
+        for (MultiplayerParticipant p : participants) {
+            p.setQueuedMessages(null);
+        }
+        participantRepository.saveAll(participants);
+        log.info("[Multiplayer] Cleared all queued messages for game {}", campaignId);
+    }
+
+    // ==================== HELPER METHODS ====================
+
+    /**
+     * Parse queued messages JSON string into list.
+     */
+    private List<QueuedMessage> parseQueuedMessages(String json) {
+        if (json == null || json.isBlank()) {
+            return new ArrayList<>();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<List<QueuedMessage>>() {});
+        } catch (JsonProcessingException e) {
+            log.warn("[Multiplayer] Failed to parse queued messages: {}", e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * Serialize messages list to JSON string.
+     */
+    private String serializeMessages(List<QueuedMessage> messages) {
+        if (messages == null || messages.isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(messages);
+        } catch (JsonProcessingException e) {
+            log.error("[Multiplayer] Failed to serialize messages: {}", e.getMessage());
+            return null;
+        }
     }
 
     /**

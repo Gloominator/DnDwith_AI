@@ -2370,3 +2370,101 @@ ui-icon-button {
     color: #8D9A9D;
   }
 }
+
+// ==================== MULTIPLAYER STYLES ====================
+
+.multiplayer-pending-messages {
+  background: var(--surface-card, #1a1a2e);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--primary-color, #6366f1);
+  border-opacity: 0.3;
+
+  .pending-messages-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--surface-border, #333);
+  }
+
+  .pending-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary-color, #6366f1);
+  }
+
+  .pending-count {
+    background: var(--primary-color, #6366f1);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+
+  .pending-message {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 6px;
+    background: var(--surface-ground, #0f0f1a);
+    margin-bottom: 6px;
+    position: relative;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+
+    &--mine {
+      background: var(--highlight-bg, #1e1e3f);
+      border-left: 3px solid var(--primary-color, #6366f1);
+    }
+
+    &__player {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary-color, #6366f1);
+      white-space: nowrap;
+      min-width: 80px;
+
+      &::after {
+        content: ':';
+      }
+    }
+
+    &__text {
+      flex: 1;
+      font-size: 13px;
+      color: var(--text-color, #fff);
+      word-break: break-word;
+    }
+
+    &__roll {
+      font-size: 11px;
+      color: #f59e0b;
+      white-space: nowrap;
+    }
+
+    &__delete {
+      background: none;
+      border: none;
+      padding: 4px;
+      cursor: pointer;
+      color: var(--text-color-secondary, #888);
+      transition: color 0.2s ease;
+      flex-shrink: 0;
+
+      &:hover {
+        color: #ef4444;
+      }
+
+      i {
+        font-size: 12px;
+      }
+    }
+  }
+}

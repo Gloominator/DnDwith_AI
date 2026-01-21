@@ -10,11 +10,26 @@ export interface WebSocketMessage {
   type: string;
   jobId?: string;
   sessionId?: string;
+  gameId?: string | number;
   stage?: string;
   error?: string;
   message?: string;
   canRetry?: boolean;
   data?: AssistantPayload;
+  // Multiplayer fields
+  odPlayerId?: number;
+  userId?: number;
+  playerName?: string;
+  characterName?: string;
+  isReady?: boolean;
+  ready?: boolean;
+  messageId?: string;
+  text?: string;
+  players?: MultiplayerPlayer[];
+  queuedMessages?: QueuedMessage[];
+  hostConnected?: boolean;
+  response?: { message: string };
+  processedMessages?: QueuedMessage[];
 }
 
 export interface StageFailedEvent {
@@ -24,8 +39,55 @@ export interface StageFailedEvent {
   canRetry: boolean;
 }
 
+// Multiplayer types
+export interface MultiplayerPlayer {
+  odPlayerId: number;
+  userId: number;
+  playerName: string;
+  characterName?: string;
+  isHost: boolean;
+  isReady: boolean;
+  status: 'CONNECTED' | 'DISCONNECTED' | 'LEFT';
+}
+
+export interface QueuedMessage {
+  id: string;
+  odPlayerId: number;
+  userId: number;
+  playerName: string;
+  characterName?: string;
+  text: string;
+  diceRoll?: DiceRoll;
+  timestamp: string;
+}
+
+export interface DiceRoll {
+  type: string;
+  result: number;
+  description?: string;
+}
+
+export interface PlayerReadyEvent {
+  odPlayerId: number;
+  playerName: string;
+  isReady: boolean;
+}
+
+export interface GameStateSyncEvent {
+  gameId: number;
+  players: MultiplayerPlayer[];
+  queuedMessages: QueuedMessage[];
+  hostConnected: boolean;
+}
+
+export interface TurnCompleteEvent {
+  gameId: number;
+  response: { message: string };
+  processedMessages: QueuedMessage[];
+}
+
 /**
- * WebSocket service for real-time chat job updates.
+ * WebSocket service for real-time chat job updates and multiplayer events.
  * Handles connection, reconnection, and message routing.
  */
 @Injectable({
@@ -46,7 +108,7 @@ export class ChatWebSocketService implements OnDestroy {
   private _connected = new BehaviorSubject<boolean>(false);
   public connected$ = this._connected.asObservable();
 
-  // Message subjects for components to subscribe
+  // Single-player message subjects
   private _editorResult = new Subject<{ jobId: string; data: AssistantPayload }>();
   public editorResult$ = this._editorResult.asObservable();
 
@@ -62,8 +124,43 @@ export class ChatWebSocketService implements OnDestroy {
   private _error = new Subject<string>();
   public error$ = this._error.asObservable();
 
-  // Track current session for reconnection
+  // Multiplayer message subjects
+  private _playerReady = new Subject<PlayerReadyEvent>();
+  public playerReady$ = this._playerReady.asObservable();
+
+  private _allReady = new Subject<{ gameId: number }>();
+  public allReady$ = this._allReady.asObservable();
+
+  private _messageQueued = new Subject<QueuedMessage>();
+  public messageQueued$ = this._messageQueued.asObservable();
+
+  private _messageEdited = new Subject<QueuedMessage>();
+  public messageEdited$ = this._messageEdited.asObservable();
+
+  private _messageDeleted = new Subject<{ messageId: string }>();
+  public messageDeleted$ = this._messageDeleted.asObservable();
+
+  private _turnProcessing = new Subject<{ gameId: number }>();
+  public turnProcessing$ = this._turnProcessing.asObservable();
+
+  private _turnComplete = new Subject<TurnCompleteEvent>();
+  public turnComplete$ = this._turnComplete.asObservable();
+
+  private _gameStateSync = new Subject<GameStateSyncEvent>();
+  public gameStateSync$ = this._gameStateSync.asObservable();
+
+  private _playerJoined = new Subject<{ odPlayerId: number; playerName: string; characterName?: string }>();
+  public playerJoined$ = this._playerJoined.asObservable();
+
+  private _playerLeft = new Subject<{ odPlayerId: number; playerName: string }>();
+  public playerLeft$ = this._playerLeft.asObservable();
+
+  private _allEditorChainsComplete = new Subject<{ gameId: number }>();
+  public allEditorChainsComplete$ = this._allEditorChainsComplete.asObservable();
+
+  // Track current session and game for reconnection
   private currentSessionId: string | null = null;
+  private currentGameId: number | null = null;
 
   ngOnDestroy(): void {
     this.disconnect();
@@ -71,9 +168,9 @@ export class ChatWebSocketService implements OnDestroy {
 
   /**
    * Connect to WebSocket for the current session.
-   * Call this when entering the chat view.
+   * @param gameId Optional game ID for multiplayer mode
    */
-  connect(): void {
+  connect(gameId?: number): void {
     const sessionId = this.sessionService.getItemFromSessionStorage(sessionStorageKeys.SESSION_ID);
     const token = this.authService.getAccessToken();
 
@@ -82,20 +179,22 @@ export class ChatWebSocketService implements OnDestroy {
       return;
     }
 
-    // Already connected to this session
-    if (this.socket && this.socket.readyState === WebSocket.OPEN && this.currentSessionId === sessionId) {
-      console.debug('[WS] Already connected to session', sessionId);
+    // Already connected to this session and game
+    if (this.socket && this.socket.readyState === WebSocket.OPEN && 
+        this.currentSessionId === sessionId && this.currentGameId === (gameId ?? null)) {
+      console.debug('[WS] Already connected to session', sessionId, 'game', gameId);
       return;
     }
 
-    // Close existing connection if different session
+    // Close existing connection if different session/game
     if (this.socket) {
       this.closeSocket();
     }
 
     this.currentSessionId = sessionId;
+    this.currentGameId = gameId ?? null;
     this.reconnectAttempts = 0;
-    this.doConnect(sessionId, token);
+    this.doConnect(sessionId, token, gameId);
   }
 
   /**
@@ -107,6 +206,7 @@ export class ChatWebSocketService implements OnDestroy {
     this.stopPingInterval();
     this.closeSocket();
     this.currentSessionId = null;
+    this.currentGameId = null;
     this._connected.next(false);
   }
 
@@ -131,22 +231,64 @@ export class ChatWebSocketService implements OnDestroy {
     return this.socket !== null && this.socket.readyState === WebSocket.OPEN;
   }
 
+  /**
+   * Get current game ID (if connected to multiplayer).
+   */
+  getCurrentGameId(): number | null {
+    return this.currentGameId;
+  }
+
+  // ==================== MULTIPLAYER METHODS ====================
+
+  /**
+   * Queue a message for the current turn.
+   */
+  queueMessage(text: string, diceRoll?: DiceRoll): void {
+    this.send({ type: 'queueMessage', text, diceRoll });
+  }
+
+  /**
+   * Edit a queued message.
+   */
+  editMessage(messageId: string, text: string): void {
+    this.send({ type: 'editMessage', messageId, text });
+  }
+
+  /**
+   * Delete a queued message.
+   */
+  deleteMessage(messageId: string): void {
+    this.send({ type: 'deleteMessage', messageId });
+  }
+
+  /**
+   * Set ready status.
+   */
+  setReady(ready: boolean): void {
+    this.send({ type: 'setReady', ready });
+  }
+
   // --- Private methods ---
 
-  private doConnect(sessionId: string, token: string): void {
+  private doConnect(sessionId: string, token: string, gameId?: number): void {
     try {
       // Derive WebSocket URL from API URL
       const apiUrl = environment.apiUrl;
       const wsProtocol = apiUrl.startsWith('https') ? 'wss' : 'ws';
       const wsHost = apiUrl.replace(/^https?:\/\//, '');
-      const wsUrl = `${wsProtocol}://${wsHost}/ws/chat?sessionId=${encodeURIComponent(sessionId)}&token=${encodeURIComponent(token)}`;
+      let wsUrl = `${wsProtocol}://${wsHost}/ws/chat?sessionId=${encodeURIComponent(sessionId)}&token=${encodeURIComponent(token)}`;
+      
+      // Add gameId for multiplayer connections
+      if (gameId) {
+        wsUrl += `&gameId=${gameId}`;
+      }
 
       console.log('[WS] Connecting to', wsUrl.replace(/token=[^&]+/, 'token=***'));
 
       this.socket = new WebSocket(wsUrl);
 
       this.socket.onopen = () => {
-        console.log('[WS] Connected');
+        console.log('[WS] Connected', gameId ? `to game ${gameId}` : '');
         this.reconnectAttempts = 0;
         this._connected.next(true);
         this.startPingInterval();
@@ -183,17 +325,24 @@ export class ChatWebSocketService implements OnDestroy {
   }
 
   private handleMessage(msg: WebSocketMessage): void {
-    console.debug('[WS] Received:', msg.type, msg.jobId || '');
+    console.debug('[WS] Received:', msg.type, msg.jobId || msg.gameId || '');
 
     switch (msg.type) {
+      // --- Connection messages ---
       case 'connected':
-        console.log('[WS] Server confirmed connection for session:', msg.sessionId);
+        console.log('[WS] Server confirmed connection for session:', msg.sessionId, 'game:', msg.gameId);
         break;
 
       case 'pong':
         // Heartbeat response, no action needed
         break;
 
+      case 'error':
+        console.warn('[WS] Server error:', msg.message);
+        this._error.next(msg.message || 'Server error');
+        break;
+
+      // --- Single-player agent messages ---
       case 'editorResult':
         if (msg.jobId && msg.data) {
           this._editorResult.next({ jobId: msg.jobId, data: msg.data });
@@ -223,9 +372,91 @@ export class ChatWebSocketService implements OnDestroy {
         }
         break;
 
-      case 'error':
-        console.warn('[WS] Server error:', msg.message);
-        this._error.next(msg.message || 'Server error');
+      // --- Multiplayer messages ---
+      case 'playerReady':
+        if (msg.odPlayerId !== undefined && msg.playerName) {
+          this._playerReady.next({
+            odPlayerId: msg.odPlayerId,
+            playerName: msg.playerName,
+            isReady: msg.isReady ?? false
+          });
+        }
+        break;
+
+      case 'allReady':
+        if (msg.gameId) {
+          this._allReady.next({ gameId: Number(msg.gameId) });
+        }
+        break;
+
+      case 'messageQueued':
+        if ((msg as any).message) {
+          this._messageQueued.next((msg as any).message as QueuedMessage);
+        }
+        break;
+
+      case 'messageEdited':
+        if ((msg as any).message) {
+          this._messageEdited.next((msg as any).message as QueuedMessage);
+        }
+        break;
+
+      case 'messageDeleted':
+        if (msg.messageId) {
+          this._messageDeleted.next({ messageId: msg.messageId });
+        }
+        break;
+
+      case 'turnProcessing':
+        if (msg.gameId) {
+          this._turnProcessing.next({ gameId: Number(msg.gameId) });
+        }
+        break;
+
+      case 'turnComplete':
+        if (msg.gameId && msg.response) {
+          this._turnComplete.next({
+            gameId: Number(msg.gameId),
+            response: msg.response,
+            processedMessages: msg.processedMessages || []
+          });
+        }
+        break;
+
+      case 'gameStateSync':
+        if (msg.gameId) {
+          this._gameStateSync.next({
+            gameId: Number(msg.gameId),
+            players: msg.players || [],
+            queuedMessages: msg.queuedMessages || [],
+            hostConnected: msg.hostConnected ?? true
+          });
+        }
+        break;
+
+      case 'playerJoined':
+        if (msg.odPlayerId !== undefined && msg.playerName) {
+          this._playerJoined.next({
+            odPlayerId: msg.odPlayerId,
+            playerName: msg.playerName,
+            characterName: msg.characterName
+          });
+        }
+        break;
+
+      case 'playerLeft':
+        if (msg.odPlayerId !== undefined && msg.playerName) {
+          this._playerLeft.next({
+            odPlayerId: msg.odPlayerId,
+            playerName: msg.playerName
+          });
+        }
+        break;
+
+      case 'allEditorChainsComplete':
+        if (msg.gameId) {
+          this._allEditorChainsComplete.next({ gameId: Number(msg.gameId) });
+        }
         break;
 
       default:
@@ -275,7 +506,7 @@ export class ChatWebSocketService implements OnDestroy {
       const sessionId = this.currentSessionId;
       const token = this.authService.getAccessToken();
       if (sessionId && token) {
-        this.doConnect(sessionId, token);
+        this.doConnect(sessionId, token, this.currentGameId ?? undefined);
       }
     });
   }

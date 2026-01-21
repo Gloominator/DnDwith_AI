@@ -27,6 +27,12 @@ public class WebSocketSessionRegistry {
     // sessionId -> gameId (reverse lookup for cleanup)
     private final ConcurrentHashMap<String, String> sessionToGame = new ConcurrentHashMap<>();
 
+    // gameId:userId -> sessionId (for sending messages to specific players in a game)
+    private final ConcurrentHashMap<String, String> gameUserToSession = new ConcurrentHashMap<>();
+
+    // sessionId -> userId (for cleanup when leaving game)
+    private final ConcurrentHashMap<String, Long> sessionToUser = new ConcurrentHashMap<>();
+
     /**
      * Register a WebSocket session for a given sessionId.
      * Replaces any existing session for that sessionId.
@@ -142,6 +148,18 @@ public class WebSocketSessionRegistry {
      * @param sessionId The player's session ID
      */
     public void joinGame(String gameId, String sessionId) {
+        joinGame(gameId, sessionId, null);
+    }
+
+    /**
+     * Register a session as part of a multiplayer game with userId tracking.
+     * Call this when a player joins a multiplayer game.
+     *
+     * @param gameId The multiplayer game ID (campaign ID as string)
+     * @param sessionId The player's session ID
+     * @param userId The user's ID (can be null for backward compat)
+     */
+    public void joinGame(String gameId, String sessionId, Long userId) {
         if (gameId == null || gameId.isBlank() || sessionId == null || sessionId.isBlank()) {
             return;
         }
@@ -155,6 +173,14 @@ public class WebSocketSessionRegistry {
         // Add to new game
         gameParticipants.computeIfAbsent(gameId, k -> ConcurrentHashMap.newKeySet()).add(sessionId);
         sessionToGame.put(sessionId, gameId);
+        
+        // Track userId -> sessionId mapping for this game
+        if (userId != null) {
+            String key = gameId + ":" + userId;
+            gameUserToSession.put(key, sessionId);
+            sessionToUser.put(sessionId, userId);
+            log.debug("[WS Registry] Mapped userId {} to sessionId {} in game {}", userId, sessionId, gameId);
+        }
         
         log.info("[WS Registry] Session {} joined game {}, total in game: {}", 
                 sessionId, gameId, gameParticipants.get(gameId).size());
@@ -182,6 +208,13 @@ public class WebSocketSessionRegistry {
         }
 
         sessionToGame.remove(sessionId, gameId);
+        
+        // Clean up userId mappings
+        Long userId = sessionToUser.remove(sessionId);
+        if (userId != null) {
+            String key = gameId + ":" + userId;
+            gameUserToSession.remove(key, sessionId);
+        }
     }
 
     /**
@@ -204,6 +237,14 @@ public class WebSocketSessionRegistry {
                     gameParticipants.remove(gameId);
                 }
             }
+            
+            // Clean up userId mappings
+            Long userId = sessionToUser.remove(sessionId);
+            if (userId != null) {
+                String key = gameId + ":" + userId;
+                gameUserToSession.remove(key, sessionId);
+            }
+            
             log.info("[WS Registry] Session {} left game {} on disconnect", sessionId, gameId);
         }
     }
@@ -306,6 +347,38 @@ public class WebSocketSessionRegistry {
      */
     public boolean isInGame(String sessionId) {
         return sessionToGame.containsKey(sessionId);
+    }
+
+    /**
+     * Get the sessionId for a user in a specific game.
+     *
+     * @param gameId The multiplayer game ID
+     * @param userId The user ID
+     * @return The session ID or null if not found
+     */
+    public String getSessionForUserInGame(String gameId, Long userId) {
+        if (gameId == null || gameId.isBlank() || userId == null) {
+            return null;
+        }
+        String key = gameId + ":" + userId;
+        return gameUserToSession.get(key);
+    }
+
+    /**
+     * Send a message to a specific user in a game.
+     *
+     * @param gameId The multiplayer game ID
+     * @param userId The user ID
+     * @param message The message to send
+     * @return true if sent successfully
+     */
+    public boolean sendMessageToUserInGame(String gameId, Long userId, String message) {
+        String sessionId = getSessionForUserInGame(gameId, userId);
+        if (sessionId == null) {
+            log.debug("[WS Registry] Cannot send message, no session for userId {} in game {}", userId, gameId);
+            return false;
+        }
+        return sendMessage(sessionId, message);
     }
 }
 

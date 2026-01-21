@@ -229,6 +229,218 @@ public class AIService {
         }
     }
 
+    // ===== Multiplayer Narrative Agent =====
+
+    /**
+     * Info about a player in a multiplayer game for the narrative agent.
+     */
+    public record MultiplayerPlayerInfo(
+            Long participantId,      // The participant ID to use in editRequests
+            String characterName,    // Character name for narrative addressing
+            String playerCardJson    // Light player card JSON
+    ) {}
+
+    /**
+     * A message from a player in a multiplayer turn.
+     */
+    public record MultiplayerMessage(
+            String characterName,
+            String text,
+            String diceRollInfo      // Optional, e.g., "rolled d20: 15"
+    ) {}
+
+    /**
+     * Call the multiplayer narrative AI.
+     *
+     * @param sessionId Host's session ID for logging/caching
+     * @param players List of player info (all connected players)
+     * @param messages Combined messages from all players this turn (prefixed with character names)
+     * @param cachedPreferences Host's preferences
+     * @param synopsis Adventure synopsis
+     * @param storyNotes Host's story notes
+     * @param recentChatHistory Recent chat history (last few exchanges)
+     * @return JSON response with 'message' and 'editRequests' array
+     */
+    public String callMultiplayerNarrativeAI(
+            String sessionId,
+            List<MultiplayerPlayerInfo> players,
+            List<MultiplayerMessage> messages,
+            String cachedPreferences,
+            String synopsis,
+            String storyNotes,
+            List<ChatMessage> recentChatHistory
+    ) {
+        try {
+            String systemPrompt = buildMultiplayerNarrativeSystemPrompt(synopsis);
+            String userPrompt = buildMultiplayerNarrativeUserPrompt(players, messages, cachedPreferences, storyNotes, recentChatHistory);
+
+            // Try EXPLICIT cache first
+            try {
+                LlmClient client = llmRouter.resolve(null, null);
+                String cacheName = client.supportsExplicitCache()
+                        ? client.ensureCachedContent(sessionId, systemPrompt, (int) CACHE_TTL_SECONDS)
+                        : null;
+                if (cacheName != null && !cacheName.isEmpty()) {
+                    dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "EXPLICIT_MP", systemPrompt, userPrompt, cacheName);
+                    return callGeminiAPIWithCacheAndSchema(sessionId, cacheName, userPrompt, 0.0, buildMultiplayerNarrativeResponseSchema(), TokenUsageService.Agent.NARRATIVE);
+                }
+            } catch (Exception ex) {
+                log.error("Failed to use explicit cache for multiplayer narrative, falling back to implicit path", ex);
+            }
+
+            // Implicit path
+            dumpAgentPrompts(sessionId, TokenUsageService.Agent.NARRATIVE, "IMPLICIT_MP", systemPrompt, userPrompt, null);
+            LlmClient client = llmRouter.resolve(null, null);
+            var req = LlmRequest.builder()
+                    .sessionId(sessionId)
+                    .systemPrompt(systemPrompt)
+                    .userPrompt(userPrompt)
+                    .temperature(1.0)
+                    .maxOutputTokens(safeMaxOutputTokensForChat())
+                    .responseSchema(buildMultiplayerNarrativeResponseSchema())
+                    .mimeJson(true)
+                    .agent(TokenUsageService.Agent.NARRATIVE)
+                    .build();
+            LlmResponse llmResp;
+            try {
+                llmResp = client.generate(req);
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            String extractedContent = llmResp.getText();
+            if (extractedContent == null) {
+                throw new RuntimeException("Gemini response was truncated or empty");
+            }
+            return extractedContent;
+        } catch (Exception e) {
+            log.error("Error calling multiplayer narrative AI", e);
+            return "{\n  \"message\": \"⚠️ Connection error with the DM. Please try again later.\",\n  \"editRequests\": []\n}";
+        }
+    }
+
+    private String buildMultiplayerNarrativeSystemPrompt(String synopsis) {
+        StringBuilder prompt = new StringBuilder();
+        String base = promptLoader.loadNarrativeMultiplayerSystemPrompt();
+        if (base != null && !base.isBlank()) {
+            prompt.append(base).append("\n\n");
+        }
+
+        if (synopsis != null && !synopsis.isEmpty()) {
+            prompt.append("ADVENTURE SYNOPSIS (SPOILER):\n");
+            prompt.append(synopsis).append("\n\n");
+        }
+        return prompt.toString();
+    }
+
+    private String buildMultiplayerNarrativeUserPrompt(
+            List<MultiplayerPlayerInfo> players,
+            List<MultiplayerMessage> turnMessages,
+            String cachedPreferences,
+            String storyNotes,
+            List<ChatMessage> recentChatHistory
+    ) {
+        StringBuilder sb = new StringBuilder();
+
+        // Player preferences (host's)
+        if (cachedPreferences != null && !cachedPreferences.isEmpty()) {
+            sb.append("HOST'S PLAYER PREFERENCES:\n");
+            sb.append(cachedPreferences).append("\n---\n\n");
+        }
+
+        // Story notes (host's)
+        if (storyNotes != null && !storyNotes.isEmpty()) {
+            sb.append("DM NOTES:\n");
+            sb.append(storyNotes).append("\n---\n\n");
+        }
+
+        // List all players with their IDs and character sheets
+        sb.append("PLAYERS IN THIS GAME:\n\n");
+        for (MultiplayerPlayerInfo player : players) {
+            sb.append("--- PLAYER: ").append(player.characterName()).append(" ---\n");
+            sb.append("Participant ID (use this in editRequests): ").append(player.participantId()).append("\n");
+            sb.append("Character Sheet:\n");
+            sb.append(player.playerCardJson() != null ? player.playerCardJson() : "{}");
+            sb.append("\n\n");
+        }
+        sb.append("---\n\n");
+
+        // Recent chat history (context from previous turns)
+        if (recentChatHistory != null && !recentChatHistory.isEmpty()) {
+            sb.append("RECENT CHAT HISTORY:\n");
+            int maxHistory = 6;
+            List<ChatMessage> recent = recentChatHistory.size() > maxHistory
+                    ? recentChatHistory.subList(recentChatHistory.size() - maxHistory, recentChatHistory.size())
+                    : recentChatHistory;
+            for (ChatMessage m : recent) {
+                sb.append(m.getRole()).append(": ").append(m.getContent()).append("\n");
+            }
+            sb.append("---\n\n");
+        }
+
+        // This turn's messages from all players
+        sb.append("THIS TURN'S PLAYER ACTIONS:\n");
+        if (turnMessages == null || turnMessages.isEmpty()) {
+            sb.append("(No actions this turn)\n");
+        } else {
+            for (MultiplayerMessage msg : turnMessages) {
+                sb.append("[").append(msg.characterName()).append("]: ");
+                sb.append(msg.text());
+                if (msg.diceRollInfo() != null && !msg.diceRollInfo().isBlank()) {
+                    sb.append(" (").append(msg.diceRollInfo()).append(")");
+                }
+                sb.append("\n");
+            }
+        }
+
+        return sb.toString();
+    }
+
+    private JsonNode buildMultiplayerNarrativeResponseSchema() {
+        var schema = objectMapper.createObjectNode();
+        schema.put("type", "OBJECT");
+
+        var required = objectMapper.createArrayNode();
+        required.add("message");
+        required.add("editRequests");
+        schema.set("required", required);
+
+        var properties = objectMapper.createObjectNode();
+
+        // message: string
+        var message = objectMapper.createObjectNode();
+        message.put("type", "STRING");
+        properties.set("message", message);
+
+        // editRequests: array of objects
+        var editRequests = objectMapper.createObjectNode();
+        editRequests.put("type", "ARRAY");
+
+        var itemSchema = objectMapper.createObjectNode();
+        itemSchema.put("type", "OBJECT");
+
+        var itemRequired = objectMapper.createArrayNode();
+        itemRequired.add("playerId");
+        itemRequired.add("editRequest");
+        itemSchema.set("required", itemRequired);
+
+        var itemProperties = objectMapper.createObjectNode();
+        var playerIdProp = objectMapper.createObjectNode();
+        playerIdProp.put("type", "STRING");
+        itemProperties.set("playerId", playerIdProp);
+
+        var editRequestProp = objectMapper.createObjectNode();
+        editRequestProp.put("type", "STRING");
+        itemProperties.set("editRequest", editRequestProp);
+
+        itemSchema.set("properties", itemProperties);
+        editRequests.set("items", itemSchema);
+
+        properties.set("editRequests", editRequests);
+
+        schema.set("properties", properties);
+        return schema;
+    }
+
     public String callCharacterEditorAI(String sessionId, String currentPlayerCardJson, String editRequestText, String summary) {
         try {
             String systemPrompt = promptLoader.loadEditorSystemPrompt();

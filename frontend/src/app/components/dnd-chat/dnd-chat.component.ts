@@ -68,7 +68,10 @@ import { NavigationStart } from '@angular/router';
 import { TtsService } from '../../services/tts.service';
 import { TtsSettingsService } from '../../services/tts-settings.service';
 import { RollVisibilityService } from '../../services/roll-visibility.service';
-import { ChatWebSocketService, StageFailedEvent } from '../../services/chat-websocket.service';
+import { ChatWebSocketService, StageFailedEvent, QueuedMessage, DiceRoll } from '../../services/chat-websocket.service';
+import { MultiplayerStateService } from '../../services/multiplayer-state.service';
+import { PlayerListComponent } from '../multiplayer/player-list/player-list.component';
+import { ReadyButtonComponent } from '../multiplayer/ready-button/ready-button.component';
 import { LevelBadgeComponent } from '../../ui-kit/components/level-badge/level-badge.component';
 import { HpBadgeComponent } from '../../ui-kit/components/hp-badge/hp-badge.component';
 import { AcBadgeComponent } from '../../ui-kit/components/ac-badge/ac-badge.component';
@@ -136,7 +139,9 @@ export interface PendingRoll {
     CheckboxModule,
     DividerModule,
     DefensesBadgeComponent,
-    MultiplayerSettingsComponent
+    MultiplayerSettingsComponent,
+    PlayerListComponent,
+    ReadyButtonComponent
   ],
   templateUrl: './dnd-chat.component.html',
   styleUrls: [
@@ -160,6 +165,9 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   private phaseTracker = inject(PhaseTrackerService);
   private clientLog = inject(ClientLogService);
   private messageService = inject(MessageService);
+  
+  // Multiplayer state service
+  multiplayerState = inject(MultiplayerStateService);
   
   // TTS services (exposed for template binding)
   ttsService = inject(TtsService);
@@ -2825,6 +2833,13 @@ export class DndChatComponent implements OnInit, AfterViewInit {
     
     // Need either text or pending rolls to send
     if (!hasText && !hasRolls) return;
+    
+    // In multiplayer mode, queue the message instead of sending directly
+    if (this.multiplayerState.isMultiplayer()) {
+      this.queueMultiplayerMessage();
+      return;
+    }
+    
     if (this.blockIfChainActive('Send a new message')) return;
 
     // Ensure no ambiguity: commit any pending stat changes before serializing state
@@ -2909,6 +2924,60 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         })
       )
       .subscribe();
+  }
+
+  /**
+   * Queue a message for multiplayer turn processing.
+   * Instead of sending directly to the AI, queues the message for when all players are ready.
+   */
+  private queueMultiplayerMessage(): void {
+    const hasText = this.userInput.trim();
+    const rolls = this.pendingRolls();
+    const hasRolls = rolls.length > 0;
+
+    // Build message text
+    let messageText = this.userInput.trim();
+
+    // Build dice roll if present (attach to message)
+    let diceRoll: DiceRoll | undefined;
+    if (hasRolls && rolls.length > 0) {
+      // Take the first roll for the dice roll data
+      const firstRoll = rolls[0];
+      // Parse result from description (format: "Label: X (dice)")
+      const match = firstRoll.description.match(/:\s*(\d+)/);
+      const result = match ? parseInt(match[1], 10) : 0;
+      diceRoll = {
+        type: firstRoll.type,
+        result: result,
+        description: firstRoll.label
+      };
+      
+      // If there are multiple rolls, append them to the text
+      if (rolls.length > 1) {
+        const rollsText = rolls.slice(1).map(r => r.description).join('\n');
+        messageText = messageText ? `${messageText}\n${rollsText}` : rollsText;
+      }
+    }
+
+    // Queue via WebSocket
+    this.wsService.queueMessage(messageText, diceRoll);
+
+    // Clear input and pending rolls
+    this.userInput = '';
+    this.pendingRolls.set([]);
+    this.expandedRollIds.set(new Set());
+    
+    // Retain focus on chat input
+    this.focusChatInput();
+    
+    console.log('[Multiplayer] Queued message:', messageText, diceRoll);
+  }
+
+  /**
+   * Delete a queued multiplayer message.
+   */
+  deleteQueuedMessage(messageId: string): void {
+    this.wsService.deleteMessage(messageId);
   }
 
   private sendKickoffAfterSessionZero(kickoff: string): void {

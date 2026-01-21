@@ -1,0 +1,47 @@
+<div class="player-list">
+  <div class="player-list__header">
+    <span class="player-list__title">Players</span>
+    <span class="player-list__count">{{ connectedPlayers().length }}</span>
+  </div>
+
+  <div class="player-list__items">
+    @for (player of players(); track trackByPlayerId($index, player)) {
+      @if (player.status !== 'LEFT') {
+        <div class="player-item" 
+             [class.player-item--me]="player.userId === myUserId()"
+             [class.player-item--disconnected]="player.status === 'DISCONNECTED'">
+          
+          <!-- Status indicator -->
+          <span class="player-item__status" [ngClass]="getStatusClass(player.status)"></span>
+          
+          <!-- Player info -->
+          <div class="player-item__info">
+            <span class="player-item__name">
+              {{ player.playerName }}
+              @if (player.isHost) {
+                <span class="player-item__host-badge" title="Host">&#128081;</span>
+              }
+              @if (player.userId === myUserId()) {
+                <span class="player-item__you-badge">(You)</span>
+              }
+            </span>
+            @if (player.characterName) {
+              <span class="player-item__character">{{ player.characterName }}</span>
+            }
+          </div>
+          
+          <!-- Ready indicator -->
+          <span class="player-item__ready" 
+                [class.player-item__ready--yes]="player.isReady"
+                [title]="player.isReady ? 'Ready' : 'Not ready'">
+            @if (player.isReady) {
+              &#10003;
+            } @else {
+              &#9675;
+            }
+          </span>
+        </div>
+      }
+    }
+  </div>
+</div>

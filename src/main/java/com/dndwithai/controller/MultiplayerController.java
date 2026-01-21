@@ -371,7 +371,180 @@ public class MultiplayerController {
         }
     }
 
+    // ==================== MESSAGE QUEUE ====================
+
+    /**
+     * Queue a message for the current turn.
+     * POST /api/multiplayer/message
+     */
+    @PostMapping("/message")
+    public ResponseEntity<?> queueMessage(
+            @RequestBody QueueMessageRequest request,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> gameOpt = campaignRepository.findById(request.gameId);
+        if (gameOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Game not found"));
+        }
+
+        Campaign game = gameOpt.get();
+        if (!Boolean.TRUE.equals(game.getIsMultiplayer())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Game is not in multiplayer mode"));
+        }
+
+        try {
+            MultiplayerService.DiceRoll diceRoll = null;
+            if (request.diceRoll != null) {
+                diceRoll = new MultiplayerService.DiceRoll(
+                        request.diceRoll.type(),
+                        request.diceRoll.result(),
+                        request.diceRoll.description()
+                );
+            }
+
+            MultiplayerService.QueuedMessage message = multiplayerService.queueMessage(
+                    game, user, request.text, diceRoll
+            );
+
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "message", mapQueuedMessageToResponse(message)
+            ));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("[Multiplayer] Failed to queue message", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to queue message"));
+        }
+    }
+
+    /**
+     * Edit a queued message.
+     * PUT /api/multiplayer/message
+     */
+    @PutMapping("/message")
+    public ResponseEntity<?> editMessage(
+            @RequestBody EditMessageRequest request,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> gameOpt = campaignRepository.findById(request.gameId);
+        if (gameOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Game not found"));
+        }
+
+        try {
+            MultiplayerService.QueuedMessage message = multiplayerService.editQueuedMessage(
+                    gameOpt.get(), user, request.messageId, request.text
+            );
+
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "message", mapQueuedMessageToResponse(message)
+            ));
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("[Multiplayer] Failed to edit message", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to edit message"));
+        }
+    }
+
+    /**
+     * Delete a queued message.
+     * DELETE /api/multiplayer/message
+     */
+    @DeleteMapping("/message")
+    public ResponseEntity<?> deleteMessage(
+            @RequestBody DeleteMessageRequest request,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> gameOpt = campaignRepository.findById(request.gameId);
+        if (gameOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Game not found"));
+        }
+
+        try {
+            multiplayerService.deleteQueuedMessage(gameOpt.get(), user, request.messageId);
+            return ResponseEntity.ok(Map.of("success", true, "messageId", request.messageId));
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("[Multiplayer] Failed to delete message", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to delete message"));
+        }
+    }
+
+    /**
+     * Get all queued messages for a game.
+     * GET /api/multiplayer/messages?gameId=X
+     */
+    @GetMapping("/messages")
+    public ResponseEntity<?> getQueuedMessages(
+            @RequestParam Long gameId,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> gameOpt = campaignRepository.findById(gameId);
+        if (gameOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Game not found"));
+        }
+
+        // Verify user is in the game
+        List<MultiplayerParticipant> participants = multiplayerService.getParticipants(gameId);
+        boolean isInGame = participants.stream()
+                .anyMatch(p -> p.getUser().getId().equals(user.getId()) && p.getStatus() != ParticipantStatus.LEFT);
+
+        if (!isInGame) {
+            return ResponseEntity.status(403).body(Map.of("error", "Not in this game"));
+        }
+
+        List<MultiplayerService.QueuedMessage> messages = multiplayerService.getAllQueuedMessages(gameId);
+        List<Map<String, Object>> response = messages.stream()
+                .map(this::mapQueuedMessageToResponse)
+                .toList();
+
+        return ResponseEntity.ok(Map.of("messages", response));
+    }
+
     // ==================== HELPERS ====================
+
+    private Map<String, Object> mapQueuedMessageToResponse(MultiplayerService.QueuedMessage msg) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", msg.id());
+        map.put("odPlayerId", msg.odPlayerId());
+        map.put("userId", msg.userId());
+        map.put("playerName", msg.playerName());
+        map.put("characterName", msg.characterName());
+        map.put("text", msg.text());
+        map.put("timestamp", msg.timestamp().toString());
+        if (msg.diceRoll() != null) {
+            map.put("diceRoll", Map.of(
+                    "type", msg.diceRoll().type(),
+                    "result", msg.diceRoll().result(),
+                    "description", msg.diceRoll().description() != null ? msg.diceRoll().description() : ""
+            ));
+        }
+        return map;
+    }
 
     private User getUser(Authentication auth) {
         if (auth == null || auth.getPrincipal() == null) {
@@ -425,4 +598,10 @@ public class MultiplayerController {
     public record JoinGameRequest(Long gameId, Long characterId, String password) {}
     public record KickPlayerRequest(Long gameId, Long userId) {}
     public record ReadyRequest(Long gameId, boolean ready) {}
+    
+    // Message queue requests
+    public record QueueMessageRequest(Long gameId, String text, DiceRollRequest diceRoll) {}
+    public record EditMessageRequest(Long gameId, String messageId, String text) {}
+    public record DeleteMessageRequest(Long gameId, String messageId) {}
+    public record DiceRollRequest(String type, int result, String description) {}
 }

@@ -1,7 +1,16 @@
 package com.dndwithai.websocket;
 
+import com.dndwithai.model.Campaign;
+import com.dndwithai.model.User;
+import com.dndwithai.model.multiplayer.MultiplayerParticipant;
+import com.dndwithai.model.multiplayer.ParticipantStatus;
+import com.dndwithai.repository.CampaignRepository;
+import com.dndwithai.repository.UserRepository;
 import com.dndwithai.security.JwtUtil;
 import com.dndwithai.service.ChatJobService;
+import com.dndwithai.service.MultiplayerBroadcastService;
+import com.dndwithai.service.MultiplayerService;
+import com.dndwithai.service.MultiplayerTurnService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -15,25 +24,44 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
- * WebSocket handler for real-time chat job updates.
+ * WebSocket handler for real-time chat job updates and multiplayer game events.
  * 
- * Connection URL: /ws/chat?sessionId=xxx&token=jwt
+ * Connection URL: /ws/chat?sessionId=xxx&token=jwt[&gameId=yyy]
  * 
- * Server -> Client messages:
+ * Server -> Client messages (single-player):
  * - { type: "editorResult", jobId, data: {...} }
  * - { type: "creatorResult", jobId, data: {...} }
  * - { type: "stageFailed", jobId, stage, error, canRetry }
  * - { type: "jobCancelled", jobId }
- * - { type: "connected", sessionId }
+ * - { type: "connected", sessionId, gameId? }
  * - { type: "error", message }
+ * 
+ * Server -> Client messages (multiplayer):
+ * - { type: "playerReady", odPlayerId, playerName, isReady }
+ * - { type: "allReady", gameId }
+ * - { type: "messageQueued", message: {...} }
+ * - { type: "messageEdited", message: {...} }
+ * - { type: "messageDeleted", messageId }
+ * - { type: "turnProcessing", gameId }
+ * - { type: "turnComplete", gameId, response: {...} }
+ * - { type: "gameStateSync", players: [...], queuedMessages: [...] }
+ * - { type: "playerJoined", odPlayerId, playerName, characterName }
+ * - { type: "playerLeft", odPlayerId, playerName }
  * 
  * Client -> Server messages:
  * - { type: "retryStage", jobId, stage: "creator" }
  * - { type: "cancel", jobId }
  * - { type: "ping" }
+ * - { type: "queueMessage", text, diceRoll?: {type, result, description} }
+ * - { type: "editMessage", messageId, text }
+ * - { type: "deleteMessage", messageId }
+ * - { type: "setReady", ready: boolean }
  */
 @Component
 @RequiredArgsConstructor
@@ -44,10 +72,16 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     private final JwtUtil jwtUtil;
     private final ChatJobService chatJobService;
     private final ObjectMapper objectMapper;
+    private final MultiplayerService multiplayerService;
+    private final MultiplayerBroadcastService broadcastService;
+    private final MultiplayerTurnService turnService;
+    private final CampaignRepository campaignRepository;
+    private final UserRepository userRepository;
 
     private static final String ATTR_SESSION_ID = "sessionId";
     private static final String ATTR_USERNAME = "username";
     private static final String ATTR_GAME_ID = "gameId";
+    private static final String ATTR_USER_ID = "userId";
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -78,24 +112,31 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         }
 
         String username = jwtUtil.getUsernameFromToken(token);
+        Long userId = jwtUtil.getUserIdFromToken(token);
         String gameId = extractGameId(session);
         
         session.getAttributes().put(ATTR_SESSION_ID, sessionId);
         session.getAttributes().put(ATTR_USERNAME, username);
+        if (userId != null) {
+            session.getAttributes().put(ATTR_USER_ID, userId);
+        }
         if (gameId != null) {
             session.getAttributes().put(ATTR_GAME_ID, gameId);
         }
 
         registry.register(sessionId, session);
         
-        // If joining a multiplayer game, register with game registry
+        // If joining a multiplayer game, register with game registry and send state sync
         if (gameId != null) {
-            registry.joinGame(gameId, sessionId);
-            log.info("[WS] Connection established: sessionId={}, username={}, gameId={}, wsId={}", 
-                    sessionId, username, gameId, session.getId());
+            registry.joinGame(gameId, sessionId, userId);
+            log.info("[WS] Connection established: sessionId={}, username={}, userId={}, gameId={}, wsId={}", 
+                    sessionId, username, userId, gameId, session.getId());
+            
+            // Send game state sync to this player
+            sendGameStateSyncOnConnect(sessionId, Long.parseLong(gameId));
         } else {
-            log.info("[WS] Connection established: sessionId={}, username={}, wsId={}", 
-                    sessionId, username, session.getId());
+            log.info("[WS] Connection established: sessionId={}, username={}, userId={}, wsId={}", 
+                    sessionId, username, userId, session.getId());
         }
 
         // Send confirmation
@@ -140,6 +181,11 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
                 case "ping" -> sendPong(session);
                 case "cancel" -> handleCancel(session, sessionId, json);
                 case "retryStage" -> handleRetryStage(session, sessionId, json);
+                // Multiplayer message types
+                case "queueMessage" -> handleQueueMessage(session, json);
+                case "editMessage" -> handleEditMessage(session, json);
+                case "deleteMessage" -> handleDeleteMessage(session, json);
+                case "setReady" -> handleSetReady(session, json);
                 default -> {
                     log.debug("[WS] Unknown message type: {}", type);
                     sendError(session, "Unknown message type: " + type);
@@ -283,6 +329,243 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         msg.put("type", "jobCancelled");
         msg.put("jobId", jobId);
         sendJson(session, msg);
+    }
+
+    // --- Multiplayer message handlers ---
+
+    private void handleQueueMessage(WebSocketSession session, JsonNode json) {
+        Long gameId = getGameIdLong(session);
+        Long userId = getUserId(session);
+        
+        if (gameId == null || userId == null) {
+            sendError(session, "Not in a multiplayer game");
+            return;
+        }
+
+        String text = json.path("text").asText(null);
+        JsonNode diceRollNode = json.path("diceRoll");
+        
+        try {
+            Optional<Campaign> campaignOpt = campaignRepository.findById(gameId);
+            Optional<User> userOpt = userRepository.findById(userId);
+            
+            if (campaignOpt.isEmpty() || userOpt.isEmpty()) {
+                sendError(session, "Game or user not found");
+                return;
+            }
+
+            MultiplayerService.DiceRoll diceRoll = null;
+            if (!diceRollNode.isMissingNode() && !diceRollNode.isNull()) {
+                diceRoll = new MultiplayerService.DiceRoll(
+                        diceRollNode.path("type").asText(""),
+                        diceRollNode.path("result").asInt(0),
+                        diceRollNode.path("description").asText(null)
+                );
+            }
+
+            MultiplayerService.QueuedMessage message = multiplayerService.queueMessage(
+                    campaignOpt.get(), userOpt.get(), text, diceRoll
+            );
+
+            // Broadcast to all players
+            broadcastService.broadcastMessageQueued(gameId, message);
+            
+            log.info("[WS] Message queued by userId={} in game={}", userId, gameId);
+        } catch (Exception e) {
+            log.error("[WS] Failed to queue message: {}", e.getMessage());
+            sendError(session, e.getMessage());
+        }
+    }
+
+    private void handleEditMessage(WebSocketSession session, JsonNode json) {
+        Long gameId = getGameIdLong(session);
+        Long userId = getUserId(session);
+        
+        if (gameId == null || userId == null) {
+            sendError(session, "Not in a multiplayer game");
+            return;
+        }
+
+        String messageId = json.path("messageId").asText(null);
+        String text = json.path("text").asText(null);
+        
+        if (messageId == null || text == null) {
+            sendError(session, "messageId and text are required");
+            return;
+        }
+
+        try {
+            Optional<Campaign> campaignOpt = campaignRepository.findById(gameId);
+            Optional<User> userOpt = userRepository.findById(userId);
+            
+            if (campaignOpt.isEmpty() || userOpt.isEmpty()) {
+                sendError(session, "Game or user not found");
+                return;
+            }
+
+            MultiplayerService.QueuedMessage message = multiplayerService.editQueuedMessage(
+                    campaignOpt.get(), userOpt.get(), messageId, text
+            );
+
+            // Broadcast to all players
+            broadcastService.broadcastMessageEdited(gameId, message);
+            
+            log.info("[WS] Message {} edited by userId={} in game={}", messageId, userId, gameId);
+        } catch (Exception e) {
+            log.error("[WS] Failed to edit message: {}", e.getMessage());
+            sendError(session, e.getMessage());
+        }
+    }
+
+    private void handleDeleteMessage(WebSocketSession session, JsonNode json) {
+        Long gameId = getGameIdLong(session);
+        Long userId = getUserId(session);
+        
+        if (gameId == null || userId == null) {
+            sendError(session, "Not in a multiplayer game");
+            return;
+        }
+
+        String messageId = json.path("messageId").asText(null);
+        
+        if (messageId == null) {
+            sendError(session, "messageId is required");
+            return;
+        }
+
+        try {
+            Optional<Campaign> campaignOpt = campaignRepository.findById(gameId);
+            Optional<User> userOpt = userRepository.findById(userId);
+            
+            if (campaignOpt.isEmpty() || userOpt.isEmpty()) {
+                sendError(session, "Game or user not found");
+                return;
+            }
+
+            multiplayerService.deleteQueuedMessage(campaignOpt.get(), userOpt.get(), messageId);
+
+            // Broadcast to all players
+            broadcastService.broadcastMessageDeleted(gameId, messageId);
+            
+            log.info("[WS] Message {} deleted by userId={} in game={}", messageId, userId, gameId);
+        } catch (Exception e) {
+            log.error("[WS] Failed to delete message: {}", e.getMessage());
+            sendError(session, e.getMessage());
+        }
+    }
+
+    private void handleSetReady(WebSocketSession session, JsonNode json) {
+        Long gameId = getGameIdLong(session);
+        Long userId = getUserId(session);
+        
+        if (gameId == null || userId == null) {
+            sendError(session, "Not in a multiplayer game");
+            return;
+        }
+
+        boolean ready = json.path("ready").asBoolean(false);
+
+        try {
+            Optional<Campaign> campaignOpt = campaignRepository.findById(gameId);
+            Optional<User> userOpt = userRepository.findById(userId);
+            
+            if (campaignOpt.isEmpty() || userOpt.isEmpty()) {
+                sendError(session, "Game or user not found");
+                return;
+            }
+
+            Campaign campaign = campaignOpt.get();
+            User user = userOpt.get();
+
+            // Get participant info for broadcast
+            List<MultiplayerParticipant> participants = multiplayerService.getParticipants(gameId);
+            MultiplayerParticipant participant = participants.stream()
+                    .filter(p -> p.getUser().getId().equals(userId))
+                    .findFirst()
+                    .orElse(null);
+
+            if (participant == null) {
+                sendError(session, "Not a participant in this game");
+                return;
+            }
+
+            boolean allReady = multiplayerService.setReady(campaign, user, ready);
+
+            // Broadcast player ready status
+            broadcastService.broadcastPlayerReady(
+                    gameId, 
+                    participant.getId(), 
+                    participant.getDisplayName() != null ? participant.getDisplayName() : user.getUsername(),
+                    ready
+            );
+
+            // If all ready and this is the host, process the turn
+            if (allReady && ready && Boolean.TRUE.equals(participant.getIsHost())) {
+                log.info("[WS] All ready and host triggered - processing turn for game {}", gameId);
+                broadcastService.broadcastAllReady(gameId);
+                
+                // Process the turn (this will broadcast turnProcessing and turnComplete)
+                turnService.processTurn(campaign, participant);
+            } else if (allReady && ready) {
+                // All ready but not host - just broadcast allReady, host will trigger
+                broadcastService.broadcastAllReady(gameId);
+            }
+            
+            log.info("[WS] User {} set ready={} in game {}, allReady={}, isHost={}", 
+                    userId, ready, gameId, allReady, participant.getIsHost());
+        } catch (Exception e) {
+            log.error("[WS] Failed to set ready: {}", e.getMessage());
+            sendError(session, e.getMessage());
+        }
+    }
+
+    /**
+     * Send game state sync to a player when they connect with a gameId.
+     */
+    private void sendGameStateSyncOnConnect(String sessionId, Long gameId) {
+        try {
+            List<MultiplayerParticipant> participants = multiplayerService.getParticipants(gameId);
+            List<Map<String, Object>> playerMaps = participants.stream()
+                    .filter(p -> p.getStatus() != ParticipantStatus.LEFT)
+                    .map(this::participantToMap)
+                    .toList();
+
+            List<MultiplayerService.QueuedMessage> messages = multiplayerService.getAllQueuedMessages(gameId);
+            
+            boolean hostConnected = participants.stream()
+                    .anyMatch(p -> Boolean.TRUE.equals(p.getIsHost()) && p.getStatus() == ParticipantStatus.CONNECTED);
+
+            broadcastService.sendGameStateSyncToSession(sessionId, gameId, playerMaps, messages, hostConnected);
+        } catch (Exception e) {
+            log.error("[WS] Failed to send game state sync on connect: {}", e.getMessage());
+        }
+    }
+
+    private Map<String, Object> participantToMap(MultiplayerParticipant p) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("odPlayerId", p.getId());
+        map.put("userId", p.getUser().getId());
+        map.put("playerName", p.getDisplayName() != null ? p.getDisplayName() : p.getUser().getUsername());
+        map.put("characterName", p.getPlayerCard() != null ? p.getPlayerCard().getName() : null);
+        map.put("isHost", p.getIsHost());
+        map.put("isReady", p.getIsReady());
+        map.put("status", p.getStatus().name());
+        return map;
+    }
+
+    private Long getGameIdLong(WebSocketSession session) {
+        String gameId = getGameId(session);
+        if (gameId == null) return null;
+        try {
+            return Long.parseLong(gameId);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private Long getUserId(WebSocketSession session) {
+        Object attr = session.getAttributes().get(ATTR_USER_ID);
+        return attr instanceof Long l ? l : null;
     }
 }
 

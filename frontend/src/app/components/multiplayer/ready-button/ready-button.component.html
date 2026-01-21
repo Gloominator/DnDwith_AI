@@ -1,0 +1,22 @@
+<div class="ready-button-container">
+  <!-- Main ready button -->
+  <button 
+    class="ready-button" 
+    [ngClass]="getButtonClass()"
+    [disabled]="isDisabled()"
+    (click)="onClick()">
+    
+    @if (buttonState() === 'processing') {
+      <span class="ready-button__spinner"></span>
+    }
+    
+    <span class="ready-button__text">{{ buttonText() }}</span>
+  </button>
+
+  <!-- Waiting message -->
+  @if (waitingMessage() && !turnProcessing()) {
+    <div class="ready-button__waiting">
+      {{ waitingMessage() }}
+    </div>
+  }
+</div>
