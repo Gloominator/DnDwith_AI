@@ -1,0 +1,140 @@
+.guest-session-zero {
+  min-height: 100vh;
+  padding: 24px;
+  background: var(--surface-ground, #0f0f1a);
+  color: var(--text-color, #fff);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+
+    .back-btn {
+      flex-shrink: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      color: var(--primary-color, #6366f1);
+    }
+  }
+}
+
+.loading-container,
+.error-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  gap: 16px;
+  text-align: center;
+
+  .pi-exclamation-triangle {
+    font-size: 48px;
+    color: var(--red-500, #ef4444);
+  }
+
+  p {
+    font-size: 16px;
+    color: var(--text-color-secondary, #888);
+  }
+}
+
+.content {
+  max-width: 800px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.card {
+  background: var(--surface-card, #1a1a2e);
+  border-radius: 12px;
+  padding: 24px;
+  border: 1px solid var(--surface-border, #333);
+}
+
+.adventure-info {
+  h2 {
+    margin: 0 0 8px 0;
+    font-size: 22px;
+    color: var(--primary-color, #6366f1);
+  }
+
+  .host-name {
+    font-size: 14px;
+    color: var(--text-color-secondary, #888);
+    margin: 0 0 20px 0;
+  }
+
+  .section {
+    margin-top: 20px;
+
+    h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-color-secondary, #888);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin: 0 0 8px 0;
+    }
+
+    .synopsis,
+    .summary {
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--text-color, #fff);
+      margin: 0;
+      white-space: pre-wrap;
+    }
+  }
+}
+
+.session0-placeholder {
+  h3 {
+    margin: 0 0 12px 0;
+    font-size: 18px;
+    color: var(--primary-color, #6366f1);
+  }
+
+  p {
+    margin: 0 0 12px 0;
+    color: var(--text-color-secondary, #888);
+    line-height: 1.5;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 24px;
+    color: var(--text-color-secondary, #888);
+
+    li {
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+  }
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 0;
+
+  .join-btn {
+    min-width: 200px;
+    font-size: 18px;
+    padding: 14px 32px;
+  }
+
+  .action-hint {
+    font-size: 13px;
+    color: var(--text-color-secondary, #888);
+    margin: 0;
+  }
+}

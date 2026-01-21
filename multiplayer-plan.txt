@@ -131,6 +131,14 @@ IMPORTANT CLARIFICATIONS:
 - Character is saved to "My Characters" after Session 0 completes
 - Session 0 uses the guest's own agent instance (not the host's)
 
+GUEST SESSION 0 ROUTE & FLOW (Phase 5 clarification):
+- Route: /join/:gameId/:participantId/session-zero
+  (unique per player since multiple guests may do Session 0 simultaneously)
+- API: GET /multiplayer/game/{gameId}/context returns host's synopsis, preferences, summary
+- Prompt: Special multiplayer Session 0 prompt (adapts character to adventure, no quiz)
+- Editor/Creator: Guest's own agents run, changes saved to "My Characters"
+- Finish: "Join Game" button → calls join API → redirects to host's campaign
+
 ================================================================================
                   4. "MY CHARACTERS" - FREE CHARACTER SYSTEM
 ================================================================================
@@ -986,16 +994,76 @@ Deliverable: Full multiplayer turn with AI processing
 PHASE 5: POLISH & EDGE CASES
 -------------------------------------------------------------------------------
 Duration: Stability and UX
+Status: MOSTLY COMPLETE (Jan 21, 2026)
 
-Tasks:
-[ ] Host disconnect handling (pause game)
-[ ] Guest disconnect handling (remove from context)
-[ ] Reconnection and state sync
-[ ] Session 0 for new characters joining
-[ ] Chat UI with player attribution
-[ ] Notifications (player joined/left)
-[ ] Error handling and recovery
-[ ] Performance testing with 3 players
+BACKEND TASKS:
+[x] Disconnect handling:
+    [x] On WebSocket close, update MultiplayerParticipant.status to DISCONNECTED
+    [x] Broadcast playerDisconnected event (distinct from playerLeft)
+    [x] If disconnected player was ready, set isReady = false
+    [x] If host disconnects, broadcast hostDisconnected event
+    [x] Save character to "My Characters" on unexpected disconnect
+    [x] Auto-unready disconnected players (ready check excludes DISCONNECTED)
+    [x] Don't start turn if any ready player is DISCONNECTED
+[x] Reconnection:
+    [x] On reconnect, update status back to CONNECTED
+    [x] Broadcast playerReconnected event
+    [x] Send game state sync (already exists)
+[x] Narrative agent context fix:
+    [x] Only send player cards for CONNECTED players to narrative agent
+    [x] Keep queued messages from disconnected players (don't discard)
+[x] Guest Session 0 API:
+    [x] GET /multiplayer/game/{gameId}/context - returns host's synopsis, preferences, summary
+[x] Guest Session 0 prompt:
+    [x] Create promptsfornarrativeagent_session0_multiplayer.md
+    [x] Different from regular Session 0: adapts existing character to host's adventure
+    [x] Context: host's synopsis, preferences, summary
+
+FRONTEND TASKS:
+[x] Host disconnect banner:
+    [x] Show banner in chat: "Host disconnected, waiting for reconnection..."
+    [x] Disable ready button when host disconnected (shows "Host offline")
+    [x] Hide banner when host reconnects
+[x] Guest disconnect handling:
+    [x] Show DISCONNECTED status in player list (already works)
+    [x] Toast notification when player disconnects
+[x] Notifications:
+    [x] Toast on playerJoined (use existing playerJoined$ observable)
+    [x] Toast on playerLeft (use existing playerLeft$ observable)
+    [x] Toast on playerDisconnected / playerReconnected (new events)
+[x] Chat UI player attribution:
+    [x] Show character name before messages: "[CharacterName]: message"
+    [x] Apply to both single-player and multiplayer modes
+    [x] Update message display format (getMessageAuthor method)
+[x] Guest Session 0 flow (foundation):
+    [x] New route: /join/:gameId/:participantId/session-zero
+    [x] GuestSessionZeroComponent created
+    [x] Fetch host context via API on component init
+    [x] "Join Game" button redirects to campaign
+    [x] CharacterSelectMultiplayerComponent updated to navigate to Session 0
+    [ ] Full Session 0 chat integration (uses placeholder, needs dnd-chat integration)
+    [ ] Editor/creator chain for character changes (not yet wired)
+[ ] Error handling:
+    [ ] Better error messages for multiplayer operations
+    [ ] Retry mechanisms for failed WebSocket operations
+    [ ] Graceful degradation on connection issues
+
+IMPLEMENTATION ORDER:
+1. Disconnect handling (backend) - foundation for everything
+2. Disconnect handling (frontend) - banner, notifications
+3. Chat UI attribution - visual improvement
+4. Guest Session 0 flow - core feature
+5. Error handling - throughout
+6. Performance testing
+
+CLARIFICATIONS (Jan 21, 2026):
+- Host disconnect: Show banner in chat (not modal/toast)
+- Queued messages: Keep them on disconnect, but don't send disconnected player's
+  card to narrative agent (only CONNECTED players' cards sent)
+- Timeout: 1 minute grace period, auto-unready if disconnected while ready
+- Character save: Save on unexpected disconnect too (not just explicit leave)
+- Chat attribution: Show character name for ALL modes (single + multiplayer)
+- Guest Session 0: Different prompt, no quiz, uses host context, "Join Game" button
 
 Deliverable: Production-ready multiplayer
 

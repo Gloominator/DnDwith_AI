@@ -12,5 +12,6 @@ export enum RouteNames {
   // Multiplayer routes
   joinGame = 'join-game',
   myCharacters = 'my-characters',
-  joinGameWithId = 'join'
+  joinGameWithId = 'join',
+  multiplayerSession0 = 'join' // /join/:gameId/:participantId/session-zero
 }

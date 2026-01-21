@@ -1,0 +1,85 @@
+<div class="guest-session-zero">
+  <div class="guest-session-zero__header">
+    <button pButton type="button" 
+            class="p-button-text p-button-secondary back-btn"
+            icon="pi pi-arrow-left"
+            label="Back"
+            (click)="goBack()">
+    </button>
+    <h1>Prepare Your Character</h1>
+  </div>
+
+  @if (isLoading()) {
+    <div class="loading-container">
+      <p-progressSpinner></p-progressSpinner>
+      <p>Loading adventure context...</p>
+    </div>
+  }
+
+  @if (error()) {
+    <div class="error-container">
+      <i class="pi pi-exclamation-triangle"></i>
+      <p>{{ error() }}</p>
+      <button pButton type="button" 
+              class="p-button-secondary"
+              label="Go Back"
+              (click)="goBack()">
+      </button>
+    </div>
+  }
+
+  @if (!isLoading() && !error() && hostContext()) {
+    <div class="content">
+      <!-- Adventure Info -->
+      <div class="adventure-info card">
+        <h2>{{ hostContext()!.gameName }}</h2>
+        <p class="host-name">Hosted by {{ hostContext()!.hostName }}</p>
+        
+        @if (hostContext()!.synopsis) {
+          <div class="section">
+            <h3>Adventure Synopsis</h3>
+            <p class="synopsis">{{ hostContext()!.synopsis }}</p>
+          </div>
+        }
+
+        @if (hostContext()!.adventureSummary) {
+          <div class="section">
+            <h3>Story So Far</h3>
+            <p class="summary">{{ hostContext()!.adventureSummary }}</p>
+          </div>
+        }
+      </div>
+
+      <!-- Session 0 Chat Placeholder -->
+      <div class="session0-placeholder card">
+        <h3>Character Preparation</h3>
+        <p>
+          In the full implementation, this area will contain a Session 0 chat 
+          where you can adapt your character to fit into this adventure's world.
+        </p>
+        <p>
+          The DM will help you:
+        </p>
+        <ul>
+          <li>Integrate your character's backstory</li>
+          <li>Adjust equipment if needed</li>
+          <li>Answer questions about the world</li>
+          <li>Ensure your character fits the adventure's tone</li>
+        </ul>
+      </div>
+
+      <!-- Actions -->
+      <div class="actions">
+        <button pButton type="button"
+                class="p-button-lg p-button-success join-btn"
+                label="Join Game"
+                icon="pi pi-play"
+                (click)="joinGame()">
+        </button>
+        <p class="action-hint">
+          Click "Join Game" to enter the adventure
+        </p>
+      </div>
+    </div>
+  }
+</div>

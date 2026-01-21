@@ -222,6 +222,34 @@ public class MultiplayerBroadcastService {
         log.info("[Broadcast] playerLeft: {} from game {}", playerName, gameId);
     }
 
+    /**
+     * Broadcast when a player disconnects (WebSocket closed unexpectedly).
+     */
+    public void broadcastPlayerDisconnected(Long gameId, Long odPlayerId, String playerName, boolean isHost) {
+        ObjectNode msg = objectMapper.createObjectNode();
+        msg.put("type", isHost ? "hostDisconnected" : "playerDisconnected");
+        msg.put("odPlayerId", odPlayerId);
+        msg.put("playerName", playerName);
+        msg.put("gameId", gameId);
+        
+        broadcast(gameId, msg);
+        log.info("[Broadcast] {} disconnected: {} from game {}", isHost ? "Host" : "Player", playerName, gameId);
+    }
+
+    /**
+     * Broadcast when a player reconnects after disconnecting.
+     */
+    public void broadcastPlayerReconnected(Long gameId, Long odPlayerId, String playerName, boolean isHost) {
+        ObjectNode msg = objectMapper.createObjectNode();
+        msg.put("type", isHost ? "hostReconnected" : "playerReconnected");
+        msg.put("odPlayerId", odPlayerId);
+        msg.put("playerName", playerName);
+        msg.put("gameId", gameId);
+        
+        broadcast(gameId, msg);
+        log.info("[Broadcast] {} reconnected: {} to game {}", isHost ? "Host" : "Player", playerName, gameId);
+    }
+
     // ==================== INDIVIDUAL PLAYER MESSAGES ====================
 
     /**

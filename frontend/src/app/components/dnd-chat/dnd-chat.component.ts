@@ -2141,6 +2141,30 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   // Legacy helper kept in case of future fallback needs (unused with roll bus dispatch)
   private handleEntityTokenClick(_kind: 'item'|'spell', _normalizedKey: string, _mode: RollMode): void { /* no-op */ }
 
+  /**
+   * Get the author label for a message.
+   * For user messages: character name (or "You" if not available)
+   * For assistant messages: "DM"
+   */
+  getMessageAuthor(message: { role: string; playerName?: string; characterName?: string }): string {
+    if (message.role === 'assistant') {
+      return 'DM';
+    }
+    // For user messages, prefer character name from message (multiplayer), then current player card, then fallback
+    if (message.characterName) {
+      return message.characterName;
+    }
+    if (message.playerName) {
+      return message.playerName;
+    }
+    // Single-player: use current character name
+    const card = this.playerCard();
+    if (card?.name) {
+      return card.name;
+    }
+    return 'You';
+  }
+
   formatMessageContent(content: string, role?: string): string {
     if (!content) return '';
     const normalizedRole = (role || '').trim().toLowerCase();
@@ -5785,6 +5809,92 @@ export class DndChatComponent implements OnInit, AfterViewInit {
         }
         console.log('[WS] Job cancelled:', jobId);
         this.finishChain('cancelled');
+      });
+
+    // --- Multiplayer notifications ---
+
+    // Player joined
+    this.wsService.playerJoined$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (this.multiplayerState.isMultiplayer()) {
+          this.messageService.add({
+            severity: 'info',
+            summary: 'Player Joined',
+            detail: `${event.playerName}${event.characterName ? ` (${event.characterName})` : ''} joined the game`,
+            life: 4000
+          });
+        }
+      });
+
+    // Player left
+    this.wsService.playerLeft$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (this.multiplayerState.isMultiplayer()) {
+          this.messageService.add({
+            severity: 'warn',
+            summary: 'Player Left',
+            detail: `${event.playerName} left the game`,
+            life: 4000
+          });
+        }
+      });
+
+    // Host disconnected
+    this.wsService.hostDisconnected$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (this.multiplayerState.isMultiplayer() && !this.multiplayerState.isHost()) {
+          this.messageService.add({
+            severity: 'warn',
+            summary: 'Host Disconnected',
+            detail: `${event.playerName} (host) has disconnected. Waiting for reconnection...`,
+            life: 6000
+          });
+        }
+      });
+
+    // Host reconnected
+    this.wsService.hostReconnected$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (this.multiplayerState.isMultiplayer() && !this.multiplayerState.isHost()) {
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Host Reconnected',
+            detail: `${event.playerName} (host) is back online`,
+            life: 4000
+          });
+        }
+      });
+
+    // Player disconnected
+    this.wsService.playerDisconnected$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (this.multiplayerState.isMultiplayer()) {
+          this.messageService.add({
+            severity: 'info',
+            summary: 'Player Disconnected',
+            detail: `${event.playerName} lost connection`,
+            life: 4000
+          });
+        }
+      });
+
+    // Player reconnected
+    this.wsService.playerReconnected$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (this.multiplayerState.isMultiplayer()) {
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Player Reconnected',
+            detail: `${event.playerName} is back online`,
+            life: 4000
+          });
+        }
       });
   }
 

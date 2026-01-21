@@ -33,9 +33,14 @@ export class ReadyButtonComponent {
   readonly canSetReady = this.stateService.canSetReady;
   readonly waitingForPlayers = this.stateService.waitingForPlayers;
   readonly connectedPlayers = this.stateService.connectedPlayers;
+  readonly hostConnected = this.stateService.hostConnected;
 
   // Computed button state
   readonly buttonState = computed(() => {
+    // If host is disconnected and we're not the host, show waiting
+    if (!this.hostConnected() && !this.isHost()) {
+      return 'host-disconnected';
+    }
     if (this.turnProcessing()) {
       return 'processing';
     }
@@ -51,6 +56,8 @@ export class ReadyButtonComponent {
   // Computed button text
   readonly buttonText = computed(() => {
     switch (this.buttonState()) {
+      case 'host-disconnected':
+        return 'Host offline';
       case 'processing':
         return 'Processing...';
       case 'editor-processing':
@@ -79,7 +86,7 @@ export class ReadyButtonComponent {
   // Check if button should be disabled
   readonly isDisabled = computed(() => {
     const state = this.buttonState();
-    return state === 'processing' || state === 'editor-processing' || state === 'waiting-for-host';
+    return state === 'processing' || state === 'editor-processing' || state === 'waiting-for-host' || state === 'host-disconnected';
   });
 
   /**

@@ -104,11 +104,16 @@ export class CharacterSelectMultiplayerComponent implements OnInit {
         this.loading.set(false);
         console.log('[CharacterSelect] Joined game:', result);
         
-        // TODO: Navigate to session 0 for character adjustment
-        // For now, navigate to the campaign
-        // The session 0 flow needs to be integrated here
-        alert('Successfully joined! Session 0 flow coming soon.');
-        void this.router.navigate([RouteNames.campaign, gameId]);
+        // Navigate to guest Session 0 for character preparation
+        const participantId = result.participantId;
+        if (participantId) {
+          // Route: /join/:gameId/:participantId/session-zero
+          void this.router.navigate(['/join', gameId, participantId, 'session-zero']);
+        } else {
+          // Fallback: go directly to game (shouldn't happen)
+          console.warn('[CharacterSelect] No participantId returned, going directly to game');
+          void this.router.navigate([RouteNames.campaign, gameId], { queryParams: { gameId } });
+        }
       },
       error: (err) => {
         const message = err?.error?.error || 'Failed to join game';

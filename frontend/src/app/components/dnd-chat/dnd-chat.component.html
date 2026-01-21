@@ -75,7 +75,7 @@
               </div>
 
               <div class="message-content">
-                <strong class="role-label">{{ message.role === 'user' ? 'You' : 'Master' }}:</strong>
+                <strong class="role-label">{{ getMessageAuthor(message) }}:</strong>
                 <p [innerHTML]="formatMessageContent(message.content, message.role)"></p>
               </div>
 
@@ -182,7 +182,7 @@
         @if (hasPendingRolls()) {
           <div class="message user pending-roll-message">
             <div class="message-content">
-              <strong class="role-label">You (pending rolls):</strong>
+              <strong class="role-label">{{ getMessageAuthor({ role: 'user' }) }} (pending rolls):</strong>
               @for (roll of pendingRolls(); track roll.id) {
                 <div class="pending-roll-item">
                   <span class="roll-label" 
@@ -288,6 +288,14 @@
         </ng-template>
       </p-confirmpopup>
       <p-confirmDialog key="deleteMessageDialog"></p-confirmDialog>
+
+          <!-- Multiplayer: Host disconnected banner -->
+          @if (multiplayerState.isMultiplayer() && !multiplayerState.isHost() && !multiplayerState.hostConnected()) {
+            <div class="host-disconnected-banner">
+              <i class="pi pi-exclamation-triangle"></i>
+              <span>Host disconnected. Waiting for reconnection...</span>
+            </div>
+          }
           
           <!-- Multiplayer: Pending messages display -->
           @if (multiplayerState.isMultiplayer() && multiplayerState.queuedMessages().length > 0) {

@@ -384,6 +384,116 @@ public class MultiplayerService {
         participantRepository.save(participant);
     }
 
+    /**
+     * Handle player disconnect (WebSocket closed).
+     * Updates status to DISCONNECTED, clears ready status, and saves character.
+     *
+     * @param campaignId Game ID
+     * @param userId User ID
+     * @return The participant info (for broadcasting), or null if not found
+     */
+    @Transactional
+    public MultiplayerParticipant handlePlayerDisconnect(Long campaignId, Long userId) {
+        Optional<MultiplayerParticipant> participantOpt = participantRepository.findByCampaignIdAndUserId(campaignId, userId);
+        if (participantOpt.isEmpty()) {
+            log.warn("[Multiplayer] Cannot handle disconnect: user {} not in game {}", userId, campaignId);
+            return null;
+        }
+
+        MultiplayerParticipant participant = participantOpt.get();
+        
+        // Skip if already disconnected or left
+        if (participant.getStatus() != ParticipantStatus.CONNECTED) {
+            log.debug("[Multiplayer] User {} already {} in game {}", userId, participant.getStatus(), campaignId);
+            return participant;
+        }
+
+        // Mark as disconnected
+        participant.markDisconnected();
+        
+        // Clear ready status (if they were ready, they're no longer ready)
+        if (Boolean.TRUE.equals(participant.getIsReady())) {
+            log.info("[Multiplayer] Clearing ready status for disconnected user {} in game {}", userId, campaignId);
+            participant.setIsReady(false);
+        }
+
+        participantRepository.save(participant);
+
+        // Save character to "My Characters" on disconnect
+        PlayerCard playerCard = participant.getPlayerCard();
+        if (playerCard != null) {
+            playerCard.setLastPlayedGameId(campaignId);
+            playerCard.setLastPlayedAt(LocalDateTime.now());
+            playerCardRepository.save(playerCard);
+            log.info("[Multiplayer] Saved character {} on disconnect for user {}", playerCard.getName(), userId);
+        }
+
+        log.info("[Multiplayer] User {} disconnected from game {} (was host: {})", 
+                userId, campaignId, participant.getIsHost());
+        return participant;
+    }
+
+    /**
+     * Handle player reconnect (WebSocket re-established).
+     * Updates status back to CONNECTED.
+     *
+     * @param campaignId Game ID
+     * @param userId User ID
+     * @return The participant info (for broadcasting), or null if not found
+     */
+    @Transactional
+    public MultiplayerParticipant handlePlayerReconnect(Long campaignId, Long userId) {
+        Optional<MultiplayerParticipant> participantOpt = participantRepository.findByCampaignIdAndUserId(campaignId, userId);
+        if (participantOpt.isEmpty()) {
+            log.warn("[Multiplayer] Cannot handle reconnect: user {} not in game {}", userId, campaignId);
+            return null;
+        }
+
+        MultiplayerParticipant participant = participantOpt.get();
+        
+        // Skip if already connected
+        if (participant.getStatus() == ParticipantStatus.CONNECTED) {
+            log.debug("[Multiplayer] User {} already connected in game {}", userId, campaignId);
+            return participant;
+        }
+
+        // Skip if they left (explicit leave, not disconnect)
+        if (participant.getStatus() == ParticipantStatus.LEFT) {
+            log.info("[Multiplayer] User {} previously left game {}, not auto-reconnecting", userId, campaignId);
+            return null;
+        }
+
+        // Mark as connected
+        participant.markConnected();
+        participantRepository.save(participant);
+
+        log.info("[Multiplayer] User {} reconnected to game {} (is host: {})", 
+                userId, campaignId, participant.getIsHost());
+        return participant;
+    }
+
+    /**
+     * Check if host is connected in a game.
+     *
+     * @param campaignId Game ID
+     * @return true if host is connected
+     */
+    public boolean isHostConnected(Long campaignId) {
+        Optional<MultiplayerParticipant> hostOpt = participantRepository.findByCampaignIdAndIsHostTrue(campaignId);
+        return hostOpt.isPresent() && hostOpt.get().getStatus() == ParticipantStatus.CONNECTED;
+    }
+
+    /**
+     * Get participant by campaign and user.
+     *
+     * @param campaignId Game ID
+     * @param userId User ID
+     * @return Participant if found
+     */
+    public Optional<MultiplayerParticipant> getParticipant(Long campaignId, Long userId) {
+        return participantRepository.findByCampaignIdAndUserId(campaignId, userId);
+    }
+
     // ==================== MESSAGE QUEUE MANAGEMENT ====================
 
     /**
@@ -539,16 +649,23 @@ public class MultiplayerService {
     }
 
     /**
-     * Get all queued messages for a game from all players.
+     * Get all queued messages for a game from all players (including disconnected).
+     * Messages from disconnected players are kept - only their player cards are excluded
+     * from the narrative agent context.
      *
      * @param campaignId Game ID
      * @return All queued messages sorted by timestamp
      */
     public List<QueuedMessage> getAllQueuedMessages(Long campaignId) {
-        List<MultiplayerParticipant> participants = participantRepository.findByCampaignIdAndStatus(campaignId, ParticipantStatus.CONNECTED);
+        // Get messages from CONNECTED and DISCONNECTED players (not LEFT)
+        List<MultiplayerParticipant> participants = participantRepository.findByCampaignId(campaignId);
         List<QueuedMessage> allMessages = new ArrayList<>();
 
         for (MultiplayerParticipant p : participants) {
+            // Skip LEFT players but include DISCONNECTED (their messages are kept)
+            if (p.getStatus() == ParticipantStatus.LEFT) {
+                continue;
+            }
             allMessages.addAll(parseQueuedMessages(p.getQueuedMessages()));
         }
 

@@ -177,6 +177,41 @@ public class MultiplayerController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * Get host context for guest Session 0.
+     * Returns synopsis, preferences, and adventure summary that guests need to adapt their character.
+     * GET /api/multiplayer/game/{gameId}/context
+     */
+    @GetMapping("/game/{gameId}/context")
+    public ResponseEntity<?> getGameContextForSession0(
+            @PathVariable Long gameId,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> gameOpt = multiplayerService.getGameDetails(gameId);
+        if (gameOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        Campaign game = gameOpt.get();
+
+        // Return host's context for guest Session 0
+        Map<String, Object> context = new HashMap<>();
+        context.put("gameId", game.getId());
+        context.put("gameName", game.getMultiplayerName() != null ? game.getMultiplayerName() : game.getName());
+        context.put("hostName", game.getUser().getUsername());
+        context.put("synopsis", game.getSynopsis() != null ? game.getSynopsis() : "");
+        context.put("preferences", game.getPreferences() != null ? game.getPreferences() : "");
+        context.put("adventureSummary", game.getAdventureSummary() != null ? game.getAdventureSummary() : "");
+        context.put("adventureSlug", game.getAdventureSlug());
+
+        return ResponseEntity.ok(context);
+    }
+
     // ==================== JOIN / LEAVE ====================
 
     /**

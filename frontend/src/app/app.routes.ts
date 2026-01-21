@@ -155,5 +155,12 @@ export const routes: Routes = [
       .then(m => m.CharacterSelectMultiplayerComponent),
     canActivate: [authGuard]
   },
+  // Multiplayer guest Session 0 route
+  {
+    path: `${RouteNames.multiplayerSession0}/:gameId/:participantId/session-zero`,
+    loadComponent: () => import('./components/multiplayer/guest-session-zero/guest-session-zero.component')
+      .then(m => m.GuestSessionZeroComponent),
+    canActivate: [authGuard]
+  },
   { path: '**', redirectTo: RouteNames.startJourney }
 ];

@@ -158,6 +158,19 @@ export class ChatWebSocketService implements OnDestroy {
   private _allEditorChainsComplete = new Subject<{ gameId: number }>();
   public allEditorChainsComplete$ = this._allEditorChainsComplete.asObservable();
 
+  // Disconnect/reconnect events
+  private _hostDisconnected = new Subject<{ gameId: number; odPlayerId: number; playerName: string }>();
+  public hostDisconnected$ = this._hostDisconnected.asObservable();
+
+  private _hostReconnected = new Subject<{ gameId: number; odPlayerId: number; playerName: string }>();
+  public hostReconnected$ = this._hostReconnected.asObservable();
+
+  private _playerDisconnected = new Subject<{ gameId: number; odPlayerId: number; playerName: string }>();
+  public playerDisconnected$ = this._playerDisconnected.asObservable();
+
+  private _playerReconnected = new Subject<{ gameId: number; odPlayerId: number; playerName: string }>();
+  public playerReconnected$ = this._playerReconnected.asObservable();
+
   // Track current session and game for reconnection
   private currentSessionId: string | null = null;
   private currentGameId: number | null = null;
@@ -456,6 +469,47 @@ export class ChatWebSocketService implements OnDestroy {
       case 'allEditorChainsComplete':
         if (msg.gameId) {
           this._allEditorChainsComplete.next({ gameId: Number(msg.gameId) });
+        }
+        break;
+
+      // --- Disconnect/reconnect events ---
+      case 'hostDisconnected':
+        if (msg.gameId !== undefined && msg.odPlayerId !== undefined && msg.playerName) {
+          this._hostDisconnected.next({
+            gameId: Number(msg.gameId),
+            odPlayerId: msg.odPlayerId,
+            playerName: msg.playerName
+          });
+        }
+        break;
+
+      case 'hostReconnected':
+        if (msg.gameId !== undefined && msg.odPlayerId !== undefined && msg.playerName) {
+          this._hostReconnected.next({
+            gameId: Number(msg.gameId),
+            odPlayerId: msg.odPlayerId,
+            playerName: msg.playerName
+          });
+        }
+        break;
+
+      case 'playerDisconnected':
+        if (msg.gameId !== undefined && msg.odPlayerId !== undefined && msg.playerName) {
+          this._playerDisconnected.next({
+            gameId: Number(msg.gameId),
+            odPlayerId: msg.odPlayerId,
+            playerName: msg.playerName
+          });
+        }
+        break;
+
+      case 'playerReconnected':
+        if (msg.gameId !== undefined && msg.odPlayerId !== undefined && msg.playerName) {
+          this._playerReconnected.next({
+            gameId: Number(msg.gameId),
+            odPlayerId: msg.odPlayerId,
+            playerName: msg.playerName
+          });
         }
         break;
 

@@ -190,6 +190,20 @@ export class MultiplayerStateService implements OnDestroy {
     this.subscriptions.push(
       this.wsService.allEditorChainsComplete$.subscribe(event => this.handleAllEditorChainsComplete(event))
     );
+
+    // Disconnect/reconnect events
+    this.subscriptions.push(
+      this.wsService.hostDisconnected$.subscribe(event => this.handleHostDisconnected(event))
+    );
+    this.subscriptions.push(
+      this.wsService.hostReconnected$.subscribe(event => this.handleHostReconnected(event))
+    );
+    this.subscriptions.push(
+      this.wsService.playerDisconnected$.subscribe(event => this.handlePlayerDisconnected(event))
+    );
+    this.subscriptions.push(
+      this.wsService.playerReconnected$.subscribe(event => this.handlePlayerReconnected(event))
+    );
   }
 
   private handleGameStateSync(event: GameStateSyncEvent): void {
@@ -289,6 +303,52 @@ export class MultiplayerStateService implements OnDestroy {
       players.map(p => 
         p.odPlayerId === event.odPlayerId 
           ? { ...p, status: 'LEFT' as const }
+          : p
+      )
+    );
+  }
+
+  private handleHostDisconnected(event: { gameId: number; odPlayerId: number; playerName: string }): void {
+    console.log('[MultiplayerState] Host disconnected:', event);
+    this._hostConnected.set(false);
+    this._players.update(players =>
+      players.map(p => 
+        p.odPlayerId === event.odPlayerId 
+          ? { ...p, status: 'DISCONNECTED' as const, isReady: false }
+          : p
+      )
+    );
+  }
+
+  private handleHostReconnected(event: { gameId: number; odPlayerId: number; playerName: string }): void {
+    console.log('[MultiplayerState] Host reconnected:', event);
+    this._hostConnected.set(true);
+    this._players.update(players =>
+      players.map(p => 
+        p.odPlayerId === event.odPlayerId 
+          ? { ...p, status: 'CONNECTED' as const }
+          : p
+      )
+    );
+  }
+
+  private handlePlayerDisconnected(event: { gameId: number; odPlayerId: number; playerName: string }): void {
+    console.log('[MultiplayerState] Player disconnected:', event);
+    this._players.update(players =>
+      players.map(p => 
+        p.odPlayerId === event.odPlayerId 
+          ? { ...p, status: 'DISCONNECTED' as const, isReady: false }
+          : p
+      )
+    );
+  }
+
+  private handlePlayerReconnected(event: { gameId: number; odPlayerId: number; playerName: string }): void {
+    console.log('[MultiplayerState] Player reconnected:', event);
+    this._players.update(players =>
+      players.map(p => 
+        p.odPlayerId === event.odPlayerId 
+          ? { ...p, status: 'CONNECTED' as const }
           : p
       )
     );

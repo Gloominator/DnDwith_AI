@@ -126,13 +126,31 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
         registry.register(sessionId, session);
         
-        // If joining a multiplayer game, register with game registry and send state sync
-        if (gameId != null) {
+        // If joining a multiplayer game, register with game registry and handle reconnect
+        if (gameId != null && userId != null) {
+            Long gameIdLong = Long.parseLong(gameId);
             registry.joinGame(gameId, sessionId, userId);
             log.info("[WS] Connection established: sessionId={}, username={}, userId={}, gameId={}, wsId={}", 
                     sessionId, username, userId, gameId, session.getId());
             
+            // Check if this is a reconnect (player was DISCONNECTED)
+            MultiplayerParticipant participant = multiplayerService.handlePlayerReconnect(gameIdLong, userId);
+            if (participant != null) {
+                // Broadcast reconnect to other players
+                broadcastService.broadcastPlayerReconnected(
+                        gameIdLong,
+                        participant.getId(),
+                        participant.getDisplayName() != null ? participant.getDisplayName() : username,
+                        Boolean.TRUE.equals(participant.getIsHost())
+                );
+            }
+            
             // Send game state sync to this player
+            sendGameStateSyncOnConnect(sessionId, gameIdLong);
+        } else if (gameId != null) {
+            registry.joinGame(gameId, sessionId, userId);
+            log.info("[WS] Connection established: sessionId={}, username={}, userId={}, gameId={}, wsId={}", 
+                    sessionId, username, userId, gameId, session.getId());
             sendGameStateSyncOnConnect(sessionId, Long.parseLong(gameId));
         } else {
             log.info("[WS] Connection established: sessionId={}, username={}, userId={}, wsId={}", 
@@ -147,10 +165,31 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
         String sessionId = getSessionId(session);
         String gameId = getGameId(session);
+        Long userId = getUserId(session);
         
         if (sessionId != null) {
-            // Leave game if in one
-            if (gameId != null) {
+            // Handle multiplayer disconnect
+            if (gameId != null && userId != null) {
+                Long gameIdLong = Long.parseLong(gameId);
+                
+                // Update participant status and save character
+                MultiplayerParticipant participant = multiplayerService.handlePlayerDisconnect(gameIdLong, userId);
+                
+                if (participant != null) {
+                    // Broadcast disconnect to other players
+                    String playerName = participant.getDisplayName() != null 
+                            ? participant.getDisplayName() 
+                            : (String) session.getAttributes().get(ATTR_USERNAME);
+                    broadcastService.broadcastPlayerDisconnected(
+                            gameIdLong,
+                            participant.getId(),
+                            playerName,
+                            Boolean.TRUE.equals(participant.getIsHost())
+                    );
+                }
+                
+                registry.leaveGame(gameId, sessionId);
+            } else if (gameId != null) {
                 registry.leaveGame(gameId, sessionId);
             } else {
                 // Also check via registry in case gameId wasn't in session attrs
@@ -158,8 +197,8 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             }
             registry.unregister(sessionId, session);
         }
-        log.info("[WS] Connection closed: sessionId={}, gameId={}, wsId={}, status={}", 
-                sessionId, gameId, session.getId(), status);
+        log.info("[WS] Connection closed: sessionId={}, gameId={}, userId={}, wsId={}, status={}", 
+                sessionId, gameId, userId, session.getId(), status);
     }
 
     @Override

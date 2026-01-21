@@ -22,6 +22,7 @@ public class PromptLoader {
     private static final String CREATOR_ZERO_PATH = "docs/agents/promptsforcreatoragent_zerotemp.md";
     private static final String NARRATIVE_DOCS_PATH = "docs/agents/promptsfornarrativeagent.md";
     private static final String NARRATIVE_MULTIPLAYER_DOCS_PATH = "docs/agents/promptsfornarrativeagent_multiplayer.md";
+    private static final String NARRATIVE_SESSION0_MULTIPLAYER_DOCS_PATH = "docs/agents/promptsfornarrativeagent_session0_multiplayer.md";
     private static final String SCRIPT_WRITER_DOCS_PATH = "docs/agents/promptsforscriptwriteragent.md";
 
     public String loadEditorSystemPrompt() {
@@ -72,6 +73,19 @@ public class PromptLoader {
                 NARRATIVE_DOCS_PATH
         );
         String section = extractSection(md, "Session0");
+        return section == null || section.isBlank() ? md : section;
+    }
+
+    /**
+     * Load the multiplayer Session 0 prompt for guests joining a game.
+     * This prompt helps guests adapt their existing character to the host's adventure.
+     */
+    public String loadNarrativeSession0MultiplayerPrompt() {
+        String md = loadFirstAvailable(
+                "agents/promptsfornarrativeagent_session0_multiplayer.md",
+                NARRATIVE_SESSION0_MULTIPLAYER_DOCS_PATH
+        );
+        String section = extractSection(md, "Session0Multiplayer");
         return section == null || section.isBlank() ? md : section;
     }
 
