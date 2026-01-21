@@ -107,6 +107,19 @@ public class PlayerCard {
     @Column(name = "campaign_only")
     private Boolean campaignOnly = Boolean.FALSE;
 
+    // Multiplayer character fields
+    // True for "free" characters in Character Library that can join any multiplayer game
+    @Column(name = "is_multiplayer_character")
+    private Boolean isMultiplayerCharacter = Boolean.FALSE;
+
+    // Last multiplayer game ID this character was in (for reference/history)
+    @Column(name = "last_played_game_id")
+    private Long lastPlayedGameId;
+
+    // When character was last used in multiplayer
+    @Column(name = "last_played_at")
+    private java.time.LocalDateTime lastPlayedAt;
+
     public Integer getTempHP() {
         return tempHP == null ? 0 : tempHP;
     }

@@ -26,10 +26,14 @@
     </ng-template>
     <div class="start-journey_buttons-wrapper">
       <button pButton (click)="goToNew()">New</button>
+      <button pButton class="p-button-secondary" style="margin-left: 8px;" (click)="goToJoinGame()">Join Game</button>
       <label class="p-button p-button-secondary" style="margin-left: 8px;">
         Import
         <input type="file" accept="application/json" (change)="onImport($event)" style="display:none;" />
       </label>
+    </div>
+    <div class="start-journey_buttons-wrapper" style="margin-top: 12px;">
+      <button pButton class="p-button-text" (click)="goToMyCharacters()">My Characters</button>
     </div>
   </ng-container>
 

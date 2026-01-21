@@ -136,5 +136,24 @@ export const routes: Routes = [
       .then(m => m.ScriptCreatorQuizComponent),
     canActivate: [authGuard]
   },
+  // Multiplayer routes
+  {
+    path: RouteNames.joinGame,
+    loadComponent: () => import('./components/multiplayer/join-game/join-game.component')
+      .then(m => m.JoinGameComponent),
+    canActivate: [authGuard]
+  },
+  {
+    path: RouteNames.myCharacters,
+    loadComponent: () => import('./components/multiplayer/my-characters/my-characters.component')
+      .then(m => m.MyCharactersComponent),
+    canActivate: [authGuard]
+  },
+  {
+    path: `${RouteNames.joinGameWithId}/:gameId`,
+    loadComponent: () => import('./components/multiplayer/character-select-multiplayer/character-select-multiplayer.component')
+      .then(m => m.CharacterSelectMultiplayerComponent),
+    canActivate: [authGuard]
+  },
   { path: '**', redirectTo: RouteNames.startJourney }
 ];

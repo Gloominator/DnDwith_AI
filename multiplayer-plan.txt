@@ -1,0 +1,1013 @@
+================================================================================
+                        MULTIPLAYER IMPLEMENTATION PLAN
+                              D&D with AI
+================================================================================
+
+Last Updated: January 21, 2026
+
+================================================================================
+                              TABLE OF CONTENTS
+================================================================================
+
+1. Overview & Core Concepts
+2. Player Roles (Host vs Guest)
+3. Join Game Flow (Priority #1)
+4. "My Characters" - Free Character System
+5. Ready System & Turn Flow
+6. Agent Chain for Multiplayer
+7. Host/Guest Feature Separation
+8. Session & Connection Management
+9. Data Model Changes
+10. API Endpoints
+11. Frontend Changes
+12. Implementation Phases
+13. Technical Decisions & Answers
+
+================================================================================
+                       1. OVERVIEW & CORE CONCEPTS
+================================================================================
+
+Transform the single-player D&D with AI into a multiplayer experience where:
+- One player HOSTS a game
+- Up to 2 other players can JOIN (3 players max total)
+- Host runs the narrative agent
+- Each player has their own editor/creator agents for their character
+- Characters are "free agents" - saved independently and can join any game
+
+Key principle: Everything happens through the host. The narrative agent sees
+all connected players' character sheets and produces edit requests for each.
+
+================================================================================
+                      2. PLAYER ROLES (HOST VS GUEST)
+================================================================================
+
+ROLE        | DESCRIPTION
+------------|--------------------------------------------------------------------
+Host        | Owns the campaign, runs narrative agent, controls game settings
+Guest       | Joins with their own character, has personal editor/creator agents
+
+What the HOST controls:
+- Narrative Agent execution
+- Adventure summary generation
+- Synopsis (world context)
+- Player preferences (game rules/style)
+- Opening/closing game to multiplayer
+- Game credentials (name/password)
+
+What each PLAYER controls individually:
+- Their own character sheet (via personal editor/creator agents)
+- Their personal player notes
+- Their chat input (actions/dialogue)
+- Their "ready" status
+
+================================================================================
+                    3. JOIN GAME FLOW (PRIORITY #1)
+================================================================================
+
+This is the entry point - how a non-host player joins a game.
+
+-------------------------------------------------------------------------------
+3.1 HOST OPENS GAME TO MULTIPLAYER
+-------------------------------------------------------------------------------
+
+Location: In-game settings panel
+
+New Settings:
+- Toggle: "Open game to multiplayer" (on/off)
+- Game Name: Display name (e.g., "Bob's Wizard of Oz Campaign")
+- Password: Optional, for private games
+
+When enabled:
+- Game becomes visible in "Join Game" search
+- Host gets a shareable game code/link
+- Up to 2 guests can join (3 players total)
+
+-------------------------------------------------------------------------------
+3.2 MAIN MENU: JOIN GAME
+-------------------------------------------------------------------------------
+
+New UI Flow:
+
+    Main Menu
+    ├── Saved Games (existing - your hosted campaigns)
+    ├── New Campaign (existing)
+    ├── Join Game (NEW)
+    │   ├── Enter Game Name / Code
+    │   ├── Enter Password (if required)
+    │   └── → Character Selection Screen
+    └── My Characters (NEW)
+        └── List of free multiplayer characters
+
+-------------------------------------------------------------------------------
+3.3 CHARACTER SELECTION ON JOIN
+-------------------------------------------------------------------------------
+
+When joining a game:
+
+    Join Game → Authenticate → Character Selection → Session 0 → Join Game
+    
+    Path A: Choose existing character (from "My Characters")
+    ├── Select character from list
+    ├── Go to Session 0 (ALWAYS - to adjust character for this adventure)
+    │   └── Session 0 receives host's synopsis, preferences, and summary
+    │   └── Guest can adjust/customize character for this specific game
+    ├── Click "Start Game" button when ready
+    └── Character joins the host's active game
+    
+    Path B: Create new character
+    ├── Go to Character Creator (quiz flow)
+    ├── Then go to Session 0 (same as Path A)
+    ├── Click "Start Game" button when ready
+    └── Character joins the host's active game
+
+IMPORTANT CLARIFICATIONS:
+- Guests ALWAYS go through Session 0 when joining (even with existing character)
+- Session 0 uses the HOST's synopsis, preferences, and adventure summary as context
+- Guests NEVER get the preferences quiz (preferences are host-controlled)
+- Guest's Session 0 agent helps them adapt their character to the host's adventure
+- Character is saved to "My Characters" after Session 0 completes
+- Session 0 uses the guest's own agent instance (not the host's)
+
+================================================================================
+                  4. "MY CHARACTERS" - FREE CHARACTER SYSTEM
+================================================================================
+
+Concept: Characters for multiplayer are saved independently and can join
+any game. They are "free agents" not tied to a specific campaign.
+
+-------------------------------------------------------------------------------
+4.1 HOW IT WORKS
+-------------------------------------------------------------------------------
+
+- When you join a multiplayer game, your character is saved/updated every turn
+  (reusing existing save character functionality)
+- Characters are stored with flag: isMultiplayerCharacter = true
+- Same character can join different games (not simultaneously)
+- Character state is saved when you leave a game
+- When you join another game, you pick from your saved characters
+
+-------------------------------------------------------------------------------
+4.2 CHARACTER STORAGE
+-------------------------------------------------------------------------------
+
+Storage location: Hidden "Character Library" campaign per user
+
+DECISION: Characters belong to a special hidden campaign (not campaign_id = null)
+- Each user gets a hidden campaign called "Character Library" (isHiddenCampaign = true)
+- Multiplayer characters are PlayerCards belonging to this library campaign
+- This avoids null FK issues and reuses existing PlayerCard infrastructure
+- Library campaign is auto-created when user first accesses "My Characters"
+
+Fields for multiplayer characters:
+- All existing PlayerCard fields
+- isMultiplayerCharacter: boolean (true for free characters)
+- lastPlayedGameId: Long (last multiplayer game they were in, for reference)
+- lastPlayedAt: LocalDateTime
+
+CHARACTER REFERENCE MODEL:
+- When joining a game, we REFERENCE the original PlayerCard (not copy)
+- Character is saved every turn to the same reference location
+- Changes persist to "My Characters" immediately
+- On leave, character is saved one final time
+- Guest characters are NOT saved in the host's campaign save file
+- Guest characters ARE sent to narrative agent as context
+
+-------------------------------------------------------------------------------
+4.3 UI: "MY CHARACTERS" SECTION
+-------------------------------------------------------------------------------
+
+New section in main menu showing:
+- List of your free multiplayer characters
+- Character name, class, level
+- Last played date
+- Option to delete character
+- Option to export character
+
+================================================================================
+                     5. READY SYSTEM & TURN FLOW
+================================================================================
+
+This is how multiplayer turns work - coordinated via "Ready" button.
+
+-------------------------------------------------------------------------------
+5.1 THE READY SYSTEM
+-------------------------------------------------------------------------------
+
+Flow:
+1. All players can write messages in chat at any time
+2. Messages are queued but DO NOT trigger the narrative agent yet
+3. Each player has a "Ready" button
+4. When a player clicks Ready, they're marked as ready
+5. ONLY when ALL connected players are ready:
+   - All queued messages are sent to narrative agent
+   - Narrative agent processes the turn
+   - Edit requests are distributed to each player's agents
+   - All players are reset to "not ready"
+   - Cycle repeats
+
+Visual indicators:
+- Show ready status for each player in the player list
+- "Waiting for: [Player 2], [Player 3]" message
+- Your own ready button is prominent
+
+-------------------------------------------------------------------------------
+5.2 CHAT DURING "NOT READY" PHASE
+-------------------------------------------------------------------------------
+
+While waiting for everyone to be ready:
+- Players can type and send messages
+- Messages appear in chat immediately (local echo)
+- Messages are marked with player name: "[Bob]: I search the room"
+- Messages are queued for narrative agent
+- Players can edit/delete their queued messages before ready
+
+-------------------------------------------------------------------------------
+5.3 WHAT HAPPENS ON "ALL READY"
+-------------------------------------------------------------------------------
+
+1. Collect all queued messages from all players
+2. Send to narrative agent with ALL player sheets as context
+3. Narrative agent responds with:
+   - message: The narrative response
+   - editRequests: Array of { playerId, editRequest } for each player
+4. Route each editRequest to that player's personal editor agent
+5. Each player's editor/creator agents update their character
+6. Broadcast results to all players
+7. Reset ready status for all
+
+================================================================================
+                    6. AGENT CHAIN FOR MULTIPLAYER
+================================================================================
+
+-------------------------------------------------------------------------------
+6.1 CURRENT SINGLE-PLAYER FLOW
+-------------------------------------------------------------------------------
+
+    Player Input → Narrative Agent → editRequest → Editor Agent → Creator Agent
+
+-------------------------------------------------------------------------------
+6.2 MULTIPLAYER FLOW
+-------------------------------------------------------------------------------
+
+    ┌─────────────────────────────────────────────────────────────────────┐
+    │                          HOST SERVER                                 │
+    │                                                                      │
+    │  Player 1 messages ─┐                                                │
+    │  Player 2 messages ─┼─→ Narrative Agent ─→ editRequests per player   │
+    │  Player 3 messages ─┘        │                      │                │
+    │                              │                      │                │
+    │                    All player sheets                │                │
+    │                    in context                       │                │
+    └─────────────────────────────────────────────────────│────────────────┘
+                                                          │
+                       ┌──────────────────────────────────┼──────────────────────────────────┐
+                       │                                  │                                  │
+                       ▼                                  ▼                                  ▼
+               Player 1's                          Player 2's                          Player 3's
+               Editor Agent                        Editor Agent                        Editor Agent
+                    │                                   │                                   │
+                    ▼                                   ▼                                   ▼
+               Player 1's                          Player 2's                          Player 3's
+               Creator Agent                       Creator Agent                       Creator Agent
+
+-------------------------------------------------------------------------------
+6.3 NARRATIVE AGENT CONTEXT (MULTIPLAYER)
+-------------------------------------------------------------------------------
+
+Current context (single-player):
+- Player card (single)
+- Preferences
+- Synopsis
+- Story notes
+- Chat history
+
+Multiplayer context:
+- ALL players' character sheets (array with player IDs)
+- Host's preferences only
+- Synopsis (shared)
+- Story notes (only from host)
+- Chat history (shared, with player attribution)
+- Player presence info (who's currently connected)
+
+-------------------------------------------------------------------------------
+6.4 NARRATIVE AGENT PROMPT CHANGES
+-------------------------------------------------------------------------------
+
+Add to system prompt:
+
+    "You are DMing for multiple players. The players currently in the game are:
+    - [Player 1 name] (character: [Character name])
+    - [Player 2 name] (character: [Character name])
+    - [Player 3 name] (character: [Character name])
+    
+    Here are all the character sheets:
+    [Array of player cards]
+    
+    When producing editRequests, you MUST specify which character each change
+    applies to using the playerId field. Format:
+    
+    {
+      "message": "narrative text",
+      "editRequests": [
+        { "playerId": "player_1_id", "editRequest": "Add a dagger." },
+        { "playerId": "player_2_id", "editRequest": "Heal 5 HP." }
+      ]
+    }
+    
+    If no changes for a player, omit them from editRequests."
+
+-------------------------------------------------------------------------------
+6.5 EDIT REQUEST FORMAT
+-------------------------------------------------------------------------------
+
+Current (single-player):
+    {
+      "message": "narrative text",
+      "editRequest": "Add a dagger. Set HP to 9."
+    }
+
+Multiplayer:
+    {
+      "message": "narrative text",
+      "editRequests": [
+        { "playerId": "player_1_id", "editRequest": "Add a dagger." },
+        { "playerId": "player_2_id", "editRequest": "Heal 5 HP." },
+        { "playerId": "player_3_id", "editRequest": "" }  // or omit if no changes
+      ]
+    }
+
+================================================================================
+                   7. HOST/GUEST FEATURE SEPARATION
+================================================================================
+
+-------------------------------------------------------------------------------
+7.1 FEATURES BY ROLE
+-------------------------------------------------------------------------------
+
+FEATURE                          | HOST | GUEST | NOTES
+---------------------------------|------|-------|--------------------------------
+Player Preferences               |  ✓   |   ✗   | Only host sets game preferences
+Adventure Summary generation     |  ✓   |   ✗   | Generated on host, displayed to all
+Adventure Summary viewing        |  ✓   |   ✓   | Read-only for guests
+Synopsis editing                 |  ✓   |   ✗   | Host controls world context
+Synopsis viewing                 |  ✓   |   ✓   | Read-only for guests
+Narrative Agent                  |  ✓   |   ✗   | Runs on host only
+Editor Agent (own character)     |  ✓   |   ✓   | Personal per player
+Creator Agent (own character)    |  ✓   |   ✓   | Personal per player
+Chat input                       |  ✓   |   ✓   | Everyone can chat
+Ready button                     |  ✓   |   ✓   | Everyone must ready
+Personal player notes            |  ✓   |   ✓   | Private to each player
+Story notes (DM visible)         |  ✓   |    ✗  | Only host
+Dice rolls                       |  ✓   |   ✓   | Everyone can roll
+Open/close multiplayer           |  ✓   |   ✗   | Host only
+Kick players                     |  ✓   |   ✗   | Host only
+Leave game                       |  ✗   |   ✓   | Guests can leave anytime
+
+-------------------------------------------------------------------------------
+7.2 UI CHANGES FOR GUESTS
+-------------------------------------------------------------------------------
+
+When playing as guest, hide/disable:
+- Player Preferences tab/editor
+- Synopsis editor (show read-only)
+- "Open to multiplayer" settings
+- Any host-only controls
+
+Show for guests:
+- Their own character sheet (full editing via their agents)
+- Ready button
+- Chat input
+- Player list with ready status
+- Leave game button
+
+================================================================================
+                  8. SESSION & CONNECTION MANAGEMENT
+================================================================================
+
+-------------------------------------------------------------------------------
+8.1 WEBSOCKET CHANGES
+-------------------------------------------------------------------------------
+
+CURRENT WEBSOCKET USAGE:
+- sessionId → single WebSocket connection
+- Used for pushing AI agent results in real-time (editor done, creator done, etc.)
+- NOT just for TTS - it's the core mechanism for the entire AI chain
+
+MULTIPLAYER ARCHITECTURE:
+Connection URL: /ws/chat?sessionId=XXX&gameId=YYY&token=ZZZ
+- sessionId = player's personal identifier (for their agent results)
+- gameId = the multiplayer campaign ID they're in (for game broadcasts)
+- gameId is OPTIONAL (null for single-player, campaign ID for multiplayer)
+
+TWO REGISTRIES:
+1. sessionId → WebSocket (existing) - for personal agent results
+2. gameId → List<sessionId> (new) - who's in each multiplayer game
+
+MESSAGE ROUTING:
+- Personal messages (agent results) → send to sessionId only (existing behavior)
+- Game broadcasts → look up all sessionIds in that gameId, send to each
+
+New WebSocket message types:
+
+    Server → Client (Game Broadcasts - sent to all players in game):
+    - playerJoined: { odPlayerId, playerName, characterName }
+    - playerLeft: { odPlayerId }
+    - playerReady: { odPlayerId, isReady }
+    - allReady: {} // triggers narrative agent processing
+    - narrativeResponse: { message, editRequests }
+    - sheetUpdate: { playerId, playerCard } // broadcast character changes
+    - gameStateSync: { players, readyStatus, queuedMessages }
+
+    Server → Client (Personal - sent to one sessionId):
+    - editorResult: { jobId, data } (existing)
+    - creatorResult: { jobId, data } (existing)
+    - stageFailed: { jobId, stage, error, canRetry } (existing)
+
+    Client → Server:
+    - submitMessage: { text } // queue message for turn
+    - setReady: { ready: boolean }
+    - leaveGame: {}
+    - editMessage: { messageId, newText } // edit queued message
+    - deleteMessage: { messageId } // delete queued message
+    - ping: {} (existing)
+
+-------------------------------------------------------------------------------
+8.2 HOST DISCONNECT HANDLING
+-------------------------------------------------------------------------------
+
+When host disconnects:
+- DO NOT crash the game for guests
+- Show "Host disconnected, waiting for reconnection..." message
+- Guests can still see the game state (read-only)
+- Guests can still chat with each other (local only, not processed)
+- Ready button disabled while host is away
+- When host reconnects:
+  - Game state syncs
+  - Normal play resumes
+
+NO HOST TRANSFER - if host leaves permanently, game is effectively paused.
+Players can leave and join another game.
+
+-------------------------------------------------------------------------------
+8.3 GUEST DISCONNECT HANDLING
+-------------------------------------------------------------------------------
+
+When a guest disconnects:
+- Remove from "connected players" list
+- Remove from narrative agent context
+- Their queued messages are discarded
+- Other players can continue (if 2+ remain including host)
+- When guest reconnects:
+  - Add back to connected players
+  - Sync game state
+  - They can ready up for next turn
+
+-------------------------------------------------------------------------------
+8.4 PLAYER PRESENCE TRACKING
+-------------------------------------------------------------------------------
+
+Track for each game:
+- Host: { userId, isConnected, lastSeen }
+- Guests: [{ userId, odPlayerId, characterId, isConnected, isReady, lastSeen }]
+
+Presence states:
+- CONNECTED: Actively in game
+- DISCONNECTED: Was in game, connection lost
+- LEFT: Voluntarily left the game
+
+================================================================================
+                        9. DATA MODEL CHANGES
+================================================================================
+
+-------------------------------------------------------------------------------
+9.1 CAMPAIGN MODEL (MODIFIED)
+-------------------------------------------------------------------------------
+
+Add to existing Campaign entity:
+
+    // Multiplayer fields
+    Boolean isMultiplayer = false;
+    String multiplayerName;           // Display name for game browser
+    String multiplayerPasswordHash;   // SHA-256 hashed password (nullable = no password)
+    Integer maxPlayers = 3;           // Default 3 (host + 2 guests)
+    
+    @OneToMany(mappedBy = "campaign")
+    List<MultiplayerParticipant> participants;
+
+DECISIONS:
+- Game Code: Use campaign ID directly (simple, no extra mapping needed)
+- Password: SHA-256 hash (adequate for game lobby passwords, simpler than BCrypt)
+- Join URL format: /join-game?gameId={campaignId}
+
+-------------------------------------------------------------------------------
+9.2 NEW: MULTIPLAYER PARTICIPANT ENTITY
+-------------------------------------------------------------------------------
+
+    @Entity
+    @Table(name = "multiplayer_participants")
+    public class MultiplayerParticipant {
+        @Id
+        @GeneratedValue(strategy = GenerationType.IDENTITY)
+        Long id;
+        
+        @ManyToOne(fetch = FetchType.LAZY)
+        @JoinColumn(name = "campaign_id", nullable = false)
+        Campaign campaign;  // The multiplayer game (host's campaign)
+        
+        @ManyToOne(fetch = FetchType.LAZY)
+        @JoinColumn(name = "user_id", nullable = false)
+        User user;
+        
+        @ManyToOne(fetch = FetchType.LAZY)
+        @JoinColumn(name = "player_card_id")
+        PlayerCard playerCard;  // REFERENCE to their character in "My Characters"
+        // DECISION: Reference, not copy. Character is saved every turn to this reference.
+        // Guest characters are NOT stored in campaign save - they live in user's Character Library.
+        
+        Boolean isHost = false;
+        
+        LocalDateTime joinedAt;
+        LocalDateTime lastSeenAt;
+        
+        @Enumerated(EnumType.STRING)
+        ParticipantStatus status = ParticipantStatus.CONNECTED;
+        
+        Boolean isReady = false;
+        
+        // Queued messages for this turn
+        @Column(columnDefinition = "TEXT")
+        String queuedMessages;  // JSON array of messages
+    }
+    
+    enum ParticipantStatus {
+        CONNECTED,
+        DISCONNECTED,
+        LEFT
+    }
+
+-------------------------------------------------------------------------------
+9.3 PLAYER CARD CHANGES
+-------------------------------------------------------------------------------
+
+Add to PlayerCard entity:
+
+    Boolean isMultiplayerCharacter = false;  // True for "free" characters in Character Library
+    Long lastPlayedGameId;                    // Last multiplayer game ID (for reference/history)
+    LocalDateTime lastPlayedAt;               // When character was last used in multiplayer
+
+CHARACTER LIBRARY APPROACH:
+- Each user has a hidden "Character Library" campaign (Campaign.isHiddenCampaign = true)
+- Multiplayer characters are PlayerCards with campaign_id pointing to this library
+- This keeps PlayerCard.campaign_id NOT NULL (avoids FK issues)
+- Library campaign created on-demand when user first accesses "My Characters"
+- Characters with isMultiplayerCharacter = true are shown in "My Characters" UI
+- Characters with isMultiplayerCharacter = false are regular campaign-bound characters
+
+NO separate MultiplayerCharacter entity - reuse PlayerCard with the flag.
+
+-------------------------------------------------------------------------------
+9.4 NEW: MULTIPLAYER GAME STATE (TRANSIENT/CACHED)
+-------------------------------------------------------------------------------
+
+In-memory state tracked by backend (not persisted, rebuilt on reconnect):
+
+    class MultiplayerGameState {
+        Long gameId;
+        Map<Long, PlayerSession> connectedPlayers;  // userId → session
+        Map<Long, List<QueuedMessage>> messageQueues;  // odPlayerId → messages
+        Map<Long, Boolean> readyStatus;  // odPlayerId → isReady
+        Boolean allReady;
+        LocalDateTime lastActivity;
+    }
+    
+    class PlayerSession {
+        Long userId;
+        String odPlayerId;  // unique per game session
+        String sessionId;   // WebSocket session
+        PlayerCard playerCard;
+        Boolean isHost;
+        Boolean isConnected;
+    }
+    
+    class QueuedMessage {
+        String id;
+        Long odPlayerId;
+        String text;
+        LocalDateTime timestamp;
+    }
+
+================================================================================
+                          10. API ENDPOINTS
+================================================================================
+
+-------------------------------------------------------------------------------
+10.1 MULTIPLAYER GAME MANAGEMENT
+-------------------------------------------------------------------------------
+
+POST /api/multiplayer/open
+    Request: { gameId, multiplayerName, password? }
+    Response: { success, gameCode }
+    Description: Host opens their game to multiplayer
+
+POST /api/multiplayer/close
+    Request: { gameId }
+    Response: { success }
+    Description: Host closes game (kicks all guests)
+
+GET /api/multiplayer/games
+    Request: (query params for search/filter)
+    Response: [{ gameId, name, hostName, playerCount, maxPlayers, hasPassword }]
+    Description: List joinable games
+
+GET /api/multiplayer/game/{gameId}
+    Response: { gameId, name, hostName, players, synopsis (preview), hasPassword }
+    Description: Get game details for join screen
+
+-------------------------------------------------------------------------------
+10.2 JOIN/LEAVE
+-------------------------------------------------------------------------------
+
+POST /api/multiplayer/join
+    Request: { gameId, password?, characterId }
+    Response: { success, odPlayerId, gameState }
+    Description: Guest joins a game with their character
+
+POST /api/multiplayer/leave
+    Request: { gameId }
+    Response: { success }
+    Description: Guest leaves a game
+
+POST /api/multiplayer/kick
+    Request: { gameId, odPlayerId }
+    Response: { success }
+    Description: Host kicks a player
+
+-------------------------------------------------------------------------------
+10.3 GAME STATE
+-------------------------------------------------------------------------------
+
+GET /api/multiplayer/state/{gameId}
+    Response: { players, readyStatus, queuedMessages, hostConnected }
+    Description: Get current game state (for reconnection sync)
+
+POST /api/multiplayer/ready
+    Request: { gameId, ready: boolean }
+    Response: { success, allReady }
+    Description: Set ready status
+
+POST /api/multiplayer/message
+    Request: { gameId, text }
+    Response: { success, messageId }
+    Description: Queue a message for the turn
+
+DELETE /api/multiplayer/message/{messageId}
+    Response: { success }
+    Description: Delete a queued message
+
+-------------------------------------------------------------------------------
+10.4 CHARACTER MANAGEMENT
+-------------------------------------------------------------------------------
+
+GET /api/characters/multiplayer
+    Response: [{ id, name, class, level, lastPlayedAt, ... }]
+    Description: List user's free multiplayer characters
+
+POST /api/characters/multiplayer
+    Request: { playerCardJson }
+    Response: { id, ... }
+    Description: Save a new multiplayer character
+
+PUT /api/characters/multiplayer/{id}
+    Request: { playerCardJson }
+    Response: { id, ... }
+    Description: Update a multiplayer character
+
+DELETE /api/characters/multiplayer/{id}
+    Response: { success }
+    Description: Delete a multiplayer character
+
+================================================================================
+                         11. FRONTEND CHANGES
+================================================================================
+
+-------------------------------------------------------------------------------
+11.1 NEW COMPONENTS
+-------------------------------------------------------------------------------
+
+JoinGameComponent
+- Search/browse joinable games
+- Enter game code or select from list
+- Password entry if required
+- Shows game info before joining
+
+MyCharactersComponent
+- List of saved multiplayer characters
+- Delete, export character options
+- Select character for joining game
+
+CharacterSelectForMultiplayerComponent
+- Pick existing character OR create new
+- Session 0 flow for new character creation
+- Confirm and join game
+
+MultiplayerSettingsComponent
+- Toggle multiplayer on/off
+- Set game name and password
+- Show connected players
+- Kick player buttons
+
+PlayerListComponent
+- Shows all players in game
+- Ready status indicators
+- Host badge
+- Connection status
+
+ReadyButtonComponent
+- Prominent ready/not-ready toggle
+- Shows "Waiting for: X, Y" when not all ready
+
+-------------------------------------------------------------------------------
+11.2 MODIFIED COMPONENTS
+-------------------------------------------------------------------------------
+
+StartJourneyComponent
+- Add "Join Game" button
+- Add "My Characters" section or link
+
+DndChatComponent
+- Show player name with each message: "[Bob]: I attack"
+- Ready button integration
+- Queue messages when not all ready
+- Show "Processing turn..." when all ready
+
+PlayerCardComponent
+- Detect if guest (hide host-only features)
+- Personal editor/creator still work normally
+
+PreferencesEditorComponent
+- Hide entirely for guests
+- Or show read-only view
+
+AdventureSummaryComponent
+- Read-only for guests
+- Still displays summary
+
+-------------------------------------------------------------------------------
+11.3 NEW SERVICES
+-------------------------------------------------------------------------------
+
+MultiplayerService
+- Join/leave game
+- Ready status management
+- Message queue management
+- Player presence tracking
+- WebSocket message handling for multiplayer
+
+MultiplayerCharacterService
+- CRUD for free multiplayer characters
+- Character selection for joining
+
+MultiplayerStateService
+- Track current game state
+- Sync on reconnection
+- Handle player join/leave events
+
+-------------------------------------------------------------------------------
+11.4 ROUTING CHANGES
+-------------------------------------------------------------------------------
+
+New routes:
+- /join-game           → JoinGameComponent
+- /my-characters       → MyCharactersComponent
+- /join/:gameId        → CharacterSelectForMultiplayerComponent
+
+Modified routes:
+- /campaign/:id        → DndChatComponent (detect if host or guest)
+
+================================================================================
+                       12. IMPLEMENTATION PHASES
+================================================================================
+
+APPROACH: Build Phase 1 + Phase 2 together, focusing on the "happy path" first.
+Happy path: Host opens game → Guest joins with existing character → Session 0 → Play
+
+-------------------------------------------------------------------------------
+PHASE 1-2 COMBINED: DATA MODEL + JOIN GAME FLOW (HAPPY PATH)
+-------------------------------------------------------------------------------
+Duration: Core multiplayer foundation
+
+BACKEND TASKS:
+[ ] Add multiplayer fields to Campaign entity (isMultiplayer, multiplayerName, 
+    multiplayerPasswordHash, maxPlayers)
+[ ] Create MultiplayerParticipant entity
+[ ] Add multiplayer fields to PlayerCard (isMultiplayerCharacter, lastPlayedGameId,
+    lastPlayedAt)
+[ ] Create "Character Library" campaign logic (hidden campaign per user)
+[ ] Basic API endpoints:
+    [ ] POST /api/multiplayer/open - host opens game to multiplayer
+    [ ] POST /api/multiplayer/close - host closes game
+    [ ] GET /api/multiplayer/games - list joinable games
+    [ ] GET /api/multiplayer/game/{gameId} - get game details for join screen
+    [ ] POST /api/multiplayer/join - guest joins game with character
+    [ ] POST /api/multiplayer/leave - guest leaves game
+[ ] Character API endpoints:
+    [ ] GET /api/characters/multiplayer - list user's free characters
+    [ ] POST /api/characters/multiplayer - save new multiplayer character
+[ ] WebSocket extension: add gameId support and game registry
+[ ] Basic presence tracking (who's in the game)
+
+FRONTEND TASKS:
+[ ] "Join Game" button in main menu (start-journey)
+[ ] JoinGameComponent - search/browse joinable games, enter game ID
+[ ] MyCharactersComponent - list of free multiplayer characters
+[ ] CharacterSelectForMultiplayerComponent - pick character or create new
+[ ] Host: "Open to multiplayer" settings in game settings panel
+[ ] Guest Session 0 flow (receives host's synopsis/preferences/summary)
+[ ] Routing: /join-game, /my-characters, /join/:gameId
+
+Deliverable: End-to-end flow where host opens game and guest joins with character
+
+-------------------------------------------------------------------------------
+PHASE 1-2 DETAILED (ORIGINAL - for reference)
+-------------------------------------------------------------------------------
+
+PHASE 1: DATA MODEL & BASIC API (now merged above)
+Tasks:
+[ ] Add multiplayer fields to Campaign entity
+[ ] Create MultiplayerParticipant entity
+[ ] Add isMultiplayerCharacter to PlayerCard
+[ ] Basic API endpoints: open, close, join, leave
+[ ] Unit tests for new endpoints
+
+PHASE 2: JOIN GAME FLOW (now merged above)
+Tasks:
+[ ] "Join Game" UI in main menu
+[ ] Game browser/search component
+[ ] Character selection on join
+[ ] "My Characters" section
+[ ] Host: "Open to multiplayer" settings UI
+[ ] WebSocket connection for guests
+[ ] Basic presence tracking
+
+-------------------------------------------------------------------------------
+PHASE 3: READY SYSTEM & TURN FLOW
+-------------------------------------------------------------------------------
+Duration: Core gameplay loop
+
+Tasks:
+[ ] Ready button component
+[ ] Message queue system
+[ ] "All ready" detection
+[ ] Player list with ready status
+[ ] WebSocket messages for ready state
+[ ] Turn processing trigger on all ready
+
+Deliverable: Coordinated turns work with ready system
+
+-------------------------------------------------------------------------------
+PHASE 4: AGENT CHAIN MULTIPLAYER
+-------------------------------------------------------------------------------
+Duration: AI integration
+
+Tasks:
+[ ] Modify narrative agent prompt for multiple players
+[ ] Pass all player sheets to narrative agent
+[ ] Parse editRequests array format
+[ ] Route editRequests to correct player's agents
+[ ] Each player's editor/creator agents process their requests
+[ ] Broadcast results to all players
+
+Deliverable: Full multiplayer turn with AI processing
+
+-------------------------------------------------------------------------------
+PHASE 5: POLISH & EDGE CASES
+-------------------------------------------------------------------------------
+Duration: Stability and UX
+
+Tasks:
+[ ] Host disconnect handling (pause game)
+[ ] Guest disconnect handling (remove from context)
+[ ] Reconnection and state sync
+[ ] Session 0 for new characters joining
+[ ] Chat UI with player attribution
+[ ] Notifications (player joined/left)
+[ ] Error handling and recovery
+[ ] Performance testing with 3 players
+
+Deliverable: Production-ready multiplayer
+
+================================================================================
+                   13. TECHNICAL DECISIONS & ANSWERS
+================================================================================
+
+Q: Turn Order - how do turns work?
+A: READY BUTTON SYSTEM
+   - All players can write messages anytime
+   - Messages queue until everyone clicks "Ready"
+   - When ALL connected players are ready, turn processes
+   - Narrative agent gets all messages, produces response + editRequests
+
+Q: Async vs Sync - must all players be online?
+A: FLEXIBLE
+   - Turn only processes when all CONNECTED players are ready
+   - If someone disconnects, they're removed from "connected"
+   - Remaining players can continue without them
+   - Disconnected player can rejoin later
+
+Q: Character Portability - can same character be in multiple games?
+A: FREE CHARACTERS
+   - Multiplayer characters are saved as "free agents"
+   - Stored in user's hidden "Character Library" campaign
+   - Can join any game they want
+   - Character state saved when leaving a game
+   - Same character cannot be in 2 games simultaneously
+
+Q: Host Absence - what if host disconnects?
+A: PAUSE AND WAIT
+   - Game pauses, players see "Host disconnected" message
+   - Guests can stay in game and wait
+   - Chat between guests possible (local only)
+   - Ready button disabled
+   - When host reconnects, game resumes
+   - NO host transfer functionality
+
+Q: Chat Attribution - show who said what?
+A: YES
+   - Each message shows player name: "[Bob]: I search the room"
+   - Clear visual distinction between players
+   - Narrative response is from "DM" or similar
+
+Q: Player Limits?
+A: 3 PLAYERS MAXIMUM
+   - 1 host + 2 guests
+   - Can adjust later if needed
+   - Keep it simple for initial implementation
+
+-------------------------------------------------------------------------------
+13.1 FINALIZED TECHNICAL DECISIONS (Jan 21, 2026)
+-------------------------------------------------------------------------------
+
+Q: Character copying vs reference when joining?
+A: REFERENCE
+   - When joining a game, we reference the original PlayerCard (not copy)
+   - Character is saved every turn to the same reference location
+   - Changes persist to "My Characters" immediately
+   - On leave, character is saved one final time
+   - Guest characters are NOT saved in host's campaign save file
+   - Guest characters ARE sent to narrative agent as context
+
+Q: How to store "free" multiplayer characters?
+A: CHARACTER LIBRARY CAMPAIGN
+   - Each user has a hidden "Character Library" campaign
+   - Multiplayer characters are PlayerCards with campaign_id = library campaign
+   - Avoids null FK issues, reuses existing infrastructure
+   - Library campaign auto-created when user first accesses "My Characters"
+   - isHiddenCampaign = true hides it from "Your Games" list
+
+Q: Game code format for sharing?
+A: CAMPAIGN ID
+   - Use the campaign ID directly as the game code
+   - Simple, no extra mapping needed
+   - Join URL: /join-game?gameId={campaignId}
+
+Q: Password hashing for game passwords?
+A: SHA-256
+   - Adequate security for game lobby passwords
+   - Simpler than BCrypt
+   - Nullable (no password = public game)
+
+Q: WebSocket architecture for multiplayer?
+A: EXTEND EXISTING WITH GAME REGISTRY
+   - Connection URL: /ws/chat?sessionId=XXX&gameId=YYY&token=ZZZ
+   - sessionId = player's personal identifier (for their agent results)
+   - gameId = optional multiplayer campaign ID (for game broadcasts)
+   - Two registries:
+     1. sessionId → WebSocket (existing, for personal agent results)
+     2. gameId → List<sessionId> (new, for game broadcasts)
+   - Single connection per player handles both personal and game messages
+
+Q: Guest character state on leave/disconnect?
+A: SAVE TO MY CHARACTERS
+   - Character is saved every turn during play
+   - On leave, character is saved one final time
+   - Progress (XP, items, HP changes) persists
+   - Character can be used in other games afterward
+
+Q: Guest Session 0 flow?
+A: ALWAYS SESSION 0
+   - Guests ALWAYS go through Session 0 when joining a game
+   - Even if using existing character from "My Characters"
+   - Session 0 receives host's synopsis, preferences, and summary
+   - Guest can adjust/customize character for this specific adventure
+   - Guests NEVER get the preferences quiz (host-controlled)
+   - "Start Game" button after Session 0 to join the active game
+
+Q: Implementation approach?
+A: HAPPY PATH FIRST
+   - Build Phase 1 + Phase 2 together
+   - Focus on: host opens game → guest joins with existing character → plays
+   - Get the core loop working before edge cases
+
+================================================================================
+                              END OF PLAN
+================================================================================

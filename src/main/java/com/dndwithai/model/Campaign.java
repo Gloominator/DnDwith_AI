@@ -3,6 +3,7 @@ package com.dndwithai.model;
 import com.dndwithai.model.game.AdventureSummary;
 import com.dndwithai.model.game.CampaignItem;
 import com.dndwithai.model.game.PlayerCard;
+import com.dndwithai.model.multiplayer.MultiplayerParticipant;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -66,6 +67,17 @@ public class Campaign {
 
     private Boolean isHiddenCampaign = false;
 
+    // Multiplayer fields
+    private Boolean isMultiplayer = false;
+
+    @Column(length = 100)
+    private String multiplayerName;           // Display name for game browser
+
+    @Column(length = 64)
+    private String multiplayerPasswordHash;   // SHA-256 hashed password (nullable = no password)
+
+    private Integer maxPlayers = 3;           // Default 3 (host + 2 guests)
+
     // Adventure summary as JSON
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
@@ -85,6 +97,10 @@ public class Campaign {
 
     @OneToMany(mappedBy = "campaign", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<CampaignItem> campaignItems;
+
+    // Multiplayer participants (guests who joined this game)
+    @OneToMany(mappedBy = "campaign", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<MultiplayerParticipant> participants;
 
     // Current active player card
     @ManyToOne(fetch = FetchType.LAZY)

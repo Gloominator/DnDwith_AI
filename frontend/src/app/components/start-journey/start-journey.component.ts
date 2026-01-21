@@ -179,6 +179,15 @@ export class StartJourneyComponent implements OnInit {
   goToNew(): void { this.viewState.set('new'); }
   goBack(): void { this.viewState.set('saves'); }
   
+  // Multiplayer navigation
+  goToJoinGame(): void {
+    void this.router.navigate([RouteNames.joinGame]);
+  }
+  
+  goToMyCharacters(): void {
+    void this.router.navigate([RouteNames.myCharacters]);
+  }
+  
   // Navigate to script creator
   goToCreateScript(): void {
     console.log('[StartJourney] Navigating to script creator');

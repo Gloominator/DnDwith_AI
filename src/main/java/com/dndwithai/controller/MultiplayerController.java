@@ -1,0 +1,428 @@
+package com.dndwithai.controller;
+
+import com.dndwithai.model.Campaign;
+import com.dndwithai.model.User;
+import com.dndwithai.model.game.PlayerCard;
+import com.dndwithai.model.multiplayer.MultiplayerParticipant;
+import com.dndwithai.model.multiplayer.ParticipantStatus;
+import com.dndwithai.repository.CampaignRepository;
+import com.dndwithai.repository.UserRepository;
+import com.dndwithai.service.CharacterLibraryService;
+import com.dndwithai.service.MultiplayerService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * REST controller for multiplayer game management.
+ */
+@RestController
+@RequestMapping("/multiplayer")
+@RequiredArgsConstructor
+@Slf4j
+@Transactional
+public class MultiplayerController {
+
+    private final MultiplayerService multiplayerService;
+    private final CharacterLibraryService characterLibraryService;
+    private final CampaignRepository campaignRepository;
+    private final UserRepository userRepository;
+
+    // ==================== GAME MANAGEMENT ====================
+
+    /**
+     * Open a campaign for multiplayer play.
+     * POST /api/multiplayer/open
+     */
+    @PostMapping("/open")
+    public ResponseEntity<?> openGame(
+            @RequestBody OpenGameRequest request,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> campaignOpt = campaignRepository.findById(request.gameId);
+        if (campaignOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Campaign not found"));
+        }
+
+        Campaign campaign = campaignOpt.get();
+        
+        // Verify ownership
+        if (!campaign.getUser().getId().equals(user.getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Not your campaign"));
+        }
+
+        try {
+            Campaign updated = multiplayerService.openForMultiplayer(
+                    campaign, 
+                    request.multiplayerName, 
+                    request.password
+            );
+            
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "gameId", updated.getId(),
+                    "gameCode", updated.getId().toString()
+            ));
+        } catch (Exception e) {
+            log.error("[Multiplayer] Failed to open game", e);
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /**
+     * Close a campaign for multiplayer (kick all guests).
+     * POST /api/multiplayer/close
+     */
+    @PostMapping("/close")
+    public ResponseEntity<?> closeGame(
+            @RequestBody GameIdRequest request,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> campaignOpt = campaignRepository.findById(request.gameId);
+        if (campaignOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Campaign not found"));
+        }
+
+        Campaign campaign = campaignOpt.get();
+        
+        // Verify ownership
+        if (!campaign.getUser().getId().equals(user.getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Not your campaign"));
+        }
+
+        try {
+            multiplayerService.closeMultiplayer(campaign);
+            return ResponseEntity.ok(Map.of("success", true));
+        } catch (Exception e) {
+            log.error("[Multiplayer] Failed to close game", e);
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /**
+     * List joinable multiplayer games.
+     * GET /api/multiplayer/games
+     */
+    @GetMapping("/games")
+    public ResponseEntity<?> listGames(
+            @RequestParam(required = false) String search,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        List<Campaign> games;
+        if (search != null && !search.isBlank()) {
+            games = multiplayerService.searchGames(search);
+        } else {
+            games = multiplayerService.listJoinableGames();
+        }
+
+        List<Map<String, Object>> response = games.stream()
+                .map(this::mapGameToResponse)
+                .toList();
+
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Get game details for join screen.
+     * GET /api/multiplayer/game/{gameId}
+     */
+    @GetMapping("/game/{gameId}")
+    public ResponseEntity<?> getGameDetails(
+            @PathVariable Long gameId,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> gameOpt = multiplayerService.getGameDetails(gameId);
+        if (gameOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        Campaign game = gameOpt.get();
+        List<MultiplayerParticipant> participants = multiplayerService.getParticipants(gameId);
+
+        Map<String, Object> response = new HashMap<>(mapGameToResponse(game));
+        response.put("players", participants.stream()
+                .filter(p -> p.getStatus() != ParticipantStatus.LEFT)
+                .map(this::mapParticipantToResponse)
+                .toList());
+        response.put("synopsis", game.getSynopsis()); // For session 0 context
+
+        return ResponseEntity.ok(response);
+    }
+
+    // ==================== JOIN / LEAVE ====================
+
+    /**
+     * Join a multiplayer game.
+     * POST /api/multiplayer/join
+     */
+    @PostMapping("/join")
+    public ResponseEntity<?> joinGame(
+            @RequestBody JoinGameRequest request,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> gameOpt = campaignRepository.findById(request.gameId);
+        if (gameOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Game not found"));
+        }
+
+        // Get character
+        Optional<PlayerCard> characterOpt = characterLibraryService.getMultiplayerCharacter(user, request.characterId);
+        if (characterOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Character not found"));
+        }
+
+        try {
+            MultiplayerParticipant participant = multiplayerService.joinGame(
+                    gameOpt.get(),
+                    user,
+                    characterOpt.get(),
+                    request.password
+            );
+
+            Campaign game = gameOpt.get();
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "participantId", participant.getId(),
+                    "gameState", Map.of(
+                            "gameId", game.getId(),
+                            "synopsis", game.getSynopsis() != null ? game.getSynopsis() : "",
+                            "preferences", game.getPreferences() != null ? game.getPreferences() : ""
+                    )
+            ));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(409).body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("[Multiplayer] Failed to join game", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to join game"));
+        }
+    }
+
+    /**
+     * Leave a multiplayer game.
+     * POST /api/multiplayer/leave
+     */
+    @PostMapping("/leave")
+    public ResponseEntity<?> leaveGame(
+            @RequestBody GameIdRequest request,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> gameOpt = campaignRepository.findById(request.gameId);
+        if (gameOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Game not found"));
+        }
+
+        try {
+            multiplayerService.leaveGame(gameOpt.get(), user);
+            return ResponseEntity.ok(Map.of("success", true));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("[Multiplayer] Failed to leave game", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to leave game"));
+        }
+    }
+
+    /**
+     * Kick a player from a game (host only).
+     * POST /api/multiplayer/kick
+     */
+    @PostMapping("/kick")
+    public ResponseEntity<?> kickPlayer(
+            @RequestBody KickPlayerRequest request,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> gameOpt = campaignRepository.findById(request.gameId);
+        if (gameOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Game not found"));
+        }
+
+        try {
+            multiplayerService.kickPlayer(gameOpt.get(), user, request.userId);
+            return ResponseEntity.ok(Map.of("success", true));
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("[Multiplayer] Failed to kick player", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to kick player"));
+        }
+    }
+
+    // ==================== GAME STATE ====================
+
+    /**
+     * Get current game state (for reconnection sync).
+     * GET /api/multiplayer/state/{gameId}
+     */
+    @GetMapping("/state/{gameId}")
+    public ResponseEntity<?> getGameState(
+            @PathVariable Long gameId,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> gameOpt = campaignRepository.findById(gameId);
+        if (gameOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        List<MultiplayerParticipant> participants = multiplayerService.getParticipants(gameId);
+        
+        // Check if user is in the game
+        boolean isInGame = participants.stream()
+                .anyMatch(p -> p.getUser().getId().equals(user.getId()) && p.getStatus() != ParticipantStatus.LEFT);
+        
+        if (!isInGame) {
+            return ResponseEntity.status(403).body(Map.of("error", "Not in this game"));
+        }
+
+        List<Map<String, Object>> playerList = participants.stream()
+                .filter(p -> p.getStatus() != ParticipantStatus.LEFT)
+                .map(this::mapParticipantToResponse)
+                .toList();
+
+        // Find host connection status
+        boolean hostConnected = participants.stream()
+                .anyMatch(p -> Boolean.TRUE.equals(p.getIsHost()) && p.getStatus() == ParticipantStatus.CONNECTED);
+
+        return ResponseEntity.ok(Map.of(
+                "players", playerList,
+                "hostConnected", hostConnected
+        ));
+    }
+
+    /**
+     * Set ready status.
+     * POST /api/multiplayer/ready
+     */
+    @PostMapping("/ready")
+    public ResponseEntity<?> setReady(
+            @RequestBody ReadyRequest request,
+            Authentication auth) {
+        
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<Campaign> gameOpt = campaignRepository.findById(request.gameId);
+        if (gameOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Game not found"));
+        }
+
+        try {
+            boolean allReady = multiplayerService.setReady(gameOpt.get(), user, request.ready);
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "allReady", allReady
+            ));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("[Multiplayer] Failed to set ready", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to set ready"));
+        }
+    }
+
+    // ==================== HELPERS ====================
+
+    private User getUser(Authentication auth) {
+        if (auth == null || auth.getPrincipal() == null) {
+            return null;
+        }
+        try {
+            // Get user ID from principal, then fetch fresh from DB to avoid lazy loading issues
+            User principal = (User) auth.getPrincipal();
+            return userRepository.findById(principal.getId()).orElse(null);
+        } catch (ClassCastException e) {
+            log.warn("[Multiplayer] Failed to cast principal to User: {}", auth.getPrincipal().getClass());
+            return null;
+        }
+    }
+
+    private Map<String, Object> mapGameToResponse(Campaign game) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("gameId", game.getId());
+        map.put("name", game.getMultiplayerName() != null ? game.getMultiplayerName() : game.getName());
+        map.put("hostName", game.getUser().getUsername());
+        map.put("adventureSlug", game.getAdventureSlug());
+        map.put("maxPlayers", game.getMaxPlayers());
+        map.put("hasPassword", game.getMultiplayerPasswordHash() != null);
+        
+        // Count current players
+        List<MultiplayerParticipant> participants = multiplayerService.getParticipants(game.getId());
+        long playerCount = participants.stream()
+                .filter(p -> p.getStatus() != ParticipantStatus.LEFT)
+                .count();
+        map.put("playerCount", playerCount);
+        
+        return map;
+    }
+
+    private Map<String, Object> mapParticipantToResponse(MultiplayerParticipant p) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("odPlayerId", p.getId());
+        map.put("userId", p.getUser().getId());
+        map.put("playerName", p.getDisplayName() != null ? p.getDisplayName() : p.getUser().getUsername());
+        map.put("characterName", p.getPlayerCard() != null ? p.getPlayerCard().getName() : null);
+        map.put("isHost", p.getIsHost());
+        map.put("isReady", p.getIsReady());
+        map.put("status", p.getStatus().name());
+        return map;
+    }
+
+    // ==================== REQUEST CLASSES ====================
+
+    public record OpenGameRequest(Long gameId, String multiplayerName, String password) {}
+    public record GameIdRequest(Long gameId) {}
+    public record JoinGameRequest(Long gameId, Long characterId, String password) {}
+    public record KickPlayerRequest(Long gameId, Long userId) {}
+    public record ReadyRequest(Long gameId, boolean ready) {}
+}

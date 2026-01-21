@@ -1,0 +1,87 @@
+<div class="join-game">
+  <div class="join-game__header">
+    <h2>Join Multiplayer Game</h2>
+    <p class="subtitle">Find and join an adventure hosted by another player</p>
+  </div>
+
+  <!-- Direct Join by ID -->
+  <div class="join-game__direct">
+    <h3>Join by Game ID</h3>
+    <div class="direct-join-form">
+      <input 
+        pInputText 
+        type="text" 
+        placeholder="Enter Game ID"
+        [ngModel]="gameIdInput()"
+        (ngModelChange)="gameIdInput.set($event)"
+        (keyup.enter)="joinByGameId()"
+      />
+      <button pButton [disabled]="loading()" (click)="joinByGameId()">
+        Join
+      </button>
+    </div>
+  </div>
+
+  <!-- Search Games -->
+  <div class="join-game__search">
+    <h3>Browse Games</h3>
+    <div class="search-form">
+      <input 
+        pInputText 
+        type="text" 
+        placeholder="Search by game name..."
+        [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)"
+        (keyup.enter)="onSearch()"
+      />
+      <button pButton class="p-button-secondary" [disabled]="loading()" (click)="onSearch()">
+        Search
+      </button>
+    </div>
+  </div>
+
+  <!-- Error Message -->
+  <div class="join-game__error" *ngIf="error()">
+    {{ error() }}
+  </div>
+
+  <!-- Games List -->
+  <div class="join-game__list">
+    <div class="loading" *ngIf="loading()">Loading games...</div>
+    
+    <div class="empty" *ngIf="!loading() && games().length === 0">
+      <p>No games available to join.</p>
+      <p class="hint">Ask a friend to open their game for multiplayer, or try searching.</p>
+    </div>
+
+    <div class="game-card" *ngFor="let game of games()" [class.full]="isGameFull(game)">
+      <div class="game-info">
+        <div class="game-name">{{ game.name }}</div>
+        <div class="game-meta">
+          <span class="host">Hosted by {{ game.hostName }}</span>
+          <span class="adventure" *ngIf="game.adventureSlug">{{ game.adventureSlug }}</span>
+        </div>
+        <div class="game-stats">
+          <span class="players">{{ getPlayerCountDisplay(game) }} players</span>
+          <span class="password" *ngIf="game.hasPassword">Password required</span>
+        </div>
+      </div>
+      <div class="game-actions">
+        <button 
+          pButton 
+          class="p-button-sm" 
+          [disabled]="loading() || isGameFull(game)"
+          (click)="selectGame(game)"
+        >
+          {{ isGameFull(game) ? 'Full' : 'Join' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navigation -->
+  <div class="join-game__nav">
+    <button pButton class="p-button-secondary" (click)="goBack()">Back</button>
+    <button pButton class="p-button-text" (click)="goToMyCharacters()">My Characters</button>
+  </div>
+</div>

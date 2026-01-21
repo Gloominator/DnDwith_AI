@@ -61,4 +61,40 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     // Find oldest shadow campaign (for deletion when limit reached)
     @Query("SELECT c FROM Campaign c WHERE c.user = :user AND c.isHiddenCampaign = true ORDER BY c.createdAt ASC")
     List<Campaign> findOldestShadows(@Param("user") User user, Pageable pageable);
+
+    // MULTIPLAYER METHODS
+
+    /**
+     * Find all open multiplayer games (for game browser).
+     * Returns games that are open for multiplayer and not hidden.
+     */
+    @Query("SELECT c FROM Campaign c WHERE c.isMultiplayer = true " +
+           "AND (c.isHiddenCampaign = false OR c.isHiddenCampaign IS NULL) " +
+           "ORDER BY c.lastPlayed DESC")
+    List<Campaign> findOpenMultiplayerGames();
+
+    /**
+     * Find open multiplayer games with available slots.
+     * Excludes games that are full (participant count >= maxPlayers).
+     */
+    @Query("SELECT c FROM Campaign c WHERE c.isMultiplayer = true " +
+           "AND (c.isHiddenCampaign = false OR c.isHiddenCampaign IS NULL) " +
+           "AND (SELECT COUNT(p) FROM MultiplayerParticipant p WHERE p.campaign = c AND p.status != 'LEFT') < c.maxPlayers " +
+           "ORDER BY c.lastPlayed DESC")
+    List<Campaign> findJoinableMultiplayerGames();
+
+    /**
+     * Find a multiplayer game by ID (for join screen details).
+     */
+    @Query("SELECT c FROM Campaign c WHERE c.id = :id AND c.isMultiplayer = true")
+    Optional<Campaign> findMultiplayerGameById(@Param("id") Long id);
+
+    /**
+     * Search multiplayer games by name (partial match, case-insensitive).
+     */
+    @Query("SELECT c FROM Campaign c WHERE c.isMultiplayer = true " +
+           "AND (c.isHiddenCampaign = false OR c.isHiddenCampaign IS NULL) " +
+           "AND LOWER(c.multiplayerName) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "ORDER BY c.lastPlayed DESC")
+    List<Campaign> searchMultiplayerGamesByName(@Param("search") String search);
 }

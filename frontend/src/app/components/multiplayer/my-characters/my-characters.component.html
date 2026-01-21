@@ -1,0 +1,60 @@
+<div class="my-characters">
+  <div class="my-characters__header">
+    <h2>My Characters</h2>
+    <p class="subtitle">Your multiplayer-portable characters that can join any game</p>
+  </div>
+
+  <!-- Error Message -->
+  <div class="my-characters__error" *ngIf="error()">
+    {{ error() }}
+  </div>
+
+  <!-- Characters List -->
+  <div class="my-characters__list">
+    <div class="loading" *ngIf="loading()">Loading characters...</div>
+    
+    <div class="empty" *ngIf="!loading() && characters().length === 0">
+      <p>No multiplayer characters yet.</p>
+      <p class="hint">Create a new character or copy one from an existing campaign to use in multiplayer games.</p>
+    </div>
+
+    <div class="character-card" *ngFor="let char of characters()">
+      <div class="character-info">
+        <div class="character-name">{{ char.name }}</div>
+        <div class="character-summary">{{ getCharacterSummary(char) }}</div>
+        <div class="character-meta">{{ formatLastPlayed(char.lastPlayedAt) }}</div>
+      </div>
+      <div class="character-actions">
+        <button 
+          pButton 
+          class="p-button-text p-button-sm" 
+          [disabled]="loading()"
+          (click)="viewCharacter(char)"
+        >
+          View
+        </button>
+        <button 
+          pButton 
+          class="p-button-text p-button-danger p-button-sm" 
+          [disabled]="loading()"
+          (click)="deleteCharacter(char)"
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="my-characters__actions">
+    <button pButton [disabled]="loading()" (click)="createNewCharacter()">
+      Create New Character
+    </button>
+  </div>
+
+  <!-- Navigation -->
+  <div class="my-characters__nav">
+    <button pButton class="p-button-secondary" (click)="goBack()">Back</button>
+    <button pButton class="p-button-text" (click)="goToJoinGame()">Join a Game</button>
+  </div>
+</div>

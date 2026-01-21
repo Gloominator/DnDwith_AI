@@ -1,0 +1,290 @@
+026-01-21T14:33:18.738+03:00  INFO 17424 --- [DnDWithAI] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-01-21T14:33:20.402+03:00  INFO 17424 --- [DnDWithAI] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-01-21T14:33:20.763+03:00 DEBUG 17424 --- [DnDWithAI] [           main] c.d.security.JwtAuthenticationFilter     : Filter 'jwtAuthenticationFilter' configured for use
+2026-01-21T14:33:20.778+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : === GEMINI CONFIGURATION DEBUG ===
+2026-01-21T14:33:20.779+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Environment GEMINI_API_KEY: EXISTS (length: 39)
+2026-01-21T14:33:20.779+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Property gemini.api.key: null
+2026-01-21T14:33:20.780+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Config key field: EXISTS (length: 39)
+2026-01-21T14:33:20.780+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini API URL (flash/default): https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
+2026-01-21T14:33:20.781+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini API URL (pro/override): https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro-preview:generateContent
+2026-01-21T14:33:20.781+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini API URL (flash-lite/stt): https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite-preview-09-2025:generateContent
+2026-01-21T14:33:20.782+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini API URL (tts): https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent
+2026-01-21T14:33:20.782+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini maxOutputTokens (legacy cap): 12000
+2026-01-21T14:33:20.783+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Gemini caps: chat=12000, summary=8000
+2026-01-21T14:33:20.783+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : Proxy: 127.0.0.1:12334
+2026-01-21T14:33:20.784+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : === END DEBUG ===
+2026-01-21T14:33:20.820+03:00  INFO 17424 --- [DnDWithAI] [           main] o.s.d.j.r.query.QueryEnhancerFactory     : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-01-21T14:33:22.816+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.GeminiConfig        : OkHttpClient configured with HTTP proxy: 127.0.0.1:12334
+2026-01-21T14:33:24.147+03:00  WARN 17424 --- [DnDWithAI] [           main] .s.s.UserDetailsServiceAutoConfiguration :
+
+Using generated security password: e4fd64a3-c4c0-4463-8138-40bc8a89299c
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+
+2026-01-21T14:33:24.156+03:00  INFO 17424 --- [DnDWithAI] [           main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-01-21T14:33:24.543+03:00  INFO 17424 --- [DnDWithAI] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'
+2026-01-21T14:33:24.557+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.DnDWithAIApplication       : Started DnDWithAIApplication in 10.007 seconds (process running for 10.326)
+2026-01-21T14:33:24.561+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.DatabaseMigration   : Checking player_cards column types...
+2026-01-21T14:33:24.576+03:00 DEBUG 17424 --- [DnDWithAI] [           main] com.dndwithai.config.DatabaseMigration   : Column hp_log is already TEXT, skipping
+2026-01-21T14:33:24.581+03:00 DEBUG 17424 --- [DnDWithAI] [           main] com.dndwithai.config.DatabaseMigration   : Column currency_log is already TEXT, skipping
+2026-01-21T14:33:24.584+03:00 DEBUG 17424 --- [DnDWithAI] [           main] com.dndwithai.config.DatabaseMigration   : Column charges_log is already TEXT, skipping
+2026-01-21T14:33:24.588+03:00 DEBUG 17424 --- [DnDWithAI] [           main] com.dndwithai.config.DatabaseMigration   : Column consumables_log is already TEXT, skipping
+2026-01-21T14:33:24.592+03:00 DEBUG 17424 --- [DnDWithAI] [           main] com.dndwithai.config.DatabaseMigration   : Column exp_log is already TEXT, skipping
+2026-01-21T14:33:24.593+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.DatabaseMigration   : Database migration check complete
+2026-01-21T14:33:24.596+03:00  INFO 17424 --- [DnDWithAI] [           main] com.dndwithai.config.DbSchemaFixes       : [DB] Found constraint log_files_category_check => has BUG_REPORT: true
+2026-01-21T14:33:24.642+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-01-21T14:33:24.643+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-01-21T14:33:24.645+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-01-21T14:33:24.817+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.d.websocket.WebSocketSessionRegistry   : [WS Registry] Registered sessionId=mk6ubvme_5JLZuFt77RMeoZd3, wsId=051b2bb3-43e0-d6f2-d19f-2df8945edbaf
+2026-01-21T14:33:24.817+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.d.websocket.ChatWebSocketHandler       : [WS] Connection established: sessionId=mk6ubvme_5JLZuFt77RMeoZd3, username=admin, wsId=051b2bb3-43e0-d6f2-d19f-2df8945edbaf
+2026-01-21T14:33:55.285+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-2] c.d.websocket.ChatWebSocketHandler       : [WS] Received message from sessionId=mk6ubvme_5JLZuFt77RMeoZd3: {"type":"ping"}
+2026-01-21T14:34:13.328+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-5] c.d.security.JwtAuthenticationFilter     : [JWT] Authenticated request. user=admin, method=GET, uri=/saves
+2026-01-21T14:34:13.345+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : Listing campaigns for user: admin
+2026-01-21T14:34:13.407+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=397, hasActivePC=true
+2026-01-21T14:34:13.450+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=8, spells=11
+2026-01-21T14:34:13.450+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=405, lootSize=8, spellsSize=11
+2026-01-21T14:34:13.475+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [SaveData] Campaign 397 has activePlayerCard: Dorothy (length: 17496)
+2026-01-21T14:34:13.490+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 397: totalDbMessages=10, lastSummarizedIdx=-1, returningMessages=10
+2026-01-21T14:34:13.491+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [0 - 9], count=10
+2026-01-21T14:34:13.492+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=396, hasActivePC=true
+2026-01-21T14:34:13.504+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=13, spells=3
+2026-01-21T14:34:13.504+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=404, lootSize=13, spellsSize=3
+2026-01-21T14:34:13.506+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [SaveData] Campaign 396 has activePlayerCard: Nastenka (length: 12502)
+2026-01-21T14:34:13.522+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 396: totalDbMessages=102, lastSummarizedIdx=111, returningMessages=100
+2026-01-21T14:34:13.522+03:00  WARN 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [Summary Debug] ?? POTENTIAL DISCREPANCY: Campaign 396 has 102 total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!
+2026-01-21T14:34:13.523+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [2 - 101], count=100
+2026-01-21T14:34:13.524+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=392, hasActivePC=true
+2026-01-21T14:34:13.538+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=12, spells=2
+2026-01-21T14:34:13.538+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=400, lootSize=12, spellsSize=2
+2026-01-21T14:34:13.542+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [SaveData] Campaign 392 has activePlayerCard: Виктор (length: 8828)
+2026-01-21T14:34:13.561+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 392: totalDbMessages=102, lastSummarizedIdx=139, returningMessages=100
+2026-01-21T14:34:13.562+03:00  WARN 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [Summary Debug] ?? POTENTIAL DISCREPANCY: Campaign 392 has 102 total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!
+2026-01-21T14:34:13.562+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-5] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [2 - 101], count=100
+2026-01-21T14:34:14.422+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-4] c.d.security.JwtAuthenticationFilter     : [JWT] Authenticated request. user=admin, method=GET, uri=/saves
+2026-01-21T14:34:14.425+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : Listing campaigns for user: admin
+2026-01-21T14:34:14.436+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=397, hasActivePC=true
+2026-01-21T14:34:14.446+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=8, spells=11
+2026-01-21T14:34:14.446+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=405, lootSize=8, spellsSize=11
+2026-01-21T14:34:14.449+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] Campaign 397 has activePlayerCard: Dorothy (length: 17496)
+2026-01-21T14:34:14.458+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 397: totalDbMessages=10, lastSummarizedIdx=-1, returningMessages=10
+2026-01-21T14:34:14.458+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [0 - 9], count=10
+2026-01-21T14:34:14.460+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=396, hasActivePC=true
+2026-01-21T14:34:14.473+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=13, spells=3
+2026-01-21T14:34:14.474+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=404, lootSize=13, spellsSize=3
+2026-01-21T14:34:14.476+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] Campaign 396 has activePlayerCard: Nastenka (length: 12502)
+2026-01-21T14:34:14.489+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 396: totalDbMessages=102, lastSummarizedIdx=111, returningMessages=100
+2026-01-21T14:34:14.490+03:00  WARN 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [Summary Debug] ?? POTENTIAL DISCREPANCY: Campaign 396 has 102 total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!
+2026-01-21T14:34:14.491+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [2 - 101], count=100
+2026-01-21T14:34:14.491+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=392, hasActivePC=true
+2026-01-21T14:34:14.501+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=12, spells=2
+2026-01-21T14:34:14.501+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=400, lootSize=12, spellsSize=2
+2026-01-21T14:34:14.503+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] Campaign 392 has activePlayerCard: Виктор (length: 8828)
+2026-01-21T14:34:14.513+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 392: totalDbMessages=102, lastSummarizedIdx=139, returningMessages=100
+2026-01-21T14:34:14.513+03:00  WARN 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [Summary Debug] ?? POTENTIAL DISCREPANCY: Campaign 392 has 102 total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!
+2026-01-21T14:34:14.514+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [2 - 101], count=100
+2026-01-21T14:34:15.923+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-6] c.d.security.JwtAuthenticationFilter     : [JWT] Authenticated request. user=admin, method=GET, uri=/saves
+2026-01-21T14:34:15.924+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : Listing campaigns for user: admin
+2026-01-21T14:34:15.930+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=397, hasActivePC=true
+2026-01-21T14:34:15.937+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=8, spells=11
+2026-01-21T14:34:15.938+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=405, lootSize=8, spellsSize=11
+2026-01-21T14:34:15.940+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [SaveData] Campaign 397 has activePlayerCard: Dorothy (length: 17496)
+2026-01-21T14:34:15.946+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 397: totalDbMessages=10, lastSummarizedIdx=-1, returningMessages=10
+2026-01-21T14:34:15.947+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [0 - 9], count=10
+2026-01-21T14:34:15.947+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=396, hasActivePC=true
+2026-01-21T14:34:15.954+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=13, spells=3
+2026-01-21T14:34:15.955+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=404, lootSize=13, spellsSize=3
+2026-01-21T14:34:15.956+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [SaveData] Campaign 396 has activePlayerCard: Nastenka (length: 12502)
+2026-01-21T14:34:15.963+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 396: totalDbMessages=102, lastSummarizedIdx=111, returningMessages=100
+2026-01-21T14:34:15.964+03:00  WARN 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [Summary Debug] ?? POTENTIAL DISCREPANCY: Campaign 396 has 102 total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!
+2026-01-21T14:34:15.965+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [2 - 101], count=100
+2026-01-21T14:34:15.966+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=392, hasActivePC=true
+2026-01-21T14:34:15.972+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=12, spells=2
+2026-01-21T14:34:15.973+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=400, lootSize=12, spellsSize=2
+2026-01-21T14:34:15.974+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [SaveData] Campaign 392 has activePlayerCard: Виктор (length: 8828)
+2026-01-21T14:34:15.981+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 392: totalDbMessages=102, lastSummarizedIdx=139, returningMessages=100
+2026-01-21T14:34:15.982+03:00  WARN 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [Summary Debug] ?? POTENTIAL DISCREPANCY: Campaign 392 has 102 total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!
+2026-01-21T14:34:15.982+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-6] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [2 - 101], count=100
+2026-01-21T14:34:17.162+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-7] c.d.websocket.WebSocketSessionRegistry   : [WS Registry] Unregistered sessionId=mk6ubvme_5JLZuFt77RMeoZd3, wsId=051b2bb3-43e0-d6f2-d19f-2df8945edbaf
+2026-01-21T14:34:17.162+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-7] c.d.websocket.ChatWebSocketHandler       : [WS] Connection closed: sessionId=mk6ubvme_5JLZuFt77RMeoZd3, gameId=null, wsId=051b2bb3-43e0-d6f2-d19f-2df8945edbaf, status=CloseStatus[code=1001, reason=null]
+2026-01-21T14:34:17.452+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-1] c.d.security.JwtAuthenticationFilter     : [JWT] Authenticated request. user=admin, method=GET, uri=/saves
+2026-01-21T14:34:17.453+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-3] c.d.security.JwtAuthenticationFilter     : [JWT] Authenticated request. user=admin, method=GET, uri=/saves
+2026-01-21T14:34:17.454+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : Listing campaigns for user: admin
+2026-01-21T14:34:17.455+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-4] c.d.security.JwtAuthenticationFilter     : [JWT] Authenticated request. user=admin, method=GET, uri=/saves/read
+2026-01-21T14:34:17.457+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : Listing campaigns for user: admin
+2026-01-21T14:34:17.459+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-5] c.d.security.JwtAuthenticationFilter     : [JWT] Authenticated request. user=admin, method=POST, uri=/mechanics/compute
+2026-01-21T14:34:17.470+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : Reading campaign 396 for user: admin
+2026-01-21T14:34:17.477+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=397, hasActivePC=true
+2026-01-21T14:34:17.481+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=397, hasActivePC=true
+2026-01-21T14:34:17.489+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=8, spells=11
+2026-01-21T14:34:17.489+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=405, lootSize=8, spellsSize=11
+2026-01-21T14:34:17.491+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [SaveData] Campaign 397 has activePlayerCard: Dorothy (length: 17496)
+2026-01-21T14:34:17.493+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] Active player card for campaign 396: id=404, name=Nastenka
+2026-01-21T14:34:17.493+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=396, hasActivePC=true
+2026-01-21T14:34:17.494+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=8, spells=11
+2026-01-21T14:34:17.495+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=405, lootSize=8, spellsSize=11
+2026-01-21T14:34:17.497+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [SaveData] Campaign 397 has activePlayerCard: Dorothy (length: 17496)
+2026-01-21T14:34:17.499+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=13, spells=3
+2026-01-21T14:34:17.500+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=404, lootSize=13, spellsSize=3
+2026-01-21T14:34:17.502+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] Campaign 396 has activePlayerCard: Nastenka (length: 12502)
+2026-01-21T14:34:17.502+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 397: totalDbMessages=10, lastSummarizedIdx=-1, returningMessages=10
+2026-01-21T14:34:17.503+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [0 - 9], count=10
+2026-01-21T14:34:17.504+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=396, hasActivePC=true
+2026-01-21T14:34:17.507+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 397: totalDbMessages=10, lastSummarizedIdx=-1, returningMessages=10
+2026-01-21T14:34:17.507+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [0 - 9], count=10
+2026-01-21T14:34:17.508+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=396, hasActivePC=true
+2026-01-21T14:34:17.511+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 396: totalDbMessages=102, lastSummarizedIdx=111, returningMessages=100
+2026-01-21T14:34:17.511+03:00  WARN 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [Summary Debug] ?? POTENTIAL DISCREPANCY: Campaign 396 has 102 total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!
+2026-01-21T14:34:17.512+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [2 - 101], count=100
+2026-01-21T14:34:17.512+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=13, spells=3
+2026-01-21T14:34:17.516+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=404, lootSize=13, spellsSize=3
+2026-01-21T14:34:17.518+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [SaveData] Campaign 396 has activePlayerCard: Nastenka (length: 12502)
+2026-01-21T14:34:17.519+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [SaveData] Returning campaign 396 -> sessionId=mk6ubvme_5JLZuFt77RMeoZd3, playerCardLen=12502, messages=100
+2026-01-21T14:34:17.519+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=13, spells=3
+2026-01-21T14:34:17.520+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=404, lootSize=13, spellsSize=3
+2026-01-21T14:34:17.521+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-4] c.dndwithai.controller.SavesController   : [Read] Debug: lastLocalEditAt=1768213847512
+2026-01-21T14:34:17.521+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [SaveData] Campaign 396 has activePlayerCard: Nastenka (length: 12502)
+2026-01-21T14:34:17.527+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 396: totalDbMessages=102, lastSummarizedIdx=111, returningMessages=100
+2026-01-21T14:34:17.527+03:00  WARN 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [Summary Debug] ?? POTENTIAL DISCREPANCY: Campaign 396 has 102 total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!
+2026-01-21T14:34:17.530+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [2 - 101], count=100
+2026-01-21T14:34:17.531+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=392, hasActivePC=true
+2026-01-21T14:34:17.531+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 396: totalDbMessages=102, lastSummarizedIdx=111, returningMessages=100
+2026-01-21T14:34:17.532+03:00  WARN 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [Summary Debug] ?? POTENTIAL DISCREPANCY: Campaign 396 has 102 total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!
+2026-01-21T14:34:17.533+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [2 - 101], count=100
+2026-01-21T14:34:17.533+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=392, hasActivePC=true
+2026-01-21T14:34:17.539+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=12, spells=2
+2026-01-21T14:34:17.539+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=400, lootSize=12, spellsSize=2
+2026-01-21T14:34:17.541+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [SaveData] Campaign 392 has activePlayerCard: Виктор (length: 8828)
+2026-01-21T14:34:17.542+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=12, spells=2
+2026-01-21T14:34:17.542+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=400, lootSize=12, spellsSize=2
+2026-01-21T14:34:17.547+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [SaveData] Campaign 392 has activePlayerCard: Виктор (length: 8828)
+2026-01-21T14:34:17.552+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 392: totalDbMessages=102, lastSummarizedIdx=139, returningMessages=100
+2026-01-21T14:34:17.552+03:00  WARN 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [Summary Debug] ?? POTENTIAL DISCREPANCY: Campaign 392 has 102 total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!
+2026-01-21T14:34:17.553+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-1] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [2 - 101], count=100
+2026-01-21T14:34:17.556+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 392: totalDbMessages=102, lastSummarizedIdx=139, returningMessages=100
+2026-01-21T14:34:17.556+03:00  WARN 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [Summary Debug] ?? POTENTIAL DISCREPANCY: Campaign 392 has 102 total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!
+2026-01-21T14:34:17.557+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [2 - 101], count=100
+2026-01-21T14:34:17.593+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-7] c.d.security.JwtAuthenticationFilter     : [JWT] Authenticated request. user=admin, method=GET, uri=/saves/read
+2026-01-21T14:34:17.595+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-7] c.dndwithai.controller.SavesController   : Reading campaign 396 for user: admin
+2026-01-21T14:34:17.603+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-7] c.dndwithai.controller.SavesController   : [SaveData] Active player card for campaign 396: id=404, name=Nastenka
+2026-01-21T14:34:17.604+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-7] c.dndwithai.controller.SavesController   : [SaveData] convertCampaignToSaveData start for campaign id=396, hasActivePC=true
+2026-01-21T14:34:17.610+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-7] c.dndwithai.controller.SavesController   : [SaveData] Active PC sizes before snapshot: loot=13, spells=3
+2026-01-21T14:34:17.611+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-7] c.dndwithai.controller.SavesController   : [SaveData] serialize snapshot: pcId=404, lootSize=13, spellsSize=3
+2026-01-21T14:34:17.612+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-7] c.dndwithai.controller.SavesController   : [SaveData] Campaign 396 has activePlayerCard: Nastenka (length: 12502)
+2026-01-21T14:34:17.617+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-9] c.d.security.JwtAuthenticationFilter     : [JWT] Authenticated request. user=admin, method=POST, uri=/mechanics/compute
+2026-01-21T14:34:17.622+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-7] c.dndwithai.controller.SavesController   : [Summary Debug] SAVE DATA LOAD - Campaign 396: totalDbMessages=102, lastSummarizedIdx=111, returningMessages=100
+2026-01-21T14:34:17.622+03:00  WARN 17424 --- [DnDWithAI] [nio-8080-exec-7] c.dndwithai.controller.SavesController   : [Summary Debug] ?? POTENTIAL DISCREPANCY: Campaign 396 has 102 total messages but frontend will only receive last 100. Frontend message count will NOT match actual DB indices!
+2026-01-21T14:34:17.623+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-7] c.dndwithai.controller.SavesController   : [Summary Debug] Messages being returned: indices [2 - 101], count=100
+2026-01-21T14:34:17.625+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-7] c.dndwithai.controller.SavesController   : [SaveData] Returning campaign 396 -> sessionId=mk6ubvme_5JLZuFt77RMeoZd3, playerCardLen=12502, messages=100
+2026-01-21T14:34:17.625+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-7] c.dndwithai.controller.SavesController   : [Read] Debug: lastLocalEditAt=1768213847512
+2026-01-21T14:34:17.898+03:00  INFO 17424 --- [DnDWithAI] [io-8080-exec-10] c.d.websocket.WebSocketSessionRegistry   : [WS Registry] Registered sessionId=mk6ubvme_5JLZuFt77RMeoZd3, wsId=0c1f2cb7-6a60-ea93-0c63-7563d60746da
+2026-01-21T14:34:17.899+03:00  INFO 17424 --- [DnDWithAI] [io-8080-exec-10] c.d.websocket.ChatWebSocketHandler       : [WS] Connection established: sessionId=mk6ubvme_5JLZuFt77RMeoZd3, username=admin, wsId=0c1f2cb7-6a60-ea93-0c63-7563d60746da
+2026-01-21T14:34:17.906+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-4] c.d.security.JwtAuthenticationFilter     : [JWT] Authenticated request. user=admin, method=POST, uri=/mechanics/compute
+2026-01-21T14:34:17.906+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-5] c.d.security.JwtAuthenticationFilter     : [JWT] Authenticated request. user=admin, method=GET, uri=/onboarding
+2026-01-21T14:34:21.292+03:00 DEBUG 17424 --- [DnDWithAI] [nio-8080-exec-3] c.d.security.JwtAuthenticationFilter     : [JWT] Authenticated request. user=admin, method=POST, uri=/multiplayer/open
+2026-01-21T14:34:21.296+03:00 ERROR 17424 --- [DnDWithAI] [nio-8080-exec-3] c.d.exception.GlobalExceptionHandler     : Unhandled exception occurred
+
+org.springframework.web.servlet.resource.NoResourceFoundException: No static resource multiplayer/open.
+        at org.springframework.web.servlet.resource.ResourceHttpRequestHandler.handleRequest(ResourceHttpRequestHandler.java:585) ~[spring-webmvc-6.2.10.jar:6.2.10]
+        at org.springframework.web.servlet.mvc.HttpRequestHandlerAdapter.handle(HttpRequestHandlerAdapter.java:52) ~[spring-webmvc-6.2.10.jar:6.2.10]
+        at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089) ~[spring-webmvc-6.2.10.jar:6.2.10]
+        at org.springframework.web.servlet.DispatcherServlet.doService(DispatcherServlet.java:979) ~[spring-webmvc-6.2.10.jar:6.2.10]
+        at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1014) ~[spring-webmvc-6.2.10.jar:6.2.10]
+        at org.springframework.web.servlet.FrameworkServlet.doPost(FrameworkServlet.java:914) ~[spring-webmvc-6.2.10.jar:6.2.10]
+        at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:590) ~[tomcat-embed-core-10.1.44.jar:6.0]
+        at org.springframework.web.servlet.FrameworkServlet.service(FrameworkServlet.java:885) ~[spring-webmvc-6.2.10.jar:6.2.10]
+        at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:658) ~[tomcat-embed-core-10.1.44.jar:6.0]
+        at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:195) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51) ~[tomcat-embed-websocket-10.1.44.jar:10.1.44]
+        at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:110) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:108) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:108) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.security.web.FilterChainProxy.lambda$doFilterInternal$3(FilterChainProxy.java:231) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:365) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.access.intercept.AuthorizationFilter.doFilter(AuthorizationFilter.java:101) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.access.ExceptionTranslationFilter.doFilter(ExceptionTranslationFilter.java:125) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.access.ExceptionTranslationFilter.doFilter(ExceptionTranslationFilter.java:119) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.session.SessionManagementFilter.doFilter(SessionManagementFilter.java:131) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.session.SessionManagementFilter.doFilter(SessionManagementFilter.java:85) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.authentication.AnonymousAuthenticationFilter.doFilter(AnonymousAuthenticationFilter.java:100) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter.doFilter(SecurityContextHolderAwareRequestFilter.java:179) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.savedrequest.RequestCacheAwareFilter.doFilter(RequestCacheAwareFilter.java:63) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at com.dndwithai.security.JwtAuthenticationFilter.doFilterInternal(JwtAuthenticationFilter.java:74) ~[classes/:na]
+        at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.authentication.logout.LogoutFilter.doFilter(LogoutFilter.java:107) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.authentication.logout.LogoutFilter.doFilter(LogoutFilter.java:93) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.web.filter.CorsFilter.doFilterInternal(CorsFilter.java:91) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.header.HeaderWriterFilter.doHeadersAfter(HeaderWriterFilter.java:90) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.header.HeaderWriterFilter.doFilterInternal(HeaderWriterFilter.java:75) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.context.SecurityContextHolderFilter.doFilter(SecurityContextHolderFilter.java:82) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.context.SecurityContextHolderFilter.doFilter(SecurityContextHolderFilter.java:69) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter.doFilterInternal(WebAsyncManagerIntegrationFilter.java:62) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.session.DisableEncodeUrlFilter.doFilterInternal(DisableEncodeUrlFilter.java:42) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:374) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.FilterChainProxy.doFilterInternal(FilterChainProxy.java:233) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.security.web.FilterChainProxy.doFilter(FilterChainProxy.java:191) ~[spring-security-web-6.5.3.jar:6.5.3]
+        at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:113) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.web.filter.ServletRequestPathFilter.doFilter(ServletRequestPathFilter.java:52) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:113) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.web.filter.CompositeFilter.doFilter(CompositeFilter.java:74) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.security.config.annotation.web.configuration.WebSecurityConfiguration$CompositeFilterChainProxy.doFilter(WebSecurityConfiguration.java:319) ~[spring-security-config-6.5.3.jar:6.5.3]
+        at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:113) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.web.servlet.handler.HandlerMappingIntrospector.lambda$createCacheFilter$4(HandlerMappingIntrospector.java:267) ~[spring-webmvc-6.2.10.jar:6.2.10]
+        at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:113) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.web.filter.CompositeFilter.doFilter(CompositeFilter.java:74) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.security.config.annotation.web.configuration.WebMvcSecurityConfiguration$CompositeFilterChainProxy.doFilter(WebMvcSecurityConfiguration.java:240) ~[spring-security-config-6.5.3.jar:6.5.3]
+        at org.springframework.web.filter.DelegatingFilterProxy.invokeDelegate(DelegatingFilterProxy.java:362) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.web.filter.DelegatingFilterProxy.doFilter(DelegatingFilterProxy.java:278) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-6.2.10.jar:6.2.10]
+        at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:167) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:90) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:483) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:116) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:93) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:74) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:344) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:398) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:903) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1769) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1189) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:658) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:63) ~[tomcat-embed-core-10.1.44.jar:10.1.44]
+        at java.base/java.lang.Thread.run(Thread.java:840) ~[na:na]
+
+2026-01-21T14:34:21.305+03:00  INFO 17424 --- [DnDWithAI] [nio-8080-exec-3] .s.a.AnnotationAsyncExecutionInterceptor : More than one TaskExecutor bean found within the context, and none is named 'taskExecutor'. Mark one of them as primary or name it 'taskExecutor' (possibly as an alias) in order to use it for async processing: [errorLogExecutor, taskScheduler]
+2026-01-21T14:34:21.369+03:00  INFO 17424 --- [DnDWithAI] [cTaskExecutor-1] com.dndwithai.service.ErrorLogService    : Error logged: NoResourceFoundException for user: admin, session: null

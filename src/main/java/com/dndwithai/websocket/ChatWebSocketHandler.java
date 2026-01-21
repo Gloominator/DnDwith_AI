@@ -47,6 +47,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
     private static final String ATTR_SESSION_ID = "sessionId";
     private static final String ATTR_USERNAME = "username";
+    private static final String ATTR_GAME_ID = "gameId";
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -77,23 +78,47 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         }
 
         String username = jwtUtil.getUsernameFromToken(token);
+        String gameId = extractGameId(session);
+        
         session.getAttributes().put(ATTR_SESSION_ID, sessionId);
         session.getAttributes().put(ATTR_USERNAME, username);
+        if (gameId != null) {
+            session.getAttributes().put(ATTR_GAME_ID, gameId);
+        }
 
         registry.register(sessionId, session);
-        log.info("[WS] Connection established: sessionId={}, username={}, wsId={}", sessionId, username, session.getId());
+        
+        // If joining a multiplayer game, register with game registry
+        if (gameId != null) {
+            registry.joinGame(gameId, sessionId);
+            log.info("[WS] Connection established: sessionId={}, username={}, gameId={}, wsId={}", 
+                    sessionId, username, gameId, session.getId());
+        } else {
+            log.info("[WS] Connection established: sessionId={}, username={}, wsId={}", 
+                    sessionId, username, session.getId());
+        }
 
         // Send confirmation
-        sendConnected(session, sessionId);
+        sendConnected(session, sessionId, gameId);
     }
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
         String sessionId = getSessionId(session);
+        String gameId = getGameId(session);
+        
         if (sessionId != null) {
+            // Leave game if in one
+            if (gameId != null) {
+                registry.leaveGame(gameId, sessionId);
+            } else {
+                // Also check via registry in case gameId wasn't in session attrs
+                registry.leaveCurrentGame(sessionId);
+            }
             registry.unregister(sessionId, session);
         }
-        log.info("[WS] Connection closed: sessionId={}, wsId={}, status={}", sessionId, session.getId(), status);
+        log.info("[WS] Connection closed: sessionId={}, gameId={}, wsId={}, status={}", 
+                sessionId, gameId, session.getId(), status);
     }
 
     @Override
@@ -193,8 +218,26 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    private String extractGameId(WebSocketSession session) {
+        try {
+            if (session.getUri() == null) return null;
+            Map<String, String> params = UriComponentsBuilder.fromUri(session.getUri())
+                .build()
+                .getQueryParams()
+                .toSingleValueMap();
+            return params.get("gameId");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private String getSessionId(WebSocketSession session) {
         Object attr = session.getAttributes().get(ATTR_SESSION_ID);
+        return attr instanceof String s ? s : null;
+    }
+
+    private String getGameId(WebSocketSession session) {
+        Object attr = session.getAttributes().get(ATTR_GAME_ID);
         return attr instanceof String s ? s : null;
     }
 
@@ -212,10 +255,13 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    private void sendConnected(WebSocketSession session, String sessionId) {
+    private void sendConnected(WebSocketSession session, String sessionId, String gameId) {
         ObjectNode msg = objectMapper.createObjectNode();
         msg.put("type", "connected");
         msg.put("sessionId", sessionId);
+        if (gameId != null) {
+            msg.put("gameId", gameId);
+        }
         sendJson(session, msg);
     }
 

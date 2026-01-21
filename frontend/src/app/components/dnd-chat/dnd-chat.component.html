@@ -742,6 +742,7 @@
                 <p-tablist>
                   <p-tab value="preferences">Preferences</p-tab>
                   <p-tab value="synopsis">Synopsis (SPOILER)</p-tab>
+                  <p-tab value="multiplayer">Multiplayer</p-tab>
                 </p-tablist>
                 <p-tabpanels>
                   <p-tabpanel value="preferences">
@@ -758,6 +759,18 @@
                     <ng-template #synopsisReadArea>
                       <p class="preferences-text">{{ adventureSynopsis() || 'No synopsis set. Use Edit to outline the adventure.' }}</p>
                     </ng-template>
+                  </p-tabpanel>
+                  <p-tabpanel value="multiplayer">
+                    <app-multiplayer-settings
+                      *ngIf="getCampaignId()"
+                      [campaignId]="getCampaignId()!"
+                      [campaignName]="getCampaignName()"
+                      [isMultiplayer]="isMultiplayer()"
+                      (multiplayerStatusChanged)="onMultiplayerStatusChanged($event)">
+                    </app-multiplayer-settings>
+                    <p *ngIf="!getCampaignId()" class="preferences-text">
+                      Save your campaign first to enable multiplayer settings.
+                    </p>
                   </p-tabpanel>
                 </p-tabpanels>
               </p-tabs>

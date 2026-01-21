@@ -1,0 +1,87 @@
+<div class="character-select">
+  <div class="character-select__header">
+    <h2>Join Game</h2>
+    <p class="subtitle" *ngIf="gameDetails()">{{ gameDetails()?.name }}</p>
+  </div>
+
+  <!-- Game Info -->
+  <div class="character-select__game-info" *ngIf="gameDetails()">
+    <div class="game-details">
+      <div class="detail">
+        <span class="label">Host:</span>
+        <span class="value">{{ gameDetails()?.hostName }}</span>
+      </div>
+      <div class="detail">
+        <span class="label">Players:</span>
+        <span class="value">{{ getPlayerCountDisplay() }}</span>
+      </div>
+      <div class="detail" *ngIf="gameDetails()?.adventureSlug">
+        <span class="label">Adventure:</span>
+        <span class="value">{{ gameDetails()?.adventureSlug }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Password Input (if required) -->
+  <div class="character-select__password" *ngIf="gameDetails()?.hasPassword">
+    <h3>Password Required</h3>
+    <input 
+      pInputText 
+      type="password" 
+      placeholder="Enter game password"
+      [ngModel]="password()"
+      (ngModelChange)="password.set($event)"
+    />
+  </div>
+
+  <!-- Error Message -->
+  <div class="character-select__error" *ngIf="error()">
+    {{ error() }}
+  </div>
+
+  <!-- Character Selection -->
+  <div class="character-select__characters">
+    <h3>Select Your Character</h3>
+    
+    <div class="loading" *ngIf="loading()">Loading...</div>
+    
+    <div class="empty" *ngIf="!loading() && characters().length === 0">
+      <p>No characters available.</p>
+      <p class="hint">Create a new character to join this game.</p>
+    </div>
+
+    <div 
+      class="character-card" 
+      *ngFor="let char of characters()"
+      [class.selected]="isSelected(char)"
+      (click)="selectCharacter(char)"
+    >
+      <div class="character-info">
+        <div class="character-name">{{ char.name }}</div>
+        <div class="character-summary">{{ getCharacterSummary(char) }}</div>
+      </div>
+      <div class="character-check" *ngIf="isSelected(char)">
+        ✓
+      </div>
+    </div>
+  </div>
+
+  <!-- Create New -->
+  <div class="character-select__create">
+    <button pButton class="p-button-text" [disabled]="loading()" (click)="createNewCharacter()">
+      + Create New Character
+    </button>
+  </div>
+
+  <!-- Actions -->
+  <div class="character-select__actions">
+    <button pButton class="p-button-secondary" (click)="goBack()">Back</button>
+    <button 
+      pButton 
+      [disabled]="loading() || !selectedCharacterId()"
+      (click)="joinGame()"
+    >
+      {{ loading() ? 'Joining...' : 'Join Game' }}
+    </button>
+  </div>
+</div>

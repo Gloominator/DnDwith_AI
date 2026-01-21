@@ -90,6 +90,7 @@ import { CampaignBindingService } from '../../services/campaign-binding.service'
 import { DialogService } from 'primeng/dynamicdialog';
 import { PreferencesEditorComponent } from '../player-card/preferences-editor/preferences-editor.component';
 import { ResponsiveService } from '../../services/responsive.service';
+import { MultiplayerSettingsComponent } from '../multiplayer/multiplayer-settings/multiplayer-settings.component';
 
 // Pending roll message interface for rolls queued before sending
 export interface PendingRoll {
@@ -134,7 +135,8 @@ export interface PendingRoll {
     InputNumberModule,
     CheckboxModule,
     DividerModule,
-    DefensesBadgeComponent
+    DefensesBadgeComponent,
+    MultiplayerSettingsComponent
   ],
   templateUrl: './dnd-chat.component.html',
   styleUrls: [
@@ -545,6 +547,23 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   readonly adventureSynopsis = this.synopsisService.synopsis$();
   preferencesTabsSelected = signal<string>('preferences');
   synopsisRevealed = signal<boolean>(false);
+
+  // Multiplayer state
+  isMultiplayer = signal<boolean>(false);
+  
+  getCampaignId(): number | null {
+    const id = this.saves.activeSaveId();
+    return id ? parseInt(id, 10) : null;
+  }
+  
+  getCampaignName(): string {
+    return this.buildSaveName();
+  }
+  
+  onMultiplayerStatusChanged(isOpen: boolean): void {
+    this.isMultiplayer.set(isOpen);
+    console.log('[DndChat] Multiplayer status changed:', isOpen);
+  }
 
   getSkillBonus(skillName: string, abilityStat: string): number {
     const card = this.playerCard();

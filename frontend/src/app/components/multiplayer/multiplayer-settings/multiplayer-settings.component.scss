@@ -1,0 +1,170 @@
+.multiplayer-settings {
+  padding: 1rem;
+
+  h4 {
+    margin: 0 0 1rem;
+    color: var(--text-primary, #fff);
+  }
+
+  h5 {
+    margin: 0;
+    color: var(--text-primary, #fff);
+    font-size: 0.9rem;
+  }
+
+  .message {
+    padding: 0.5rem 0.75rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+    font-size: 0.875rem;
+
+    &.error {
+      background: var(--red-900, #5c1d1d);
+      color: var(--red-300, #ff8888);
+    }
+
+    &.success {
+      background: var(--green-900, #1d5c1d);
+      color: var(--green-300, #88ff88);
+    }
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+
+    label {
+      color: var(--text-secondary, #aaa);
+      font-size: 0.875rem;
+      min-width: 120px;
+    }
+
+    input {
+      flex: 1;
+      max-width: 200px;
+    }
+  }
+
+  .settings-form {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--surface-border, #333);
+  }
+
+  .game-code-section {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--surface-border, #333);
+
+    .code-display {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+
+      .code {
+        font-family: monospace;
+        font-size: 1.1rem;
+        color: var(--primary-300, #a0c4ff);
+        padding: 0.25rem 0.5rem;
+        background: var(--surface-card, #1e1e2e);
+        border-radius: 4px;
+      }
+    }
+  }
+
+  .players-section {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--surface-border, #333);
+  }
+
+  .players-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+
+  .players-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .player-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 0.75rem;
+    background: var(--surface-card, #1e1e2e);
+    border-radius: 4px;
+    gap: 0.5rem;
+  }
+
+  .player-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+
+    .player-name {
+      color: var(--text-primary, #fff);
+      font-weight: 500;
+    }
+
+    .host-badge {
+      font-size: 0.75rem;
+      color: var(--yellow-400, #ffd166);
+      margin-left: 0.5rem;
+    }
+
+    .character-name {
+      font-size: 0.8rem;
+      color: var(--text-secondary, #aaa);
+    }
+  }
+
+  .player-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+
+    .status-indicator {
+      font-size: 0.75rem;
+      padding: 0.125rem 0.375rem;
+      border-radius: 3px;
+      text-transform: uppercase;
+
+      &.status-connected {
+        background: var(--green-900, #1d5c1d);
+        color: var(--green-300, #88ff88);
+      }
+
+      &.status-disconnected {
+        background: var(--yellow-900, #5c5c1d);
+        color: var(--yellow-300, #ffff88);
+      }
+
+      &.status-left {
+        background: var(--surface-ground, #121212);
+        color: var(--text-tertiary, #888);
+      }
+    }
+
+    .ready-badge {
+      font-size: 0.75rem;
+      padding: 0.125rem 0.375rem;
+      border-radius: 3px;
+      background: var(--primary-900, #1d3d5c);
+      color: var(--primary-300, #a0c4ff);
+    }
+  }
+
+  .no-players {
+    text-align: center;
+    color: var(--text-secondary, #aaa);
+    padding: 1rem;
+    font-size: 0.875rem;
+  }
+}

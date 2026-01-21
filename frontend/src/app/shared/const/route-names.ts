@@ -8,5 +8,9 @@ export enum RouteNames {
   createScript = 'create-script',
   errorLogs = 'error-logs',
   db = 'db',
-  logging = 'logging'
+  logging = 'logging',
+  // Multiplayer routes
+  joinGame = 'join-game',
+  myCharacters = 'my-characters',
+  joinGameWithId = 'join'
 }

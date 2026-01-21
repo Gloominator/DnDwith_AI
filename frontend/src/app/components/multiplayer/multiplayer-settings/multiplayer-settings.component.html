@@ -1,0 +1,99 @@
+<div class="multiplayer-settings">
+  <h4>Multiplayer Settings</h4>
+
+  <!-- Messages -->
+  <div class="message error" *ngIf="error()">{{ error() }}</div>
+  <div class="message success" *ngIf="success()">{{ success() }}</div>
+
+  <!-- Toggle -->
+  <div class="setting-row">
+    <label>Open for Multiplayer</label>
+    <p-inputSwitch 
+      [ngModel]="multiplayerEnabled()"
+      (ngModelChange)="multiplayerEnabled.set($event); toggleMultiplayer()"
+      [disabled]="loading()"
+    ></p-inputSwitch>
+  </div>
+
+  <!-- Settings (when enabled or editing) -->
+  <div class="settings-form" *ngIf="multiplayerEnabled() || !isMultiplayer">
+    <div class="setting-row">
+      <label>Game Name</label>
+      <input 
+        pInputText 
+        type="text" 
+        placeholder="Enter a name for your game"
+        [ngModel]="multiplayerName()"
+        (ngModelChange)="multiplayerName.set($event)"
+        [disabled]="loading() || (isMultiplayer && multiplayerEnabled())"
+      />
+    </div>
+
+    <div class="setting-row">
+      <label>Password (optional)</label>
+      <input 
+        pInputText 
+        type="password" 
+        placeholder="Leave empty for public game"
+        [ngModel]="password()"
+        (ngModelChange)="password.set($event)"
+        [disabled]="loading() || (isMultiplayer && multiplayerEnabled())"
+      />
+    </div>
+  </div>
+
+  <!-- Game Code (when active) -->
+  <div class="game-code-section" *ngIf="multiplayerEnabled() && isMultiplayer">
+    <div class="setting-row">
+      <label>Game Code</label>
+      <div class="code-display">
+        <span class="code">{{ getGameCode() }}</span>
+        <button pButton class="p-button-text p-button-sm" (click)="copyGameCode()">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Players List (when active) -->
+  <div class="players-section" *ngIf="multiplayerEnabled() && isMultiplayer">
+    <div class="players-header">
+      <h5>Players ({{ players().length }})</h5>
+      <button pButton class="p-button-text p-button-sm" (click)="refreshPlayers()" [disabled]="loading()">
+        Refresh
+      </button>
+    </div>
+
+    <div class="players-list" *ngIf="players().length > 0">
+      <div class="player-row" *ngFor="let player of players()">
+        <div class="player-info">
+          <span class="player-name">
+            {{ player.playerName }}
+            <span class="host-badge" *ngIf="player.isHost">(Host)</span>
+          </span>
+          <span class="character-name" *ngIf="player.characterName">
+            {{ player.characterName }}
+          </span>
+        </div>
+        <div class="player-status">
+          <span class="status-indicator" [ngClass]="getStatusClass(player)">
+            {{ player.status }}
+          </span>
+          <span class="ready-badge" *ngIf="player.isReady && !player.isHost">Ready</span>
+        </div>
+        <div class="player-actions" *ngIf="!player.isHost">
+          <button 
+            pButton 
+            class="p-button-text p-button-danger p-button-sm" 
+            (click)="kickPlayer(player)"
+            [disabled]="loading()"
+          >
+            Kick
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="no-players" *ngIf="players().length === 0">
+      No players have joined yet. Share your game code!
+    </div>
+  </div>
+</div>
