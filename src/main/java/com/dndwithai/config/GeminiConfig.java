@@ -5,12 +5,18 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
+import okhttp3.dnsoverhttps.DnsOverHttps;
 
 import jakarta.annotation.PostConstruct;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.net.UnknownHostException;
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
 
 @Configuration
 @ConfigurationProperties(prefix = "gemini.api")
@@ -66,6 +72,9 @@ public class GeminiConfig {
         return proxyHost != null && !proxyHost.isBlank() && proxyPort != null && proxyPort > 0;
     }
     
+    // Proxy type: HTTP or SOCKS (configurable via property, defaults to HTTP)
+    private String proxyType = "HTTP";
+    
     @Bean
     public OkHttpClient okHttpClient() {
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
@@ -75,9 +84,41 @@ public class GeminiConfig {
         
         // Configure proxy if set (for local dev with VPN)
         if (isProxyConfigured()) {
-            Proxy proxy = new Proxy(Proxy.Type.HTTP, new InetSocketAddress(proxyHost, proxyPort));
+            // Force IPv4 preference to avoid IPv6 leakage
+            System.setProperty("java.net.preferIPv4Stack", "true");
+            
+            // Determine proxy type
+            Proxy.Type type = "SOCKS".equalsIgnoreCase(proxyType) ? Proxy.Type.SOCKS : Proxy.Type.HTTP;
+            Proxy proxy = new Proxy(type, new InetSocketAddress(proxyHost, proxyPort));
             builder.proxy(proxy);
-            log.info("OkHttpClient configured with HTTP proxy: {}:{}", proxyHost, proxyPort);
+            
+            // For HTTP proxy, DNS goes through proxy automatically (CONNECT method)
+            // For SOCKS, we need DoH to avoid local DNS resolution
+            if (type == Proxy.Type.SOCKS) {
+                OkHttpClient bootstrapClient = new OkHttpClient.Builder()
+                        .proxy(proxy)
+                        .connectTimeout(Duration.ofSeconds(10))
+                        .build();
+                
+                try {
+                    List<InetAddress> cloudflareIps = Arrays.asList(
+                            InetAddress.getByName("1.1.1.1"),
+                            InetAddress.getByName("1.0.0.1")
+                    );
+                    
+                    DnsOverHttps doh = new DnsOverHttps.Builder()
+                            .client(bootstrapClient)
+                            .url(HttpUrl.parse("https://1.1.1.1/dns-query"))
+                            .bootstrapDnsHosts(cloudflareIps)
+                            .build();
+                    
+                    builder.dns(doh);
+                } catch (UnknownHostException e) {
+                    log.warn("Failed to configure DNS-over-HTTPS: {}", e.getMessage());
+                }
+            }
+            
+            log.info("OkHttpClient configured with {} proxy {}:{}", type, proxyHost, proxyPort);
         }
         
         return builder.build();

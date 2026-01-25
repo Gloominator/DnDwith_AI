@@ -53,7 +53,8 @@ public class SecurityConfig {
         configuration.setAllowedOriginPatterns(Arrays.asList(
             "https://kkdk.org",
             "https://www.kkdk.org",
-            "http://localhost:4200"  // For local development
+            "http://localhost:4200",  // For local development
+            "http://192.168.*:4200"   // For mobile testing on any local network IP
         ));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList("*"));
