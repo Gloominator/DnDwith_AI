@@ -209,6 +209,7 @@ export class MultiplayerStateService implements OnDestroy {
   private handleGameStateSync(event: GameStateSyncEvent): void {
     console.log('[MultiplayerState] Game state sync:', event);
     this._gameId.set(event.gameId);
+    this._isMultiplayer.set(true);
     this._players.set(event.players);
     this._queuedMessages.set(event.queuedMessages);
     this._hostConnected.set(event.hostConnected);

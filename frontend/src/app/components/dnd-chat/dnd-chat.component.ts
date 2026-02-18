@@ -70,6 +70,7 @@ import { TtsSettingsService } from '../../services/tts-settings.service';
 import { RollVisibilityService } from '../../services/roll-visibility.service';
 import { ChatWebSocketService, StageFailedEvent, QueuedMessage, DiceRoll } from '../../services/chat-websocket.service';
 import { MultiplayerStateService } from '../../services/multiplayer-state.service';
+import { AuthService } from '../../services/auth.service';
 import { PlayerListComponent } from '../multiplayer/player-list/player-list.component';
 import { ReadyButtonComponent } from '../multiplayer/ready-button/ready-button.component';
 import { LevelBadgeComponent } from '../../ui-kit/components/level-badge/level-badge.component';
@@ -168,6 +169,7 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   
   // Multiplayer state service
   multiplayerState = inject(MultiplayerStateService);
+  private authService = inject(AuthService);
   
   // WebSocket reconnection state for UI feedback
   wsReconnecting = signal(false);
@@ -575,6 +577,20 @@ export class DndChatComponent implements OnInit, AfterViewInit {
   onMultiplayerStatusChanged(isOpen: boolean): void {
     this.isMultiplayer.set(isOpen);
     console.log('[DndChat] Multiplayer status changed:', isOpen);
+
+    if (isOpen) {
+      const campaignId = this.getCampaignId();
+      const user = this.authService.getCurrentUser();
+      if (campaignId && user) {
+        this.multiplayerState.initializeGame(campaignId, user.userId, true);
+        this.wsService.connect(campaignId);
+        console.log('[DndChat] Host multiplayer initialized, gameId:', campaignId, 'userId:', user.userId);
+      }
+    } else {
+      this.multiplayerState.clearGame();
+      this.wsService.connect();
+      console.log('[DndChat] Multiplayer disabled, cleared state');
+    }
   }
 
   getSkillBonus(skillName: string, abilityStat: string): number {
@@ -934,8 +950,19 @@ export class DndChatComponent implements OnInit, AfterViewInit {
       window.addEventListener('beforeunload', this.onBeforeUnload);
     } catch {}
     
-    // Connect WebSocket for real-time updates
-    this.wsService.connect();
+    // Detect multiplayer mode from query params (set when guest joins a game)
+    const gameIdParam = this.route.snapshot.queryParams['gameId'];
+    const parsedGameId = gameIdParam ? parseInt(gameIdParam, 10) : NaN;
+    if (!isNaN(parsedGameId)) {
+      const user = this.authService.getCurrentUser();
+      const userId = user?.userId ?? 0;
+      // isHost will be corrected by the gameStateSync event from the backend
+      this.multiplayerState.initializeGame(parsedGameId, userId, false);
+      console.log('[DndChat] Multiplayer mode detected from queryParams, gameId:', parsedGameId, 'userId:', userId);
+      this.wsService.connect(parsedGameId);
+    } else {
+      this.wsService.connect();
+    }
     this.setupWebSocketSubscriptions();
     this.router.events
       .pipe(
