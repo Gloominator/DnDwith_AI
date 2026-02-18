@@ -180,6 +180,9 @@ export class SelectCharacterComponent implements OnInit {
     // Clean up previous session data - clear ALL service states for new campaign
     // This is CRITICAL to prevent data from previous campaigns spilling over
     try {
+      // Synopsis was set by startPremade/startCustomScript — preserve it across the clear
+      const synopsisBeforeClear = this.synopsis.getSynopsis();
+
       this.savedGames.setActiveSaveId(null);
       this.playerState.clearSummaryForNewSession();
       this.playerState.clearForNewCampaign();
@@ -190,9 +193,7 @@ export class SelectCharacterComponent implements OnInit {
       this.chatHistory.clearForNewCampaign();
       console.log('[SelectCharacter] Cleared all service states for new campaign (keepCharacter)');
       
-      // IMPORTANT: Restore custom script synopsis if we're in a custom script flow
-      // The synopsis was set in startCustomScript but clearing above wiped it
-      this.restoreCustomScriptSynopsisIfNeeded();
+      this.restoreSynopsisAfterClear(synopsisBeforeClear);
       
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
       sessionStorage.removeItem(sessionStorageKeys.SESSION0_HISTORY as any);
@@ -287,6 +288,9 @@ export class SelectCharacterComponent implements OnInit {
     // Clear ALL service states for new campaign FIRST before setting new values
     // This is CRITICAL to prevent data from previous campaigns spilling over
     try {
+      // Synopsis was set by startPremade/startCustomScript — preserve it across the clear
+      const synopsisBeforeClear = this.synopsis.getSynopsis();
+
       // Clear any active save to avoid restore
       this.savedGames.setActiveSaveId(null);
       this.playerState.clearSummaryForNewSession();
@@ -299,9 +303,7 @@ export class SelectCharacterComponent implements OnInit {
       this.chatHistory.clearForNewCampaign();
       console.log('[SelectCharacter] Cleared all service states for new campaign (createNew)');
       
-      // IMPORTANT: Restore custom script synopsis if we're in a custom script flow
-      // The synopsis was set in startCustomScript but clearing above wiped it
-      this.restoreCustomScriptSynopsisIfNeeded();
+      this.restoreSynopsisAfterClear(synopsisBeforeClear);
       
       // Clear histories and Session 0 artifacts from storage
       sessionStorage.removeItem(sessionStorageKeys.MESSAGES_HISTORY as any);
@@ -361,36 +363,14 @@ export class SelectCharacterComponent implements OnInit {
   }
 
   /**
-   * Restores the synopsis for custom scripts after clearForNewCampaign() wipes all state.
-   * This is needed because custom scripts store their synopsis in CustomScriptsService (localStorage),
-   * and we need to reload it into AdventureSynopsisService after the clear.
+   * Restores the synopsis after clearForNewCampaign() wipes all service state.
+   * The synopsis was set by startPremade (from asset markdown) or startCustomScript
+   * (from CustomScriptsService) and must survive the character-selection clear.
    */
-  private restoreCustomScriptSynopsisIfNeeded(): void {
-    try {
-      // Check if we're in a custom script flow by looking at the adventure slug
-      const adventureSlug = this.session.getItemFromSessionStorage(sessionStorageKeys.ADVENTURE_SLUG);
-      if (!adventureSlug) {
-        console.log('[SelectCharacter] No adventure slug found, skipping custom script synopsis restore');
-        return;
-      }
-
-      // Check if this slug corresponds to a custom script (not a premade adventure)
-      const customScript = this.customScripts.getBySlug(adventureSlug);
-      if (!customScript) {
-        console.log('[SelectCharacter] Adventure slug is not a custom script:', adventureSlug);
-        return;
-      }
-
-      // Restore the synopsis from the custom script
-      if (customScript.synopsis && customScript.synopsis.length > 0) {
-        console.log('[SelectCharacter] Restoring custom script synopsis, len:', customScript.synopsis.length);
-        this.synopsis.setSynopsis(customScript.synopsis, true);
-        console.log('[SYNOPSIS_TRACE] 🔄 Restored custom script synopsis after clear, len:', customScript.synopsis.length);
-      } else {
-        console.log('[SelectCharacter] Custom script has no synopsis to restore');
-      }
-    } catch (e) {
-      console.error('[SelectCharacter] Error restoring custom script synopsis:', e);
+  private restoreSynopsisAfterClear(previousSynopsis: string): void {
+    if (previousSynopsis && previousSynopsis.length > 0) {
+      console.log('[SelectCharacter] Restoring synopsis after clear, len:', previousSynopsis.length);
+      this.synopsis.setSynopsis(previousSynopsis, true);
     }
   }
 }
