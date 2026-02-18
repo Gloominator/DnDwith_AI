@@ -15,6 +15,7 @@ import com.dndwithai.service.LightPlayerCardService;
 import com.dndwithai.service.MultiplayerService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -265,12 +266,17 @@ public class MultiplayerController {
         // Get the guest's character
         PlayerCard playerCard = participant.getPlayerCard();
         if (playerCard == null) {
+            log.warn("[Multiplayer] Session0 chat: participant {} has no playerCard", participant.getId());
             return ResponseEntity.badRequest().body(Map.of("error", "No character selected"));
         }
 
+        log.info("[Multiplayer] Session0 chat: game={}, user={}, character='{}' (id={})", 
+                gameId, user.getUsername(), playerCard.getName(), playerCard.getId());
+
         try {
-            // Build light player card JSON
-            String playerCardJson = objectMapper.writeValueAsString(playerCard);
+            // Build light player card JSON (safe serialization to avoid Hibernate proxy issues)
+            String playerCardJson = safeSerializePlayerCard(playerCard);
+            log.debug("[Multiplayer] Session0: serialized playerCard length={}", playerCardJson.length());
             JsonNode lightNode = lightPlayerCardService.buildLightNode(playerCardJson);
             String lightPlayerCardJson = lightPlayerCardService.toMinified(lightNode);
 
@@ -297,10 +303,14 @@ public class MultiplayerController {
             // Create a unique session ID for this guest's Session 0
             String sessionId = "mp-s0-" + gameId + "-" + user.getId();
 
+            log.debug("[Multiplayer] Session0: calling AI with sessionId={}, messageCount={}", sessionId, messages.size());
+
             // Call the multiplayer Session 0 AI
             String aiResponseJson = aiService.callMultiplayerSession0AI(
                     sessionId, messages, hostSynopsis, hostPreferences, hostSummary, lightPlayerCardJson
             );
+
+            log.debug("[Multiplayer] Session0: AI response length={}", aiResponseJson != null ? aiResponseJson.length() : "null");
 
             // Parse response
             String narrativeFixed = attemptJsonFix(aiResponseJson);
@@ -319,8 +329,8 @@ public class MultiplayerController {
             return ResponseEntity.ok(response);
 
         } catch (Exception e) {
-            log.error("[Multiplayer] Guest Session 0 chat error for game {} user {}", gameId, user.getId(), e);
-            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to process chat"));
+            log.error("[Multiplayer] Guest Session 0 chat error for game {} user {}: {}", gameId, user.getId(), e.getMessage(), e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to process chat: " + e.getMessage()));
         }
     }
 
@@ -349,12 +359,16 @@ public class MultiplayerController {
         // Get the guest's character
         PlayerCard playerCard = participant.getPlayerCard();
         if (playerCard == null) {
+            log.warn("[Multiplayer] Session0 apply-edit: participant {} has no playerCard", participant.getId());
             return ResponseEntity.badRequest().body(Map.of("error", "No character selected"));
         }
 
+        log.info("[Multiplayer] Session0 apply-edit: game={}, user={}, character='{}'", 
+                gameId, user.getUsername(), playerCard.getName());
+
         try {
-            // Build light player card for editor context
-            String playerCardJson = objectMapper.writeValueAsString(playerCard);
+            // Build light player card for editor context (safe serialization)
+            String playerCardJson = safeSerializePlayerCard(playerCard);
             JsonNode lightNode = lightPlayerCardService.buildLightNode(playerCardJson);
             String lightPlayerCardJson = lightPlayerCardService.toMinified(lightNode);
 
@@ -383,8 +397,79 @@ public class MultiplayerController {
             return ResponseEntity.ok(response);
 
         } catch (Exception e) {
-            log.error("[Multiplayer] Guest Session 0 apply edit error for game {} user {}", gameId, user.getId(), e);
-            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to apply edit"));
+            log.error("[Multiplayer] Guest Session 0 apply edit error for game {} user {}: {}", gameId, user.getId(), e.getMessage(), e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to apply edit: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * Safely serialize a PlayerCard to JSON, avoiding Hibernate proxy serialization issues.
+     * PlayerCard has lazy ManyToOne (user, campaign) and OneToMany (loot, customItems, spellSlots)
+     * relationships that cause infinite recursion or LazyInitializationException with direct Jackson serialization.
+     */
+    private String safeSerializePlayerCard(PlayerCard card) {
+        if (card == null) return "{}";
+        try {
+            ObjectNode node = objectMapper.createObjectNode();
+            node.put("id", card.getId());
+            node.put("name", card.getName());
+            node.put("race", card.getRace());
+            node.put("class", card.getPlayerClass());
+            node.put("background", card.getBackground());
+            node.put("level", card.getLevel());
+            node.put("exp", card.getExp());
+            node.put("currency", card.getCurrency());
+            node.put("tempHP", card.getTempHP());
+
+            if (card.getHp() != null) {
+                node.set("hp", objectMapper.valueToTree(card.getHp()));
+            }
+            if (card.getAbilities() != null) {
+                node.set("abilities", objectMapper.valueToTree(card.getAbilities()));
+            }
+            if (card.getSkills() != null) {
+                node.set("skills", objectMapper.valueToTree(card.getSkills()));
+            }
+            if (card.getSavingThrows() != null) {
+                node.set("savingThrows", objectMapper.valueToTree(card.getSavingThrows()));
+            }
+            if (card.getDefensesManual() != null) {
+                node.set("defensesManual", objectMapper.valueToTree(card.getDefensesManual()));
+            }
+            if (card.getSpells() != null) {
+                node.set("spells", objectMapper.valueToTree(card.getSpells()));
+            }
+
+            // Safely initialize and serialize lazy collections
+            try {
+                if (card.getLoot() != null) {
+                    card.getLoot().size();
+                    node.set("loot", objectMapper.valueToTree(card.getLoot()));
+                }
+            } catch (Exception e) {
+                log.debug("[Multiplayer] Could not serialize loot: {}", e.getMessage());
+            }
+            try {
+                if (card.getCustomItems() != null) {
+                    card.getCustomItems().size();
+                    node.set("customItems", objectMapper.valueToTree(card.getCustomItems()));
+                }
+            } catch (Exception e) {
+                log.debug("[Multiplayer] Could not serialize customItems: {}", e.getMessage());
+            }
+            try {
+                if (card.getSpellSlots() != null) {
+                    card.getSpellSlots().size();
+                    node.set("spellSlots", objectMapper.valueToTree(card.getSpellSlots()));
+                }
+            } catch (Exception e) {
+                log.debug("[Multiplayer] Could not serialize spellSlots: {}", e.getMessage());
+            }
+
+            return objectMapper.writeValueAsString(node);
+        } catch (Exception e) {
+            log.error("[Multiplayer] safeSerializePlayerCard failed for card id={}: {}", card.getId(), e.getMessage(), e);
+            return "{}";
         }
     }
 

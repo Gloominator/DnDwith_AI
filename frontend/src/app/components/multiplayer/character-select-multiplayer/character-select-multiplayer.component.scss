@@ -140,6 +140,52 @@
     }
   }
 
+  &__solo {
+    margin-bottom: 1rem;
+
+    h3 {
+      margin: 0 0 0.25rem;
+      font-size: 1rem;
+      color: var(--text-primary, #fff);
+    }
+
+    > .hint {
+      font-size: 0.8rem;
+      color: var(--text-secondary, #aaa);
+      margin: 0 0 0.75rem;
+    }
+  }
+
+  .character-card--solo {
+    border-style: dashed;
+    opacity: 0.85;
+
+    &:hover {
+      opacity: 1;
+    }
+
+    &.importing {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+  }
+
+  .character-import-btn {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--primary-300, #a0c4ff);
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--primary-400, #60a5fa);
+    border-radius: 4px;
+    white-space: nowrap;
+    margin-left: 1rem;
+
+    &.importing {
+      color: var(--text-secondary, #aaa);
+      border-color: var(--text-secondary, #aaa);
+    }
+  }
+
   &__create {
     text-align: center;
     margin-bottom: 1.5rem;

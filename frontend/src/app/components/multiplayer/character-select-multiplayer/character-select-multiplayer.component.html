@@ -39,16 +39,11 @@
     {{ error() }}
   </div>
 
-  <!-- Character Selection -->
+  <!-- Multiplayer Characters -->
   <div class="character-select__characters">
     <h3>Select Your Character</h3>
     
     <div class="loading" *ngIf="loading()">Loading...</div>
-    
-    <div class="empty" *ngIf="!loading() && characters().length === 0">
-      <p>No characters available.</p>
-      <p class="hint">Create a new character to join this game.</p>
-    </div>
 
     <div 
       class="character-card" 
@@ -62,6 +57,35 @@
       </div>
       <div class="character-check" *ngIf="isSelected(char)">
         ✓
+      </div>
+    </div>
+
+    <div class="empty" *ngIf="!loading() && characters().length === 0 && soloCharacters().length === 0">
+      <p>No characters available.</p>
+      <p class="hint">Create a new character to join this game.</p>
+    </div>
+  </div>
+
+  <!-- Solo Characters (importable) -->
+  <div class="character-select__solo" *ngIf="soloCharacters().length > 0">
+    <h3>Import from Solo Characters</h3>
+    <p class="hint">Copy a solo character to use in multiplayer games.</p>
+
+    <div 
+      class="character-card character-card--solo" 
+      *ngFor="let char of soloCharacters()"
+      (click)="importSoloCharacter(char)"
+      [class.importing]="importing() === +char.id"
+    >
+      <div class="character-info">
+        <div class="character-name">{{ char.name }}</div>
+        <div class="character-summary">Level {{ char.lvl }} {{ char.cls }}</div>
+      </div>
+      <div class="character-import-btn" *ngIf="importing() !== +char.id">
+        Import
+      </div>
+      <div class="character-import-btn importing" *ngIf="importing() === +char.id">
+        Importing...
       </div>
     </div>
   </div>

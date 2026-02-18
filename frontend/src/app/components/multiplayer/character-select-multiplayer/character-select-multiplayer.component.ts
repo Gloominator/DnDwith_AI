@@ -5,7 +5,17 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { ButtonDirective } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiplayerService, MultiplayerCharacter, MultiplayerGameDetails } from '../../../services/multiplayer.service';
+import { ChatService } from '../../../api/chat.service';
 import { RouteNames } from '../../../shared/const/route-names';
+
+export interface SoloCharacter {
+  id: string;
+  name: string;
+  cls: string;
+  lvl: number;
+  updatedAt: string;
+  campaignId?: string;
+}
 
 @Component({
   selector: 'app-character-select-multiplayer',
@@ -18,6 +28,7 @@ export class CharacterSelectMultiplayerComponent implements OnInit {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private multiplayerService = inject(MultiplayerService);
+  private chatService = inject(ChatService);
 
   // Route params
   gameId: WritableSignal<number | null> = signal(null);
@@ -27,12 +38,14 @@ export class CharacterSelectMultiplayerComponent implements OnInit {
   error: WritableSignal<string | null> = signal(null);
   password: WritableSignal<string> = signal('');
   selectedCharacterId: WritableSignal<number | null> = signal(null);
+  importing: WritableSignal<number | null> = signal(null);
 
   // Game details
   gameDetails: WritableSignal<MultiplayerGameDetails | null> = signal(null);
 
-  // Characters list from service
+  // Characters lists
   characters = this.multiplayerService.myCharacters;
+  soloCharacters: WritableSignal<SoloCharacter[]> = signal([]);
 
   ngOnInit(): void {
     // Get gameId from route
@@ -51,6 +64,7 @@ export class CharacterSelectMultiplayerComponent implements OnInit {
 
     // Load characters
     this.refreshCharacters();
+    this.loadSoloCharacters();
   }
 
   loadGameDetails(gameId: number): void {
@@ -72,12 +86,50 @@ export class CharacterSelectMultiplayerComponent implements OnInit {
     this.multiplayerService.listMyCharacters().subscribe();
   }
 
+  loadSoloCharacters(): void {
+    this.chatService.listCharacters().subscribe({
+      next: (res) => {
+        this.soloCharacters.set(res?.items || []);
+      },
+      error: (err) => {
+        console.error('[CharacterSelect] Error loading solo characters:', err);
+      }
+    });
+  }
+
   selectCharacter(character: MultiplayerCharacter): void {
     this.selectedCharacterId.set(character.id);
   }
 
   isSelected(character: MultiplayerCharacter): boolean {
     return this.selectedCharacterId() === character.id;
+  }
+
+  importSoloCharacter(soloChar: SoloCharacter): void {
+    const sourceId = parseInt(soloChar.id, 10);
+    if (isNaN(sourceId)) {
+      this.error.set('Invalid character ID');
+      return;
+    }
+
+    this.importing.set(sourceId);
+    this.error.set(null);
+
+    this.multiplayerService.copyCharacterToLibrary(sourceId).subscribe({
+      next: (result: any) => {
+        this.importing.set(null);
+        const newId = result?.id;
+        if (newId) {
+          this.selectedCharacterId.set(newId);
+        }
+        this.loadSoloCharacters();
+      },
+      error: (err) => {
+        this.importing.set(null);
+        this.error.set('Failed to import character');
+        console.error('[CharacterSelect] Error importing character:', err);
+      }
+    });
   }
 
   joinGame(): void {
@@ -125,7 +177,6 @@ export class CharacterSelectMultiplayerComponent implements OnInit {
   }
 
   createNewCharacter(): void {
-    // TODO: Navigate to character creation flow with game context
     alert('Character creation coming soon!');
   }
 
