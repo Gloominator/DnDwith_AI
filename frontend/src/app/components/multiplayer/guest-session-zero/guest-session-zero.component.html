@@ -48,7 +48,7 @@
           @if (hostContext()!.adventureSummary) {
             <div class="section">
               <h3>Story So Far</h3>
-              <p class="summary">{{ hostContext()!.adventureSummary }}</p>
+              <p class="summary" [style.white-space]="'pre-wrap'">{{ hostContext()!.adventureSummary }}</p>
             </div>
           }
         </div>

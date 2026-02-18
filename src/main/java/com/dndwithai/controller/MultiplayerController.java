@@ -218,14 +218,21 @@ public class MultiplayerController {
         context.put("hostName", game.getUser().getUsername());
         context.put("synopsis", game.getSynopsis() != null ? game.getSynopsis() : "");
         context.put("preferences", game.getPreferences() != null ? game.getPreferences() : "");
-        // Serialize adventure summary to JSON string for consistency
+
+        // Build readable adventure summary from structured data
         String summaryStr = "";
         if (game.getAdventureSummary() != null) {
-            try {
-                summaryStr = objectMapper.writeValueAsString(game.getAdventureSummary());
-            } catch (Exception e) {
-                log.warn("[Multiplayer] Failed to serialize adventure summary for context", e);
+            StringBuilder sb = new StringBuilder();
+            String history = game.getAdventureSummary().getAdventureHistory();
+            String relationships = game.getAdventureSummary().getKeyRelationships();
+            if (history != null && !history.isBlank()) {
+                sb.append(history);
             }
+            if (relationships != null && !relationships.isBlank()) {
+                if (sb.length() > 0) sb.append("\n\n");
+                sb.append("Key Relationships:\n").append(relationships);
+            }
+            summaryStr = sb.toString();
         }
         context.put("adventureSummary", summaryStr);
         context.put("adventureSlug", game.getAdventureSlug());

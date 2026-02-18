@@ -10,6 +10,9 @@ import com.dndwithai.model.game.PlayerCard;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
+import com.dndwithai.model.multiplayer.MultiplayerParticipant;
+import com.dndwithai.model.multiplayer.ParticipantStatus;
+import com.dndwithai.repository.MultiplayerParticipantRepository;
 import com.dndwithai.service.CampaignService;
 import com.dndwithai.service.GameService;
 import com.dndwithai.repository.PlayerCardRepository;
@@ -42,6 +45,7 @@ public class SavesController {
     private final PlayerCardRepository playerCardRepository;
     private final ChatMessageRepository chatMessageRepository;
     private final OnboardingService onboardingService;
+    private final MultiplayerParticipantRepository participantRepository;
 
     @GetMapping("/saves")
     @Transactional(readOnly = true)
@@ -71,7 +75,12 @@ public class SavesController {
             
             Campaign campaign = campaignOpt.get();
             if (!campaign.getUser().getId().equals(user.getId())) {
-                return ResponseEntity.status(403).build();
+                // Allow multiplayer participants to read the host's campaign
+                Optional<MultiplayerParticipant> participant = participantRepository.findByCampaignIdAndUserId(campaignId, user.getId());
+                if (participant.isEmpty() || participant.get().getStatus() == ParticipantStatus.LEFT) {
+                    return ResponseEntity.status(403).build();
+                }
+                log.info("[SavesRead] Multiplayer participant {} accessing campaign {} as guest", user.getUsername(), campaignId);
             }
             
             // Fallback: if active player card is not set, try to recover one and set it as active
