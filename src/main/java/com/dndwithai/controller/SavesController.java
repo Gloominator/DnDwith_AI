@@ -74,12 +74,14 @@ public class SavesController {
             }
             
             Campaign campaign = campaignOpt.get();
+            MultiplayerParticipant guestParticipant = null;
             if (!campaign.getUser().getId().equals(user.getId())) {
                 // Allow multiplayer participants to read the host's campaign
                 Optional<MultiplayerParticipant> participant = participantRepository.findByCampaignIdAndUserId(campaignId, user.getId());
                 if (participant.isEmpty() || participant.get().getStatus() == ParticipantStatus.LEFT) {
                     return ResponseEntity.status(403).build();
                 }
+                guestParticipant = participant.get();
                 log.info("[SavesRead] Multiplayer participant {} accessing campaign {} as guest", user.getUsername(), campaignId);
             }
             
@@ -165,6 +167,26 @@ public class SavesController {
                     }
                 }
             } catch (Exception ignore) {}
+
+            // For multiplayer guests, substitute their own character card from MultiplayerParticipant
+            if (guestParticipant != null && guestParticipant.getPlayerCard() != null) {
+                try {
+                    PlayerCard guestCard = guestParticipant.getPlayerCard();
+                    String guestCardJson = serializePlayerCardSnapshot(guestCard, campaign);
+                    if (guestCardJson != null && !guestCardJson.isBlank()) {
+                        result.setPlayerCardJson(guestCardJson);
+                        log.info("[SavesRead] Substituted guest player card: id={}, name='{}', len={} for user {} in campaign {}",
+                                guestCard.getId(), guestCard.getName(), guestCardJson.length(),
+                                user.getUsername(), campaignId);
+                    } else {
+                        log.warn("[SavesRead] Guest player card serialized to empty for participant {} in campaign {}",
+                                guestParticipant.getId(), campaignId);
+                    }
+                } catch (Exception e) {
+                    log.warn("[SavesRead] Failed to serialize guest player card for participant {} in campaign {}",
+                            guestParticipant.getId(), campaignId, e);
+                }
+            }
 
             // Final return with debug summary
             try {

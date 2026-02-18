@@ -5,14 +5,18 @@ import com.dndwithai.model.User;
 import com.dndwithai.model.game.PlayerCard;
 import com.dndwithai.repository.CampaignRepository;
 import com.dndwithai.repository.PlayerCardRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,6 +33,7 @@ public class CharacterLibraryService {
 
     private final CampaignRepository campaignRepository;
     private final PlayerCardRepository playerCardRepository;
+    private final ObjectMapper objectMapper;
 
     private static final String LIBRARY_CAMPAIGN_NAME = "Character Library";
 
@@ -211,6 +216,17 @@ public class CharacterLibraryService {
             throw new IllegalArgumentException("Cannot copy another user's character");
         }
 
+        // Check for duplicate in library before creating a copy
+        String sourceFingerprint = computeContentFingerprint(source);
+        List<PlayerCard> existingChars = listMultiplayerCharacters(user);
+        for (PlayerCard existing : existingChars) {
+            if (sourceFingerprint.equals(computeContentFingerprint(existing))) {
+                log.info("[CharacterLibrary] Duplicate detected for '{}' - returning existing character ID {} for user {}",
+                        source.getName(), existing.getId(), user.getUsername());
+                return existing;
+            }
+        }
+
         Campaign library = getOrCreateLibraryCampaign(user);
 
         // Create a copy
@@ -265,5 +281,98 @@ public class CharacterLibraryService {
         card.setLastPlayedGameId(gameId);
         card.setLastPlayedAt(LocalDateTime.now());
         playerCardRepository.save(card);
+    }
+
+    /**
+     * Update a multiplayer character's scalar/JSONB fields from a player card JSON snapshot.
+     * Used by the guest auto-save path and backend turn persistence.
+     * Does not handle loot (InventorySlot/Item) changes — only scalar, embedded, and JSONB fields.
+     */
+    @Transactional
+    public Optional<PlayerCard> updateMultiplayerCharacterFromJson(PlayerCard card, String playerCardJson) {
+        try {
+            JsonNode root = objectMapper.readTree(playerCardJson);
+
+            if (root.has("name") && !root.get("name").isNull()) { String v = root.get("name").asText(); if (!v.isBlank()) card.setName(v); }
+            if (root.has("race") && !root.get("race").isNull()) { String v = root.get("race").asText(); if (!v.isBlank()) card.setRace(v); }
+            if (root.has("class") && !root.get("class").isNull()) { String v = root.get("class").asText(); if (!v.isBlank()) card.setPlayerClass(v); }
+            if (root.has("background") && !root.get("background").isNull()) { String v = root.get("background").asText(); if (!v.isBlank()) card.setBackground(v); }
+            if (root.has("level") && root.get("level").canConvertToInt()) card.setLevel(root.get("level").asInt());
+            if (root.has("exp") && root.get("exp").canConvertToInt()) card.setExp(root.get("exp").asInt());
+            if (root.has("expLog") && !root.get("expLog").isNull()) card.setExpLog(root.get("expLog").asText());
+            if (root.has("currency") && root.get("currency").canConvertToInt()) card.setCurrency(root.get("currency").asInt());
+            if (root.has("currencyLog") && !root.get("currencyLog").isNull()) card.setCurrencyLog(root.get("currencyLog").asText());
+            if (root.has("chargesLog") && !root.get("chargesLog").isNull()) card.setChargesLog(root.get("chargesLog").asText());
+            if (root.has("consumablesLog") && !root.get("consumablesLog").isNull()) card.setConsumablesLog(root.get("consumablesLog").asText());
+            if (root.has("hpLog") && !root.get("hpLog").isNull()) card.setHpLog(root.get("hpLog").asText());
+            if (root.has("tempHP") && root.get("tempHP").canConvertToInt()) card.setTempHP(root.get("tempHP").asInt());
+
+            if (root.has("hp") && root.get("hp").isObject()) {
+                card.setHp(objectMapper.treeToValue(root.get("hp"), com.dndwithai.model.game.HP.class));
+            }
+            if (root.has("abilities") && root.get("abilities").isObject()) {
+                card.setAbilities(objectMapper.treeToValue(root.get("abilities"), com.dndwithai.model.game.Abilities.class));
+            }
+            if (root.has("skills") && root.get("skills").isObject()) {
+                var t = objectMapper.getTypeFactory().constructMapType(java.util.Map.class, String.class, com.dndwithai.model.game.Skill.class);
+                card.setSkills(objectMapper.convertValue(root.get("skills"), t));
+            }
+            if (root.has("savingThrows") && root.get("savingThrows").isObject()) {
+                var t = objectMapper.getTypeFactory().constructMapType(java.util.Map.class, String.class, com.dndwithai.model.game.Skill.class);
+                card.setSavingThrows(objectMapper.convertValue(root.get("savingThrows"), t));
+            }
+            if (root.has("defensesManual") && root.get("defensesManual").isObject()) {
+                var t = objectMapper.getTypeFactory().constructMapType(java.util.Map.class, String.class, String.class);
+                card.setDefensesManual(objectMapper.convertValue(root.get("defensesManual"), t));
+            }
+            if (root.has("spells") && root.get("spells").isArray() && root.get("spells").size() > 0) {
+                var lt = objectMapper.getTypeFactory().constructCollectionType(java.util.List.class, com.dndwithai.model.game.Spell.class);
+                card.setSpells(objectMapper.convertValue(root.get("spells"), lt));
+            }
+
+            card.setLastPlayedAt(LocalDateTime.now());
+            PlayerCard saved = playerCardRepository.save(card);
+            log.info("[CharacterLibrary] Updated multiplayer character from JSON: id={}, name='{}'", saved.getId(), saved.getName());
+            return Optional.of(saved);
+        } catch (Exception e) {
+            log.warn("[CharacterLibrary] Failed to update multiplayer character {} from JSON: {}", card.getId(), e.getMessage(), e);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Compute a content-based fingerprint (SHA-256) of a character's key fields.
+     * Used to detect duplicate imports — two characters with identical content produce the same hash.
+     */
+    String computeContentFingerprint(PlayerCard card) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            sb.append(card.getName() != null ? card.getName() : "").append("|");
+            sb.append(card.getRace() != null ? card.getRace() : "").append("|");
+            sb.append(card.getPlayerClass() != null ? card.getPlayerClass() : "").append("|");
+            sb.append(card.getBackground() != null ? card.getBackground() : "").append("|");
+            sb.append(card.getLevel() != null ? card.getLevel() : 0).append("|");
+            sb.append(card.getExp() != null ? card.getExp() : 0).append("|");
+            sb.append(card.getCurrency() != null ? card.getCurrency() : 0).append("|");
+            if (card.getHp() != null) {
+                sb.append(card.getHp().getCurrent() != null ? card.getHp().getCurrent() : 0).append(",");
+                sb.append(card.getHp().getMaximum() != null ? card.getHp().getMaximum() : 0);
+            }
+            sb.append("|");
+            if (card.getAbilities() != null) {
+                sb.append(objectMapper.writeValueAsString(card.getAbilities()));
+            }
+
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(sb.toString().getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (byte b : hash) {
+                hex.append(String.format("%02x", b));
+            }
+            return hex.toString();
+        } catch (Exception e) {
+            log.warn("[CharacterLibrary] Failed to compute fingerprint for card {}: {}", card.getId(), e.getMessage());
+            return UUID.randomUUID().toString();
+        }
     }
 }

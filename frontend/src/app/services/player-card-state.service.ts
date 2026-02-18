@@ -15,6 +15,7 @@ import { Subject } from 'rxjs';
 import { SavedGamesService } from './saved-games.service';
 import { effectiveItemTags, effectiveSpellTags } from '../shared/utils/tags.util';
 import { ChargesService } from './charges.service';
+import { MultiplayerStateService } from './multiplayer-state.service';
 
 const ALL_SKILL_KEYS = [
   'acrobatics','animal_handling','arcana','athletics','deception','history','insight',
@@ -193,6 +194,7 @@ export class PlayerCardStateService {
   private chargesService = inject(ChargesService);
   private chat = inject(ChatService);
   private injector = inject(Injector);
+  private multiplayerState = inject(MultiplayerStateService);
   
   // Backend-authoritative sync
   private readonly DEBOUNCE_MS = 1500;
@@ -241,14 +243,27 @@ export class PlayerCardStateService {
         try {
           const sanitized = this.sanitizePlayerCardForBackend(card);
           const playerCardJson = JSON.stringify(sanitized);
-          // Lazy-load ChatService to avoid circular dependency
+
+          // Route to multiplayer guest endpoint if in multiplayer as a guest
+          const isMultiplayer = this.multiplayerState.isMultiplayer();
+          const isHost = this.multiplayerState.isHost();
+          const gameId = this.multiplayerState.gameId();
+          if (isMultiplayer && !isHost && gameId) {
+            console.log('[PLAYER_CARD_DEBUG] 🎮 Multiplayer guest save -> PATCH /multiplayer/game/' + gameId + '/my-character');
+            const { MultiplayerService } = await import('./multiplayer.service');
+            const mpService = this.injector.get(MultiplayerService);
+            const result = await mpService.updateMyCharacterInGame(gameId, playerCardJson).toPromise();
+            console.log('[PLAYER_CARD_DEBUG] Multiplayer guest save result:', result);
+            return result;
+          }
+
+          // Host / solo path: use campaign endpoint
           const { ChatService } = await import('../api/chat.service');
           const chatService = this.injector.get(ChatService);
           const result = await chatService.updatePlayerCard(playerCardJson).toPromise();
           console.log('[PLAYER_CARD_DEBUG] Backend save result:', result);
           return result;
         } catch (e: any) {
-          // Handle 404 specifically - this means campaign doesn't exist yet (expected during new campaign flow)
           const status = e?.status || e?.error?.status;
           if (status === 404) {
             console.warn('[PLAYER_CARD_DEBUG] ⚠️ Backend save got 404 - campaign does not exist yet (this is normal during new campaign creation)');

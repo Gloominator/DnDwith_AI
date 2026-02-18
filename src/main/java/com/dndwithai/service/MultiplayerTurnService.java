@@ -18,6 +18,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.dndwithai.repository.PlayerCardRepository;
+
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -44,6 +46,7 @@ public class MultiplayerTurnService {
     private final AIService aiService;
     private final LightPlayerCardService lightPlayerCardService;
     private final ObjectMapper objectMapper;
+    private final CharacterLibraryService characterLibraryService;
 
     // Executor for parallel editor chains
     private final ExecutorService editorExecutor = Executors.newFixedThreadPool(6, r -> {
@@ -404,8 +407,16 @@ public class MultiplayerTurnService {
         
         log.info("[Turn] Editor result sent to participant {} (user {})", participant.getId(), userId);
 
-        // TODO: In the future, we could also run the item creator (Phase 5)
-        // For now, editor-only is sufficient for multiplayer
+        // Persist editor changes to the database
+        if (editorResult.has("playerCard") && !editorResult.get("playerCard").isNull()) {
+            try {
+                String updatedCardJson = objectMapper.writeValueAsString(editorResult.get("playerCard"));
+                characterLibraryService.updateMultiplayerCharacterFromJson(playerCard, updatedCardJson);
+                log.info("[Turn] Persisted editor changes for participant {} (pcId={})", participant.getId(), playerCard.getId());
+            } catch (Exception e) {
+                log.warn("[Turn] Failed to persist editor changes for participant {}: {}", participant.getId(), e.getMessage());
+            }
+        }
     }
 
     /**

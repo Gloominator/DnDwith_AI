@@ -612,6 +612,54 @@ public class MultiplayerController {
         }
     }
 
+    // ==================== CHARACTER PERSISTENCE ====================
+
+    /**
+     * Update the current user's multiplayer character in a game.
+     * Used by the frontend auto-save for guests (who can't use the campaign save endpoint).
+     * PATCH /api/multiplayer/game/{gameId}/my-character
+     */
+    @PatchMapping("/game/{gameId}/my-character")
+    public ResponseEntity<?> updateMyCharacter(
+            @PathVariable Long gameId,
+            @RequestBody Map<String, String> payload,
+            Authentication auth) {
+
+        User user = getUser(auth);
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        String playerCardJson = payload.get("playerCardJson");
+        if (playerCardJson == null || playerCardJson.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "playerCardJson is required"));
+        }
+
+        Optional<MultiplayerParticipant> participantOpt = multiplayerService.getParticipant(gameId, user.getId());
+        if (participantOpt.isEmpty()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Not a participant in this game"));
+        }
+
+        MultiplayerParticipant participant = participantOpt.get();
+        PlayerCard playerCard = participant.getPlayerCard();
+        if (playerCard == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "No character linked to participant"));
+        }
+
+        log.info("[Multiplayer] Updating character for user {} in game {}, pcId={}, jsonLen={}",
+                user.getUsername(), gameId, playerCard.getId(), playerCardJson.length());
+
+        Optional<PlayerCard> updated = characterLibraryService.updateMultiplayerCharacterFromJson(playerCard, playerCardJson);
+        if (updated.isPresent()) {
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "playerCardId", updated.get().getId()
+            ));
+        } else {
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to update character"));
+        }
+    }
+
     // ==================== GAME STATE ====================
 
     /**

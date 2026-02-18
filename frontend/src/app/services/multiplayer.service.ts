@@ -237,6 +237,16 @@ export class MultiplayerService {
     );
   }
 
+  /**
+   * Update the current user's multiplayer character in a game (guest auto-save path).
+   */
+  updateMyCharacterInGame(gameId: number, playerCardJson: string): Observable<{ success: boolean; playerCardId?: number }> {
+    return this.http.patch<{ success: boolean; playerCardId?: number }>(
+      `${this.apiUrl}/multiplayer/game/${gameId}/my-character`,
+      { playerCardJson }
+    );
+  }
+
   // ==================== STATE MANAGEMENT ====================
 
   /**
